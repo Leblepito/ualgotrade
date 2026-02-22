@@ -51,6 +51,50 @@ def detect_order_blocks(candles: list[dict], lookback: int = 50) -> dict:
     }
 
 
+def detect_breaker_blocks(candles: list[dict], lookback: int = 50) -> list[dict]:
+    """Detect breaker blocks — order blocks that have been mitigated (price broke through).
+
+    A breaker block is created when price breaks through an order block,
+    indicating the institutional order was filled and the zone may now act
+    as the opposite type of S/R.
+
+    Returns:
+        list of breaker block dicts
+    """
+    obs = detect_order_blocks(candles, lookback)
+    breakers = []
+
+    recent = candles[-lookback:] if len(candles) > lookback else candles
+    if not recent:
+        return breakers
+
+    current_price = recent[-1]["close"]
+
+    for ob in obs.get("bullish", []):
+        # Bullish OB broken below → bearish breaker
+        if current_price < ob["low"]:
+            breakers.append({
+                "type": "bearish_breaker",
+                "high": ob["high"],
+                "low": ob["low"],
+                "index": ob["index"],
+                "mitigated": True,
+            })
+
+    for ob in obs.get("bearish", []):
+        # Bearish OB broken above → bullish breaker
+        if current_price > ob["high"]:
+            breakers.append({
+                "type": "bullish_breaker",
+                "high": ob["high"],
+                "low": ob["low"],
+                "index": ob["index"],
+                "mitigated": True,
+            })
+
+    return breakers
+
+
 def detect_fvg(candles: list[dict], lookback: int = 50) -> dict:
     """Detect Fair Value Gaps (FVG).
 

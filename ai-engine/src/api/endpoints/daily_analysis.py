@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from src.services.db import db_pool
 from src.indicators.smc import detect_order_blocks, detect_breaker_blocks
-from src.indicators.elliott_wave import detect_elliott_waves
+from src.indicators.elliott_wave import detect_elliott_wave
 from src.indicators.support_resistance import detect_support_resistance
 
 router = APIRouter(prefix="/daily-analysis", tags=["daily-analysis"])
@@ -66,11 +66,27 @@ async def generate_daily_analysis(request: AnalysisRequest):
         closes = [float(r["close"]) for r in reversed(rows)]
         volumes = [float(r.get("volume", 0)) for r in reversed(rows)]
 
+        # Build candle dicts for SMC functions
+        candles = [
+            {"open": o, "high": h, "low": l, "close": c, "volume": v}
+            for o, h, l, c, v in zip(opens, highs, lows, closes, volumes)
+        ]
+
         # Run indicators
-        order_blocks = detect_order_blocks(opens, highs, lows, closes, volumes)
-        breaker_blocks = detect_breaker_blocks(opens, highs, lows, closes, volumes)
-        elliott = detect_elliott_waves(highs, lows, closes)
-        sr_zones = detect_support_resistance(highs, lows, closes)
+        ob_result = detect_order_blocks(candles)
+        order_blocks = [
+            {**ob, "type": "bullish"} for ob in ob_result.get("bullish", [])
+        ] + [
+            {**ob, "type": "bearish"} for ob in ob_result.get("bearish", [])
+        ]
+        breaker_blocks = detect_breaker_blocks(candles)
+
+        import numpy as np
+        elliott = detect_elliott_wave(np.array(closes))
+        sr_result = detect_support_resistance(np.array(highs), np.array(lows), np.array(closes))
+        # Flatten S/R into list of zone dicts for confluence checks
+        sr_zones = [{"price": p, "type": "support"} for p in sr_result.get("supports", [])] + \
+                   [{"price": p, "type": "resistance"} for p in sr_result.get("resistances", [])]
 
         # Determine SMC bias
         current_price = closes[-1]
