@@ -13,7 +13,12 @@ from src.tasks.scheduler import start_scheduler, stop_scheduler
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup and shutdown hooks."""
-    await db_pool.connect(settings.database_url)
+    if settings.database_url:
+        try:
+            await db_pool.connect(settings.database_url)
+        except Exception as e:
+            import logging
+            logging.warning(f"Database connection failed (non-fatal): {e}")
     start_scheduler()
     yield
     stop_scheduler()
