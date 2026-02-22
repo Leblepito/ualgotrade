@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FinancePlatform.API.Auth;
+using FinancePlatform.API.Services;
 using Npgsql;
 using System.Text.Json;
 
