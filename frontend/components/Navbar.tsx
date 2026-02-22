@@ -232,6 +232,18 @@ export const Navbar = () => {
                             {t("nav_swarm")}
                         </Link>
                         <Link
+                            href="/marketplace"
+                            className="px-3 py-2 text-sm font-semibold text-violet-400 hover:text-white hover:bg-violet-500/10 rounded-lg transition-all"
+                        >
+                            Store
+                        </Link>
+                        <Link
+                            href="/analysis"
+                            className="px-3 py-2 text-sm font-semibold text-amber-400 hover:text-white hover:bg-amber-500/10 rounded-lg transition-all"
+                        >
+                            Analysis
+                        </Link>
+                        <Link
                             href="/signals"
                             className="px-3 py-2 text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-all"
                         >
@@ -317,6 +329,12 @@ export const Navbar = () => {
                         </Link>
                         <Link href="/swarm" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-semibold text-cyan-400 hover:text-white hover:bg-cyan-500/10 rounded-lg transition-all">
                             {t("nav_swarm")}
+                        </Link>
+                        <Link href="/marketplace" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-semibold text-violet-400 hover:text-white hover:bg-violet-500/10 rounded-lg transition-all">
+                            Store
+                        </Link>
+                        <Link href="/analysis" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-semibold text-amber-400 hover:text-white hover:bg-amber-500/10 rounded-lg transition-all">
+                            Analysis
                         </Link>
                         <Link href="/signals" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-all">
                             {t("nav_signals")}

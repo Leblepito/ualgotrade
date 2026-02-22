@@ -76,8 +76,29 @@ builder.Services.AddSingleton<FinancePlatform.API.Services.StripeService>();
 builder.Services.AddHttpClient<FinancePlatform.API.Services.AnthropicService>();
 builder.Services.AddScoped<FinancePlatform.API.Services.IAIAgentService, FinancePlatform.API.Services.AnthropicService>();
 
+// Trading Expert AI — SMC + Elliott Wave specialist (age-group aware)
+builder.Services.AddHttpClient<FinancePlatform.API.Services.TradingExpertService>();
+builder.Services.AddScoped<FinancePlatform.API.Services.TradingExpertService>();
+
 // AI Engine Sidecar (Python)
 builder.Services.AddHttpClient<FinancePlatform.API.Services.AiSidecarClient>();
+
+// NpgsqlDataSource for new controllers (Education, Marketplace, Composite Alerts)
+var connStr = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? Environment.GetEnvironmentVariable("DATABASE_URL");
+if (!string.IsNullOrEmpty(connStr))
+{
+    // Convert Railway DATABASE_URL format if needed
+    if (connStr.StartsWith("postgresql://") || connStr.StartsWith("postgres://"))
+    {
+        var uri = new Uri(connStr);
+        var userInfo = uri.UserInfo.Split(':');
+        connStr = $"Host={uri.Host};Port={uri.Port};Database={uri.AbsolutePath.TrimStart('/')};Username={userInfo[0]};Password={userInfo[1]}";
+    }
+    var dataSourceBuilder = new Npgsql.NpgsqlDataSourceBuilder(connStr);
+    dataSourceBuilder.MapEnum<string>("age_group");
+    builder.Services.AddSingleton(dataSourceBuilder.Build());
+}
 
 // WebSocket Hub — real-time swarm data broadcasting
 builder.Services.AddSingleton<FinancePlatform.API.Hubs.SwarmHub>();

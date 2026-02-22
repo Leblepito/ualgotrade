@@ -42,6 +42,9 @@ services:
       Stripe__SuccessUrl: "http://localhost:3000/pricing"
       Stripe__CancelUrl: "http://localhost:3000/pricing"
       Cors__AllowedOrigins__0: "http://localhost:3000"
+      Cors__AllowedOrigins__1: "http://localhost:3001"
+      Cors__AllowedOrigins__2: "http://localhost:3002"
+      Cors__AllowedOrigins__3: "http://localhost:3003"
     depends_on:
       postgres:
         condition: service_healthy
@@ -99,6 +102,20 @@ services:
       NEXT_PUBLIC_API_BASE_URL: "http://localhost:8080"
     depends_on:
       - backend
+
+  cockpit:
+    build:
+      context: ./frontend/cockpit
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3003:3000"
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: "http://localhost:8080"
+      NEXT_PUBLIC_ENGINE_API_BASE_URL: "http://ai-engine:8000"
+    depends_on:
+      - backend
+      - ai-engine
 
 volumes:
   pgdata:
