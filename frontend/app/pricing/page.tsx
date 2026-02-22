@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Navbar } from "@/components/Navbar";
@@ -57,7 +57,7 @@ const plans: Plan[] = [
   },
 ];
 
-export default function PricingPage() {
+function PricingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -291,5 +291,17 @@ export default function PricingPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function PricingPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex flex-col min-h-screen bg-black items-center justify-center">
+        <div className="text-slate-400 text-sm">Loading pricing...</div>
+      </div>
+    }>
+      <PricingContent />
+    </Suspense>
   );
 }
