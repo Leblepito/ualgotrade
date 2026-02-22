@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { LOCALES, DEFAULT_LOCALE, isRTL, type Locale } from "./locales";
-import { translations, t as translateFn } from "./translations";
+import { translations, t as translateFn, type TranslationKey } from "./translations";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -77,14 +77,14 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   );
 
   const t = useCallback(
-    (key: string, vars?: Record<string, string | number>) => translateFn(locale, key, vars),
+    (key: string, vars?: Record<string, string | number>) => translateFn(locale, key as TranslationKey, vars),
     [locale]
   );
 
   // Avoid hydration mismatch — render with default locale until mounted
   if (!mounted) {
     return (
-      <I18nContext.Provider value={{ locale: DEFAULT_LOCALE, setLocale, t: (k, v) => translateFn(DEFAULT_LOCALE, k, v) }}>
+      <I18nContext.Provider value={{ locale: DEFAULT_LOCALE, setLocale, t: (k, v) => translateFn(DEFAULT_LOCALE, k as TranslationKey, v) }}>
         {children}
       </I18nContext.Provider>
     );
