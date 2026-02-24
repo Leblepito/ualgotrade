@@ -1,46 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AgentStatusCard } from "@/components/AgentStatusCard";
 import { RiskGauge } from "@/components/RiskGauge";
 import { SignalFeed } from "@/components/SignalFeed";
 import { SwarmTopology } from "@/components/SwarmTopology";
 import { PortfolioSummary } from "@/components/PortfolioSummary";
-import { getSwarmStatus, getRecentSignals, triggerScan } from "@/lib/swarm";
-import type { SwarmStatus, TradingSignal } from "@/types/swarm";
+import WSStatusIndicator from "@/components/WSStatusIndicator";
+import { triggerScan } from "@/lib/swarm";
+import { useSwarmContext } from "@/contexts/SwarmWebSocketContext";
 
 export default function SwarmDashboard() {
-  const [swarm, setSwarm] = useState<SwarmStatus | null>(null);
-  const [signals, setSignals] = useState<TradingSignal[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { swarmStatus, signals, wsStatus, killSwitch, delayMs, isRealtime, planCode } =
+    useSwarmContext();
   const [scanning, setScanning] = useState(false);
 
-  const fetchData = async () => {
-    try {
-      const [status, signalData] = await Promise.all([
-        getSwarmStatus(),
-        getRecentSignals(10),
-      ]);
-      setSwarm(status);
-      setSignals(signalData.signals);
-    } catch (err) {
-      console.error("Failed to fetch swarm data:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchData();
-    const interval = setInterval(fetchData, 10000);
-    return () => clearInterval(interval);
-  }, []);
-
   const handleScan = async () => {
+    if (!isRealtime) return; // only premium can trigger manual scans
     setScanning(true);
     try {
       await triggerScan();
-      await fetchData();
     } catch (err) {
       console.error("Scan failed:", err);
     } finally {
@@ -48,70 +27,122 @@ export default function SwarmDashboard() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <div className="text-cyan-400 animate-pulse text-lg">Loading Swarm...</div>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       <div className="max-w-7xl mx-auto px-4 py-8">
+
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-2xl font-bold">AI Agent Swarm</h1>
-            <p className="text-sm text-slate-400 mt-1">
+            <p className="text-sm text-slate-400 mt-1 flex items-center gap-3">
               Real-time multi-agent trading intelligence
+              {!isRealtime && (
+                <span className="text-amber-400 text-xs bg-amber-400/10 px-2 py-0.5 rounded-full">
+                  {delayMs >= 3600000 ? "1h delayed" : `${Math.round(delayMs / 60000)}m delayed`}
+                  {" · "}
+                  <a href="/pricing" className="underline hover:text-amber-300">
+                    Upgrade for real-time
+                  </a>
+                </span>
+              )}
             </p>
           </div>
-          <button
-            onClick={handleScan}
-            disabled={scanning}
-            className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 text-white text-sm font-medium rounded-lg transition-colors"
-          >
-            {scanning ? "Scanning..." : "Run Scan"}
-          </button>
+          <div className="flex items-center gap-3">
+            <WSStatusIndicator status={wsStatus} />
+            {isRealtime && (
+              <button
+                onClick={handleScan}
+                disabled={scanning || wsStatus !== "connected"}
+                className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 text-white text-sm font-medium rounded-lg transition-colors"
+              >
+                {scanning ? "Scanning..." : "⚡ Scan Now"}
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Kill switch banner */}
+        {killSwitch && (
+          <div className="mb-6 rounded-xl border border-rose-500/50 bg-rose-950/50 px-4 py-3 flex items-center gap-3">
+            <span className="text-2xl">⚠️</span>
+            <div>
+              <div className="text-sm font-bold text-rose-300">Kill Switch Activated</div>
+              <div className="text-xs text-rose-400">All AI trading positions halted pending review.</div>
+            </div>
+          </div>
+        )}
 
         {/* Portfolio Summary */}
         <div className="mb-6">
           <PortfolioSummary
             latest={null}
-            totalSignalsToday={swarm?.total_signals_today || 0}
+            totalSignalsToday={swarmStatus?.total_signals_today || 0}
           />
         </div>
 
         {/* Main Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
           {/* Left: Agents + Risk */}
           <div className="space-y-4">
             <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">
               Agents
+              {wsStatus === "connected" && (
+                <span className="ml-2 text-[10px] text-emerald-400 normal-case font-normal">
+                  ● live
+                </span>
+              )}
             </h2>
-            {swarm?.agents.map((agent) => (
-              <AgentStatusCard key={agent.name} agent={agent} />
-            ))}
+            {swarmStatus?.agents.length ? (
+              swarmStatus.agents.map((agent) => (
+                <AgentStatusCard key={agent.name} agent={agent} />
+              ))
+            ) : (
+              <div className="rounded-xl border border-white/10 bg-white/5 p-4 text-center text-slate-500 text-xs">
+                {wsStatus === "connecting" ? "Connecting to swarm..." : "No agents connected"}
+              </div>
+            )}
             <RiskGauge
-              killSwitchActive={swarm?.kill_switch_active || false}
-              activePositions={swarm?.active_positions || 0}
+              killSwitchActive={killSwitch}
+              activePositions={swarmStatus?.active_positions || 0}
             />
           </div>
 
           {/* Center: Topology + Signals */}
           <div className="lg:col-span-2 space-y-6">
-            <SwarmTopology agents={swarm?.agents || []} />
+            <SwarmTopology agents={swarmStatus?.agents || []} />
 
             <div>
-              <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3">
-                Recent Signals
-              </h2>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">
+                  Recent Signals
+                </h2>
+                <a href="/signals" className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors">
+                  View all →
+                </a>
+              </div>
               <SignalFeed signals={signals} />
             </div>
           </div>
         </div>
+
+        {/* Non-premium upgrade nudge */}
+        {!isRealtime && (
+          <div className="mt-8 rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-5 text-center">
+            <p className="text-sm text-slate-300 mb-3">
+              {planCode === "pro"
+                ? "⏱️ You're on Pro — signals are delayed 5 minutes. Upgrade to Premium for real-time AI signals."
+                : "⏳ Free plan signals are delayed 1 hour. Unlock live AI trading signals with Pro or Premium."}
+            </p>
+            <a
+              href="/pricing"
+              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-2.5 text-sm font-semibold text-white hover:from-cyan-400 hover:to-blue-500 transition-all"
+            >
+              ⚡ Upgrade for Real-Time Access
+            </a>
+          </div>
+        )}
       </div>
     </div>
   );

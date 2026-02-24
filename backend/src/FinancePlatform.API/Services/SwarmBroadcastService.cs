@@ -16,6 +16,9 @@ public sealed class SwarmBroadcastService : BackgroundService
     private static readonly TimeSpan SwarmStatusInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan SignalCheckInterval = TimeSpan.FromSeconds(10);
 
+    // Track highest signal ID seen to broadcast new signals individually
+    private int _lastSeenSignalId = -1;
+
     public SwarmBroadcastService(SwarmHub hub, IServiceProvider services, ILogger<SwarmBroadcastService> logger)
     {
         _hub = hub;
@@ -90,9 +93,31 @@ public sealed class SwarmBroadcastService : BackgroundService
             using var scope = _services.CreateScope();
             var sidecar = scope.ServiceProvider.GetRequiredService<AiSidecarClient>();
             var signals = await sidecar.GetRecentSignalsAsync(10);
-            if (signals is not null)
+            if (signals is null) return;
+
+            // Broadcast the full list (bulk update)
+            await _hub.BroadcastAsync("swarm:signals", signals, ct);
+
+            // Also fire individual events for any signals newer than what we've seen.
+            // The AI engine returns signals as a JSON object with a "signals" array
+            // (or directly as an array); handle both shapes.
+            var signalArray = signals.TryGetProperty("signals", out var arr)
+                ? arr
+                : signals;
+
+            if (signalArray.ValueKind == System.Text.Json.JsonValueKind.Array)
             {
-                await _hub.BroadcastAsync("swarm:signals", signals, ct);
+                foreach (var sig in signalArray.EnumerateArray())
+                {
+                    if (!sig.TryGetProperty("id", out var idProp)) continue;
+                    var id = idProp.GetInt32();
+                    if (id > _lastSeenSignalId)
+                    {
+                        _lastSeenSignalId = id;
+                        await _hub.BroadcastAsync("swarm:signal:new", sig, ct);
+                        _logger.LogInformation("New signal broadcast: id={Id}", id);
+                    }
+                }
             }
         }
         catch (Exception ex)

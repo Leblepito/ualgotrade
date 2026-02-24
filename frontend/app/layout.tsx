@@ -4,6 +4,8 @@ import "./globals.css";
 import { getSiteOrigin, getSiteUrl, SITE_DESCRIPTION, SITE_NAME, LOCALE_META } from "@/lib/site";
 import { I18nProvider } from "@/lib/i18n/context";
 import { ExpertChatWrapper } from "@/components/ExpertChatWrapper";
+import { SwarmProvider } from "@/contexts/SwarmWebSocketContext";
+import { SignalNotificationTray } from "@/components/SignalNotificationTray";
 
 const inter = Inter({ subsets: ["latin"], variable: '--font-inter' });
 const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: '--font-space' });
@@ -126,8 +128,11 @@ export default function RootLayout({
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }} />
         <I18nProvider>
-          {children}
-          <ExpertChatWrapper />
+          <SwarmProvider>
+            {children}
+            <SignalNotificationTray />
+            <ExpertChatWrapper />
+          </SwarmProvider>
         </I18nProvider>
       </body>
     </html>
