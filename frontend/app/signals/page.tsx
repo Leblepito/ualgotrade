@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Navbar } from "@/components/Navbar";
 import { SignalFeed } from "@/components/SignalFeed";
 import WSStatusIndicator from "@/components/WSStatusIndicator";
 import { useSwarmContext } from "@/contexts/SwarmWebSocketContext";
@@ -15,6 +16,7 @@ export default function SignalsPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
+      <Navbar />
       <div className="max-w-5xl mx-auto px-4 py-8">
 
         {/* Header */}

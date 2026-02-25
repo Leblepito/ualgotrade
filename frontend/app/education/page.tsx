@@ -1,10 +1,7 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+"use client";
 
-export const metadata: Metadata = {
-    title: "Education Hub | U2Algo",
-    description: "Learn trading through age-appropriate lessons, games, and AI mentoring. Not gambling — real skills.",
-};
+import Link from "next/link";
+import { Navbar } from "@/components/Navbar";
 
 /* ------------------------------------------------------------------ */
 /*  Age Group Tracks                                                    */
@@ -122,6 +119,7 @@ const stats = [
 export default function EducationPage() {
     return (
         <main className="min-h-screen bg-slate-950 text-white">
+            <Navbar />
             {/* Hero */}
             <section className="relative overflow-hidden border-b border-white/5">
                 <div className="absolute inset-0 bg-gradient-to-br from-cyan-900/20 via-slate-950 to-violet-900/20 pointer-events-none" />
