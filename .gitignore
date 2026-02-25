@@ -62,3 +62,4 @@ tmp_vars.json
 # Package locks (keep only root or per-service)
 # frontend/package-lock.json
 # school/package-lock.json
+nul

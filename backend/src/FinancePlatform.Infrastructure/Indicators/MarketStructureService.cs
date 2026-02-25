@@ -372,7 +372,65 @@ namespace FinancePlatform.Infrastructure.Indicators
                 }
             }
 
+            // --- Fair Value Gap Detection ---
+            DetectFairValueGaps(candles, response);
+
             return response;
+        }
+
+        private void DetectFairValueGaps(List<Candle> candles, MarketStructureResponse response)
+        {
+            if (candles.Count < 3) return;
+
+            for (int i = 2; i < candles.Count; i++)
+            {
+                var c1 = candles[i - 2];
+                var c3 = candles[i];
+
+                // Bullish FVG: gap up — candle 3 low > candle 1 high
+                if (c3.Low > c1.High)
+                {
+                    response.FairValueGaps.Add(new IdentifiedFairValueGap
+                    {
+                        High = c3.Low,
+                        Low = c1.High,
+                        Type = "Bullish",
+                        CandleDate = candles[i - 1].DateTime,
+                        CandleIndex = i - 1,
+                    });
+                }
+
+                // Bearish FVG: gap down — candle 3 high < candle 1 low
+                if (c3.High < c1.Low)
+                {
+                    response.FairValueGaps.Add(new IdentifiedFairValueGap
+                    {
+                        High = c1.Low,
+                        Low = c3.High,
+                        Type = "Bearish",
+                        CandleDate = candles[i - 1].DateTime,
+                        CandleIndex = i - 1,
+                    });
+                }
+            }
+
+            // Track FVG fill (mitigation)
+            for (int i = 0; i < candles.Count; i++)
+            {
+                foreach (var fvg in response.FairValueGaps.Where(f => !f.IsFilled && f.CandleIndex < i))
+                {
+                    if (fvg.Type == "Bullish" && candles[i].Low <= fvg.Low)
+                    {
+                        fvg.IsFilled = true;
+                        fvg.FilledIndex = i;
+                    }
+                    else if (fvg.Type == "Bearish" && candles[i].High >= fvg.High)
+                    {
+                        fvg.IsFilled = true;
+                        fvg.FilledIndex = i;
+                    }
+                }
+            }
         }
 
         private static string NormalizeSymbol(string symbol)

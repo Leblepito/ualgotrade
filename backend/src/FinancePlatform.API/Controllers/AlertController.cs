@@ -45,6 +45,9 @@ namespace FinancePlatform.API.Controllers
             if (request.AlertType == "indicator_signal" && string.IsNullOrWhiteSpace(request.IndicatorType))
                 return BadRequest(new { error = "IndicatorType is required for indicator alerts." });
 
+            if (request.AlertType == "setup_signal" && string.IsNullOrWhiteSpace(request.SetupConfig))
+                return BadRequest(new { error = "SetupConfig is required for setup alerts." });
+
             var userId = AuthService.GetUserId(User);
             var id = await _repo.CreateAlertAsync(userId, request, ct);
 

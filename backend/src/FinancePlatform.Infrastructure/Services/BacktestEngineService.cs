@@ -14,19 +14,25 @@ namespace FinancePlatform.Infrastructure.Services
         private readonly IMarketStructureService _marketStructureService;
         private readonly IElliottWaveService _elliottWaveService;
         private readonly ITradeSimulatorService _tradeSimulatorService;
+        private readonly ISignalGeneratorService _signalGeneratorService;
+        private readonly IConfluenceService _confluenceService;
 
         public BacktestEngineService(
             IMarketDataProvider marketDataProvider,
             ISupportResistanceService supportResistanceService,
             IMarketStructureService marketStructureService,
             IElliottWaveService elliottWaveService,
-            ITradeSimulatorService tradeSimulatorService)
+            ITradeSimulatorService tradeSimulatorService,
+            ISignalGeneratorService signalGeneratorService,
+            IConfluenceService confluenceService)
         {
             _marketDataProvider = marketDataProvider;
             _supportResistanceService = supportResistanceService;
             _marketStructureService = marketStructureService;
             _elliottWaveService = elliottWaveService;
             _tradeSimulatorService = tradeSimulatorService;
+            _signalGeneratorService = signalGeneratorService;
+            _confluenceService = confluenceService;
         }
 
         public async Task<BacktestResult> RunBacktestAsync(BacktestRequest request)
@@ -34,6 +40,10 @@ namespace FinancePlatform.Infrastructure.Services
             request.StartDate = NormalizeToUtc(request.StartDate);
             request.EndDate = NormalizeToUtc(request.EndDate);
             ValidateRequest(request);
+
+            // Route to multi-indicator engine if MultiStrategy is provided
+            if (request.MultiStrategy != null && request.MultiStrategy.Strategies.Count > 0)
+                return await RunMultiIndicatorBacktestAsync(request);
 
             var indicatorType = request.Strategy.IndicatorType.ToLower();
             var parameters = request.Strategy.Parameters ?? new Dictionary<string, object>();
@@ -414,6 +424,9 @@ namespace FinancePlatform.Infrastructure.Services
                 case "breaker-block":
                     return CheckBreakerBlockSignal(candles, currentCandle, prevCandle, index, msData.BreakerBlocks);
 
+                case "fvg":
+                    return CheckFVGSignal(candles, currentCandle, prevCandle, index, msData.FairValueGaps);
+
                 default:
                     return CheckMSBSignal(candles, currentCandle, prevCandle, index, msData.MarketStructureBreaks);
             }
@@ -583,6 +596,9 @@ namespace FinancePlatform.Infrastructure.Services
                 case "corrective-end":
                     return CheckCorrectiveEndSignal(currentCandle, prevCandle, index, ewData.WavePatterns);
 
+                case "wave3-ride":
+                    return CheckWave3RideSignal(currentCandle, prevCandle, index, ewData.WavePatterns);
+
                 default:
                     return CheckWaveCompleteSignal(currentCandle, prevCandle, index, ewData.WavePatterns);
             }
@@ -679,6 +695,204 @@ namespace FinancePlatform.Infrastructure.Services
                 return block.MitigatedIndex.Value > lastKnownIndex;
             }
             return true;
+        }
+
+        private TradingSignal? CheckFVGSignal(List<Candle> candles, Candle current, Candle prev, int index, List<IdentifiedFairValueGap>? fvgs)
+        {
+            if (fvgs == null || !fvgs.Any())
+                return null;
+
+            var availableFVGs = fvgs
+                .Where(f => f.CandleIndex < index - 1 && (!f.IsFilled || (f.FilledIndex.HasValue && f.FilledIndex.Value > index)))
+                .ToList();
+
+            foreach (var fvg in availableFVGs)
+            {
+                if (fvg.Type == "Bullish")
+                {
+                    bool prevLowInZone = prev.Low >= fvg.Low * 0.998m && prev.Low <= fvg.High * 1.002m;
+                    bool prevBullishCandle = prev.Close > prev.Open;
+                    bool prevCloseAboveZone = prev.Close > fvg.High;
+
+                    if (prevLowInZone && prevBullishCandle && prevCloseAboveZone)
+                    {
+                        return new TradingSignal
+                        {
+                            Date = current.DateTime,
+                            CandleIndex = index,
+                            Direction = TradeDirection.Long,
+                            Price = current.Open,
+                            Source = $"Bullish FVG Entry ({fvg.Low:F2}-{fvg.High:F2})",
+                            SuggestedStopLoss = fvg.Low * 0.98m,
+                            SuggestedTakeProfit = null,
+                            IndicatorType = "market-structure",
+                            SignalType = "fvg"
+                        };
+                    }
+                }
+                else
+                {
+                    bool prevHighInZone = prev.High >= fvg.Low * 0.998m && prev.High <= fvg.High * 1.002m;
+                    bool prevBearishCandle = prev.Close < prev.Open;
+                    bool prevCloseBelowZone = prev.Close < fvg.Low;
+
+                    if (prevHighInZone && prevBearishCandle && prevCloseBelowZone)
+                    {
+                        return new TradingSignal
+                        {
+                            Date = current.DateTime,
+                            CandleIndex = index,
+                            Direction = TradeDirection.Short,
+                            Price = current.Open,
+                            Source = $"Bearish FVG Entry ({fvg.Low:F2}-{fvg.High:F2})",
+                            SuggestedStopLoss = fvg.High * 1.02m,
+                            SuggestedTakeProfit = null,
+                            IndicatorType = "market-structure",
+                            SignalType = "fvg"
+                        };
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private TradingSignal? CheckWave3RideSignal(Candle current, Candle prev, int index, List<WavePattern> patterns)
+        {
+            var motivePatterns = patterns.Where(p => p.Type == "Motive" && p.IsValid).ToList();
+
+            foreach (var pattern in motivePatterns)
+            {
+                var wave0Point = pattern.Points?.FirstOrDefault(p => p.Label == "0");
+                var wave1Point = pattern.Points?.FirstOrDefault(p => p.Label == "1");
+                var wave2Point = pattern.Points?.FirstOrDefault(p => p.Label == "2");
+                if (wave1Point == null || wave2Point == null)
+                    continue;
+
+                // Wave 2 must be confirmed before prev candle
+                if (wave2Point.Date > prev.DateTime)
+                    continue;
+
+                int confirmedIndex = Math.Min(index, pattern.Index + 1);
+                if (confirmedIndex > index - 1) continue;
+                if ((index - 1) - confirmedIndex > 3) continue;
+
+                // Fibonacci retracement validation
+                decimal wave0Price = wave0Point?.Price ?? wave1Point.Price;
+                decimal wave1Move = Math.Abs(wave1Point.Price - wave0Price);
+                if (wave1Move == 0) continue;
+
+                decimal retrace = Math.Abs(wave2Point.Price - wave1Point.Price) / wave1Move;
+                if (retrace < 0.382m || retrace > 0.786m)
+                    continue;
+
+                bool isBullish = wave1Point.Price > wave0Price;
+                var direction = isBullish ? TradeDirection.Long : TradeDirection.Short;
+
+                // Confirmation candle
+                bool confirmed = isBullish ? (prev.Close > prev.Open) : (prev.Close < prev.Open);
+
+                if (confirmed)
+                {
+                    return new TradingSignal
+                    {
+                        Date = current.DateTime,
+                        CandleIndex = index,
+                        Direction = direction,
+                        Price = current.Open,
+                        Source = $"Wave 3 Ride ({(isBullish ? "Bullish" : "Bearish")})",
+                        SuggestedStopLoss = wave2Point.Price * (isBullish ? 0.98m : 1.02m),
+                        SuggestedTakeProfit = null,
+                        IndicatorType = "elliott-wave",
+                        SignalType = "wave3-ride"
+                    };
+                }
+            }
+
+            return null;
+        }
+
+        #endregion
+
+        #region Multi-Indicator Backtest
+
+        private async Task<BacktestResult> RunMultiIndicatorBacktestAsync(BacktestRequest request)
+        {
+            var multiStrategy = request.MultiStrategy!;
+
+            // Determine the maximum warmup needed across all strategies
+            int maxWarmup = 0;
+            foreach (var strat in multiStrategy.Strategies)
+            {
+                var wp = GetWarmupPeriod(strat.IndicatorType.ToLower(), strat.Parameters ?? new Dictionary<string, object>());
+                if (wp > maxWarmup) maxWarmup = wp;
+            }
+
+            int minCandles = GetMinimumCandlesForTimeframe(request.Timeframe);
+
+            // Fetch candles once (shared across all indicators)
+            var candles = await FetchHistoricalDataAsync(request.Symbol, request.Timeframe, request.StartDate, request.EndDate);
+            if (candles == null || candles.Count < minCandles)
+                throw new Exception($"Insufficient data for multi-indicator backtest. Need at least {minCandles} candles, got {candles?.Count ?? 0}");
+
+            int startIndex = candles.FindIndex(c => c.DateTime >= request.StartDate);
+            if (startIndex < 0)
+                throw new Exception("No candles found on/after StartDate.");
+
+            // Calculate indicators and generate signals for each strategy
+            var signalSets = new List<List<TradingSignal>>();
+
+            foreach (var strat in multiStrategy.Strategies)
+            {
+                var singleRequest = new BacktestRequest
+                {
+                    Symbol = request.Symbol,
+                    Timeframe = request.Timeframe,
+                    StartDate = request.StartDate,
+                    EndDate = request.EndDate,
+                    Strategy = strat
+                };
+
+                var indicatorData = CalculateIndicators(candles, singleRequest);
+                var signals = GenerateSignals(candles, indicatorData, singleRequest, startIndex, maxWarmup);
+
+                // Tag signals with indicator/signal type
+                foreach (var s in signals)
+                {
+                    if (string.IsNullOrEmpty(s.IndicatorType))
+                        s.IndicatorType = strat.IndicatorType;
+                    if (string.IsNullOrEmpty(s.SignalType))
+                        s.SignalType = strat.SignalType;
+                }
+
+                signalSets.Add(signals);
+            }
+
+            // Merge signals using confluence logic
+            var mergedSignals = _confluenceService.MergeSignals(
+                signalSets,
+                multiStrategy.ConfluenceMode,
+                multiStrategy.MinConfluence);
+
+            // Simulate trades on merged signals
+            var simulationResult = _tradeSimulatorService.SimulateTrades(
+                candles,
+                mergedSignals,
+                request.InitialWallet,
+                request.StopLossPercent,
+                request.TakeProfitPercent,
+                request.MakerFee,
+                request.TakerFee,
+                request.PositionSizePercent,
+                startIndex);
+
+            var result = BuildBacktestResult(request, simulationResult);
+
+            // Override strategy label to show multi-indicator info
+            var stratLabels = multiStrategy.Strategies.Select(s => $"{s.IndicatorType}/{s.SignalType}");
+            result.StrategyUsed = $"Multi [{multiStrategy.ConfluenceMode}]: {string.Join(" + ", stratLabels)}";
+
+            return result;
         }
 
         #endregion

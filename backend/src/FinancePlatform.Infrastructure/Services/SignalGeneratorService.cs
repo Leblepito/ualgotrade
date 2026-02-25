@@ -35,6 +35,13 @@ namespace FinancePlatform.Infrastructure.Services
                     break;
             }
 
+            // Tag all SR signals with indicator/signal type
+            foreach (var s in signals)
+            {
+                s.IndicatorType = "support-resistance";
+                s.SignalType = signalType.ToLower();
+            }
+
             return Task.FromResult(signals);
         }
 
@@ -238,9 +245,19 @@ namespace FinancePlatform.Infrastructure.Services
                 case "breaker-block":
                     signals = GenerateBreakerBlockSignals(candles, msData.BreakerBlocks);
                     break;
+                case "fvg":
+                    signals = GenerateFVGSignals(candles, msData.FairValueGaps);
+                    break;
                 default:
                     signals = GenerateMSBSignals(candles, msData.MarketStructureBreaks);
                     break;
+            }
+
+            // Tag all MS signals with indicator/signal type
+            foreach (var s in signals)
+            {
+                s.IndicatorType = "market-structure";
+                s.SignalType = signalType.ToLower();
             }
 
             return Task.FromResult(signals);
@@ -464,9 +481,19 @@ namespace FinancePlatform.Infrastructure.Services
                 case "corrective-end":
                     signals = GenerateCorrectiveEndSignals(candles, ewData.WavePatterns);
                     break;
+                case "wave3-ride":
+                    signals = GenerateWave3RideSignals(candles, ewData.WavePatterns);
+                    break;
                 default:
                     signals = GenerateWaveCompleteSignals(candles, ewData.WavePatterns);
                     break;
+            }
+
+            // Tag all EW signals with indicator/signal type
+            foreach (var s in signals)
+            {
+                s.IndicatorType = "elliott-wave";
+                s.SignalType = signalType.ToLower();
             }
 
             return Task.FromResult(signals);
@@ -550,6 +577,144 @@ namespace FinancePlatform.Infrastructure.Services
                         SuggestedStopLoss = waveCPoint.Price,
                         SuggestedTakeProfit = null
                     });
+                }
+            }
+
+            return signals;
+        }
+
+        private List<TradingSignal> GenerateWave3RideSignals(List<Candle> candles, List<WavePattern> patterns)
+        {
+            var signals = new List<TradingSignal>();
+
+            var motivePatterns = patterns.Where(p => p.Type == "Motive" && p.IsValid).ToList();
+
+            foreach (var pattern in motivePatterns)
+            {
+                var wave1Point = pattern.Points?.FirstOrDefault(p => p.Label == "1");
+                var wave2Point = pattern.Points?.FirstOrDefault(p => p.Label == "2");
+                if (wave1Point == null || wave2Point == null)
+                    continue;
+
+                // Validate Fibonacci retracement: Wave 2 should retrace 38.2% - 78.6% of Wave 1
+                var wave0Point = pattern.Points?.FirstOrDefault(p => p.Label == "0") ?? wave1Point;
+                decimal wave1Move = Math.Abs(wave1Point.Price - wave0Point.Price);
+                if (wave1Move == 0) continue;
+
+                decimal retracementRatio = Math.Abs(wave2Point.Price - wave1Point.Price) / wave1Move;
+                if (retracementRatio < 0.382m || retracementRatio > 0.786m)
+                    continue;
+
+                var candleIndex = candles.FindIndex(c => c.DateTime >= wave2Point.Date);
+                if (candleIndex < 0 || candleIndex >= candles.Count - 1)
+                    continue;
+
+                candleIndex = Math.Min(candleIndex + 1, candles.Count - 1);
+                var candle = candles[candleIndex];
+
+                bool isBullish = wave1Point.Price > wave0Point.Price;
+                var direction = isBullish ? TradeDirection.Long : TradeDirection.Short;
+                var source = isBullish
+                    ? "Bullish Wave 3 Start (Ride LONG)"
+                    : "Bearish Wave 3 Start (Ride SHORT)";
+
+                if (!signals.Any(s => Math.Abs(s.CandleIndex - candleIndex) <= 3))
+                {
+                    signals.Add(new TradingSignal
+                    {
+                        Date = candle.DateTime,
+                        CandleIndex = candleIndex,
+                        Direction = direction,
+                        Price = candle.Close,
+                        Source = source,
+                        SuggestedStopLoss = wave2Point.Price * (isBullish ? 0.98m : 1.02m),
+                        SuggestedTakeProfit = null
+                    });
+                }
+            }
+
+            return signals;
+        }
+
+        #endregion
+
+        #region FVG Signals
+
+        private List<TradingSignal> GenerateFVGSignals(List<Candle> candles, List<IdentifiedFairValueGap>? fvgs)
+        {
+            var signals = new List<TradingSignal>();
+
+            if (fvgs == null || !fvgs.Any())
+                return signals;
+
+            var fvgList = fvgs.Where(f => !f.IsFilled).OrderBy(f => f.CandleDate).ToList();
+
+            int lastSignalIndex = -10;
+            const int MIN_CANDLES_BETWEEN_SIGNALS = 3;
+
+            for (int i = 1; i < candles.Count; i++)
+            {
+                if (i - lastSignalIndex < MIN_CANDLES_BETWEEN_SIGNALS)
+                    continue;
+
+                var candle = candles[i];
+                TradingSignal? bestSignal = null;
+
+                foreach (var fvg in fvgList)
+                {
+                    if (fvg.CandleIndex >= i) continue;
+                    // Skip if filled before this candle
+                    if (fvg.IsFilled && fvg.FilledIndex.HasValue && fvg.FilledIndex.Value <= i)
+                        continue;
+
+                    if (fvg.Type == "Bullish")
+                    {
+                        // Price enters bullish FVG from above (retracement into gap)
+                        bool touchedFVG = candle.Low <= fvg.High && candle.Low >= fvg.Low * 0.998m;
+                        bool bouncedUp = candle.Close > candle.Open && candle.Close > fvg.High;
+
+                        if (touchedFVG && bouncedUp)
+                        {
+                            bestSignal = new TradingSignal
+                            {
+                                Date = candle.DateTime,
+                                CandleIndex = i,
+                                Direction = TradeDirection.Long,
+                                Price = candle.Close,
+                                Source = $"Bullish FVG Entry ({fvg.Low:F2}-{fvg.High:F2})",
+                                SuggestedStopLoss = fvg.Low * 0.99m,
+                                SuggestedTakeProfit = null
+                            };
+                            break;
+                        }
+                    }
+                    else // Bearish
+                    {
+                        // Price enters bearish FVG from below (retracement into gap)
+                        bool touchedFVG = candle.High >= fvg.Low * 0.998m && candle.High <= fvg.High * 1.002m;
+                        bool bouncedDown = candle.Close < candle.Open && candle.Close < fvg.Low;
+
+                        if (touchedFVG && bouncedDown)
+                        {
+                            bestSignal = new TradingSignal
+                            {
+                                Date = candle.DateTime,
+                                CandleIndex = i,
+                                Direction = TradeDirection.Short,
+                                Price = candle.Close,
+                                Source = $"Bearish FVG Entry ({fvg.Low:F2}-{fvg.High:F2})",
+                                SuggestedStopLoss = fvg.High * 1.01m,
+                                SuggestedTakeProfit = null
+                            };
+                            break;
+                        }
+                    }
+                }
+
+                if (bestSignal != null)
+                {
+                    signals.Add(bestSignal);
+                    lastSignalIndex = i;
                 }
             }
 

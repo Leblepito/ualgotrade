@@ -1,3 +1,9 @@
+export interface MultiIndicatorStrategy {
+  strategies: IndicatorStrategy[];
+  confluenceMode: "AND" | "OR" | "THRESHOLD";
+  minConfluence: number;
+}
+
 export interface BacktestRequest {
   symbol: string;
   timeframe: string;
@@ -10,6 +16,7 @@ export interface BacktestRequest {
   takerFee: number;
   positionSizePercent: number;
   strategy: IndicatorStrategy;
+  multiStrategy?: MultiIndicatorStrategy;
 }
 
 export interface IndicatorStrategy {
@@ -132,6 +139,11 @@ export interface BacktestFormState {
   indicatorType: string;
   signalType: string;
   parameters: Record<string, string>;
+  // Multi-indicator mode
+  backtestMode: "single" | "multi";
+  multiStrategies: { indicatorType: string; signalType: string }[];
+  confluenceMode: "AND" | "OR" | "THRESHOLD";
+  minConfluence: string;
 }
 
 export interface ApiError {
@@ -191,6 +203,10 @@ export const DEFAULT_FORM_STATE: BacktestFormState = {
   indicatorType: "support-resistance",
   signalType: "bounce",
   parameters: {},
+  backtestMode: "single",
+  multiStrategies: [],
+  confluenceMode: "AND",
+  minConfluence: "2",
 };
 
 export function formStateToRequest(state: BacktestFormState): BacktestRequest {
@@ -206,7 +222,7 @@ export function formStateToRequest(state: BacktestFormState): BacktestRequest {
     }
   }
 
-  return {
+  const base: BacktestRequest = {
     symbol: state.symbol,
     timeframe: state.timeframe,
     startDate: state.startDate,
@@ -223,4 +239,19 @@ export function formStateToRequest(state: BacktestFormState): BacktestRequest {
       parameters: params,
     },
   };
+
+  // Add multi-indicator strategy if in multi mode
+  if (state.backtestMode === "multi" && state.multiStrategies.length > 0) {
+    base.multiStrategy = {
+      strategies: state.multiStrategies.map((s) => ({
+        indicatorType: s.indicatorType,
+        signalType: s.signalType,
+        parameters: {},
+      })),
+      confluenceMode: state.confluenceMode,
+      minConfluence: parseInt(state.minConfluence) || 2,
+    };
+  }
+
+  return base;
 }

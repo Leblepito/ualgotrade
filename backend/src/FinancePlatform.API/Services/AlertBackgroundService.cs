@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,6 +37,7 @@ public sealed class AlertBackgroundService : BackgroundService
         _logger.LogInformation("Triggering immediate alert analysis...");
         await CheckPriceAlertsAsync(ct);
         await CheckIndicatorAlertsAsync(ct);
+        await CheckSetupSignalAlertsAsync(ct);
         await CheckCompositeOpportunitiesAsync(ct);
     }
 
@@ -55,6 +57,7 @@ public sealed class AlertBackgroundService : BackgroundService
                 if (DateTime.UtcNow - lastIndicatorCheck > IndicatorCheckInterval)
                 {
                     await TryRunSafelyAsync(() => CheckIndicatorAlertsAsync(stoppingToken), "Indicator alerts");
+                    await TryRunSafelyAsync(() => CheckSetupSignalAlertsAsync(stoppingToken), "Setup signal alerts");
                     lastIndicatorCheck = DateTime.UtcNow;
                 }
 
@@ -331,6 +334,140 @@ public sealed class AlertBackgroundService : BackgroundService
         }
 
         return (buy, sell);
+    }
+
+    private sealed class SetupConfigDto
+    {
+        public List<SetupStrategyItem>? Strategies { get; set; }
+        public string? ConfluenceMode { get; set; }
+    }
+
+    private sealed class SetupStrategyItem
+    {
+        public string? IndicatorType { get; set; }
+        public string? SignalSubtype { get; set; }
+    }
+
+    private async Task CheckSetupSignalAlertsAsync(CancellationToken ct)
+    {
+        using var scope = _services.CreateScope();
+        var repo = scope.ServiceProvider.GetRequiredService<AlertRepository>();
+        var marketData = scope.ServiceProvider.GetRequiredService<IMarketDataProvider>();
+
+        var alerts = await repo.GetActiveSetupAlertsAsync(ct);
+        if (alerts.Count == 0) return;
+
+        // Group by symbol+timeframe to share candle fetching
+        var groups = alerts.GroupBy(a => $"{a.Symbol}|{a.Timeframe}", StringComparer.OrdinalIgnoreCase);
+
+        foreach (var group in groups)
+        {
+            var first = group.First();
+            var symbol = first.Symbol;
+            var timeframe = first.Timeframe;
+
+            List<FinancePlatform.Domain.Models.Candle> candles;
+            try
+            {
+                candles = await marketData.GetKlinesAsync(symbol, timeframe, 200, null);
+                if (candles == null || candles.Count < 50) continue;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to fetch candles for setup alert {Symbol}/{Timeframe}", symbol, timeframe);
+                continue;
+            }
+
+            var currentCandle = candles.Last();
+
+            foreach (var (id, userId, sym, tf, settings, createdAt, condition, frequency, expiration, lastTriggeredBar) in group)
+            {
+                if (expiration.HasValue && DateTime.UtcNow > expiration.Value) continue;
+
+                try
+                {
+                    var config = JsonSerializer.Deserialize<SetupConfigDto>(settings, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    if (config?.Strategies == null || config.Strategies.Count < 2) continue;
+
+                    var isAnd = string.Equals(config.ConfluenceMode, "AND", StringComparison.OrdinalIgnoreCase);
+
+                    // Check each strategy's indicator signal
+                    var buyCount = 0;
+                    var sellCount = 0;
+                    var totalStrategies = config.Strategies.Count;
+                    var triggeredNames = new List<string>();
+
+                    foreach (var strategy in config.Strategies)
+                    {
+                        if (string.IsNullOrEmpty(strategy.IndicatorType)) continue;
+
+                        bool hasBuy = false, hasSell = false;
+
+                        switch (strategy.IndicatorType.ToLower())
+                        {
+                            case "support-resistance":
+                                var (srBuy, srSell) = EvaluateSupportResistance(candles, currentCandle, candles[candles.Count - 2]);
+                                hasBuy = srBuy;
+                                hasSell = srSell;
+                                break;
+                            case "market-structure":
+                                var (msBuy, msSell) = EvaluateOrderBlockTouch(candles, currentCandle, candles[candles.Count - 2]);
+                                hasBuy = msBuy;
+                                hasSell = msSell;
+                                break;
+                            case "elliott-wave":
+                                var (ewBuy, ewSell) = EvaluateElliottSwing(candles);
+                                hasBuy = ewBuy;
+                                hasSell = ewSell;
+                                break;
+                        }
+
+                        if (hasBuy) { buyCount++; triggeredNames.Add($"{strategy.IndicatorType}({strategy.SignalSubtype}) BUY"); }
+                        if (hasSell) { sellCount++; triggeredNames.Add($"{strategy.IndicatorType}({strategy.SignalSubtype}) SELL"); }
+                    }
+
+                    bool triggered;
+                    string message;
+
+                    if (isAnd)
+                    {
+                        // AND: all strategies must agree on buy or sell
+                        triggered = buyCount == totalStrategies || sellCount == totalStrategies;
+                        var side = buyCount == totalStrategies ? "BUY" : "SELL";
+                        message = $"{symbol}: Setup alert triggered ({side}) — All {totalStrategies} strategies agree [{string.Join(", ", triggeredNames)}]";
+                    }
+                    else
+                    {
+                        // OR: any strategy triggers
+                        triggered = buyCount > 0 || sellCount > 0;
+                        var side = buyCount >= sellCount ? "BUY" : "SELL";
+                        message = $"{symbol}: Setup alert triggered ({side}) — {buyCount + sellCount}/{totalStrategies} strategies fired [{string.Join(", ", triggeredNames)}]";
+                    }
+
+                    if (!triggered) continue;
+
+                    long barTime = currentCandle.Timestamp;
+                    if (!ShouldTrigger(frequency, lastTriggeredBar, barTime)) continue;
+
+                    await repo.TriggerAlertAsync(id, message, ct);
+
+                    if (frequency == "OnlyOnce")
+                    {
+                        await repo.DismissAlertAsync(userId, id, ct);
+                    }
+                    else
+                    {
+                        await repo.UpdateAlertLastTriggeredAsync(id, barTime, ct);
+                    }
+
+                    _logger.LogInformation("Setup signal alert {AlertId} triggered: {Message}", id, message);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to check setup signal alert {AlertId}", id);
+                }
+            }
+        }
     }
 
     private async Task CheckPriceAlertsAsync(CancellationToken ct)

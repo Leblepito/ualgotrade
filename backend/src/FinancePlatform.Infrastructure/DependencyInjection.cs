@@ -23,6 +23,7 @@ namespace FinancePlatform.Infrastructure
             
             services.AddScoped<ISignalGeneratorService, SignalGeneratorService>();
             services.AddScoped<ITradeSimulatorService, TradeSimulatorService>();
+            services.AddScoped<IConfluenceService, ConfluenceService>();
             services.AddScoped<IBacktestEngineService, BacktestEngineService>();
             
             return services;

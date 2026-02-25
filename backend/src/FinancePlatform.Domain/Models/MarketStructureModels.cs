@@ -22,6 +22,7 @@ namespace FinancePlatform.Domain.Models
         public List<IdentifiedOrderBlock> OrderBlocks { get; set; } = new List<IdentifiedOrderBlock>();
         public List<IdentifiedBreakerBlock> BreakerBlocks { get; set; } = new List<IdentifiedBreakerBlock>();
         public List<MarketStructureBreak> MarketStructureBreaks { get; set; } = new List<MarketStructureBreak>();
+        public List<IdentifiedFairValueGap> FairValueGaps { get; set; } = new List<IdentifiedFairValueGap>();
     }
 
     public class SwingPoint
@@ -54,6 +55,17 @@ namespace FinancePlatform.Domain.Models
     public class IdentifiedBreakerBlock : BaseBlockInfo
     {
         public string BreakerBlockType { get; set; } = string.Empty;
+    }
+
+    public class IdentifiedFairValueGap
+    {
+        public decimal High { get; set; }
+        public decimal Low { get; set; }
+        public string Type { get; set; } = string.Empty; // "Bullish" or "Bearish"
+        public DateTime CandleDate { get; set; }
+        public int CandleIndex { get; set; }
+        public bool IsFilled { get; set; } = false;
+        public int? FilledIndex { get; set; } = null;
     }
 
     public class MarketStructureBreak

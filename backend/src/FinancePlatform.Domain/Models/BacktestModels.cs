@@ -22,6 +22,12 @@ namespace FinancePlatform.Domain.Models
         public decimal PositionSizePercent { get; set; } = 100m;
 
         public IndicatorStrategy Strategy { get; set; } = new IndicatorStrategy();
+
+        /// <summary>
+        /// When set, the engine runs a multi-indicator backtest using the confluence logic.
+        /// The single-indicator Strategy field is ignored when this is present.
+        /// </summary>
+        public MultiIndicatorStrategy? MultiStrategy { get; set; }
     }
 
     public class IndicatorStrategy
@@ -231,6 +237,11 @@ namespace FinancePlatform.Domain.Models
         public string Source { get; set; } = string.Empty;
         public decimal? SuggestedStopLoss { get; set; }
         public decimal? SuggestedTakeProfit { get; set; }
+
+        /// <summary>Which indicator generated this signal (e.g. "market-structure", "elliott-wave")</summary>
+        public string IndicatorType { get; set; } = string.Empty;
+        /// <summary>Which algorithm within the indicator (e.g. "msb", "order-block", "fvg")</summary>
+        public string SignalType { get; set; } = string.Empty;
     }
 
     #endregion
@@ -278,6 +289,12 @@ namespace FinancePlatform.Domain.Models
                         Id = "breaker-block",
                         Name = "Breaker Block",
                         Description = "LONG when price touches Bullish BB, SHORT when price touches Bearish BB"
+                    },
+                    new StrategyOption
+                    {
+                        Id = "fvg",
+                        Name = "Fair Value Gap",
+                        Description = "LONG when price enters Bullish FVG, SHORT when price enters Bearish FVG"
                     }
                 }
             },
@@ -295,6 +312,12 @@ namespace FinancePlatform.Domain.Models
                         Id = "corrective-end",
                         Name = "Corrective Wave End",
                         Description = "LONG after Bullish ABC correction, SHORT after Bearish ABC correction"
+                    },
+                    new StrategyOption
+                    {
+                        Id = "wave3-ride",
+                        Name = "Wave 3 Ride",
+                        Description = "LONG at start of Bullish Wave 3, SHORT at start of Bearish Wave 3"
                     }
                 }
             }
@@ -326,6 +349,28 @@ namespace FinancePlatform.Domain.Models
 
         [JsonPropertyName("defaultParameters")]
         public Dictionary<string, object> DefaultParameters { get; set; } = new Dictionary<string, object>();
+    }
+
+    #endregion
+
+    #region Multi-Indicator Models
+
+    /// <summary>
+    /// Defines a multi-indicator strategy where signals from multiple indicators
+    /// are combined using confluence logic (AND / OR / THRESHOLD).
+    /// </summary>
+    public class MultiIndicatorStrategy
+    {
+        [JsonPropertyName("strategies")]
+        public List<IndicatorStrategy> Strategies { get; set; } = new();
+
+        /// <summary>AND = all must agree, OR = any triggers, THRESHOLD = at least minConfluence agree</summary>
+        [JsonPropertyName("confluenceMode")]
+        public string ConfluenceMode { get; set; } = "AND";
+
+        /// <summary>For THRESHOLD mode: minimum number of strategies that must agree on direction</summary>
+        [JsonPropertyName("minConfluence")]
+        public int MinConfluence { get; set; } = 2;
     }
 
     #endregion
