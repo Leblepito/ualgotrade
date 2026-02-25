@@ -347,7 +347,11 @@ export const Navbar = () => {
                             {t("nav_pricing")}
                         </Link>
 
-                        {/* Mobile language switcher */}
+                        {/* Mobile theme toggle + language */}
+                        <div className="flex items-center gap-2 px-4 py-2">
+                            <ThemeToggle />
+                            <span className="text-xs text-slate-500">Theme</span>
+                        </div>
                         <MobileLangPicker onClose={() => setMobileMenuOpen(false)} />
 
                         {user ? (

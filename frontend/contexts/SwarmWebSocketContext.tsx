@@ -11,6 +11,7 @@ import React, {
 import { useSwarmWebSocket } from "@/hooks/useSwarmWebSocket";
 import { getMe, type MeResult } from "@/lib/auth";
 import type { SwarmStatus, TradingSignal } from "@/types/swarm";
+import { notifySignal } from "@/lib/notifications";
 
 /* ------------------------------------------------------------------ */
 /*  Constants                                                           */
@@ -145,6 +146,18 @@ export function SwarmProvider({ children }: { children: React.ReactNode }) {
       setTimeout(() => {
         setSignalToasts((prev) => prev.filter((t) => t.id !== toast.id));
       }, TOAST_AUTO_DISMISS_MS);
+
+      // Send browser push notification for the signal
+      try {
+        notifySignal({
+          symbol: newest.symbol ?? "UNKNOWN",
+          direction: newest.direction as "LONG" | "SHORT",
+          confidence: newest.confidence ?? 0,
+          entry: newest.entry_price ?? undefined,
+        });
+      } catch {
+        // Notification failed silently
+      }
     }
   }, [rawSignals, isRealtime]);
 

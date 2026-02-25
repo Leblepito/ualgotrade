@@ -177,8 +177,80 @@ export default function Home() {
         </div>
       </section>
 
-      {/* CTA */}
+      {/* Social Proof / Trust */}
       <section className="py-20 px-4">
+        <div className="max-w-5xl mx-auto">
+          <h2 className="text-3xl sm:text-4xl font-bold font-space text-white text-center mb-4">
+            {t("land_trust_title")}
+          </h2>
+          <p className="text-slate-400 text-center mb-14 max-w-2xl mx-auto">
+            {t("land_trust_sub")}
+          </p>
+
+          {/* Trust badges */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-14">
+            {[
+              { icon: "🔒", label: t("land_trust_secure"), desc: t("land_trust_secure_desc") },
+              { icon: "⚡", label: t("land_trust_realtime"), desc: t("land_trust_realtime_desc") },
+              { icon: "🌍", label: t("land_trust_global"), desc: t("land_trust_global_desc") },
+              { icon: "🛡️", label: t("land_trust_risk"), desc: t("land_trust_risk_desc") },
+            ].map((b, i) => (
+              <div key={i} className="rounded-xl border border-white/5 bg-slate-900/60 backdrop-blur-xl p-5 text-center hover:border-cyan-500/20 transition-all duration-300">
+                <div className="text-3xl mb-3">{b.icon}</div>
+                <div className="text-sm font-bold text-white mb-1">{b.label}</div>
+                <div className="text-xs text-slate-500">{b.desc}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Testimonials */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            {[
+              {
+                quote: t("land_testimonial_1"),
+                name: "Alex K.",
+                role: t("land_testimonial_1_role"),
+                color: "from-cyan-500 to-blue-500",
+              },
+              {
+                quote: t("land_testimonial_2"),
+                name: "Mehmet Y.",
+                role: t("land_testimonial_2_role"),
+                color: "from-violet-500 to-purple-500",
+              },
+              {
+                quote: t("land_testimonial_3"),
+                name: "Sarah L.",
+                role: t("land_testimonial_3_role"),
+                color: "from-emerald-500 to-teal-500",
+              },
+            ].map((review, i) => (
+              <div key={i} className="rounded-2xl border border-white/5 bg-slate-900/60 backdrop-blur-xl p-6 hover:border-white/10 transition-all duration-300">
+                <div className="flex gap-1 mb-4">
+                  {Array.from({ length: 5 }).map((_, j) => (
+                    <svg key={j} className="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                    </svg>
+                  ))}
+                </div>
+                <p className="text-sm text-slate-300 leading-relaxed mb-4">&ldquo;{review.quote}&rdquo;</p>
+                <div className="flex items-center gap-3">
+                  <div className={`w-8 h-8 rounded-full bg-gradient-to-br ${review.color} flex items-center justify-center text-xs font-bold text-white`}>
+                    {review.name[0]}
+                  </div>
+                  <div>
+                    <div className="text-sm font-semibold text-white">{review.name}</div>
+                    <div className="text-xs text-slate-500">{review.role}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="py-20 px-4 border-t border-white/5">
         <div className="max-w-3xl mx-auto text-center">
           <h2 className="text-3xl sm:text-4xl font-bold font-space text-white mb-6">
             {t("land_cta_title")}
