@@ -101,9 +101,9 @@ public sealed class SwarmBroadcastService : BackgroundService
             // Also fire individual events for any signals newer than what we've seen.
             // The AI engine returns signals as a JSON object with a "signals" array
             // (or directly as an array); handle both shapes.
-            var signalArray = signals.TryGetProperty("signals", out var arr)
+            var signalArray = signals.Value.TryGetProperty("signals", out var arr)
                 ? arr
-                : signals;
+                : signals.Value;
 
             if (signalArray.ValueKind == System.Text.Json.JsonValueKind.Array)
             {
