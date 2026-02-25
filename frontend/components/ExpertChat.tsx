@@ -22,6 +22,100 @@ interface ExpertChatProps {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Prompt Templates                                                    */
+/* ------------------------------------------------------------------ */
+
+interface PromptTemplate {
+  emoji: string;
+  labelTr: string;
+  labelEn: string;
+  template: string;
+}
+
+const PROMPT_TEMPLATES: Record<AgeGroup, PromptTemplate[]> = {
+  adults: [
+    {
+      emoji: "📊",
+      labelTr: "Teknik Analiz",
+      labelEn: "Full Technical Analysis",
+      template:
+        "[COIN] [TIMEFRAME] teknik analiz yap. SMC, Elliott Wave, RSI, Bollinger, S/R tum gostergeleri kullanarak kesin giris noktasi, stop-loss ve hedef seviyeler ver.",
+    },
+    {
+      emoji: "🎯",
+      labelTr: "Giris Noktasi & Hedef",
+      labelEn: "Precise Entry & Targets",
+      template:
+        "[COIN] icin [TIMEFRAME] zaman diliminde en dar ve kesin giris noktasini belirle. Confluence zone, SL, TP1/TP2/TP3 ve R:R oranini ver.",
+    },
+    {
+      emoji: "⚡",
+      labelTr: "Risk/Odul Analizi",
+      labelEn: "Risk/Reward Analysis",
+      template:
+        "[COIN] [TIMEFRAME] — risk/odul analizi. Pozisyon buyuklugu onerisi, maksimum kayip senaryosu ve en iyi R:R oranini hesapla.",
+    },
+    {
+      emoji: "🌊",
+      labelTr: "Elliott Wave Sayimi",
+      labelEn: "Elliott Wave Count",
+      template:
+        "[COIN] [TIMEFRAME] Elliott Wave sayimi yap. Hangi dalgadayiz, Fibonacci hedefleri ve olasi dalga tamamlanma seviyelerini ver.",
+    },
+    {
+      emoji: "🏦",
+      labelTr: "SMC Order Block",
+      labelEn: "Smart Money OB Analysis",
+      template:
+        "[COIN] [TIMEFRAME] Smart Money analizi. Aktif Order Block'lar, FVG'ler, Breaker Block'lar ve likidite havuzlarini tespit et. Kesin fiyat seviyeleri ver.",
+    },
+    {
+      emoji: "🔥",
+      labelTr: "Anlik Sinyal",
+      labelEn: "Instant Signal",
+      template:
+        "[COIN] icin su anda LONG mu SHORT mu? [TIMEFRAME] bazinda kesin giris, SL ve 3 TP seviyesi ver. Guven oranini yuzde olarak belirt.",
+    },
+  ],
+  teens: [
+    {
+      emoji: "📈",
+      labelTr: "Piyasa Durumu",
+      labelEn: "Market Overview",
+      template: "[COIN] su anda ne durumda? [TIMEFRAME] bazinda basitce acikla.",
+    },
+    {
+      emoji: "🎯",
+      labelTr: "Destek & Direnc",
+      labelEn: "Support & Resistance",
+      template:
+        "[COIN] [TIMEFRAME] destek ve direnc seviyeleri neler? Neden onemliler?",
+    },
+    {
+      emoji: "🌊",
+      labelTr: "Elliott Dalga",
+      labelEn: "Elliott Wave Basics",
+      template:
+        "[COIN] icin Elliott Wave dalga sayisini acikla. Su anda hangi dalgadayiz?",
+    },
+  ],
+  kids: [
+    {
+      emoji: "🦉",
+      labelTr: "Pazar Nasil?",
+      labelEn: "How's the Market?",
+      template: "[COIN] pazari bugun nasil? Devler ne yapiyor?",
+    },
+    {
+      emoji: "👣",
+      labelTr: "Dev Ayak Izleri",
+      labelEn: "Giant Footprints",
+      template: "[COIN] icin Dev'lerin ayak izlerini (Order Block) bul!",
+    },
+  ],
+};
+
+/* ------------------------------------------------------------------ */
 /*  Mentor Profiles                                                     */
 /* ------------------------------------------------------------------ */
 
@@ -67,7 +161,9 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPrompts, setShowPrompts] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const mentor = MENTORS[ageGroup];
 
@@ -81,7 +177,14 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
         timestamp: new Date(),
       },
     ]);
+    setShowPrompts(true);
   }, [ageGroup]);
+
+  const handlePromptSelect = useCallback((template: string) => {
+    setInput(template);
+    setShowPrompts(false);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -94,6 +197,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setLoading(true);
+    setShowPrompts(false);
 
     try {
       const token = getAccessToken();
@@ -207,6 +311,32 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
             </div>
           </div>
         ))}
+        {showPrompts && messages.length <= 1 && (
+          <div className="px-1 pb-2">
+            <p className="text-[10px] text-slate-400 mb-2 text-center">
+              {ageGroup === "adults"
+                ? "Bir sablon sec, coin ve zaman dilimini yaz:"
+                : ageGroup === "teens"
+                ? "Bir soru sec:"
+                : "Ne ogrenmek istersin?"}
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {PROMPT_TEMPLATES[ageGroup].map((pt, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handlePromptSelect(pt.template)}
+                  className="flex flex-col items-start gap-0.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left hover:bg-cyan-500/10 hover:border-cyan-500/30 transition-all group"
+                >
+                  <span className="text-base">{pt.emoji}</span>
+                  <span className="text-[11px] font-medium text-white group-hover:text-cyan-300">
+                    {pt.labelTr}
+                  </span>
+                  <span className="text-[9px] text-slate-500">{pt.labelEn}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {loading && (
           <div className="flex justify-start">
             <div className="bg-white/5 rounded-2xl rounded-bl-md px-4 py-3">
@@ -229,25 +359,33 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
       </div>
 
       {/* Input */}
-      <div className="flex items-center gap-2 px-3 py-3 border-t border-white/10">
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={mentor.placeholder}
-          className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-500/30"
-          disabled={loading}
-        />
-        <button
-          onClick={sendMessage}
-          disabled={loading || !input.trim()}
-          className="rounded-xl bg-cyan-500 p-2.5 text-white hover:bg-cyan-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-          </svg>
-        </button>
+      <div className="px-3 py-3 border-t border-white/10">
+        <div className="flex items-center gap-2">
+          <input
+            ref={inputRef}
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={mentor.placeholder}
+            className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-500/30"
+            disabled={loading}
+          />
+          <button
+            onClick={sendMessage}
+            disabled={loading || !input.trim()}
+            className="rounded-xl bg-cyan-500 p-2.5 text-white hover:bg-cyan-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+            </svg>
+          </button>
+        </div>
+        {input.includes("[COIN]") && (
+          <p className="text-[9px] text-amber-400 mt-1 px-1">
+            [COIN] yerine coin adini (orn: BTCUSDT), [TIMEFRAME] yerine zaman dilimini (orn: 4h, 1h, 15m) yaz.
+          </p>
+        )}
       </div>
     </div>
   );

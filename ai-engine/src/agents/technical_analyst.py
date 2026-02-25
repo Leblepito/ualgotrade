@@ -5,12 +5,12 @@ Mission: Synthesize price action, momentum, structure, and volume signals into
          a single directional conviction with precise entry, stop-loss, and take-profit levels.
 
 Indicator stack:
-- RSI (momentum oscillator)
-- Bollinger Bands (volatility envelope)
-- Smart Money Concepts: Order Blocks + Fair Value Gaps (institutional footprint)
-- Elliott Wave (wave structure context)
+- RSI (momentum oscillator + divergence detection)
+- Bollinger Bands (volatility envelope + percent_b + squeeze detection)
+- Smart Money Concepts: Order Blocks + Fair Value Gaps + Breaker Blocks (institutional footprint)
+- Elliott Wave (wave structure context with nuanced interpretation)
 - Support / Resistance (key price levels)
-- ATR (volatility-based position sizing)
+- ATR (volatility-based position sizing with dynamic multipliers)
 
 Signal synthesis: Weighted voting across all indicators with confidence normalization.
 """
@@ -23,7 +23,7 @@ from src.agents.base_agent import BaseAgent
 from src.indicators.bollinger import compute_bollinger
 from src.indicators.elliott_wave import detect_elliott_wave
 from src.indicators.rsi import compute_rsi
-from src.indicators.smc import detect_order_blocks, detect_fvg
+from src.indicators.smc import detect_order_blocks, detect_fvg, detect_breaker_blocks
 from src.indicators.support_resistance import detect_support_resistance
 
 logger = logging.getLogger(__name__)
@@ -33,12 +33,13 @@ MIN_CANDLES = 50
 
 # Indicator weights in consensus — must sum to 1.0
 INDICATOR_WEIGHTS = {
-    "rsi": 0.20,
-    "bollinger": 0.18,
+    "rsi": 0.18,
+    "bollinger": 0.15,
     "order_block": 0.22,  # SMC — institutional bias, highest weight
-    "fvg": 0.15,          # Fair Value Gaps — structural imbalances
+    "fvg": 0.12,          # Fair Value Gaps — structural imbalances
+    "breaker_block": 0.05, # Breaker Blocks — converted OB reversal zones
     "support_resistance": 0.15,
-    "elliott_wave": 0.10,
+    "elliott_wave": 0.13,
 }
 
 
@@ -47,17 +48,18 @@ class TechnicalAnalystAgent(BaseAgent):
 
     Runs all indicators in sequence, weights their signals, and outputs:
     - Direction: LONG / SHORT / NEUTRAL
-    - Confidence: 0.0–1.0 (weighted indicator agreement)
-    - Entry, Stop-Loss, Take-Profit: ATR-based levels
+    - Confidence: 0.0-1.0 (weighted indicator agreement)
+    - Entry, Stop-Loss, Take-Profit: ATR-based levels with dynamic multipliers
     - Risk/Reward: TP distance / SL distance
-    - Full indicator breakdown for transparency
+    - Confluence count for transparency
+    - Full indicator breakdown for audit trail
     """
 
     def __init__(self):
         super().__init__(
             name="technical_analyst",
-            role="Technical Analysis — SMC, RSI, Bollinger, Elliott, S/R",
-            version="1.3.0",
+            role="Technical Analysis — SMC, RSI, Bollinger, Elliott, S/R, Breaker Blocks",
+            version="2.0.0",
         )
 
     async def analyze(self, symbol: str, **kwargs) -> dict:
@@ -102,13 +104,14 @@ class TechnicalAnalystAgent(BaseAgent):
         sr_levels = detect_support_resistance(highs, lows, closes)
         order_blocks = detect_order_blocks(candles)
         fvg_zones = detect_fvg(candles)
+        breaker_blocks = detect_breaker_blocks(candles)
         elliott = detect_elliott_wave(closes)
         atr = self._compute_atr(highs, lows, closes)
 
         # Collect weighted sub-signals: (direction, raw_confidence, weight, label)
         sub_signals: list[tuple[str, float, float, str]] = []
 
-        # --- RSI (14-period momentum) ---
+        # --- RSI (14-period momentum + divergence) ---
         current_rsi = rsi_data.get("current", 50.0)
         if current_rsi < 30:
             sub_signals.append(("LONG", 0.80, INDICATOR_WEIGHTS["rsi"], f"RSI oversold ({current_rsi:.1f})"))
@@ -121,20 +124,44 @@ class TechnicalAnalystAgent(BaseAgent):
         else:
             sub_signals.append(("NEUTRAL", 0.30, INDICATOR_WEIGHTS["rsi"], f"RSI neutral ({current_rsi:.1f})"))
 
-        # --- Bollinger Bands ---
+        # RSI divergence detection
+        rsi_values = rsi_data.get("values", [])
+        if len(rsi_values) >= 20 and len(closes) >= 20:
+            rsi_arr = np.array(rsi_values[-20:], dtype=float)
+            price_arr = closes[-20:]
+            divergence = self._detect_rsi_divergence(price_arr, rsi_arr)
+            if divergence == "bullish":
+                sub_signals.append(("LONG", 0.70, INDICATOR_WEIGHTS["rsi"] * 0.5,
+                                    "RSI bullish divergence (price lower low, RSI higher low)"))
+            elif divergence == "bearish":
+                sub_signals.append(("SHORT", 0.70, INDICATOR_WEIGHTS["rsi"] * 0.5,
+                                    "RSI bearish divergence (price higher high, RSI lower high)"))
+
+        # --- Bollinger Bands (percent_b + bandwidth) ---
         bb_lower = bb_data.get("lower", 0)
         bb_upper = bb_data.get("upper", float("inf"))
         bb_middle = bb_data.get("middle", current_price)
         bb_bandwidth = (bb_upper - bb_lower) / bb_middle if bb_middle > 0 else 0
+        percent_b = (current_price - bb_lower) / (bb_upper - bb_lower) if (bb_upper - bb_lower) > 0 else 0.5
 
-        if current_price <= bb_lower:
-            sub_signals.append(("LONG", 0.75, INDICATOR_WEIGHTS["bollinger"], "Price at/below lower Bollinger — mean reversion likely"))
-        elif current_price >= bb_upper:
-            sub_signals.append(("SHORT", 0.75, INDICATOR_WEIGHTS["bollinger"], "Price at/above upper Bollinger — mean reversion likely"))
-        elif current_price > bb_middle and bb_bandwidth < 0.02:
-            sub_signals.append(("LONG", 0.35, INDICATOR_WEIGHTS["bollinger"], "Bollinger squeeze — breakout pending"))
+        if percent_b <= 0.0:
+            sub_signals.append(("LONG", 0.80, INDICATOR_WEIGHTS["bollinger"],
+                                f"BB %B={percent_b:.2f} — below lower band, mean reversion"))
+        elif percent_b <= 0.15:
+            sub_signals.append(("LONG", 0.65, INDICATOR_WEIGHTS["bollinger"],
+                                f"BB %B={percent_b:.2f} — near lower band"))
+        elif percent_b >= 1.0:
+            sub_signals.append(("SHORT", 0.80, INDICATOR_WEIGHTS["bollinger"],
+                                f"BB %B={percent_b:.2f} — above upper band, mean reversion"))
+        elif percent_b >= 0.85:
+            sub_signals.append(("SHORT", 0.65, INDICATOR_WEIGHTS["bollinger"],
+                                f"BB %B={percent_b:.2f} — near upper band"))
+        elif bb_bandwidth < 0.015:
+            sub_signals.append(("NEUTRAL", 0.40, INDICATOR_WEIGHTS["bollinger"],
+                                f"BB squeeze (bandwidth={bb_bandwidth:.4f}) — breakout imminent"))
         else:
-            sub_signals.append(("NEUTRAL", 0.20, INDICATOR_WEIGHTS["bollinger"], "Price within Bollinger bands"))
+            sub_signals.append(("NEUTRAL", 0.20, INDICATOR_WEIGHTS["bollinger"],
+                                f"BB mid-range (%B={percent_b:.2f}, bw={bb_bandwidth:.4f})"))
 
         # --- Support / Resistance ---
         nearest_support = sr_levels.get("nearest_support")
@@ -151,68 +178,161 @@ class TechnicalAnalystAgent(BaseAgent):
             sub_signals.append(("SHORT", confidence, INDICATOR_WEIGHTS["support_resistance"],
                                 f"Near resistance {nearest_resistance:.4f} ({proximity_pct:.2%} away)"))
 
-        # --- Order Blocks (Smart Money Concepts) ---
+        # --- Order Blocks (Smart Money Concepts) — multi-OB proximity ---
         bullish_obs = order_blocks.get("bullish", [])
         bearish_obs = order_blocks.get("bearish", [])
 
-        if bullish_obs:
-            last_bull_ob = bullish_obs[-1]
-            ob_high = last_bull_ob.get("high", 0)
-            if current_price <= ob_high * 1.005:
-                sub_signals.append(("LONG", 0.75, INDICATOR_WEIGHTS["order_block"],
-                                    f"Bullish OB at {last_bull_ob.get('low', 0):.4f}–{ob_high:.4f}"))
+        ob_signal_added = False
+        for ob in bullish_obs[-3:]:  # Check 3 most recent
+            ob_high = ob.get("high", 0)
+            ob_low = ob.get("low", 0)
+            if ob_high > 0 and current_price <= ob_high * 1.005:
+                proximity = abs(current_price - ob_high) / current_price if current_price > 0 else 1
+                strength_boost = min(ob.get("strength", 1.0) / 3.0, 0.15)
+                sub_signals.append(("LONG", min(0.75 + strength_boost, 0.90), INDICATOR_WEIGHTS["order_block"],
+                                    f"Bullish OB zone {ob_low:.2f}-{ob_high:.2f} (proximity: {proximity:.3%})"))
+                ob_signal_added = True
+                break  # Best OB found
 
-        if bearish_obs:
-            last_bear_ob = bearish_obs[-1]
-            ob_low = last_bear_ob.get("low", float("inf"))
-            if current_price >= ob_low * 0.995:
-                sub_signals.append(("SHORT", 0.75, INDICATOR_WEIGHTS["order_block"],
-                                    f"Bearish OB at {ob_low:.4f}–{last_bear_ob.get('high', 0):.4f}"))
+        for ob in bearish_obs[-3:]:
+            ob_low = ob.get("low", float("inf"))
+            ob_high = ob.get("high", 0)
+            if ob_low < float("inf") and current_price >= ob_low * 0.995:
+                proximity = abs(current_price - ob_low) / current_price if current_price > 0 else 1
+                strength_boost = min(ob.get("strength", 1.0) / 3.0, 0.15)
+                sub_signals.append(("SHORT", min(0.75 + strength_boost, 0.90), INDICATOR_WEIGHTS["order_block"],
+                                    f"Bearish OB zone {ob_low:.2f}-{ob_high:.2f} (proximity: {proximity:.3%})"))
+                ob_signal_added = True
+                break
 
-        # --- Fair Value Gaps ---
+        if not ob_signal_added and (bullish_obs or bearish_obs):
+            sub_signals.append(("NEUTRAL", 0.30, INDICATOR_WEIGHTS["order_block"],
+                                f"OBs present but price not near any ({len(bullish_obs)} bull, {len(bearish_obs)} bear)"))
+
+        # --- Breaker Blocks (converted failed OBs — high-probability reversal zones) ---
+        for bb in breaker_blocks[-3:] if breaker_blocks else []:
+            bb_type = bb.get("type", "")
+            bb_high = bb.get("high", 0)
+            bb_low = bb.get("low", float("inf"))
+            if "bullish" in bb_type and current_price <= bb_high * 1.005:
+                sub_signals.append(("LONG", 0.65, INDICATOR_WEIGHTS["breaker_block"],
+                                    f"Bullish breaker at {bb_low:.2f}-{bb_high:.2f}"))
+                break
+            elif "bearish" in bb_type and current_price >= bb_low * 0.995:
+                sub_signals.append(("SHORT", 0.65, INDICATOR_WEIGHTS["breaker_block"],
+                                    f"Bearish breaker at {bb_low:.2f}-{bb_high:.2f}"))
+                break
+
+        # --- Fair Value Gaps (proximity-aware scoring) ---
         bullish_fvgs = fvg_zones.get("bullish", [])
         bearish_fvgs = fvg_zones.get("bearish", [])
+        fvg_signal_added = False
 
-        if bullish_fvgs:
-            sub_signals.append(("LONG", 0.60, INDICATOR_WEIGHTS["fvg"],
-                                f"{len(bullish_fvgs)} bullish FVG(s) — price likely to fill gap upward"))
-        if bearish_fvgs:
-            sub_signals.append(("SHORT", 0.60, INDICATOR_WEIGHTS["fvg"],
-                                f"{len(bearish_fvgs)} bearish FVG(s) — price likely to fill gap downward"))
+        for fvg in bullish_fvgs[-3:]:
+            gap_top = fvg.get("top", fvg.get("high", 0))
+            gap_bottom = fvg.get("bottom", fvg.get("low", 0))
+            if gap_bottom > 0 and gap_top > gap_bottom:
+                if gap_bottom <= current_price <= gap_top:
+                    sub_signals.append(("LONG", 0.70, INDICATOR_WEIGHTS["fvg"],
+                                        f"Price INSIDE bullish FVG {gap_bottom:.2f}-{gap_top:.2f}"))
+                    fvg_signal_added = True
+                    break
+                elif 0 < (current_price - gap_top) / current_price < 0.01:
+                    sub_signals.append(("LONG", 0.55, INDICATOR_WEIGHTS["fvg"],
+                                        f"Price near bullish FVG fill zone {gap_top:.2f}"))
+                    fvg_signal_added = True
+                    break
 
-        # --- Elliott Wave ---
+        if not fvg_signal_added:
+            for fvg in bearish_fvgs[-3:]:
+                gap_top = fvg.get("top", fvg.get("high", 0))
+                gap_bottom = fvg.get("bottom", fvg.get("low", 0))
+                if gap_top > 0 and gap_top > gap_bottom:
+                    if gap_bottom <= current_price <= gap_top:
+                        sub_signals.append(("SHORT", 0.70, INDICATOR_WEIGHTS["fvg"],
+                                            f"Price INSIDE bearish FVG {gap_bottom:.2f}-{gap_top:.2f}"))
+                        fvg_signal_added = True
+                        break
+                    elif 0 < (gap_bottom - current_price) / current_price < 0.01:
+                        sub_signals.append(("SHORT", 0.55, INDICATOR_WEIGHTS["fvg"],
+                                            f"Price near bearish FVG fill zone {gap_bottom:.2f}"))
+                        fvg_signal_added = True
+                        break
+
+        if not fvg_signal_added and (bullish_fvgs or bearish_fvgs):
+            sub_signals.append(("NEUTRAL", 0.30, INDICATOR_WEIGHTS["fvg"],
+                                f"FVGs present but not proximate ({len(bullish_fvgs)} bull, {len(bearish_fvgs)} bear)"))
+
+        # --- Elliott Wave (nuanced interpretation with trend context) ---
         wave_count = elliott.get("wave_count")
+        wave_trend = elliott.get("trend", "unknown")
         if wave_count:
-            if wave_count in (2, 4):  # Corrective waves — expect impulse continuation
+            if wave_count == 1 and wave_trend == "bullish":
+                sub_signals.append(("LONG", 0.45, INDICATOR_WEIGHTS["elliott_wave"],
+                                    "Elliott wave 1 start — early impulse (low confidence)"))
+            elif wave_count == 2:
+                sub_signals.append(("LONG", 0.65, INDICATOR_WEIGHTS["elliott_wave"],
+                                    "Elliott wave 2 correction ending — wave 3 (strongest) expected"))
+            elif wave_count == 3 and wave_trend == "bullish":
                 sub_signals.append(("LONG", 0.55, INDICATOR_WEIGHTS["elliott_wave"],
-                                    f"Elliott wave {wave_count} (corrective end — impulse expected)"))
-            elif wave_count == 3:  # Strongest impulse wave — could be topping
+                                    "Elliott wave 3 in progress — strongest impulse, ride the trend"))
+            elif wave_count == 3 and wave_trend != "bullish":
                 sub_signals.append(("SHORT", 0.45, INDICATOR_WEIGHTS["elliott_wave"],
-                                    f"Elliott wave {wave_count} (impulse peak region)"))
-            elif wave_count == 5:  # Terminal impulse — reversal setup
-                sub_signals.append(("SHORT", 0.60, INDICATOR_WEIGHTS["elliott_wave"],
-                                    f"Elliott wave 5 (terminal impulse — reversal likely)"))
+                                    "Elliott wave 3 peak region — potential distribution"))
+            elif wave_count == 4:
+                sub_signals.append(("LONG", 0.55, INDICATOR_WEIGHTS["elliott_wave"],
+                                    "Elliott wave 4 correction — wave 5 push expected"))
+            elif wave_count == 5:
+                sub_signals.append(("SHORT", 0.70, INDICATOR_WEIGHTS["elliott_wave"],
+                                    "Elliott wave 5 terminal — ABC correction imminent"))
+            else:
+                sub_signals.append(("NEUTRAL", 0.35, INDICATOR_WEIGHTS["elliott_wave"],
+                                    f"Elliott wave {wave_count} — corrective pattern"))
 
         # Synthesize all sub-signals into final direction + confidence
         direction, confidence, reasoning = self._synthesize_weighted(sub_signals)
 
-        # Compute levels using ATR (1.5x ATR stop, 2.5x ATR target = 1.67 R/R minimum)
-        atr_multiplier_sl = 1.5
-        atr_multiplier_tp = 2.5
+        # Dynamic ATR multipliers based on volatility regime
+        volatility_pct = atr / current_price if current_price > 0 else 0
+        if volatility_pct > 0.03:  # High volatility (>3% ATR)
+            atr_multiplier_sl = 2.0
+            atr_multiplier_tp1 = 3.0
+            atr_multiplier_tp2 = 5.0
+            atr_multiplier_tp3 = 8.0
+        elif volatility_pct < 0.01:  # Low volatility (<1% ATR)
+            atr_multiplier_sl = 1.0
+            atr_multiplier_tp1 = 1.5
+            atr_multiplier_tp2 = 2.5
+            atr_multiplier_tp3 = 4.0
+        else:  # Normal volatility
+            atr_multiplier_sl = 1.5
+            atr_multiplier_tp1 = 2.0
+            atr_multiplier_tp2 = 3.5
+            atr_multiplier_tp3 = 5.5
 
         if direction == "LONG":
             stop_loss = current_price - atr_multiplier_sl * atr
-            take_profit = current_price + atr_multiplier_tp * atr
+            take_profit = current_price + atr_multiplier_tp1 * atr
+            tp2 = current_price + atr_multiplier_tp2 * atr
+            tp3 = current_price + atr_multiplier_tp3 * atr
         elif direction == "SHORT":
             stop_loss = current_price + atr_multiplier_sl * atr
-            take_profit = current_price - atr_multiplier_tp * atr
+            take_profit = current_price - atr_multiplier_tp1 * atr
+            tp2 = current_price - atr_multiplier_tp2 * atr
+            tp3 = current_price - atr_multiplier_tp3 * atr
         else:
             stop_loss = None
             take_profit = None
+            tp2 = None
+            tp3 = None
 
         sl_dist = abs(stop_loss - current_price) if stop_loss else 0
         tp_dist = abs(take_profit - current_price) if take_profit else 0
         risk_reward = round(tp_dist / sl_dist, 2) if sl_dist > 0 else None
+
+        # Confluence count: how many indicators agree with the chosen direction
+        confluence_count = sum(1 for d, c, w, _ in sub_signals if d == direction and c > 0.4)
+        total_indicators = len(sub_signals)
 
         result = {
             "agent": self.name,
@@ -223,15 +343,34 @@ class TechnicalAnalystAgent(BaseAgent):
             "entry_price": round(current_price, 8),
             "stop_loss": round(stop_loss, 8) if stop_loss else None,
             "take_profit": round(take_profit, 8) if take_profit else None,
+            "tp2": round(tp2, 8) if tp2 else None,
+            "tp3": round(tp3, 8) if tp3 else None,
             "risk_reward": risk_reward,
             "atr": round(atr, 8),
+            "volatility_regime": (
+                "high" if volatility_pct > 0.03
+                else "low" if volatility_pct < 0.01
+                else "normal"
+            ),
+            "confluence_count": confluence_count,
+            "total_indicators": total_indicators,
             "indicators": {
-                "rsi": rsi_data,
-                "bollinger": {k: round(v, 8) if isinstance(v, float) else v for k, v in bb_data.items()},
+                "rsi": {**rsi_data, "percent_b": round(percent_b, 4)},
+                "bollinger": {
+                    k: round(v, 8) if isinstance(v, float) else v
+                    for k, v in bb_data.items()
+                },
+                "bollinger_extra": {
+                    "percent_b": round(percent_b, 4),
+                    "bandwidth": round(bb_bandwidth, 6),
+                },
                 "support_resistance": sr_levels,
                 "order_blocks": {
                     "bullish_count": len(bullish_obs),
                     "bearish_count": len(bearish_obs),
+                },
+                "breaker_blocks": {
+                    "count": len(breaker_blocks) if breaker_blocks else 0,
                 },
                 "fvg": {
                     "bullish_count": len(bullish_fvgs),
@@ -248,9 +387,47 @@ class TechnicalAnalystAgent(BaseAgent):
             "confidence": confidence,
             "entry_price": current_price,
             "timeframe": timeframe,
+            "confluence_count": confluence_count,
         })
 
         return result
+
+    def _detect_rsi_divergence(
+        self, prices: np.ndarray, rsi_values: np.ndarray
+    ) -> str | None:
+        """Detect RSI divergence over a window of data.
+
+        Returns 'bullish', 'bearish', or None.
+        """
+        if len(prices) < 10 or len(rsi_values) < 10:
+            return None
+
+        # Split into two halves and compare lows/highs
+        mid = len(prices) // 2
+        first_half_prices = prices[:mid]
+        second_half_prices = prices[mid:]
+        first_half_rsi = rsi_values[:mid]
+        second_half_rsi = rsi_values[mid:]
+
+        # Bullish divergence: price makes lower low, RSI makes higher low
+        price_low1 = float(np.min(first_half_prices))
+        price_low2 = float(np.min(second_half_prices))
+        rsi_low1 = float(np.min(first_half_rsi))
+        rsi_low2 = float(np.min(second_half_rsi))
+
+        if price_low2 < price_low1 and rsi_low2 > rsi_low1:
+            return "bullish"
+
+        # Bearish divergence: price makes higher high, RSI makes lower high
+        price_high1 = float(np.max(first_half_prices))
+        price_high2 = float(np.max(second_half_prices))
+        rsi_high1 = float(np.max(first_half_rsi))
+        rsi_high2 = float(np.max(second_half_rsi))
+
+        if price_high2 > price_high1 and rsi_high2 < rsi_high1:
+            return "bearish"
+
+        return None
 
     def _synthesize_weighted(
         self, signals: list[tuple[str, float, float, str]]

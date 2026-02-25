@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using System.Text.RegularExpressions;
 using FinancePlatform.API.Services;
 using FinancePlatform.API.Auth;
 
@@ -52,8 +53,34 @@ namespace FinancePlatform.API.Controllers
                 : "adults";
 
             var marketSummary = await _fundingService.GetRecentMarketSummary();
+
+            // Enrich context with symbol-specific data if a trading pair is detected
+            var enrichedContext = marketSummary ?? "";
+            var symbolMatch = Regex.Match(
+                request.Message,
+                @"\b([A-Z]{2,10}(?:USDT|USD|BUSD|USDC))\b",
+                RegexOptions.IgnoreCase);
+            var timeframeMatch = Regex.Match(
+                request.Message,
+                @"\b(\d{1,2}[mhHdDwW]|1[mhd]|4h|15m|30m|1d|1w)\b",
+                RegexOptions.IgnoreCase);
+
+            if (symbolMatch.Success)
+            {
+                var sym = symbolMatch.Value.ToUpperInvariant();
+                var tf = timeframeMatch.Success ? timeframeMatch.Value.ToLower() : "4h";
+                enrichedContext += $"\n\nDETECTED SYMBOL: {sym} | TIMEFRAME: {tf}";
+
+                try
+                {
+                    var (fundingRate, fetchedAt) = await _fundingService.GetSymbolFundingRateAsync(sym, default);
+                    enrichedContext += $"\nFUNDING RATE ({sym}): {fundingRate:P4} (fetched: {fetchedAt:u})";
+                }
+                catch { /* Symbol funding not available — proceed without */ }
+            }
+
             var response = await _expertService.GetExpertResponseAsync(
-                request.Message, marketSummary, ageGroup);
+                request.Message, enrichedContext, ageGroup);
 
             var agentName = ageGroup switch
             {

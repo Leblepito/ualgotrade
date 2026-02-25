@@ -46,6 +46,9 @@ PANIC_WORDS: dict[str, float] = {
     "scam": -0.90, "rug pull": -0.95, "bankrupt": -0.85, "shutdown": -0.70,
     "regulation": -0.35, "sec": -0.40, "fine": -0.50, "lawsuit": -0.55,
     "congestion": -0.25, "delay": -0.20, "outage": -0.55, "vulnerability": -0.65,
+    "delisting": -0.75, "insolvency": -0.90, "investigation": -0.55,
+    "default": -0.70, "ponzi": -0.90, "frozen": -0.65, "seized": -0.75,
+    "sanctions": -0.60, "subpoena": -0.60, "exit scam": -0.95,
 }
 
 # Positive sentiment keywords with intensity weights [0.0, 1.0]
@@ -56,6 +59,8 @@ EUPHORIA_WORDS: dict[str, float] = {
     "etf": 0.70, "partnership": 0.50, "launch": 0.45, "upgrade": 0.50,
     "halving": 0.60, "accumulation": 0.55, "whale": 0.40, "staking": 0.35,
     "integration": 0.45, "mainnet": 0.55, "listing": 0.50,
+    "bullrun": 0.75, "parabolic": 0.65, "supply shock": 0.70, "inflow": 0.55,
+    "treasury": 0.50, "spot etf": 0.80, "reserve": 0.55, "strategic reserve": 0.65,
 }
 
 # Macro risk-off indicators (affect all crypto markets)
@@ -144,13 +149,20 @@ class AlphaScoutAgent(BaseAgent):
         else:
             direction = "NEUTRAL"
 
-        # Market regime classification
-        if corrected_score > 0.4:
+        # 5-tier market regime classification
+        if corrected_score > 0.6:
+            market_regime = "EXTREME_GREED"
+        elif corrected_score > 0.3:
             market_regime = "RISK_ON"
-        elif corrected_score < -0.35:
+        elif corrected_score > -0.2:
+            market_regime = "NEUTRAL"
+        elif corrected_score > -0.45:
             market_regime = "RISK_OFF"
         else:
-            market_regime = "NEUTRAL"
+            market_regime = "EXTREME_FEAR"
+
+        # Sentiment momentum: compare with recent decisions
+        sentiment_momentum = await self._compute_sentiment_momentum(symbol, corrected_score)
 
         result = {
             "agent": self.name,
@@ -163,9 +175,12 @@ class AlphaScoutAgent(BaseAgent):
             "bias_correction": round(self.bias_correction, 4),
             "macro_overlay": round(macro_overlay, 4) if macro_overlay is not None else None,
             "market_regime": market_regime,
+            "regime_strength": round(abs(corrected_score), 4),
+            "sentiment_momentum": round(sentiment_momentum, 4),
             "summary": (
                 f"Analyzed {len(articles)} articles for {symbol}: "
-                f"sentiment={corrected_score:+.2f}, regime={market_regime}"
+                f"sentiment={corrected_score:+.2f}, regime={market_regime}, "
+                f"momentum={sentiment_momentum:+.2f}"
             ),
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
@@ -218,7 +233,7 @@ class AlphaScoutAgent(BaseAgent):
         return articles[:25]  # Cap at 25 articles
 
     def _score_article(self, article: dict, symbol: str) -> float:
-        """Score article sentiment using keyword weights + TextBlob NLP hybrid.
+        """Score article sentiment using keyword weights + TextBlob NLP hybrid + time decay.
 
         Returns a score in [-1.0, 1.0] where:
         - Negative → bearish/panic
@@ -248,9 +263,49 @@ class AlphaScoutAgent(BaseAgent):
         title_blob = TextBlob(article["title"])
         title_nlp = title_blob.sentiment.polarity
 
-        # Final blend: 50% keywords, 30% title NLP, 20% body NLP
-        combined = 0.50 * keyword_avg + 0.30 * title_nlp + 0.20 * nlp_score
+        # Time decay: articles older than 24h get reduced weight
+        time_weight = 0.7  # Default for unparseable dates
+        published = article.get("published", "")
+        if published:
+            try:
+                from email.utils import parsedate_to_datetime
+                pub_dt = parsedate_to_datetime(published)
+                age_hours = (datetime.now(timezone.utc) - pub_dt).total_seconds() / 3600
+                time_weight = max(0.3, 1.0 - (age_hours / 72))  # Decay over 72h, floor at 0.3
+            except Exception:
+                time_weight = 0.7
+
+        # Final blend: 50% keywords, 30% title NLP, 20% body NLP — scaled by time decay
+        combined = (0.50 * keyword_avg + 0.30 * title_nlp + 0.20 * nlp_score) * time_weight
         return max(-1.0, min(1.0, combined))
+
+    async def _compute_sentiment_momentum(self, symbol: str, current_score: float) -> float:
+        """Compare current sentiment to recent history for momentum detection.
+
+        Returns a value in [-0.5, 0.5] where positive = improving sentiment.
+        """
+        try:
+            recent = await self.memory.get_recent_decisions(symbol, limit=5)
+            if not recent:
+                return 0.0
+
+            past_scores = []
+            for d in recent:
+                content = d.get("content", {})
+                if isinstance(content, dict):
+                    score = content.get("sentiment_score", None)
+                    if score is not None:
+                        past_scores.append(float(score))
+
+            if not past_scores:
+                return 0.0
+
+            avg_past = sum(past_scores) / len(past_scores)
+            momentum = current_score - avg_past
+            return max(-0.5, min(0.5, momentum))
+        except Exception as e:
+            logger.warning(f"[{self.name}] sentiment momentum calc failed: {e}")
+            return 0.0
 
     async def _compute_macro_overlay(self) -> float:
         """Assess macro risk-off/risk-on environment from recent headlines."""

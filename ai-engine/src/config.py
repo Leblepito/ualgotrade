@@ -38,6 +38,18 @@ class Settings(BaseSettings):
     max_single_asset_ratio: float = 0.25
     max_position_correlation: float = 0.7
 
+    # Sentiment tuning
+    sentiment_time_decay_hours: int = 72
+    sentiment_momentum_lookback: int = 5
+
+    # Enhanced regime thresholds
+    extreme_greed_threshold: float = 0.6
+    extreme_fear_threshold: float = -0.45
+
+    # Dynamic ATR multipliers (volatility boundaries)
+    high_volatility_atr_pct: float = 0.03
+    low_volatility_atr_pct: float = 0.01
+
     model_config = {"env_prefix": "U2ALGO_", "env_file": ".env"}
 
 

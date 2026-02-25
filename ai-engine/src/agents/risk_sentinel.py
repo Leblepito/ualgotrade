@@ -174,6 +174,18 @@ class RiskSentinelAgent(BaseAgent):
         # Confidence inversion: high risk_score → low approval confidence
         confidence = round(1.0 - risk_score, 4) if vote == "approve" else round(risk_score, 4)
 
+        # Position sizing recommendation (only if approved and proposed signal exists)
+        position_sizing = None
+        trailing_stop = None
+        if vote == "approve" and proposed:
+            entry = proposed.get("entry_price", 0) or 0
+            sl = proposed.get("stop_loss", 0) or 0
+            total_value = portfolio.get("total_value", 10_000.0)
+            if entry and sl:
+                position_sizing = self._recommend_position_size(entry, sl, total_value)
+                atr = proposed.get("atr", abs(entry - sl) / 1.5)
+                trailing_stop = self._suggest_trailing_stop(entry, direction, atr)
+
         result = {
             "agent": self.name,
             "symbol": symbol,
@@ -187,6 +199,8 @@ class RiskSentinelAgent(BaseAgent):
             "kill_switch_reason": self.kill_switch_reason,
             "portfolio": portfolio,
             "volatility": volatility,
+            "position_sizing": position_sizing,
+            "trailing_stop": trailing_stop,
             "thresholds": {
                 "max_daily_loss_pct": self.max_daily_loss_pct,
                 "max_drawdown_pct": self.max_drawdown_pct,
@@ -308,6 +322,55 @@ class RiskSentinelAgent(BaseAgent):
 
         risk_amount = abs(entry - stop) * quantity
         return risk_amount / total_value
+
+    def _recommend_position_size(self, entry: float, stop_loss: float, portfolio_value: float) -> dict:
+        """Calculate optimal position size using fixed fractional method (2% risk rule).
+
+        Returns dict with quantity, risk_amount, position_value, portfolio_pct.
+        """
+        risk_per_trade = self.max_risk_per_trade  # Default 2%
+        risk_amount = portfolio_value * risk_per_trade
+        sl_distance = abs(entry - stop_loss)
+
+        if sl_distance <= 0:
+            return {"quantity": 0, "risk_amount": 0, "method": "fixed_fractional", "error": "invalid SL distance"}
+
+        quantity = risk_amount / sl_distance
+        position_value = quantity * entry
+        portfolio_pct = position_value / portfolio_value if portfolio_value > 0 else 0
+
+        # Cap at max_single_asset_ratio
+        if portfolio_pct > self.max_single_asset_ratio:
+            quantity = (portfolio_value * self.max_single_asset_ratio) / entry
+            position_value = quantity * entry
+            portfolio_pct = self.max_single_asset_ratio
+
+        return {
+            "quantity": round(quantity, 8),
+            "risk_amount": round(risk_amount, 2),
+            "position_value": round(position_value, 2),
+            "portfolio_pct": round(portfolio_pct, 4),
+            "sl_distance": round(sl_distance, 8),
+            "method": f"fixed_fractional_{risk_per_trade:.0%}_risk",
+        }
+
+    def _suggest_trailing_stop(self, entry: float, direction: str, atr: float) -> dict:
+        """Suggest trailing stop parameters based on ATR.
+
+        Returns dict with trail_distance, activation_price, method.
+        """
+        trail_distance = atr * 2.0  # 2x ATR trailing distance
+        if direction == "LONG":
+            activation_price = entry + atr * 1.5  # Activate after 1.5 ATR profit
+        else:
+            activation_price = entry - atr * 1.5
+
+        return {
+            "trail_distance": round(trail_distance, 8),
+            "activation_price": round(activation_price, 8),
+            "atr_multiplier": 2.0,
+            "method": "atr_2x_trailing",
+        }
 
     async def _activate_kill_switch(self, reason: str):
         """Activate the kill switch — halt all new trade approvals."""
