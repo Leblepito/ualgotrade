@@ -57,6 +57,8 @@ const plans: Plan[] = [
   },
 ];
 
+type PaymentMethod = "card" | "asia" | "crypto";
+
 function PricingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -64,6 +66,7 @@ function PricingContent() {
   const [currentPlan, setCurrentPlan] = useState<string>("free");
   const [loading, setLoading] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [openPaymentMenu, setOpenPaymentMenu] = useState<string | null>(null);
 
   useEffect(() => {
     const token = getAccessToken();
@@ -75,11 +78,10 @@ function PricingContent() {
     }
   }, []);
 
-  // Show success toast if returning from Stripe
+  // Show success toast if returning from Stripe or crypto
   useEffect(() => {
-    if (searchParams.get("session_id")) {
+    if (searchParams.get("session_id") || searchParams.get("crypto_success")) {
       setToast("Payment successful! Your plan has been upgraded.");
-      // Refresh plan info
       getMe()
         .then((me) => setCurrentPlan(me.planCode))
         .catch(() => {});
@@ -92,34 +94,63 @@ function PricingContent() {
     return () => clearTimeout(id);
   }, [toast]);
 
-  const handleUpgrade = async (planCode: string) => {
+  // Close payment menu on outside click
+  useEffect(() => {
+    if (!openPaymentMenu) return;
+    const handler = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest("[data-payment-menu]")) {
+        setOpenPaymentMenu(null);
+      }
+    };
+    document.addEventListener("click", handler);
+    return () => document.removeEventListener("click", handler);
+  }, [openPaymentMenu]);
+
+  const apiCall = async (url: string, body: object) => {
+    const token = getAccessToken();
+    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+    const res = await fetch(`${apiBase}${url}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new Error(data?.error || `Request failed: ${res.status}`);
+    }
+    return res.json();
+  };
+
+  const handleUpgrade = async (planCode: string, method: PaymentMethod = "card") => {
     if (!isLoggedIn) {
       router.push("/auth");
       return;
     }
 
-    setLoading(planCode);
+    const loadingKey = `${planCode}-${method}`;
+    setLoading(loadingKey);
+    setOpenPaymentMenu(null);
+
     try {
-      const token = getAccessToken();
-      const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-      const res = await fetch(`${apiBase}/api/stripe/checkout`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ planCode }),
-      });
+      let data: { url?: string; invoiceUrl?: string };
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.error || `Request failed: ${res.status}`);
-      }
-
-      const data = await res.json();
-      // Redirect to Stripe Checkout
-      if (data.url) {
-        window.location.href = data.url;
+      switch (method) {
+        case "card":
+          data = await apiCall("/api/stripe/checkout", { planCode });
+          if (data.url) window.location.href = data.url;
+          break;
+        case "asia":
+          data = await apiCall("/api/stripe/checkout-onetime", { planCode });
+          if (data.url) window.location.href = data.url;
+          break;
+        case "crypto":
+          data = await apiCall("/api/crypto/checkout", { planCode });
+          if (data.invoiceUrl) window.location.href = data.invoiceUrl;
+          break;
       }
     } catch (err) {
       setToast(err instanceof Error ? err.message : "Something went wrong");
@@ -157,14 +188,8 @@ function PricingContent() {
     }
   };
 
-  const getButtonLabel = (planCode: string) => {
-    if (loading === planCode) return "Redirecting...";
-    if (planCode === "free") return currentPlan === "free" ? "Current plan" : "Downgrade";
-    if (planCode === currentPlan) return "Current plan";
-    return "Upgrade";
-  };
-
   const isCurrentPlan = (planCode: string) => planCode === currentPlan;
+  const isPaidPlan = (planCode: string) => planCode !== "free";
 
   return (
     <div className="flex flex-col min-h-screen bg-black">
@@ -217,7 +242,24 @@ function PricingContent() {
               </div>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
+            {/* Payment methods info banner */}
+            <div className="mt-8 rounded-xl border border-white/10 bg-white/[0.03] px-5 py-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-400">
+              <span className="font-medium text-slate-300">Accepted payments:</span>
+              <span className="flex items-center gap-1.5">
+                <svg className="w-4 h-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><rect x="1" y="4" width="22" height="16" rx="2" strokeWidth={1.5}/><path d="M1 10h22" strokeWidth={1.5}/></svg>
+                Card / Bank
+              </span>
+              <span className="flex items-center gap-1.5">
+                <svg className="w-4 h-4 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" strokeWidth={1.5}/><path d="M2 12h20M12 2c2.5 3 4 6.5 4 10s-1.5 7-4 10c-2.5-3-4-6.5-4-10s1.5-7 4-10z" strokeWidth={1.5}/></svg>
+                Alipay / WeChat / GrabPay
+              </span>
+              <span className="flex items-center gap-1.5">
+                <svg className="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" strokeWidth={1.5}/></svg>
+                USDT Crypto
+              </span>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
               {plans.map((p) => (
                 <div
                   key={p.code}
@@ -258,18 +300,80 @@ function PricingContent() {
                     ))}
                   </ul>
 
-                  <div className="mt-auto pt-6">
-                    <button
-                      type="button"
-                      disabled={isCurrentPlan(p.code) || p.code === "free" || loading === p.code}
-                      onClick={() => p.code !== "free" && !isCurrentPlan(p.code) && handleUpgrade(p.code)}
-                      className={`w-full rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${isCurrentPlan(p.code) || p.code === "free"
-                          ? "border border-white/10 bg-white/5 text-slate-400 cursor-not-allowed"
-                          : "bg-gradient-to-r from-cyan-500 to-blue-600 text-white hover:from-cyan-400 hover:to-blue-500"
-                        } ${loading === p.code ? "opacity-50 cursor-wait" : ""}`}
-                    >
-                      {getButtonLabel(p.code)}
-                    </button>
+                  <div className="mt-auto pt-6 space-y-2">
+                    {/* Free plan — disabled button */}
+                    {!isPaidPlan(p.code) && (
+                      <button
+                        type="button"
+                        disabled
+                        className="w-full rounded-xl px-4 py-2.5 text-sm font-semibold border border-white/10 bg-white/5 text-slate-400 cursor-not-allowed"
+                      >
+                        {isCurrentPlan(p.code) ? "Current plan" : "Free tier"}
+                      </button>
+                    )}
+
+                    {/* Paid plan — payment methods */}
+                    {isPaidPlan(p.code) && isCurrentPlan(p.code) && (
+                      <button
+                        type="button"
+                        disabled
+                        className="w-full rounded-xl px-4 py-2.5 text-sm font-semibold border border-white/10 bg-white/5 text-slate-400 cursor-not-allowed"
+                      >
+                        Current plan
+                      </button>
+                    )}
+
+                    {isPaidPlan(p.code) && !isCurrentPlan(p.code) && (
+                      <div className="relative" data-payment-menu>
+                        {/* Main upgrade button — Card/Bank */}
+                        <button
+                          type="button"
+                          disabled={loading?.startsWith(p.code) ?? false}
+                          onClick={() => handleUpgrade(p.code, "card")}
+                          className={`w-full rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors bg-gradient-to-r from-cyan-500 to-blue-600 text-white hover:from-cyan-400 hover:to-blue-500 ${loading?.startsWith(p.code) ? "opacity-50 cursor-wait" : ""}`}
+                        >
+                          {loading?.startsWith(p.code) ? "Redirecting..." : "Upgrade with Card / Bank"}
+                        </button>
+
+                        {/* More payment options toggle */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenPaymentMenu(openPaymentMenu === p.code ? null : p.code);
+                          }}
+                          className="mt-1.5 w-full text-center text-[11px] text-slate-500 hover:text-slate-300 transition-colors py-1"
+                        >
+                          {openPaymentMenu === p.code ? "Hide options" : "More payment options"}
+                        </button>
+
+                        {/* Dropdown: Asian + Crypto */}
+                        {openPaymentMenu === p.code && (
+                          <div className="mt-1 space-y-1.5 animate-fade-in">
+                            <button
+                              type="button"
+                              disabled={loading?.startsWith(p.code) ?? false}
+                              onClick={() => handleUpgrade(p.code, "asia")}
+                              className="w-full rounded-lg px-3 py-2 text-xs font-medium border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white transition-colors flex items-center gap-2"
+                            >
+                              <svg className="w-3.5 h-3.5 text-green-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" strokeWidth={1.5}/><path d="M2 12h20M12 2c2.5 3 4 6.5 4 10s-1.5 7-4 10c-2.5-3-4-6.5-4-10s1.5-7 4-10z" strokeWidth={1.5}/></svg>
+                              Alipay / WeChat / GrabPay / FPX
+                              <span className="ml-auto text-[10px] text-slate-500">30 days</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={loading?.startsWith(p.code) ?? false}
+                              onClick={() => handleUpgrade(p.code, "crypto")}
+                              className="w-full rounded-lg px-3 py-2 text-xs font-medium border border-amber-500/20 bg-amber-500/5 text-amber-200 hover:bg-amber-500/10 hover:text-amber-100 transition-colors flex items-center gap-2"
+                            >
+                              <svg className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" strokeWidth={1.5}/></svg>
+                              Pay with USDT (Crypto)
+                              <span className="ml-auto text-[10px] text-slate-500">30 days</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}

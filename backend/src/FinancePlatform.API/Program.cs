@@ -72,6 +72,10 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<FinancePlatform.AP
 builder.Services.Configure<FinancePlatform.API.Services.StripeOptions>(builder.Configuration.GetSection("Stripe"));
 builder.Services.AddSingleton<FinancePlatform.API.Services.StripeService>();
 
+// Crypto Payments (NOWPayments — USDT)
+builder.Services.Configure<FinancePlatform.API.Services.NowPaymentsOptions>(builder.Configuration.GetSection("NowPayments"));
+builder.Services.AddHttpClient<FinancePlatform.API.Services.NowPaymentsService>();
+
 // AI Services
 builder.Services.AddHttpClient<FinancePlatform.API.Services.AnthropicService>();
 builder.Services.AddScoped<FinancePlatform.API.Services.IAIAgentService, FinancePlatform.API.Services.AnthropicService>();
