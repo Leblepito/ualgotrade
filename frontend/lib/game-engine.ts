@@ -10,7 +10,8 @@ export type GameId =
   | "risk_roulette"
   | "market_pacman"
   | "bollinger_storm"
-  | "block_master";
+  | "block_master"
+  | "shinobi_temple";
 
 export type PlanCode = "free" | "pro" | "premium";
 
@@ -35,6 +36,12 @@ export const XP_TABLE: Record<string, number> = {
   bollinger_wrong_guess: 0,
   block_master_correct: 50,
   block_master_wrong: 0,
+  // Shinobi Temple (isometric 3D co-op)
+  shinobi_level_clear: 100,
+  shinobi_fibonacci_token: 5,
+  shinobi_golden_gem: 25,
+  shinobi_chakra_orb: 10,
+  shinobi_all_tokens_bonus: 50,
 };
 
 /* ------------------------------------------------------------------ */
@@ -76,6 +83,7 @@ export const GAME_ACCESS: Record<GameId, PlanCode[]> = {
   market_pacman: ["free", "pro", "premium"],
   bollinger_storm: ["free", "pro", "premium"],
   block_master: ["free", "pro", "premium"],
+  shinobi_temple: ["free", "pro", "premium"],
 };
 
 export const DAILY_LIMITS: Partial<Record<GameId, Record<PlanCode, number>>> = {
