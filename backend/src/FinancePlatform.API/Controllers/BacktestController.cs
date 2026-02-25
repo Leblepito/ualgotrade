@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using FinancePlatform.Application.Interfaces;
@@ -8,6 +9,7 @@ using FinancePlatform.API.Auth;
 using Microsoft.AspNetCore.Authorization;
 using System.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace FinancePlatform.API.Controllers
 {
@@ -16,10 +18,17 @@ namespace FinancePlatform.API.Controllers
     public class BacktestController : ControllerBase
     {
         private readonly IBacktestEngineService _backtestEngineService;
+        private readonly ILogger<BacktestController> _logger;
 
-        public BacktestController(IBacktestEngineService backtestEngineService)
+        /// <summary>Monthly return threshold (10%) for auto-saving winning setups.</summary>
+        private const decimal MonthlyReturnThreshold = 10m;
+
+        public BacktestController(
+            IBacktestEngineService backtestEngineService,
+            ILogger<BacktestController> logger)
         {
             _backtestEngineService = backtestEngineService;
+            _logger = logger;
         }
 
         [Authorize]
@@ -70,6 +79,18 @@ namespace FinancePlatform.API.Controllers
 
                 await authRepo.RecordBacktestRunAsync(userId, ct);
                 var result = await _backtestEngineService.RunBacktestAsync(request);
+
+                // Auto-save winning setups with >10% monthly return
+                try
+                {
+                    await TrySaveTopSetupAsync(authRepo, userId, request, result, ct);
+                }
+                catch (Exception ex)
+                {
+                    // Don't fail the request if auto-save fails — just log
+                    _logger.LogWarning(ex, "Failed to auto-save top backtest setup for user {UserId}", userId);
+                }
+
                 return Ok(result);
             }
             catch (ArgumentException ex)
@@ -81,6 +102,122 @@ namespace FinancePlatform.API.Controllers
                 return StatusCode(500, new { error = $"Backtest failed: {ex.Message}" });
             }
         }
+
+        /// <summary>
+        /// Returns top-performing backtest setups that exceeded the monthly return threshold.
+        /// Available to all authenticated users.
+        /// </summary>
+        [Authorize]
+        [HttpGet("top-setups")]
+        public async Task<IActionResult> GetTopSetups(
+            [FromQuery] int limit = 50,
+            [FromQuery] decimal minMonthly = MonthlyReturnThreshold,
+            CancellationToken ct = default)
+        {
+            PostgresAuthRepository authRepo;
+            try
+            {
+                authRepo = HttpContext.RequestServices.GetRequiredService<PostgresAuthRepository>();
+            }
+            catch
+            {
+                return StatusCode(503, new { error = "Database unavailable." });
+            }
+
+            if (limit < 1) limit = 1;
+            if (limit > 200) limit = 200;
+
+            var setups = await authRepo.GetTopBacktestSetupsAsync(limit, minMonthly, ct);
+
+            // Map to API response (hide user_id, parse requestConfig)
+            var response = setups.ConvertAll(s => new
+            {
+                s.Id,
+                s.Symbol,
+                s.Timeframe,
+                s.StartDate,
+                s.EndDate,
+                s.InitialBalance,
+                s.FinalBalance,
+                s.TotalPnl,
+                s.TotalPnlPercent,
+                s.MonthlyReturn,
+                s.WinRate,
+                s.TotalTrades,
+                s.MaxDrawdownPct,
+                s.SharpeRatio,
+                s.ProfitFactor,
+                s.StrategyUsed,
+                s.CreatedAt,
+                RequestConfig = TryParseJson(s.RequestConfig),
+            });
+
+            return Ok(response);
+        }
+
+        // ── Auto-save logic ────────────────────────────────────────
+
+        private async Task TrySaveTopSetupAsync(
+            PostgresAuthRepository authRepo,
+            Guid userId,
+            BacktestRequest request,
+            BacktestResult result,
+            CancellationToken ct)
+        {
+            if (result.TotalTrades < 3)
+                return; // Too few trades — not statistically meaningful
+
+            // Calculate monthly return
+            var durationDays = (result.EndDate - result.StartDate).TotalDays;
+            if (durationDays < 7)
+                return; // Too short — at least 1 week
+
+            var months = (decimal)durationDays / 30m;
+            if (months <= 0) return;
+
+            var monthlyReturn = result.TotalPnLPercent / months;
+
+            if (monthlyReturn < MonthlyReturnThreshold)
+                return; // Below threshold
+
+            var requestJson = JsonSerializer.Serialize(request, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                WriteIndented = false,
+            });
+
+            await authRepo.SaveTopBacktestSetupAsync(
+                userId,
+                result.Symbol,
+                result.Timeframe,
+                result.StartDate,
+                result.EndDate,
+                requestJson,
+                result.InitialBalance,
+                result.FinalBalance,
+                result.TotalPnL,
+                result.TotalPnLPercent,
+                monthlyReturn,
+                result.WinRate,
+                result.TotalTrades,
+                result.MaxDrawdownPercent,
+                result.SharpeRatio,
+                result.ProfitFactor,
+                result.StrategyUsed,
+                ct);
+
+            _logger.LogInformation(
+                "Auto-saved top backtest setup: user={UserId}, symbol={Symbol}, monthly={Monthly:F2}%, pnl={Pnl:F2}%",
+                userId, result.Symbol, monthlyReturn, result.TotalPnLPercent);
+        }
+
+        private static object? TryParseJson(string json)
+        {
+            try { return JsonSerializer.Deserialize<object>(json); }
+            catch { return json; }
+        }
+
+        // ── Existing endpoints ─────────────────────────────────────
 
         [HttpGet("strategies")]
         public IActionResult GetAvailableStrategies()

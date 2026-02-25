@@ -600,4 +600,150 @@ public sealed class PostgresAuthRepository
         cmd.Parameters.AddWithValue("userId", userId);
         await cmd.ExecuteNonQueryAsync(ct);
     }
+
+    // ── Top Backtest Setups ──────────────────────────────────────────────
+
+    /// <summary>
+    /// Saves a high-performing backtest setup (>10% monthly return) to the top_backtest_setup table.
+    /// </summary>
+    public async Task SaveTopBacktestSetupAsync(
+        Guid userId,
+        string symbol,
+        string timeframe,
+        DateTime startDate,
+        DateTime endDate,
+        string requestConfigJson,
+        decimal initialBalance,
+        decimal finalBalance,
+        decimal totalPnl,
+        decimal totalPnlPercent,
+        decimal monthlyReturn,
+        decimal winRate,
+        int totalTrades,
+        decimal maxDrawdownPct,
+        decimal sharpeRatio,
+        decimal profitFactor,
+        string strategyUsed,
+        CancellationToken ct)
+    {
+        const string sql = """
+                           INSERT INTO top_backtest_setup
+                             (user_id, symbol, timeframe, start_date, end_date,
+                              request_config, initial_balance, final_balance,
+                              total_pnl, total_pnl_percent, monthly_return,
+                              win_rate, total_trades, max_drawdown_pct,
+                              sharpe_ratio, profit_factor, strategy_used)
+                           VALUES
+                             (@userId, @symbol, @timeframe, @startDate, @endDate,
+                              @requestConfig::jsonb, @initialBalance, @finalBalance,
+                              @totalPnl, @totalPnlPercent, @monthlyReturn,
+                              @winRate, @totalTrades, @maxDrawdownPct,
+                              @sharpeRatio, @profitFactor, @strategyUsed);
+                           """;
+
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("userId", userId);
+        cmd.Parameters.AddWithValue("symbol", symbol);
+        cmd.Parameters.AddWithValue("timeframe", timeframe);
+        cmd.Parameters.AddWithValue("startDate", startDate);
+        cmd.Parameters.AddWithValue("endDate", endDate);
+        cmd.Parameters.AddWithValue("requestConfig", requestConfigJson);
+        cmd.Parameters.AddWithValue("initialBalance", initialBalance);
+        cmd.Parameters.AddWithValue("finalBalance", finalBalance);
+        cmd.Parameters.AddWithValue("totalPnl", totalPnl);
+        cmd.Parameters.AddWithValue("totalPnlPercent", totalPnlPercent);
+        cmd.Parameters.AddWithValue("monthlyReturn", monthlyReturn);
+        cmd.Parameters.AddWithValue("winRate", winRate);
+        cmd.Parameters.AddWithValue("totalTrades", totalTrades);
+        cmd.Parameters.AddWithValue("maxDrawdownPct", maxDrawdownPct);
+        cmd.Parameters.AddWithValue("sharpeRatio", sharpeRatio);
+        cmd.Parameters.AddWithValue("profitFactor", profitFactor);
+        cmd.Parameters.AddWithValue("strategyUsed", strategyUsed);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    /// <summary>
+    /// Retrieves top-performing backtest setups ordered by monthly return.
+    /// </summary>
+    public async Task<List<TopBacktestSetupDto>> GetTopBacktestSetupsAsync(
+        int limit,
+        decimal minMonthlyReturn,
+        CancellationToken ct)
+    {
+        const string sql = """
+                           SELECT id, user_id, symbol, timeframe,
+                                  start_date, end_date,
+                                  request_config,
+                                  initial_balance, final_balance,
+                                  total_pnl, total_pnl_percent,
+                                  monthly_return, win_rate, total_trades,
+                                  max_drawdown_pct, sharpe_ratio, profit_factor,
+                                  strategy_used, created_at
+                           FROM top_backtest_setup
+                           WHERE monthly_return >= @minReturn
+                           ORDER BY monthly_return DESC
+                           LIMIT @lim;
+                           """;
+
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("minReturn", minMonthlyReturn);
+        cmd.Parameters.AddWithValue("lim", limit);
+
+        var results = new List<TopBacktestSetupDto>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            results.Add(new TopBacktestSetupDto
+            {
+                Id = reader.GetGuid(0),
+                UserId = reader.GetGuid(1),
+                Symbol = reader.GetString(2),
+                Timeframe = reader.GetString(3),
+                StartDate = reader.GetDateTime(4),
+                EndDate = reader.GetDateTime(5),
+                RequestConfig = reader.GetString(6),
+                InitialBalance = reader.GetDecimal(7),
+                FinalBalance = reader.GetDecimal(8),
+                TotalPnl = reader.GetDecimal(9),
+                TotalPnlPercent = reader.GetDecimal(10),
+                MonthlyReturn = reader.GetDecimal(11),
+                WinRate = reader.GetDecimal(12),
+                TotalTrades = reader.GetInt32(13),
+                MaxDrawdownPct = reader.GetDecimal(14),
+                SharpeRatio = reader.GetDecimal(15),
+                ProfitFactor = reader.GetDecimal(16),
+                StrategyUsed = reader.GetString(17),
+                CreatedAt = reader.GetDateTime(18),
+            });
+        }
+
+        return results;
+    }
+}
+
+public sealed class TopBacktestSetupDto
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string Symbol { get; set; } = string.Empty;
+    public string Timeframe { get; set; } = string.Empty;
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+    public string RequestConfig { get; set; } = string.Empty;
+    public decimal InitialBalance { get; set; }
+    public decimal FinalBalance { get; set; }
+    public decimal TotalPnl { get; set; }
+    public decimal TotalPnlPercent { get; set; }
+    public decimal MonthlyReturn { get; set; }
+    public decimal WinRate { get; set; }
+    public int TotalTrades { get; set; }
+    public decimal MaxDrawdownPct { get; set; }
+    public decimal SharpeRatio { get; set; }
+    public decimal ProfitFactor { get; set; }
+    public string StrategyUsed { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
 }
