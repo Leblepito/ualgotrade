@@ -5,6 +5,26 @@
   --foreground: #f8fafc;
 }
 
+/* Light mode overrides */
+.light {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+}
+
+.light .bg-black { background: #f8fafc !important; }
+.light .bg-slate-900\/60, .light .bg-slate-900\/50, .light .bg-slate-900\/30 { background: rgba(255,255,255,0.85) !important; }
+.light .bg-slate-800\/40 { background: rgba(255,255,255,0.6) !important; }
+.light .border-white\/5, .light .border-white\/10 { border-color: rgba(0,0,0,0.08) !important; }
+.light .text-white { color: #0f172a !important; }
+.light .text-slate-200 { color: #334155 !important; }
+.light .text-slate-300 { color: #475569 !important; }
+.light .text-slate-400 { color: #64748b !important; }
+.light .text-slate-500 { color: #94a3b8 !important; }
+.light .bg-white\/5 { background: rgba(0,0,0,0.04) !important; }
+.light .bg-white\/10 { background: rgba(0,0,0,0.06) !important; }
+.light nav { background: rgba(255,255,255,0.9) !important; backdrop-filter: blur(12px); }
+.light .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0,0,0,0.1) !important; }
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

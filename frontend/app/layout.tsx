@@ -6,6 +6,8 @@ import { I18nProvider } from "@/lib/i18n/context";
 import { ExpertChatWrapper } from "@/components/ExpertChatWrapper";
 import { SwarmProvider } from "@/contexts/SwarmWebSocketContext";
 import { SignalNotificationTray } from "@/components/SignalNotificationTray";
+import { OnboardingWizard } from "@/components/OnboardingWizard";
+import { NotificationBanner } from "@/components/NotificationBanner";
 
 const inter = Inter({ subsets: ["latin"], variable: '--font-inter' });
 const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: '--font-space' });
@@ -132,6 +134,8 @@ export default function RootLayout({
             {children}
             <SignalNotificationTray />
             <ExpertChatWrapper />
+            <OnboardingWizard />
+            <NotificationBanner />
           </SwarmProvider>
         </I18nProvider>
       </body>
