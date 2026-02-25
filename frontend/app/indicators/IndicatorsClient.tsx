@@ -16,6 +16,7 @@ import { DrawingToolbar, type DrawingTool } from "@/components/DrawingToolbar";
 import { AlertPanel } from "@/components/AlertPanel";
 import { type Drawing, type DrawingState, createDrawingState } from "@/lib/drawings";
 import { Watchlist } from "@/components/Watchlist";
+import FundingMsbSetupPanel, { type TradeSetupData } from "@/components/FundingMsbSetupPanel";
 import type { IChartApi } from "lightweight-charts";
 
 export default function IndicatorsClient({ children }: { children?: React.ReactNode }) {
@@ -40,6 +41,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
   const [drawingState, setDrawingState] = useState<DrawingState>(() => createDrawingState());
   const [watchlistOpen, setWatchlistOpen] = useState(false);
   const [mainChartApi, setMainChartApi] = useState<IChartApi | null>(null);
+  const [activeSetup, setActiveSetup] = useState<TradeSetupData | null>(null);
 
   const handleDrawingComplete = useCallback((drawing: Drawing) => {
     setDrawingState(prev => ({
@@ -262,6 +264,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
                     drawingState={drawingState}
                     onDrawingComplete={handleDrawingComplete}
                     onChartReady={setMainChartApi}
+                    activeSetup={activeSetup}
                   />
                 </div>
                 <FundingRateSubChart
@@ -270,6 +273,12 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
                   smaPeriod={(indicatorParams["funding-rate"]?.smaPeriod as number) ?? 10}
                   visible={Boolean(enabledIndicators["funding-rate"])}
                 />
+                {enabledIndicators["funding-rate"] && (
+                  <FundingMsbSetupPanel
+                    symbol={symbol}
+                    onSetupSelect={setActiveSetup}
+                  />
+                )}
                 {children}
               </div>
             </div>

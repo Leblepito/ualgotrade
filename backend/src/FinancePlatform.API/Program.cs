@@ -58,6 +58,7 @@ builder.Services.AddSingleton<FinancePlatform.API.Services.CoinalyzeFundingScrap
 builder.Services.AddSingleton<FinancePlatform.API.Services.FundingRateService>();
 builder.Services.Configure<FinancePlatform.API.Services.TelegramOptions>(builder.Configuration.GetSection("Telegram"));
 builder.Services.AddSingleton<FinancePlatform.API.Services.TelegramSignalService>();
+builder.Services.AddScoped<FinancePlatform.API.Services.FundingMsbSetupService>();
 
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection("Auth"));
 builder.Services.AddSingleton<PostgresAuthRepository>();

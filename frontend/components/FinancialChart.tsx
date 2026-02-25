@@ -13,6 +13,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { IndicatorParameters } from "@/types/indicators";
 import type { DrawingTool } from "@/components/DrawingToolbar";
 import { type Drawing, type DrawingState, renderDrawings, generateDrawingId, nextDrawingColor, createDrawingState } from "@/lib/drawings";
+import type { TradeSetupData } from "@/components/FundingMsbSetupPanel";
 
 export type IndicatorId = string;
 export type EnabledIndicators = Record<IndicatorId, boolean>;
@@ -26,6 +27,7 @@ interface FinancialChartProps {
   drawingState?: DrawingState;
   onDrawingComplete?: (drawing: Drawing) => void;
   onChartReady?: (chart: IChartApi) => void;
+  activeSetup?: TradeSetupData | null;
 }
 
 type SrLevel = {
@@ -150,7 +152,7 @@ type OHLCData = {
   changePercent: number;
 } | null;
 
-export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval, enabledIndicators, indicatorParams = {}, activeTool = "cursor", drawingState, onDrawingComplete, onChartReady }) => {
+export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval, enabledIndicators, indicatorParams = {}, activeTool = "cursor", drawingState, onDrawingComplete, onChartReady, activeSetup }) => {
   const drawingStateRef = useRef<DrawingState>(drawingState ?? createDrawingState());
   const activeToolRef = useRef(activeTool);
   activeToolRef.current = activeTool;
@@ -188,6 +190,9 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
 
   const indicatorParamsRef = useRef(indicatorParams);
   indicatorParamsRef.current = indicatorParams;
+
+  const activeSetupRef = useRef(activeSetup);
+  activeSetupRef.current = activeSetup;
 
   const symbolRef = useRef(symbol);
   symbolRef.current = symbol;
@@ -615,6 +620,108 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       ? { ...ds, activeDrawing: tempDrawingRef.current, isDrawing: true }
       : ds;
     renderDrawings(ctx, stateForRender, priceToYFn, timeToXFn, paneWidth, paneHeight);
+
+    // ── Trade Setup Lines (Entry / SL / TP) ──
+    const setup = activeSetupRef.current;
+    if (setup) {
+      const yEntry = candleSeries.priceToCoordinate(setup.entryPrice);
+      const ySl = candleSeries.priceToCoordinate(setup.stopLoss);
+      const yTp = candleSeries.priceToCoordinate(setup.takeProfit);
+
+      if (yEntry !== null && ySl !== null && yTp !== null) {
+        // Risk zone fill (Entry → SL): semi-transparent red
+        const riskTop = Math.min(yEntry, ySl);
+        const riskBottom = Math.max(yEntry, ySl);
+        ctx.fillStyle = "rgba(239, 68, 68, 0.04)";
+        ctx.fillRect(0, riskTop, paneWidth, riskBottom - riskTop);
+
+        // Reward zone fill (Entry → TP): semi-transparent green
+        const rewardTop = Math.min(yEntry, yTp);
+        const rewardBottom = Math.max(yEntry, yTp);
+        ctx.fillStyle = "rgba(34, 197, 94, 0.04)";
+        ctx.fillRect(0, rewardTop, paneWidth, rewardBottom - rewardTop);
+
+        // Entry line (blue dashed)
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = "rgba(59, 130, 246, 0.8)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, px(yEntry));
+        ctx.lineTo(paneWidth, px(yEntry));
+        ctx.stroke();
+        ctx.restore();
+
+        // SL line (red dashed)
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.8)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, px(ySl));
+        ctx.lineTo(paneWidth, px(ySl));
+        ctx.stroke();
+        ctx.restore();
+
+        // TP line (green dashed)
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.8)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, px(yTp));
+        ctx.lineTo(paneWidth, px(yTp));
+        ctx.stroke();
+        ctx.restore();
+
+        // Labels
+        const labelFont = "bold 9px ui-sans-serif, system-ui, -apple-system";
+
+        // Entry label
+        ctx.font = labelFont;
+        const entryLabel = `ENTRY ${formatPrice(setup.entryPrice)}`;
+        const entryMetrics = ctx.measureText(entryLabel);
+        ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+        roundRect(paneWidth - entryMetrics.width - 12, yEntry - 8, entryMetrics.width + 8, 14, 3);
+        ctx.fill();
+        ctx.fillStyle = "rgba(59, 130, 246, 0.9)";
+        ctx.fillText(entryLabel, paneWidth - entryMetrics.width - 8, yEntry + 3);
+
+        // SL label
+        const slLabel = `SL ${formatPrice(setup.stopLoss)}`;
+        const slMetrics = ctx.measureText(slLabel);
+        ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+        roundRect(paneWidth - slMetrics.width - 12, ySl - 8, slMetrics.width + 8, 14, 3);
+        ctx.fill();
+        ctx.fillStyle = "rgba(239, 68, 68, 0.9)";
+        ctx.fillText(slLabel, paneWidth - slMetrics.width - 8, ySl + 3);
+
+        // TP label
+        const tpLabel = `TP ${formatPrice(setup.takeProfit)}`;
+        const tpMetrics = ctx.measureText(tpLabel);
+        ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+        roundRect(paneWidth - tpMetrics.width - 12, yTp - 8, tpMetrics.width + 8, 14, 3);
+        ctx.fill();
+        ctx.fillStyle = "rgba(34, 197, 94, 0.9)";
+        ctx.fillText(tpLabel, paneWidth - tpMetrics.width - 8, yTp + 3);
+
+        // R:R badge
+        const rrLabel = "1:2 R:R";
+        ctx.font = "bold 10px ui-sans-serif, system-ui, -apple-system";
+        const rrMetrics = ctx.measureText(rrLabel);
+        const rrX = 8;
+        const rrY = (yEntry + yTp) / 2;
+        ctx.fillStyle = "rgba(34, 197, 94, 0.15)";
+        roundRect(rrX, rrY - 8, rrMetrics.width + 10, 16, 4);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.4)";
+        ctx.lineWidth = 1;
+        roundRect(rrX, rrY - 8, rrMetrics.width + 10, 16, 4);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(34, 197, 94, 0.9)";
+        ctx.fillText(rrLabel, rrX + 5, rrY + 4);
+      }
+    }
 
     ctx.restore();
   }, []);
