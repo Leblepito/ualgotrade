@@ -76,6 +76,14 @@ builder.Services.AddSingleton<FinancePlatform.API.Services.StripeService>();
 builder.Services.Configure<FinancePlatform.API.Services.NowPaymentsOptions>(builder.Configuration.GetSection("NowPayments"));
 builder.Services.AddHttpClient<FinancePlatform.API.Services.NowPaymentsService>();
 
+// PayTR Payments (Turkish gateway)
+builder.Services.Configure<FinancePlatform.API.Services.PayTrOptions>(builder.Configuration.GetSection("PayTr"));
+builder.Services.AddHttpClient<FinancePlatform.API.Services.PayTrService>();
+
+// iyzico Payments (Turkish gateway)
+builder.Services.Configure<FinancePlatform.API.Services.IyzicoOptions>(builder.Configuration.GetSection("Iyzico"));
+builder.Services.AddSingleton<FinancePlatform.API.Services.IyzicoService>();
+
 // AI Services
 builder.Services.AddHttpClient<FinancePlatform.API.Services.AnthropicService>();
 builder.Services.AddScoped<FinancePlatform.API.Services.IAIAgentService, FinancePlatform.API.Services.AnthropicService>();
