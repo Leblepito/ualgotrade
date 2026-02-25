@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Navbar } from "@/components/Navbar";
 import { AgentStatusCard } from "@/components/AgentStatusCard";
 import { RiskGauge } from "@/components/RiskGauge";
 import { SignalFeed } from "@/components/SignalFeed";
@@ -29,6 +30,7 @@ export default function SwarmDashboard() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
+      <Navbar />
       <div className="max-w-7xl mx-auto px-4 py-8">
 
         {/* Header */}
