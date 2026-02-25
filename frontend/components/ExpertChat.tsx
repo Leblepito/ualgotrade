@@ -8,6 +8,7 @@ import { getAccessToken } from "@/lib/auth";
 /* ------------------------------------------------------------------ */
 
 type AgeGroup = "kids" | "teens" | "adults";
+type TradingStyle = "scalper" | "swing" | "position";
 
 interface Message {
   role: "user" | "assistant";
@@ -22,6 +23,31 @@ interface ExpertChatProps {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Trading Style Profiles                                              */
+/* ------------------------------------------------------------------ */
+
+const TRADING_STYLES: Record<TradingStyle, { label: string; emoji: string; color: string; desc: string }> = {
+  scalper: {
+    label: "Scalp",
+    emoji: "⚡",
+    color: "from-red-500 to-orange-500",
+    desc: "1m-15m",
+  },
+  swing: {
+    label: "Swing",
+    emoji: "📊",
+    color: "from-cyan-500 to-blue-500",
+    desc: "1h-4h",
+  },
+  position: {
+    label: "Hold",
+    emoji: "🏦",
+    color: "from-emerald-500 to-teal-500",
+    desc: "1d-1w",
+  },
+};
+
+/* ------------------------------------------------------------------ */
 /*  Prompt Templates                                                    */
 /* ------------------------------------------------------------------ */
 
@@ -32,88 +58,128 @@ interface PromptTemplate {
   template: string;
 }
 
-const PROMPT_TEMPLATES: Record<AgeGroup, PromptTemplate[]> = {
-  adults: [
+const STYLE_PROMPTS: Record<TradingStyle, PromptTemplate[]> = {
+  scalper: [
     {
-      emoji: "📊",
-      labelTr: "Teknik Analiz",
-      labelEn: "Full Technical Analysis",
-      template:
-        "[COIN] [TIMEFRAME] teknik analiz yap. SMC, Elliott Wave, RSI, Bollinger, S/R tum gostergeleri kullanarak kesin giris noktasi, stop-loss ve hedef seviyeler ver.",
+      emoji: "⚡",
+      labelTr: "Scalp Giris",
+      labelEn: "Scalp Entry Now",
+      template: "[COIN] 5m scalp sinyal. Giris, SL, TP ver. Hizli karar.",
+    },
+    {
+      emoji: "📉",
+      labelTr: "Momentum Scalp",
+      labelEn: "Momentum Scalp",
+      template: "[COIN] 1m-5m momentum analizi. RSI + OB ile scalp giris noktasi ver.",
     },
     {
       emoji: "🎯",
-      labelTr: "Giris Noktasi & Hedef",
-      labelEn: "Precise Entry & Targets",
-      template:
-        "[COIN] icin [TIMEFRAME] zaman diliminde en dar ve kesin giris noktasini belirle. Confluence zone, SL, TP1/TP2/TP3 ve R:R oranini ver.",
-    },
-    {
-      emoji: "⚡",
-      labelTr: "Risk/Odul Analizi",
-      labelEn: "Risk/Reward Analysis",
-      template:
-        "[COIN] [TIMEFRAME] — risk/odul analizi. Pozisyon buyuklugu onerisi, maksimum kayip senaryosu ve en iyi R:R oranini hesapla.",
-    },
-    {
-      emoji: "🌊",
-      labelTr: "Elliott Wave Sayimi",
-      labelEn: "Elliott Wave Count",
-      template:
-        "[COIN] [TIMEFRAME] Elliott Wave sayimi yap. Hangi dalgadayiz, Fibonacci hedefleri ve olasi dalga tamamlanma seviyelerini ver.",
-    },
-    {
-      emoji: "🏦",
-      labelTr: "SMC Order Block",
-      labelEn: "Smart Money OB Analysis",
-      template:
-        "[COIN] [TIMEFRAME] Smart Money analizi. Aktif Order Block'lar, FVG'ler, Breaker Block'lar ve likidite havuzlarini tespit et. Kesin fiyat seviyeleri ver.",
+      labelTr: "FVG Scalp",
+      labelEn: "FVG Quick Fill",
+      template: "[COIN] 15m FVG scalp firsati var mi? Kesin giris ve cikis ver.",
     },
     {
       emoji: "🔥",
-      labelTr: "Anlik Sinyal",
-      labelEn: "Instant Signal",
-      template:
-        "[COIN] icin su anda LONG mu SHORT mu? [TIMEFRAME] bazinda kesin giris, SL ve 3 TP seviyesi ver. Guven oranini yuzde olarak belirt.",
+      labelTr: "Likidite Avi",
+      labelEn: "Liquidity Grab",
+      template: "[COIN] 5m likidite avi (stop hunt) bekleniyor mu? Giris seviyesi ver.",
     },
   ],
-  teens: [
+  swing: [
     {
-      emoji: "📈",
-      labelTr: "Piyasa Durumu",
-      labelEn: "Market Overview",
-      template: "[COIN] su anda ne durumda? [TIMEFRAME] bazinda basitce acikla.",
-    },
-    {
-      emoji: "🎯",
-      labelTr: "Destek & Direnc",
-      labelEn: "Support & Resistance",
-      template:
-        "[COIN] [TIMEFRAME] destek ve direnc seviyeleri neler? Neden onemliler?",
+      emoji: "📊",
+      labelTr: "Swing Analiz",
+      labelEn: "Swing Analysis",
+      template: "[COIN] 4h swing analizi. SMC + Elliott ile giris, SL, TP1/TP2/TP3 ver.",
     },
     {
       emoji: "🌊",
-      labelTr: "Elliott Dalga",
-      labelEn: "Elliott Wave Basics",
-      template:
-        "[COIN] icin Elliott Wave dalga sayisini acikla. Su anda hangi dalgadayiz?",
+      labelTr: "Wave Trade",
+      labelEn: "Elliott Wave Setup",
+      template: "[COIN] 4h Elliott Wave sayimi. Swing giris icin hangi dalga ve fiyat?",
+    },
+    {
+      emoji: "🏦",
+      labelTr: "OB Swing",
+      labelEn: "Order Block Swing",
+      template: "[COIN] 1h-4h aktif Order Block'lara gore swing trade setup ver.",
+    },
+    {
+      emoji: "🎯",
+      labelTr: "Confluence Zone",
+      labelEn: "Multi-Indicator Zone",
+      template: "[COIN] 4h tum indikatorlerin ustuste geldigi confluence zone'u bul. Giris ver.",
     },
   ],
-  kids: [
+  position: [
     {
-      emoji: "🦉",
-      labelTr: "Pazar Nasil?",
-      labelEn: "How's the Market?",
-      template: "[COIN] pazari bugun nasil? Devler ne yapiyor?",
+      emoji: "🏦",
+      labelTr: "Uzun Vade Analiz",
+      labelEn: "Macro Position",
+      template: "[COIN] 1d-1w uzun vadeli pozisyon analizi. Makro trend ve birikim bolgesi ver.",
     },
     {
-      emoji: "👣",
-      labelTr: "Dev Ayak Izleri",
-      labelEn: "Giant Footprints",
-      template: "[COIN] icin Dev'lerin ayak izlerini (Order Block) bul!",
+      emoji: "📈",
+      labelTr: "Birikim Bolgesi",
+      labelEn: "Accumulation Zone",
+      template: "[COIN] haftalik bazda birikim/dagitim fazinda mi? HOLD giris bolgesi ver.",
+    },
+    {
+      emoji: "🌊",
+      labelTr: "Makro Wave",
+      labelEn: "Macro Elliott Count",
+      template: "[COIN] haftalik Elliott Wave buyuk resmi. Hangi super dalgadayiz?",
+    },
+    {
+      emoji: "💎",
+      labelTr: "DCA Strateji",
+      labelEn: "DCA Strategy",
+      template: "[COIN] icin DCA birikim plani. Hangi seviyelerde ne kadar alinmali?",
     },
   ],
 };
+
+const KIDS_PROMPTS: PromptTemplate[] = [
+  {
+    emoji: "🦉",
+    labelTr: "Pazar Nasil?",
+    labelEn: "How's the Market?",
+    template: "[COIN] pazari bugun nasil? Devler ne yapiyor?",
+  },
+  {
+    emoji: "👣",
+    labelTr: "Dev Ayak Izleri",
+    labelEn: "Giant Footprints",
+    template: "[COIN] icin Dev'lerin ayak izlerini (Order Block) bul!",
+  },
+];
+
+const TEENS_PROMPTS: PromptTemplate[] = [
+  {
+    emoji: "📈",
+    labelTr: "Piyasa Durumu",
+    labelEn: "Market Overview",
+    template: "[COIN] su anda ne durumda? Basitce acikla.",
+  },
+  {
+    emoji: "🎯",
+    labelTr: "Destek & Direnc",
+    labelEn: "Support & Resistance",
+    template: "[COIN] destek ve direnc seviyeleri neler?",
+  },
+  {
+    emoji: "🌊",
+    labelTr: "Elliott Dalga",
+    labelEn: "Elliott Wave Basics",
+    template: "[COIN] Elliott Wave dalga sayisini acikla.",
+  },
+];
+
+function getPromptTemplates(ageGroup: AgeGroup, style: TradingStyle): PromptTemplate[] {
+  if (ageGroup === "kids") return KIDS_PROMPTS;
+  if (ageGroup === "teens") return TEENS_PROMPTS;
+  return STYLE_PROMPTS[style];
+}
 
 /* ------------------------------------------------------------------ */
 /*  Mentor Profiles                                                     */
@@ -158,6 +224,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [ageGroup, setAgeGroup] = useState<AgeGroup>(defaultAgeGroup);
+  const [tradingStyle, setTradingStyle] = useState<TradingStyle>("swing");
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -166,6 +233,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const mentor = MENTORS[ageGroup];
+  const styleInfo = TRADING_STYLES[tradingStyle];
 
   // Add greeting when age group changes
   useEffect(() => {
@@ -207,7 +275,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
       const res = await fetch(`${API_BASE}/api/ai/expert`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ message: userMsg.content, ageGroup }),
+        body: JSON.stringify({ message: userMsg.content, ageGroup, tradingStyle }),
         credentials: "include",
       });
 
@@ -260,34 +328,60 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
   return (
     <div className={`fixed bottom-6 right-6 z-50 w-96 max-h-[600px] flex flex-col rounded-2xl border border-white/10 bg-slate-900 shadow-2xl ${className}`}>
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-slate-800 rounded-t-2xl">
-        <div className="flex items-center gap-2">
-          <span className="text-xl">{mentor.emoji}</span>
-          <div>
-            <div className="text-sm font-bold text-white">{mentor.name}</div>
-            <div className="text-[10px] text-slate-400">AI Trading Mentor</div>
+      <div className="border-b border-white/10 bg-slate-800 rounded-t-2xl">
+        <div className="flex items-center justify-between px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <span className="text-xl">{mentor.emoji}</span>
+            <div>
+              <div className="text-sm font-bold text-white">{mentor.name}</div>
+              <div className="text-[10px] text-slate-400">
+                {ageGroup === "adults" ? `${styleInfo.emoji} ${styleInfo.label} Trader` : "AI Trading Mentor"}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <select
+              value={ageGroup}
+              onChange={(e) => setAgeGroup(e.target.value as AgeGroup)}
+              className="text-[10px] bg-white/5 border border-white/10 rounded px-2 py-1 text-slate-300 outline-none"
+            >
+              <option value="kids">Kids</option>
+              <option value="teens">Teens</option>
+              <option value="adults">Pro</option>
+            </select>
+            <button
+              onClick={() => setIsOpen(false)}
+              className="text-slate-400 hover:text-white transition-colors"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          {/* Age group switcher */}
-          <select
-            value={ageGroup}
-            onChange={(e) => setAgeGroup(e.target.value as AgeGroup)}
-            className="text-[10px] bg-white/5 border border-white/10 rounded px-2 py-1 text-slate-300 outline-none"
-          >
-            <option value="kids">Kids (7-12)</option>
-            <option value="teens">Teens (13-17)</option>
-            <option value="adults">Adults (18+)</option>
-          </select>
-          <button
-            onClick={() => setIsOpen(false)}
-            className="text-slate-400 hover:text-white transition-colors"
-          >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+        {/* Trading Style Selector — only for adults */}
+        {ageGroup === "adults" && (
+          <div className="flex gap-1 px-3 pb-2">
+            {(Object.keys(TRADING_STYLES) as TradingStyle[]).map((style) => {
+              const s = TRADING_STYLES[style];
+              const active = tradingStyle === style;
+              return (
+                <button
+                  key={style}
+                  onClick={() => { setTradingStyle(style); setShowPrompts(true); }}
+                  className={`flex-1 rounded-lg px-2 py-1.5 text-center transition-all ${
+                    active
+                      ? `bg-gradient-to-r ${s.color} text-white shadow-lg shadow-${style === "scalper" ? "red" : style === "swing" ? "cyan" : "emerald"}-500/20`
+                      : "bg-white/5 text-slate-400 hover:bg-white/10 hover:text-slate-200"
+                  }`}
+                >
+                  <div className="text-xs font-semibold">{s.emoji} {s.label}</div>
+                  <div className="text-[9px] opacity-70">{s.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Messages */}
@@ -321,7 +415,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
                 : "Ne ogrenmek istersin?"}
             </p>
             <div className="grid grid-cols-2 gap-1.5">
-              {PROMPT_TEMPLATES[ageGroup].map((pt, idx) => (
+              {getPromptTemplates(ageGroup, tradingStyle).map((pt, idx) => (
                 <button
                   key={idx}
                   onClick={() => handlePromptSelect(pt.template)}

@@ -52,6 +52,11 @@ namespace FinancePlatform.API.Controllers
                 ? request.AgeGroup ?? "adults"
                 : "adults";
 
+            var validStyles = new[] { "scalper", "swing", "position" };
+            var tradingStyle = Array.Exists(validStyles, x => x == (request.TradingStyle ?? "swing"))
+                ? request.TradingStyle ?? "swing"
+                : "swing";
+
             var marketSummary = await _fundingService.GetRecentMarketSummary();
 
             // Enrich context with symbol-specific data if a trading pair is detected
@@ -80,13 +85,19 @@ namespace FinancePlatform.API.Controllers
             }
 
             var response = await _expertService.GetExpertResponseAsync(
-                request.Message, enrichedContext, ageGroup);
+                request.Message, enrichedContext, ageGroup, tradingStyle);
 
+            var styleEmoji = tradingStyle switch
+            {
+                "scalper" => "⚡",
+                "position" => "🏦",
+                _ => "📊",
+            };
             var agentName = ageGroup switch
             {
                 "kids" => "Grandmaster Owl 🦉",
                 "teens" => "Coach Alpha 📊",
-                _ => "u2Algo Expert ⚡",
+                _ => $"u2Algo {tradingStyle.Substring(0,1).ToUpper()}{tradingStyle.Substring(1)} {styleEmoji}",
             };
 
             return Ok(new
@@ -145,6 +156,7 @@ Market context: {marketSummary}";
     {
         public string Message { get; set; }
         public string AgeGroup { get; set; }
+        public string TradingStyle { get; set; }
     }
 
     public class AnalyzeRequest
