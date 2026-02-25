@@ -603,6 +603,45 @@ public sealed class PostgresAuthRepository
 
     // ── Top Backtest Setups ──────────────────────────────────────────────
 
+    private static bool _topBacktestTableEnsured;
+
+    private async Task EnsureTopBacktestTableAsync(NpgsqlConnection conn, CancellationToken ct)
+    {
+        if (_topBacktestTableEnsured) return;
+
+        const string ddl = """
+            CREATE TABLE IF NOT EXISTS top_backtest_setup (
+              id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+              user_id        uuid NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+              symbol         text NOT NULL,
+              timeframe      text NOT NULL,
+              start_date     timestamptz NOT NULL,
+              end_date       timestamptz NOT NULL,
+              request_config jsonb NOT NULL,
+              initial_balance   numeric(18,2) NOT NULL,
+              final_balance     numeric(18,2) NOT NULL,
+              total_pnl         numeric(18,2) NOT NULL,
+              total_pnl_percent numeric(10,4) NOT NULL,
+              monthly_return    numeric(10,4) NOT NULL,
+              win_rate          numeric(6,2)  NOT NULL,
+              total_trades      int           NOT NULL,
+              max_drawdown_pct  numeric(10,4) NOT NULL,
+              sharpe_ratio      numeric(10,4) NOT NULL DEFAULT 0,
+              profit_factor     numeric(10,4) NOT NULL DEFAULT 0,
+              strategy_used     text          NOT NULL,
+              created_at  timestamptz NOT NULL DEFAULT now()
+            );
+            CREATE INDEX IF NOT EXISTS ix_top_backtest_setup_monthly_return
+              ON top_backtest_setup(monthly_return DESC);
+            CREATE INDEX IF NOT EXISTS ix_top_backtest_setup_user_id
+              ON top_backtest_setup(user_id, created_at DESC);
+            """;
+
+        await using var cmd = new NpgsqlCommand(ddl, conn);
+        await cmd.ExecuteNonQueryAsync(ct);
+        _topBacktestTableEnsured = true;
+    }
+
     /// <summary>
     /// Saves a high-performing backtest setup (>10% monthly return) to the top_backtest_setup table.
     /// </summary>
@@ -643,6 +682,7 @@ public sealed class PostgresAuthRepository
 
         await using var conn = new NpgsqlConnection(_connectionString);
         await conn.OpenAsync(ct);
+        await EnsureTopBacktestTableAsync(conn, ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("symbol", symbol);
@@ -689,6 +729,7 @@ public sealed class PostgresAuthRepository
 
         await using var conn = new NpgsqlConnection(_connectionString);
         await conn.OpenAsync(ct);
+        await EnsureTopBacktestTableAsync(conn, ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("minReturn", minMonthlyReturn);
         cmd.Parameters.AddWithValue("lim", limit);
