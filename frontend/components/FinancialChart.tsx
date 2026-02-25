@@ -25,6 +25,7 @@ interface FinancialChartProps {
   activeTool?: DrawingTool;
   drawingState?: DrawingState;
   onDrawingComplete?: (drawing: Drawing) => void;
+  onChartReady?: (chart: IChartApi) => void;
 }
 
 type SrLevel = {
@@ -149,7 +150,7 @@ type OHLCData = {
   changePercent: number;
 } | null;
 
-export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval, enabledIndicators, indicatorParams = {}, activeTool = "cursor", drawingState, onDrawingComplete }) => {
+export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval, enabledIndicators, indicatorParams = {}, activeTool = "cursor", drawingState, onDrawingComplete, onChartReady }) => {
   const drawingStateRef = useRef<DrawingState>(drawingState ?? createDrawingState());
   const activeToolRef = useRef(activeTool);
   activeToolRef.current = activeTool;
@@ -653,6 +654,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     });
 
     chartRef.current = chart;
+    onChartReady?.(chart);
 
     const candleSeries = chart.addSeries(CandlestickSeries, {
       upColor: "#26a69a",

@@ -14,6 +14,7 @@ const INDICATORS: IndicatorDefinition[] = [
   { id: "support-resistance", name: "Support / Resistance", kind: "overlay" },
   { id: "market-structure", name: "Order Block / Breaker Block", kind: "pattern" },
   { id: "elliott-wave", name: "Elliott Wave", kind: "pattern" },
+  { id: "funding-rate", name: "Aggregated Funding Rate", kind: "sub-panel" },
 ];
 
 function ParameterInput({

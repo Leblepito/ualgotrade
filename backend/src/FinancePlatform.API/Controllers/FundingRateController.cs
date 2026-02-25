@@ -83,5 +83,30 @@ namespace FinancePlatform.API.Controllers
                     statusCode: 502);
             }
         }
+
+        [HttpGet("btc/history")]
+        public async Task<IActionResult> GetBtcFundingRateHistory(
+            [FromQuery] string symbol = "BTCUSDT",
+            [FromQuery] int limit = 500,
+            [FromQuery] long? startTime = null,
+            [FromQuery] long? endTime = null,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var data = await _fundingRateService.GetHistoricalFundingRatesAsync(
+                    symbol, limit, startTime, endTime, cancellationToken);
+
+                Response.Headers["Cache-Control"] = "public, max-age=300";
+                return Ok(data);
+            }
+            catch (System.Exception ex)
+            {
+                return Problem(
+                    detail: ex.Message,
+                    title: "Failed to fetch historical funding rates",
+                    statusCode: 502);
+            }
+        }
     }
 }

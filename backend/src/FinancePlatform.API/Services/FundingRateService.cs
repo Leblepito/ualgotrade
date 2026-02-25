@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,6 +13,10 @@ namespace FinancePlatform.API.Services
         private static decimal? CachedPredicted;
         private static DateTimeOffset? CachedAt;
         private static readonly Dictionary<string, (decimal rate, DateTimeOffset fetchedAt)> SymbolCache = new(StringComparer.OrdinalIgnoreCase);
+
+        // Historical funding rate cache (5 min TTL)
+        private static readonly ConcurrentDictionary<string, (List<CoinalyzeFundingScraper.FundingRateHistoryDto> data, DateTimeOffset fetchedAt)> HistoryCache = new();
+        private static readonly TimeSpan HistoryCacheDuration = TimeSpan.FromMinutes(5);
 
         private readonly CoinalyzeFundingScraper _scraper;
 
@@ -110,6 +115,25 @@ MARKET SNAPSHOT (BTC/USD Aggregated Funding):
             {
                 CacheLock.Release();
             }
+        }
+
+        public async Task<List<CoinalyzeFundingScraper.FundingRateHistoryDto>> GetHistoricalFundingRatesAsync(
+            string symbol, int limit, long? startTimeMs, long? endTimeMs,
+            CancellationToken cancellationToken)
+        {
+            var cacheKey = $"{symbol}_{limit}_{startTimeMs}_{endTimeMs}";
+            var now = DateTimeOffset.UtcNow;
+
+            if (HistoryCache.TryGetValue(cacheKey, out var cached) && (now - cached.fetchedAt) < HistoryCacheDuration)
+            {
+                return cached.data;
+            }
+
+            var data = await _scraper.GetBinanceHistoricalFundingRatesAsync(
+                symbol, limit, startTimeMs, endTimeMs, cancellationToken);
+
+            HistoryCache[cacheKey] = (data, DateTimeOffset.UtcNow);
+            return data;
         }
     }
 }

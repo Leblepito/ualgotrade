@@ -19,11 +19,50 @@ namespace FinancePlatform.API.Services
             public FundingData(decimal rate, string source) : this(rate, 0, source) { }
         }
 
+        public record FundingRateHistoryDto(long Time, decimal Rate, decimal RatePercent);
+
         public CoinalyzeFundingScraper()
         {
             _httpClient = new HttpClient();
             _httpClient.Timeout = TimeSpan.FromSeconds(20);
             _httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+        }
+
+        public async Task<List<FundingRateHistoryDto>> GetBinanceHistoricalFundingRatesAsync(
+            string symbol, int limit, long? startTimeMs, long? endTimeMs, CancellationToken ct)
+        {
+            var normalized = (symbol ?? "BTCUSDT").Trim().ToUpperInvariant();
+            limit = Math.Clamp(limit, 1, 1000);
+
+            var url = $"https://fapi.binance.com/fapi/v1/fundingRate?symbol={normalized}&limit={limit}";
+            if (startTimeMs.HasValue) url += $"&startTime={startTimeMs.Value}";
+            if (endTimeMs.HasValue) url += $"&endTime={endTimeMs.Value}";
+
+            using var res = await _httpClient.GetAsync(url, ct);
+            if (!res.IsSuccessStatusCode)
+                return new List<FundingRateHistoryDto>();
+
+            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                return new List<FundingRateHistoryDto>();
+
+            var result = new List<FundingRateHistoryDto>();
+            foreach (var item in doc.RootElement.EnumerateArray())
+            {
+                if (!item.TryGetProperty("fundingRate", out var rateEl) ||
+                    !item.TryGetProperty("fundingTime", out var timeEl))
+                    continue;
+
+                if (!decimal.TryParse(rateEl.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var rate))
+                    continue;
+
+                var timeMs = timeEl.GetInt64();
+                var timeSec = timeMs / 1000;
+
+                result.Add(new FundingRateHistoryDto(timeSec, rate, rate * 100m));
+            }
+
+            return result;
         }
 
         public async Task<(decimal current, decimal predicted)> GetBtcAggregatedFundingRateAsync(CancellationToken cancellationToken)

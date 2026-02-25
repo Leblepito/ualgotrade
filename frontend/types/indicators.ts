@@ -54,6 +54,14 @@ export const INDICATOR_CONFIGS: Record<string, IndicatorConfig> = {
       { key: "useLength3", label: "Use Length 3", type: "boolean", default: false, description: "Enable third wave" },
     ],
   },
+  "funding-rate": {
+    id: "funding-rate",
+    name: "Aggregated Funding Rate",
+    category: "Sub-Panel",
+    parameters: [
+      { key: "smaPeriod", label: "SMA Period", type: "number", default: 10, min: 1, max: 50, step: 1, description: "Simple moving average period" },
+    ],
+  },
 };
 
 export function getDefaultParameters(): IndicatorParameters {
