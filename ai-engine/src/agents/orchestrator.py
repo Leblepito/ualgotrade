@@ -129,6 +129,22 @@ class PrimeOrchestrator(BaseAgent):
             # Disagreement: penalize confidence
             blended_confidence = tech_confidence * 0.70 - alpha_confidence * 0.15
 
+        # Regime-aware confidence adjustment
+        market_regime = alpha_result.get("market_regime", "NEUTRAL")
+        regime_modifier = {
+            "EXTREME_GREED": -0.10,
+            "RISK_ON": 0.0,
+            "NEUTRAL": 0.0,
+            "RISK_OFF": -0.05,
+            "EXTREME_FEAR": -0.15,
+        }.get(market_regime, 0.0)
+
+        # Apply regime penalty in the contrarian direction
+        if direction == "LONG" and market_regime in ("EXTREME_FEAR", "RISK_OFF"):
+            blended_confidence += regime_modifier
+        elif direction == "SHORT" and market_regime in ("EXTREME_GREED", "RISK_ON"):
+            blended_confidence += regime_modifier
+
         blended_confidence = max(0.0, min(0.95, blended_confidence))
 
         # Step 4: Build candidate signal
@@ -258,6 +274,23 @@ class PrimeOrchestrator(BaseAgent):
 
         cycle_duration_ms = int((datetime.now(timezone.utc) - cycle_start).total_seconds() * 1000)
 
+        # Build precision summary for frontend/backend consumption
+        atr_val = tech_result.get("atr", 0)
+        precision_summary = {
+            "entry": signal.entry_price,
+            "entry_tolerance": round(atr_val * 0.1, 8) if atr_val else None,
+            "stop_loss": signal.stop_loss,
+            "tp1": signal.take_profit,
+            "tp2": tech_result.get("tp2"),
+            "tp3": tech_result.get("tp3"),
+            "rr_ratio": signal.risk_reward,
+            "confluence_count": tech_result.get("confluence_count", 0),
+            "total_indicators": tech_result.get("total_indicators", 0),
+            "volatility_regime": tech_result.get("volatility_regime", "normal"),
+            "position_sizing": risk_result.get("position_sizing"),
+            "trailing_stop": risk_result.get("trailing_stop"),
+        }
+
         result = {
             "symbol": symbol,
             "signal_id": signal_id,
@@ -270,6 +303,7 @@ class PrimeOrchestrator(BaseAgent):
             "take_profit": signal.take_profit,
             "risk_reward": signal.risk_reward,
             "timeframe": timeframe,
+            "precision_summary": precision_summary,
             "consensus": {
                 "approved": consensus.approved,
                 "approve_count": consensus.approve_count,
@@ -281,11 +315,15 @@ class PrimeOrchestrator(BaseAgent):
                 "score": risk_result.get("risk_score", 0),
                 "flags": risk_result.get("risk_flags", []),
                 "kill_switch": risk_result.get("kill_switch_active", False),
+                "position_sizing": risk_result.get("position_sizing"),
+                "trailing_stop": risk_result.get("trailing_stop"),
             },
             "sentiment": {
                 "direction": alpha_direction,
                 "score": alpha_result.get("sentiment_score", 0),
                 "regime": alpha_result.get("market_regime", "UNKNOWN"),
+                "regime_strength": alpha_result.get("regime_strength", 0),
+                "momentum": alpha_result.get("sentiment_momentum", 0),
                 "agreement": sentiment_agreement,
             },
             "cycle": self._cycles_run,
@@ -319,11 +357,21 @@ class PrimeOrchestrator(BaseAgent):
         return result
 
     def _compute_position_size(self, signal: Signal, risk_result_placeholder) -> float:
-        """Compute position quantity using fixed fractional sizing (placeholder).
+        """Compute position quantity using fixed fractional sizing.
 
-        In production: use portfolio value from risk_sentinel + max_risk_per_trade.
+        Uses risk sentinel's position sizing if available, otherwise conservative default.
         """
-        # Default micro-size for safety — real implementation queries portfolio
+        if risk_result_placeholder and isinstance(risk_result_placeholder, dict):
+            ps = risk_result_placeholder.get("position_sizing")
+            if ps and ps.get("quantity", 0) > 0:
+                return ps["quantity"]
+
+        # Fallback: conservative fixed size using 2% risk rule
+        if signal.entry_price and signal.stop_loss:
+            sl_distance = abs(signal.entry_price - signal.stop_loss)
+            if sl_distance > 0:
+                risk_amount = 10_000 * 0.02  # 2% of default portfolio
+                return round(risk_amount / sl_distance, 8)
         return 0.01
 
     async def _persist_signal(self, signal: Signal) -> int:
