@@ -60,6 +60,30 @@ public sealed class StripeController : ControllerBase
     }
 
     /// <summary>
+    /// Creates a one-time Stripe Checkout for Asian payment methods (Alipay, WeChat Pay, etc.)
+    /// </summary>
+    [Authorize]
+    [HttpPost("checkout-onetime")]
+    public async Task<IActionResult> CreateOnetimeCheckout(
+        [FromBody] CheckoutRequest request,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request?.PlanCode))
+            return BadRequest(new { error = "planCode is required (pro or premium)." });
+
+        var planCode = request.PlanCode.ToLowerInvariant();
+        if (planCode is not "pro" and not "premium")
+            return BadRequest(new { error = "planCode must be 'pro' or 'premium'." });
+
+        var userId = AuthService.GetUserId(User);
+        var email = User.Claims.FirstOrDefault(c => c.Type == System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Email)?.Value ?? "";
+
+        var session = await _stripe.CreateOnetimeCheckoutSessionAsync(userId, email, planCode, ct);
+
+        return Ok(new { sessionId = session.Id, url = session.Url });
+    }
+
+    /// <summary>
     /// Creates a Stripe Customer Portal session for managing subscription.
     /// </summary>
     [Authorize]
@@ -105,7 +129,14 @@ public sealed class StripeController : ControllerBase
             case EventTypes.CheckoutSessionCompleted:
                 var session = stripeEvent.Data.Object as Session;
                 if (session is not null)
-                    await _stripe.HandleCheckoutCompleted(session, ct);
+                {
+                    // Check if this is a one-time payment (Asian methods) or subscription
+                    var paymentType = session.Metadata?.GetValueOrDefault("payment_type");
+                    if (paymentType == "onetime")
+                        await _stripe.HandleOnetimeCheckoutCompleted(session, ct);
+                    else
+                        await _stripe.HandleCheckoutCompleted(session, ct);
+                }
                 break;
 
             case EventTypes.CustomerSubscriptionUpdated:

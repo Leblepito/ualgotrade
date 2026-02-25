@@ -41,6 +41,8 @@ public sealed class StripeService
         {
             Customer = customerId,
             Mode = "subscription",
+            PaymentMethodCollection = "always",
+            // Stripe auto-shows region-appropriate methods (Card, SEPA, iDEAL, Bancontact, ACH, Link, Apple Pay, Google Pay)
             LineItems = new()
             {
                 new SessionLineItemOptions
@@ -68,6 +70,94 @@ public sealed class StripeService
 
         var service = new SessionService();
         return await service.CreateAsync(options, cancellationToken: ct);
+    }
+
+    /// <summary>
+    /// Creates a one-time payment checkout for Asian payment methods (Alipay, WeChat Pay, GrabPay, FPX, PromptPay)
+    /// that don't support recurring subscriptions.
+    /// </summary>
+    public async Task<Session> CreateOnetimeCheckoutSessionAsync(
+        Guid userId,
+        string email,
+        string planCode,
+        CancellationToken ct)
+    {
+        var amount = planCode switch
+        {
+            "pro" => 3999L,     // $39.99 in cents
+            "premium" => 5999L, // $59.99 in cents
+            _ => throw new ArgumentException($"Unknown plan: {planCode}")
+        };
+
+        var customerId = await FindOrCreateCustomerAsync(userId, email, ct);
+
+        var options = new SessionCreateOptions
+        {
+            Customer = customerId,
+            Mode = "payment",
+            PaymentMethodTypes = new List<string>
+            {
+                "alipay", "wechat_pay", "grabpay", "fpx", "promptpay"
+            },
+            LineItems = new()
+            {
+                new SessionLineItemOptions
+                {
+                    PriceData = new SessionLineItemPriceDataOptions
+                    {
+                        Currency = "usd",
+                        UnitAmount = amount,
+                        ProductData = new SessionLineItemPriceDataProductDataOptions
+                        {
+                            Name = $"uAlgoTrade {planCode.ToUpperInvariant()} — 30 day access",
+                        },
+                    },
+                    Quantity = 1,
+                }
+            },
+            PaymentIntentData = new SessionPaymentIntentDataOptions
+            {
+                Metadata = new()
+                {
+                    { "user_id", userId.ToString() },
+                    { "plan_code", planCode },
+                    { "payment_type", "onetime" },
+                }
+            },
+            SuccessUrl = _opts.SuccessUrl + "?session_id={CHECKOUT_SESSION_ID}",
+            CancelUrl = _opts.CancelUrl,
+            Metadata = new()
+            {
+                { "user_id", userId.ToString() },
+                { "plan_code", planCode },
+                { "payment_type", "onetime" },
+            },
+        };
+
+        var service = new SessionService();
+        return await service.CreateAsync(options, cancellationToken: ct);
+    }
+
+    /// <summary>
+    /// Handles a completed one-time payment checkout — creates a 30-day subscription record.
+    /// </summary>
+    public async Task HandleOnetimeCheckoutCompleted(Session session, CancellationToken ct)
+    {
+        if (!Guid.TryParse(session.Metadata.GetValueOrDefault("user_id"), out var userId))
+            return;
+
+        var planCode = session.Metadata.GetValueOrDefault("plan_code") ?? "pro";
+
+        await _repo.UpsertSubscriptionAsync(
+            userId,
+            planCode,
+            "active",
+            provider: "stripe_onetime",
+            providerCustomerId: session.CustomerId,
+            providerSubscriptionId: session.PaymentIntentId,
+            ct,
+            periodStart: DateTime.UtcNow,
+            periodEnd: DateTime.UtcNow.AddDays(30));
     }
 
     public async Task<Stripe.BillingPortal.Session> CreatePortalSessionAsync(

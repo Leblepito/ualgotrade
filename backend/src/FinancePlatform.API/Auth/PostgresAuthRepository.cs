@@ -191,6 +191,13 @@ public sealed class PostgresAuthRepository
 
     public async Task<(string planCode, int maxIndicators, int maxBacktestsPerDay)> GetEntitlementAsync(Guid userId, CancellationToken ct)
     {
+        // Admin role → full premium access (no subscription required)
+        var roles = await GetRoleCodesAsync(userId, ct);
+        if (roles.Contains("admin"))
+        {
+            return ("premium", 10, 999);
+        }
+
         const string sql = """
                            SELECT plan_code, max_indicators, max_backtests_per_day
                            FROM v_user_entitlement
