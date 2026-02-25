@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
+import { addXP, getXP, getLevelInfo, XP_TABLE } from "@/lib/game-engine";
 
 // ==========================================
 // OYUN HARITASI VE SABITLER
@@ -75,6 +76,29 @@ export default function MarketPacManPage() {
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(3);
   const [message, setMessage] = useState("");
+  const [sessionXp, setSessionXp] = useState(0);
+  const [totalXp, setTotalXp] = useState(0);
+  const [highScore, setHighScore] = useState(0);
+
+  useEffect(() => {
+    setTotalXp(getXP());
+    if (typeof window !== "undefined") {
+      setHighScore(parseInt(localStorage.getItem("u2algo_pacman_highscore") || "0", 10));
+    }
+  }, []);
+
+  // Save high score when game ends
+  useEffect(() => {
+    if ((gameState === "won" || gameState === "lost") && score > highScore) {
+      setHighScore(score);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("u2algo_pacman_highscore", String(score));
+      }
+    }
+    if (gameState === "won" || gameState === "lost") {
+      setTotalXp(getXP());
+    }
+  }, [gameState, score, highScore]);
 
   const engine = useRef<GameEngine>({
     map: [],
@@ -101,6 +125,7 @@ export default function MarketPacManPage() {
       }
       setScore(0);
       setLives(3);
+      setSessionXp(0);
     }
 
     st.player = {
@@ -179,16 +204,25 @@ export default function MarketPacManPage() {
           st.map[gY][gX] = 2;
           st.dotsEaten++;
           setScore((s) => s + 10);
+          // XP for pip collection (every 10 pips = 1 XP)
+          if (st.dotsEaten % 10 === 0) {
+            addXP(XP_TABLE.pacman_dot);
+            setSessionXp((x) => x + XP_TABLE.pacman_dot);
+          }
         }
         if (cell === 3) {
           st.map[gY][gX] = 2;
           st.dotsEaten++;
           setScore((s) => s + 50);
+          addXP(XP_TABLE.pacman_order_block);
+          setSessionXp((x) => x + XP_TABLE.pacman_order_block);
           st.frightMode = 600;
           setMessage("BULL MARKET! AVLA BALINALARI!");
           setTimeout(() => setMessage(""), 2000);
         }
         if (st.dotsEaten === st.dotsTotal) {
+          addXP(XP_TABLE.pacman_level_clear);
+          setSessionXp((x) => x + XP_TABLE.pacman_level_clear);
           setGameState("won");
         }
       }
@@ -241,6 +275,8 @@ export default function MarketPacManPage() {
         if (dist < CELL_SIZE - 5) {
           if (st.frightMode > 0) {
             setScore((s) => s + 200);
+            addXP(XP_TABLE.pacman_whale_eaten);
+            setSessionXp((x) => x + XP_TABLE.pacman_whale_eaten);
             ghost.x = 9 * CELL_SIZE;
             ghost.y = 9 * CELL_SIZE;
             setMessage("LIQUIDITY TAKEN! +200");
@@ -386,7 +422,16 @@ export default function MarketPacManPage() {
                   <p className="text-xs text-slate-500 uppercase font-bold">Score</p>
                   <p className="text-3xl font-black text-emerald-400">{score}</p>
                 </div>
+                <div className="text-right">
+                  <p className="text-xs text-slate-500 uppercase font-bold">XP</p>
+                  <p className="text-lg font-black text-amber-400">+{sessionXp}</p>
+                </div>
               </div>
+              {highScore > 0 && (
+                <p className="text-xs text-slate-500 mb-2">
+                  {"\u{1F3C6}"} Best: <span className="text-cyan-400 font-bold">{highScore}</span>
+                </p>
+              )}
               <div className="flex gap-2 mb-2">
                 <p className="text-xs text-slate-500 uppercase font-bold w-full">Lives</p>
               </div>
@@ -464,7 +509,9 @@ export default function MarketPacManPage() {
                       <div className="text-7xl mb-4">{"\u{1F4C8}"}</div>
                       <h2 className="text-3xl font-black text-emerald-400 mb-2">Target Hit!</h2>
                       <p className="text-slate-300 mb-2">All liquidity collected successfully.</p>
-                      <p className="text-xl text-white font-bold mb-8">Score: {score}</p>
+                      <p className="text-xl text-white font-bold mb-2">Score: {score}</p>
+                      {sessionXp > 0 && <p className="text-amber-400 font-bold mb-2">{"\u26A1"} +{sessionXp} XP earned</p>}
+                      {score > highScore && <p className="text-cyan-400 font-bold mb-4">{"\u{1F3C6}"} New High Score!</p>}
                       <button
                         onClick={() => initGame(true)}
                         className="bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xl px-8 py-4 rounded-full transition transform active:scale-95"
@@ -478,7 +525,9 @@ export default function MarketPacManPage() {
                       <div className="text-7xl mb-4">{"\u{1F4C9}"}</div>
                       <h2 className="text-3xl font-black text-rose-500 mb-2">Stop Loss Hit!</h2>
                       <p className="text-slate-300 mb-2">The whales got you. Balance wiped.</p>
-                      <p className="text-xl text-white font-bold mb-8">Final Score: {score}</p>
+                      <p className="text-xl text-white font-bold mb-2">Final Score: {score}</p>
+                      {sessionXp > 0 && <p className="text-amber-400 font-bold mb-2">{"\u26A1"} +{sessionXp} XP earned</p>}
+                      {score > highScore && <p className="text-cyan-400 font-bold mb-4">{"\u{1F3C6}"} New High Score!</p>}
                       <button
                         onClick={() => initGame(true)}
                         className="bg-rose-600 hover:bg-rose-500 text-white font-black text-xl px-8 py-4 rounded-full transition transform active:scale-95"

@@ -976,7 +976,7 @@ export default function GamesPage() {
           </span>
         </h2>
 
-        <div className="grid sm:grid-cols-2 gap-5">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {/* Market Pac-Man */}
           <Link
             href="/education/games/market-pacman"
@@ -1034,6 +1034,35 @@ export default function GamesPage() {
               Play Now →
             </div>
           </Link>
+
+          {/* Lumi: Block Master (SMC) */}
+          <Link
+            href="/education/games/block-master"
+            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-purple-500/40 transition-all hover:shadow-[0_0_30px_rgba(168,85,247,0.1)]"
+          >
+            <div className="flex items-start justify-between mb-3">
+              <span className="text-4xl">🧱</span>
+              <div className="flex flex-col items-end gap-1">
+                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-purple-400 bg-purple-500/10 border-purple-500/30">
+                  SMC
+                </span>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+                  Free
+                </span>
+              </div>
+            </div>
+            <h3 className="text-base font-bold text-white mb-2">Lumi: Block Master</h3>
+            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
+              Master Smart Money Concepts! Watch animated price action and identify Order Blocks, Breaker Blocks, and Mitigation Blocks at the retest point.
+            </p>
+            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+              <span>🕐 ~8 min</span>
+              <span>🏗️ SMC Blocks</span>
+            </div>
+            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-purple-500 group-hover:bg-purple-400 text-white text-center transition-colors">
+              Play Now →
+            </div>
+          </Link>
         </div>
       </section>
 
@@ -1060,6 +1089,7 @@ export default function GamesPage() {
                   ["⚖️ Risk Roulette", "🔒", "🔒", "✅ Full"],
                   ["🤑 Market Pac-Man", "✅ Free", "✅ Free", "✅ Free"],
                   ["🌊 Storm Valley", "✅ Free", "✅ Free", "✅ Free"],
+                  ["🧱 Block Master", "✅ Free", "✅ Free", "✅ Free"],
                 ].map(([game, free, pro, prem]) => (
                   <tr key={game} className="border-t border-white/5">
                     <td className="py-2.5 text-slate-200">{game}</td>

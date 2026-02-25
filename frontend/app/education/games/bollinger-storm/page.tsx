@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
+import { addXP, getXP, getLevelInfo, XP_TABLE } from "@/lib/game-engine";
 
 // ==========================================
 // LORE & METAPHOR DICTIONARY
@@ -69,7 +70,12 @@ export default function BollingerStormPage() {
   const [gameState, setGameState] = useState<GameState>("lore");
   const [score, setScore] = useState(0);
   const [journal, setJournal] = useState<JournalEntry[]>([]);
+  const [sessionXp, setSessionXp] = useState(0);
+  const [totalXp, setTotalXp] = useState(0);
+  const [rounds, setRounds] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => { setTotalXp(getXP()); }, []);
 
   const engineRef = useRef<EngineState>({
     prices: [],
@@ -274,10 +280,15 @@ export default function BollingerStormPage() {
       }
     }
 
+    setRounds((r) => r + 1);
     if (isCorrect) {
       setScore((s) => s + 100);
+      const xp = XP_TABLE.bollinger_correct_guess;
+      addXP(xp);
+      setSessionXp((x) => x + xp);
+      setTotalXp(getXP());
       setJournal((j) => [
-        { title: "Successful Surf!", text: "You read the Giant's Footprint correctly and caught the Bollinger breakout.", type: "success" },
+        { title: `Successful Surf! +${xp} XP`, text: "You read the Giant's Footprint correctly and caught the Bollinger breakout.", type: "success" },
         ...j,
       ]);
     } else {
@@ -350,9 +361,20 @@ export default function BollingerStormPage() {
               </div>
             </div>
 
+            {/* Level Badge */}
+            <div className="mt-6 flex items-center gap-3 bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-3">
+              <span className="text-2xl">{"\u26A1"}</span>
+              <div>
+                <p className="text-sm font-bold text-amber-400">
+                  Lv.{getLevelInfo(totalXp).level} — {getLevelInfo(totalXp).title}
+                </p>
+                <p className="text-xs text-slate-400">{totalXp.toLocaleString()} Total XP • +30 XP per correct guess</p>
+              </div>
+            </div>
+
             <button
               onClick={startGame}
-              className="mt-8 w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 rounded-xl font-black text-xl shadow-[0_0_20px_rgba(6,182,212,0.4)] transition transform hover:scale-[1.02] active:scale-95"
+              className="mt-6 w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 rounded-xl font-black text-xl shadow-[0_0_20px_rgba(6,182,212,0.4)] transition transform hover:scale-[1.02] active:scale-95"
             >
               START SURFING
             </button>
@@ -366,11 +388,36 @@ export default function BollingerStormPage() {
             <div className="w-full md:w-72 flex flex-col gap-4">
               <div className="bg-slate-900 border border-slate-800 p-6 rounded-3xl shadow-xl">
                 <p className="text-xs text-slate-400 font-bold tracking-widest uppercase mb-1">Score</p>
-                <p className="text-4xl font-black text-cyan-400 mb-6">{score}</p>
+                <p className="text-4xl font-black text-cyan-400 mb-2">{score}</p>
+
+                {/* XP & Rounds Stats */}
+                <div className="grid grid-cols-2 gap-2 mb-4">
+                  <div className="bg-slate-800/60 rounded-xl p-2 text-center">
+                    <p className="text-xs text-slate-500">Round</p>
+                    <p className="text-lg font-bold text-white">{rounds}</p>
+                  </div>
+                  <div className="bg-slate-800/60 rounded-xl p-2 text-center">
+                    <p className="text-xs text-slate-500">Session XP</p>
+                    <p className="text-lg font-bold text-amber-400">+{sessionXp}</p>
+                  </div>
+                </div>
+
+                {/* Total XP & Level */}
+                <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 mb-4">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-sm">{"\u26A1"}</span>
+                    <span className="text-xs font-bold text-amber-400">
+                      Lv.{getLevelInfo(totalXp).level} — {getLevelInfo(totalXp).title}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400">{totalXp.toLocaleString()} Total XP</p>
+                </div>
 
                 <div className="text-sm space-y-2 text-slate-400 border-t border-slate-800 pt-4">
                   <p>{"\u{1F7E6}"} Dashed Lines: Magic Shield (BB)</p>
                   <p>{"\u2B1C"} White Line: Price River</p>
+                  <p>{"\u{1F9B6}"} Footprint: Hidden Clue</p>
+                  <p>{"\u26A1"} Squeeze: Calm Before Storm</p>
                 </div>
               </div>
 
@@ -436,7 +483,24 @@ export default function BollingerStormPage() {
               {gameState === "result" && (
                 <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm rounded-3xl flex flex-col items-center justify-center z-10 p-6 text-center">
                   <h2 className="text-3xl font-black text-white mb-2">Storm Passed</h2>
-                  <p className="text-slate-400 mb-8">Check the Trading Journal for results.</p>
+                  <p className="text-slate-400 mb-4">Check the Trading Journal for results.</p>
+
+                  {/* XP Summary */}
+                  <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-4 mb-6 w-full max-w-xs">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm text-slate-400">Session XP</span>
+                      <span className="text-lg font-bold text-amber-400">+{sessionXp}</span>
+                    </div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm text-slate-400">Rounds</span>
+                      <span className="text-lg font-bold text-white">{rounds}</span>
+                    </div>
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-700">
+                      <span className="text-sm text-slate-400">Total XP</span>
+                      <span className="text-lg font-bold text-cyan-400">{totalXp.toLocaleString()}</span>
+                    </div>
+                  </div>
+
                   <button
                     onClick={startGame}
                     className="py-4 px-8 bg-cyan-600 hover:bg-cyan-500 rounded-2xl font-black text-xl shadow-lg transition active:scale-95"
