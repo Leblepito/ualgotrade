@@ -229,24 +229,37 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPrompts, setShowPrompts] = useState(true);
+  const [guestQuestionUsed, setGuestQuestionUsed] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const isGuest = typeof window !== "undefined" ? !getAccessToken() : true;
   const mentor = MENTORS[ageGroup];
   const styleInfo = TRADING_STYLES[tradingStyle];
 
+  // Load guest question status from localStorage
+  useEffect(() => {
+    if (isGuest && typeof window !== "undefined") {
+      setGuestQuestionUsed(localStorage.getItem("u2algo_guest_q") === "1");
+    }
+  }, [isGuest]);
+
   // Add greeting when age group changes
   useEffect(() => {
+    const greetingMsg = MENTORS[ageGroup].greeting;
+    const guestNote = isGuest && !guestQuestionUsed
+      ? "\n\n🎁 1 ücretsiz soru hakkınız var! Plan ve özellikler hakkında sorabilirsiniz."
+      : "";
     setMessages([
       {
         role: "assistant",
-        content: MENTORS[ageGroup].greeting,
+        content: greetingMsg + guestNote,
         agent: MENTORS[ageGroup].name,
         timestamp: new Date(),
       },
     ]);
     setShowPrompts(true);
-  }, [ageGroup]);
+  }, [ageGroup, isGuest, guestQuestionUsed]);
 
   const handlePromptSelect = useCallback((template: string) => {
     setInput(template);
@@ -260,6 +273,8 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
 
   const sendMessage = useCallback(async () => {
     if (!input.trim() || loading) return;
+    // Block if guest already used their free question
+    if (isGuest && guestQuestionUsed) return;
 
     const userMsg: Message = { role: "user", content: input.trim(), timestamp: new Date() };
     setMessages((prev) => [...prev, userMsg]);
@@ -279,9 +294,35 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
         credentials: "include",
       });
 
+      // Handle 429 — guest limit reached
+      if (res.status === 429) {
+        const err429 = await res.json().catch(() => null);
+        if (isGuest) {
+          localStorage.setItem("u2algo_guest_q", "1");
+          setGuestQuestionUsed(true);
+        }
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            content: err429?.message || "Ücretsiz soru hakkınız doldu! Sınırsız erişim için üye olun. 🚀",
+            agent: "u2Algo Guide",
+            timestamp: new Date(),
+          },
+        ]);
+        return;
+      }
+
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
       const data = await res.json();
+
+      // If guest got a successful response, mark their question as used
+      if (isGuest) {
+        localStorage.setItem("u2algo_guest_q", "1");
+        setGuestQuestionUsed(true);
+      }
+
       setMessages((prev) => [
         ...prev,
         {
@@ -291,6 +332,12 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
           timestamp: new Date(),
         },
       ]);
+
+      // If guest got a restricted topic response, also mark as used
+      if (isGuest && data.isGuestRestricted) {
+        localStorage.setItem("u2algo_guest_q", "1");
+        setGuestQuestionUsed(true);
+      }
     } catch (err) {
       setMessages((prev) => [
         ...prev,
@@ -304,7 +351,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [input, loading, ageGroup, mentor.name]);
+  }, [input, loading, ageGroup, mentor.name, isGuest, guestQuestionUsed]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -452,33 +499,72 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
         </p>
       </div>
 
+      {/* Guest Limit Banner */}
+      {isGuest && guestQuestionUsed && (
+        <div className="px-4 py-3 bg-gradient-to-r from-amber-500/10 to-orange-500/10 border-t border-amber-500/20">
+          <div className="text-center">
+            <p className="text-xs font-semibold text-amber-300 mb-1">
+              🔒 Ücretsiz soru hakkınız doldu!
+            </p>
+            <p className="text-[10px] text-slate-400 mb-2">
+              Sınırsız soru sormak ve tüm özelliklere erişmek için üye olun.
+            </p>
+            <a
+              href="/auth"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-xs font-semibold text-white hover:from-cyan-400 hover:to-blue-500 transition-all hover:scale-105"
+            >
+              🚀 Ücretsiz Üye Ol
+            </a>
+          </div>
+        </div>
+      )}
+
       {/* Input */}
       <div className="px-3 py-3 border-t border-white/10">
-        <div className="flex items-center gap-2">
-          <input
-            ref={inputRef}
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={mentor.placeholder}
-            className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-500/30"
-            disabled={loading}
-          />
-          <button
-            onClick={sendMessage}
-            disabled={loading || !input.trim()}
-            className="rounded-xl bg-cyan-500 p-2.5 text-white hover:bg-cyan-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-            </svg>
-          </button>
-        </div>
-        {input.includes("[COIN]") && (
-          <p className="text-[9px] text-amber-400 mt-1 px-1">
-            [COIN] yerine coin adini (orn: BTCUSDT), [TIMEFRAME] yerine zaman dilimini (orn: 4h, 1h, 15m) yaz.
-          </p>
+        {isGuest && guestQuestionUsed ? (
+          <div className="flex items-center justify-center gap-2 py-1">
+            <span className="text-xs text-slate-500">Daha fazla soru için</span>
+            <a
+              href="/auth"
+              className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 underline underline-offset-2"
+            >
+              üye olun →
+            </a>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-2">
+              <input
+                ref={inputRef}
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={isGuest ? "Plan ve özellikler hakkında sorun..." : mentor.placeholder}
+                className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-500/30"
+                disabled={loading}
+              />
+              <button
+                onClick={sendMessage}
+                disabled={loading || !input.trim()}
+                className="rounded-xl bg-cyan-500 p-2.5 text-white hover:bg-cyan-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                </svg>
+              </button>
+            </div>
+            {input.includes("[COIN]") && (
+              <p className="text-[9px] text-amber-400 mt-1 px-1">
+                [COIN] yerine coin adini (orn: BTCUSDT), [TIMEFRAME] yerine zaman dilimini (orn: 4h, 1h, 15m) yaz.
+              </p>
+            )}
+            {isGuest && !guestQuestionUsed && (
+              <p className="text-[9px] text-emerald-400 mt-1 px-1 text-center">
+                🎁 1 ücretsiz soru hakkınız var
+              </p>
+            )}
+          </>
         )}
       </div>
     </div>
