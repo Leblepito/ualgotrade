@@ -9,12 +9,14 @@ import { TimeframeSelector } from "@/components/TimeframeSelector";
 import { IndicatorPopup } from "@/components/IndicatorPopup";
 import { getDefaultParameters, type IndicatorParameters } from "@/types/indicators";
 import FundingRatePanel from "@/components/FundingRatePanel";
+import FundingRateSubChart from "@/components/FundingRateSubChart";
 import { getMe } from "@/lib/auth";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { DrawingToolbar, type DrawingTool } from "@/components/DrawingToolbar";
 import { AlertPanel } from "@/components/AlertPanel";
 import { type Drawing, type DrawingState, createDrawingState } from "@/lib/drawings";
 import { Watchlist } from "@/components/Watchlist";
+import type { IChartApi } from "lightweight-charts";
 
 export default function IndicatorsClient({ children }: { children?: React.ReactNode }) {
   const [symbol, setSymbol] = useState("BTCUSDT");
@@ -25,6 +27,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
     "support-resistance": true,
     "elliott-wave": false,
     "market-structure": false,
+    "funding-rate": false,
   });
 
   const [indicatorParams, setIndicatorParams] = useState<IndicatorParameters>(() => getDefaultParameters());
@@ -36,6 +39,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
   const [activeTool, setActiveTool] = useState<DrawingTool>("cursor");
   const [drawingState, setDrawingState] = useState<DrawingState>(() => createDrawingState());
   const [watchlistOpen, setWatchlistOpen] = useState(false);
+  const [mainChartApi, setMainChartApi] = useState<IChartApi | null>(null);
 
   const handleDrawingComplete = useCallback((drawing: Drawing) => {
     setDrawingState(prev => ({
@@ -118,7 +122,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
       const isOn = Boolean(prev[id]);
       const tryingToEnable = !isOn;
 
-      const isLocked = !isPaid && id !== "support-resistance";
+      const isLocked = !isPaid && id !== "support-resistance" && id !== "funding-rate";
       if (isLocked && tryingToEnable) {
         setLockedName(id === "market-structure" ? "Order Block / Breaker Block" : "Elliott Wave");
         setPopupOpen(false);
@@ -248,7 +252,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
               )}
 
               <div className="rounded-lg sm:rounded-xl overflow-hidden border border-white/5 shadow-2xl shadow-black/50 bg-black">
-                <div className="w-full h-[400px] sm:h-[500px] md:h-[600px] lg:h-[650px]">
+                <div className={`w-full ${enabledIndicators["funding-rate"] ? "h-[350px] sm:h-[420px] md:h-[480px] lg:h-[480px]" : "h-[400px] sm:h-[500px] md:h-[600px] lg:h-[650px]"}`}>
                   <FinancialChart
                     symbol={symbol}
                     interval={interval}
@@ -257,8 +261,15 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
                     activeTool={activeTool}
                     drawingState={drawingState}
                     onDrawingComplete={handleDrawingComplete}
+                    onChartReady={setMainChartApi}
                   />
                 </div>
+                <FundingRateSubChart
+                  symbol={symbol}
+                  mainChart={mainChartApi}
+                  smaPeriod={(indicatorParams["funding-rate"]?.smaPeriod as number) ?? 10}
+                  visible={Boolean(enabledIndicators["funding-rate"])}
+                />
                 {children}
               </div>
             </div>
