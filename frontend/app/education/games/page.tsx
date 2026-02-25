@@ -966,6 +966,75 @@ export default function GamesPage() {
             );
           })}
         </div>
+
+        {/* Arcade Games Section */}
+        <h2 className="text-xl font-bold text-white mt-12 mb-5 flex items-center gap-3">
+          <span className="text-3xl">🕹️</span>
+          Arcade Games
+          <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 font-bold uppercase tracking-wider">
+            Free
+          </span>
+        </h2>
+
+        <div className="grid sm:grid-cols-2 gap-5">
+          {/* Market Pac-Man */}
+          <Link
+            href="/education/games/market-pacman"
+            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-indigo-500/40 transition-all hover:shadow-[0_0_30px_rgba(99,102,241,0.1)]"
+          >
+            <div className="flex items-start justify-between mb-3">
+              <span className="text-4xl">🤑</span>
+              <div className="flex flex-col items-end gap-1">
+                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-blue-400 bg-blue-500/10 border-blue-500/30">
+                  Arcade
+                </span>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+                  Free
+                </span>
+              </div>
+            </div>
+            <h3 className="text-base font-bold text-white mb-2">Market Pac-Man</h3>
+            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
+              Classic Pac-Man with a trading twist! Collect Pips, grab Order Blocks to trigger Bull Mode, and hunt the Whales before they liquidate you.
+            </p>
+            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+              <span>🕐 ~10 min</span>
+              <span>🎮 Keyboard / Touch</span>
+            </div>
+            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-indigo-500 group-hover:bg-indigo-400 text-white text-center transition-colors">
+              Play Now →
+            </div>
+          </Link>
+
+          {/* Lumi's Storm Valley (Bollinger Bands) */}
+          <Link
+            href="/education/games/bollinger-storm"
+            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-cyan-500/40 transition-all hover:shadow-[0_0_30px_rgba(6,182,212,0.1)]"
+          >
+            <div className="flex items-start justify-between mb-3">
+              <span className="text-4xl">🌊</span>
+              <div className="flex flex-col items-end gap-1">
+                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-cyan-400 bg-cyan-500/10 border-cyan-500/30">
+                  Simulation
+                </span>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+                  Free
+                </span>
+              </div>
+            </div>
+            <h3 className="text-base font-bold text-white mb-2">Lumi&apos;s Storm Valley</h3>
+            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
+              Surf the Bollinger Bands! Watch real-time price simulation, spot the squeeze pattern, and predict the breakout direction before the storm hits.
+            </p>
+            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+              <span>🕐 ~5 min</span>
+              <span>📊 Bollinger Bands</span>
+            </div>
+            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cyan-500 group-hover:bg-cyan-400 text-white text-center transition-colors">
+              Play Now →
+            </div>
+          </Link>
+        </div>
       </section>
 
       {/* Plan comparison */}
@@ -989,6 +1058,8 @@ export default function GamesPage() {
                   ["🧱 Order Block Hunt", "🔒", "✅ Full", "✅ Full"],
                   ["🌊 Wave Counter", "🔒", "✅ Full", "✅ Full"],
                   ["⚖️ Risk Roulette", "🔒", "🔒", "✅ Full"],
+                  ["🤑 Market Pac-Man", "✅ Free", "✅ Free", "✅ Free"],
+                  ["🌊 Storm Valley", "✅ Free", "✅ Free", "✅ Free"],
                 ].map(([game, free, pro, prem]) => (
                   <tr key={game} className="border-t border-white/5">
                     <td className="py-2.5 text-slate-200">{game}</td>
