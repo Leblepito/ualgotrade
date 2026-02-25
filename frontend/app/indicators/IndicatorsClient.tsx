@@ -14,6 +14,7 @@ import { UpgradeModal } from "@/components/UpgradeModal";
 import { DrawingToolbar, type DrawingTool } from "@/components/DrawingToolbar";
 import { AlertPanel } from "@/components/AlertPanel";
 import { type Drawing, type DrawingState, createDrawingState } from "@/lib/drawings";
+import { Watchlist } from "@/components/Watchlist";
 
 export default function IndicatorsClient({ children }: { children?: React.ReactNode }) {
   const [symbol, setSymbol] = useState("BTCUSDT");
@@ -34,6 +35,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
 
   const [activeTool, setActiveTool] = useState<DrawingTool>("cursor");
   const [drawingState, setDrawingState] = useState<DrawingState>(() => createDrawingState());
+  const [watchlistOpen, setWatchlistOpen] = useState(false);
 
   const handleDrawingComplete = useCallback((drawing: Drawing) => {
     setDrawingState(prev => ({
@@ -199,23 +201,67 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
                   }}
                 />
               </div>
+
+              {/* Watchlist toggle */}
+              <button
+                type="button"
+                onClick={() => setWatchlistOpen(!watchlistOpen)}
+                className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-medium transition-colors ${
+                  watchlistOpen
+                    ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
+                    : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10"
+                }`}
+                title="Watchlist"
+              >
+                <span className="text-sm">⭐</span>
+                <span className="hidden xs:inline">Watchlist</span>
+              </button>
+
               <SymbolSelector currentSymbol={symbol} onSymbolChange={setSymbol} />
             </div>
           </div>
 
-          <div className="rounded-lg sm:rounded-xl overflow-hidden border border-white/5 shadow-2xl shadow-black/50 bg-black">
-            <div className="w-full h-[400px] sm:h-[500px] md:h-[600px] lg:h-[650px]">
-              <FinancialChart
-                symbol={symbol}
-                interval={interval}
-                enabledIndicators={enabledIndicators}
-                indicatorParams={indicatorParams}
-                activeTool={activeTool}
-                drawingState={drawingState}
-                onDrawingComplete={handleDrawingComplete}
-              />
+          <div className="flex gap-3">
+            {/* Watchlist sidebar */}
+            {watchlistOpen && (
+              <div className="hidden sm:block w-56 flex-shrink-0 animate-fade-in">
+                <Watchlist
+                  onSelect={(sym) => {
+                    setSymbol(sym);
+                    setWatchlistOpen(false);
+                  }}
+                />
+              </div>
+            )}
+
+            <div className="flex-1 min-w-0">
+              {/* Mobile watchlist (horizontal) */}
+              {watchlistOpen && (
+                <div className="sm:hidden mb-2 animate-fade-in">
+                  <Watchlist
+                    onSelect={(sym) => {
+                      setSymbol(sym);
+                      setWatchlistOpen(false);
+                    }}
+                  />
+                </div>
+              )}
+
+              <div className="rounded-lg sm:rounded-xl overflow-hidden border border-white/5 shadow-2xl shadow-black/50 bg-black">
+                <div className="w-full h-[400px] sm:h-[500px] md:h-[600px] lg:h-[650px]">
+                  <FinancialChart
+                    symbol={symbol}
+                    interval={interval}
+                    enabledIndicators={enabledIndicators}
+                    indicatorParams={indicatorParams}
+                    activeTool={activeTool}
+                    drawingState={drawingState}
+                    onDrawingComplete={handleDrawingComplete}
+                  />
+                </div>
+                {children}
+              </div>
             </div>
-            {children}
           </div>
         </div>
       </main>

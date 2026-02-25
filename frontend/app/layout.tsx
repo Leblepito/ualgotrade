@@ -60,6 +60,16 @@ export const metadata: Metadata = {
     title: SITE_NAME,
     description: SITE_DESCRIPTION,
   },
+  manifest: "/manifest.json",
+  icons: {
+    icon: "/brand/logo-mark.svg",
+    apple: "/brand/logo-mark.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    title: SITE_NAME,
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export const viewport: Viewport = {
