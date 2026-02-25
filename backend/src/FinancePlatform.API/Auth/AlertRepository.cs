@@ -68,12 +68,14 @@ public sealed class AlertRepository
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
         {
+            var alertType = r.GetString(3);
+            var settings = r.IsDBNull(16) ? "{}" : r.GetString(16);
             list.Add(new AlertDto
             {
                 Id = r.GetGuid(0),
                 Symbol = r.GetString(1),
                 Timeframe = r.GetString(2),
-                AlertType = r.GetString(3),
+                AlertType = alertType,
                 TargetPrice = r.IsDBNull(4) ? null : r.GetDecimal(4),
                 IndicatorType = r.IsDBNull(5) ? null : r.GetString(5),
                 SignalSubtype = r.IsDBNull(6) ? null : r.GetString(6),
@@ -86,7 +88,8 @@ public sealed class AlertRepository
                 Frequency = r.IsDBNull(13) ? "OnlyOnce" : r.GetString(13),
                 ExpirationTime = r.IsDBNull(14) ? null : r.GetDateTime(14),
                 LastTriggeredBarTime = r.IsDBNull(15) ? null : r.GetInt64(15),
-                Settings = r.IsDBNull(16) ? "{}" : r.GetString(16)
+                Settings = settings,
+                SetupConfig = alertType == "setup_signal" ? settings : null,
             });
         }
         return list;
@@ -138,6 +141,11 @@ public sealed class AlertRepository
             RETURNING id;
             """;
 
+        // For setup_signal alerts, store SetupConfig in the settings column
+        var settingsValue = req.AlertType == "setup_signal" && !string.IsNullOrWhiteSpace(req.SetupConfig)
+            ? req.SetupConfig
+            : (object?)req.Settings ?? "{}";
+
         await using var conn = new NpgsqlConnection(_connectionString);
         await conn.OpenAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
@@ -152,7 +160,7 @@ public sealed class AlertRepository
         cmd.Parameters.AddWithValue("condition", req.Condition);
         cmd.Parameters.AddWithValue("frequency", req.Frequency);
         cmd.Parameters.AddWithValue("expirationTime", (object?)req.ExpirationTime ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("settings", (object?)req.Settings ?? "{}");
+        cmd.Parameters.AddWithValue("settings", settingsValue);
         var result = await cmd.ExecuteScalarAsync(ct);
         return (Guid)result!;
     }
@@ -244,6 +252,37 @@ public sealed class AlertRepository
                 r.IsDBNull(8) ? "OnlyOnce" : r.GetString(8),
                 r.IsDBNull(9) ? null : r.GetDateTime(9),
                 r.IsDBNull(10) ? null : r.GetInt64(10)
+            ));
+        }
+        return list;
+    }
+
+    public async Task<List<(Guid Id, Guid UserId, string Symbol, string Timeframe, string Settings, DateTime CreatedAt, string Condition, string Frequency, DateTime? ExpirationTime, long? LastTriggeredBarTime)>> GetActiveSetupAlertsAsync(CancellationToken ct)
+    {
+        const string sql = """
+            SELECT id, user_id, symbol, timeframe, settings, created_at, condition, frequency, expiration_time, last_triggered_bar_time
+            FROM user_alert
+            WHERE status = 'active' AND alert_type = 'setup_signal';
+            """;
+
+        var list = new List<(Guid, Guid, string, string, string, DateTime, string, string, DateTime?, long?)>();
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+        {
+            list.Add((
+                r.GetGuid(0),
+                r.GetGuid(1),
+                r.GetString(2),
+                r.GetString(3),
+                r.IsDBNull(4) ? "{}" : r.GetString(4),
+                r.GetDateTime(5),
+                r.IsDBNull(6) ? "Crossing" : r.GetString(6),
+                r.IsDBNull(7) ? "OnlyOnce" : r.GetString(7),
+                r.IsDBNull(8) ? null : r.GetDateTime(8),
+                r.IsDBNull(9) ? null : r.GetInt64(9)
             ));
         }
         return list;

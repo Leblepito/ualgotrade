@@ -8,7 +8,7 @@ namespace FinancePlatform.Domain.Models
         public Guid Id { get; set; }
         public string Symbol { get; set; } = "";
         public string Timeframe { get; set; } = "1h";
-        public string AlertType { get; set; } = ""; // price_above, price_below, indicator_signal
+        public string AlertType { get; set; } = ""; // price_above, price_below, indicator_signal, setup_signal
         public decimal? TargetPrice { get; set; }
         public string? IndicatorType { get; set; }
         public string? SignalSubtype { get; set; }
@@ -22,13 +22,15 @@ namespace FinancePlatform.Domain.Models
         public long? LastTriggeredBarTime { get; set; }
         public string Settings { get; set; } = "{}";
         public DateTime CreatedAt { get; set; }
+        /// <summary>JSON config for setup_signal alerts: { strategies: [...], confluenceMode: "AND" }</summary>
+        public string? SetupConfig { get; set; }
     }
 
     public class CreateAlertRequest
     {
         public string Symbol { get; set; } = "";
         public string Timeframe { get; set; } = "1h";
-        public string AlertType { get; set; } = ""; // price_above, price_below, indicator_signal
+        public string AlertType { get; set; } = ""; // price_above, price_below, indicator_signal, setup_signal
         public decimal? TargetPrice { get; set; }
         public string? IndicatorType { get; set; }
         public string? SignalSubtype { get; set; }
@@ -37,6 +39,8 @@ namespace FinancePlatform.Domain.Models
         public string Frequency { get; set; } = "OnlyOnce"; // Default
         public DateTime? ExpirationTime { get; set; }
         public string? Settings { get; set; }
+        /// <summary>JSON config for setup_signal alerts: { strategies: [...], confluenceMode: "AND" }</summary>
+        public string? SetupConfig { get; set; }
     }
 
     public class DrawingDto

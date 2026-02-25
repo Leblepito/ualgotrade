@@ -19,6 +19,7 @@ interface Alert {
     condition?: string;
     frequency?: string;
     expirationTime?: string | null;
+    setupConfig?: string | null;
 }
 
 interface AlertPanelProps {
@@ -42,6 +43,25 @@ const INDICATOR_ALERTS = [
     { indicatorType: "market-structure", signalSubtype: "msb", label: "Market Structure Break (MSB)" },
     { indicatorType: "support-resistance", signalSubtype: "sr_bounce", label: "Support/Resistance Bounce" },
     { indicatorType: "support-resistance", signalSubtype: "sr_breakout", label: "Support/Resistance Breakout" },
+];
+
+interface SetupStrategy {
+    indicatorType: string;
+    signalSubtype: string;
+    label: string;
+    group: string;
+}
+
+const SETUP_STRATEGIES: SetupStrategy[] = [
+    { indicatorType: "market-structure", signalSubtype: "msb", label: "Market Structure Break", group: "Market Structure" },
+    { indicatorType: "market-structure", signalSubtype: "order-block", label: "Order Block Touch", group: "Market Structure" },
+    { indicatorType: "market-structure", signalSubtype: "breaker-block", label: "Breaker Block", group: "Market Structure" },
+    { indicatorType: "market-structure", signalSubtype: "fvg", label: "Fair Value Gap", group: "Market Structure" },
+    { indicatorType: "elliott-wave", signalSubtype: "wave-complete", label: "Wave 5 Complete", group: "Elliott Wave" },
+    { indicatorType: "elliott-wave", signalSubtype: "corrective-end", label: "Corrective End", group: "Elliott Wave" },
+    { indicatorType: "elliott-wave", signalSubtype: "wave3-ride", label: "Wave 3 Ride", group: "Elliott Wave" },
+    { indicatorType: "support-resistance", signalSubtype: "bounce", label: "S/R Bounce", group: "Support / Resistance" },
+    { indicatorType: "support-resistance", signalSubtype: "breakout", label: "S/R Breakout", group: "Support / Resistance" },
 ];
 
 async function fetchAuthed<T>(url: string, options: RequestInit = {}): Promise<T> {
@@ -71,7 +91,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [alerts, setAlerts] = useState<Alert[]>([]);
-    const [tab, setTab] = useState<"price" | "indicator">("price");
+    const [tab, setTab] = useState<"price" | "indicator" | "setup">("price");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -80,6 +100,10 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
     const [alertName, setAlertName] = useState("");
 
     const [selectedIndicatorAlert, setSelectedIndicatorAlert] = useState(0);
+
+    // Setup alert state
+    const [setupStrategies, setSetupStrategies] = useState<{ indicatorType: string; signalSubtype: string }[]>([]);
+    const [setupConfluenceMode, setSetupConfluenceMode] = useState<"AND" | "OR">("AND");
 
     const [frequency, setFrequency] = useState("OnlyOnce");
     const [useExpiration, setUseExpiration] = useState(false);
@@ -178,6 +202,54 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                     expirationTime: useExpiration && expirationTime ? new Date(expirationTime).toISOString() : null,
                 }),
             });
+            await loadAlerts();
+        } catch (e) {
+            setError((e as Error).message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const toggleSetupStrategy = (indicatorType: string, signalSubtype: string) => {
+        setSetupStrategies((prev) => {
+            const exists = prev.some((s) => s.indicatorType === indicatorType && s.signalSubtype === signalSubtype);
+            if (exists) return prev.filter((s) => !(s.indicatorType === indicatorType && s.signalSubtype === signalSubtype));
+            return [...prev, { indicatorType, signalSubtype }];
+        });
+    };
+
+    const isStrategySelected = (indicatorType: string, signalSubtype: string) =>
+        setupStrategies.some((s) => s.indicatorType === indicatorType && s.signalSubtype === signalSubtype);
+
+    const createSetupAlert = async () => {
+        if (setupStrategies.length < 2) {
+            setError("Select at least 2 strategies for a setup alert.");
+            return;
+        }
+
+        setLoading(true);
+        setError(null);
+        try {
+            const setupConfig = JSON.stringify({
+                strategies: setupStrategies,
+                confluenceMode: setupConfluenceMode,
+            });
+            const stratLabels = setupStrategies
+                .map((s) => SETUP_STRATEGIES.find((ss) => ss.indicatorType === s.indicatorType && ss.signalSubtype === s.signalSubtype)?.label || s.signalSubtype)
+                .join(" + ");
+            await fetchAuthed(`${API_BASE}/api/alert`, {
+                method: "POST",
+                body: JSON.stringify({
+                    symbol,
+                    timeframe,
+                    alertType: "setup_signal",
+                    name: `${symbol} Setup: ${stratLabels} (${setupConfluenceMode})`,
+                    frequency,
+                    expirationTime: useExpiration && expirationTime ? new Date(expirationTime).toISOString() : null,
+                    setupConfig,
+                }),
+            });
+            setSetupStrategies([]);
             await loadAlerts();
         } catch (e) {
             setError((e as Error).message);
@@ -334,7 +406,14 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                             className={`flex-1 px-4 py-3 text-xs font-semibold tracking-wider transition-colors ${tab === "indicator" ? "text-cyan-400 border-b-2 border-cyan-400" : "text-slate-400 hover:text-white"
                                 }`}
                         >
-                            Indicator Alert
+                            Indicator
+                        </button>
+                        <button
+                            onClick={() => setTab("setup")}
+                            className={`flex-1 px-4 py-3 text-xs font-semibold tracking-wider transition-colors ${tab === "setup" ? "text-purple-400 border-b-2 border-purple-400" : "text-slate-400 hover:text-white"
+                                }`}
+                        >
+                            Setup
                         </button>
                     </div>
 
@@ -496,6 +575,117 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                 </button>
                             </div>
                         )}
+
+                        {tab === "setup" && (
+                            <div className="space-y-3">
+                                <p className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Select Strategies (min 2)</p>
+                                <div className="space-y-2 max-h-44 overflow-y-auto border border-white/5 rounded-lg p-2">
+                                    {Object.entries(
+                                        SETUP_STRATEGIES.reduce<Record<string, SetupStrategy[]>>((acc, s) => {
+                                            (acc[s.group] ??= []).push(s);
+                                            return acc;
+                                        }, {})
+                                    ).map(([group, items]) => (
+                                        <div key={group}>
+                                            <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-1">{group}</p>
+                                            <div className="space-y-0.5 ml-1">
+                                                {items.map((s) => (
+                                                    <label
+                                                        key={`${s.indicatorType}-${s.signalSubtype}`}
+                                                        className="flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer hover:bg-white/5 transition-colors"
+                                                    >
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={isStrategySelected(s.indicatorType, s.signalSubtype)}
+                                                            onChange={() => toggleSetupStrategy(s.indicatorType, s.signalSubtype)}
+                                                            className="w-3 h-3 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0"
+                                                        />
+                                                        <span className={`text-xs ${isStrategySelected(s.indicatorType, s.signalSubtype) ? "text-purple-300" : "text-slate-400"}`}>
+                                                            {s.label}
+                                                        </span>
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {setupStrategies.length > 0 && (
+                                    <div className="flex flex-wrap gap-1">
+                                        {setupStrategies.map((s) => {
+                                            const label = SETUP_STRATEGIES.find(
+                                                (ss) => ss.indicatorType === s.indicatorType && ss.signalSubtype === s.signalSubtype
+                                            )?.label || s.signalSubtype;
+                                            return (
+                                                <span key={`${s.indicatorType}-${s.signalSubtype}`} className="text-[10px] bg-purple-500/15 text-purple-300 px-2 py-0.5 rounded-full">
+                                                    {label}
+                                                </span>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+
+                                <div className="space-y-1">
+                                    <label className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Confluence Mode</label>
+                                    <select
+                                        value={setupConfluenceMode}
+                                        onChange={(e) => setSetupConfluenceMode(e.target.value as "AND" | "OR")}
+                                        className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:border-purple-500/50 outline-none"
+                                        aria-label="Confluence Mode"
+                                    >
+                                        <option value="AND">AND — All must agree</option>
+                                        <option value="OR">OR — Any triggers</option>
+                                    </select>
+                                </div>
+
+                                <div className="space-y-1">
+                                    <label className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Options</label>
+                                    <select
+                                        value={frequency}
+                                        onChange={(e) => setFrequency(e.target.value)}
+                                        className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:border-purple-500/50 outline-none"
+                                        aria-label="Frequency"
+                                    >
+                                        <option value="OnlyOnce">Only Once</option>
+                                        <option value="OncePerBar">Once Per Bar</option>
+                                        <option value="OncePerBarClose">Once Per Bar Close</option>
+                                    </select>
+                                </div>
+
+                                <div className="space-y-1">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Expiration Time</label>
+                                        <label className="flex items-center gap-1.5 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={useExpiration}
+                                                onChange={(e) => setUseExpiration(e.target.checked)}
+                                                className="w-3 h-3 rounded border-white/10 bg-white/5 text-purple-500 focus:ring-0"
+                                                aria-label="Enable Expiration"
+                                            />
+                                            <span className="text-[10px] text-slate-400">Enable</span>
+                                        </label>
+                                    </div>
+                                    {useExpiration && (
+                                        <input
+                                            type="datetime-local"
+                                            value={expirationTime}
+                                            onChange={(e) => setExpirationTime(e.target.value)}
+                                            className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:border-purple-500/50 outline-none"
+                                            aria-label="Expiration Time"
+                                        />
+                                    )}
+                                </div>
+
+                                <button
+                                    onClick={createSetupAlert}
+                                    disabled={loading || setupStrategies.length < 2}
+                                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-pink-600 text-white text-sm font-semibold hover:from-purple-400 hover:to-pink-500 transition-all disabled:opacity-50 mt-2"
+                                >
+                                    {loading ? "Creating..." : `Create Setup Alert (${setupStrategies.length} strategies)`}
+                                </button>
+                            </div>
+                        )}
                     </div>
 
                     {activeAlerts.length > 0 && (
@@ -508,7 +698,8 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                         className="flex items-center justify-between bg-white/5 rounded-xl px-3 py-2 group"
                                     >
                                         <div className="flex items-center gap-2 min-w-0">
-                                            <div className={`w-2 h-2 rounded-full flex-shrink-0 ${alert.alertType === "indicator_signal" ? "bg-violet-400" :
+                                            <div className={`w-2 h-2 rounded-full flex-shrink-0 ${alert.alertType === "setup_signal" ? "bg-purple-400" :
+                                                alert.alertType === "indicator_signal" ? "bg-violet-400" :
                                                 alert.alertType === "price_above" ? "bg-emerald-400" : "bg-red-400"
                                                 }`} />
                                             <div className="min-w-0">
@@ -517,6 +708,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                                     {alert.alertType === "price_above" && `UP ${alert.targetPrice}`}
                                                     {alert.alertType === "price_below" && `DOWN ${alert.targetPrice}`}
                                                     {alert.alertType === "indicator_signal" && (alert.signalSubtype || alert.indicatorType)}
+                                                    {alert.alertType === "setup_signal" && "Multi-indicator setup"}
                                                 </p>
                                             </div>
                                         </div>

@@ -72,6 +72,7 @@ export function BacktestSettings({
 
   const currentIndicator = strategies.find((s) => s.id === formState.indicatorType);
   const availableStrategies = currentIndicator?.strategies || [];
+  const isMulti = formState.backtestMode === "multi";
 
   const handleIndicatorChange = (indicatorType: string) => {
     const indicator = strategies.find((s) => s.id === indicatorType);
@@ -99,6 +100,26 @@ export function BacktestSettings({
     }));
   };
 
+  // Multi-indicator helpers
+  const toggleMultiStrategy = (indicatorType: string, signalType: string) => {
+    setFormState((prev) => {
+      const exists = prev.multiStrategies.some(
+        (s) => s.indicatorType === indicatorType && s.signalType === signalType
+      );
+      const next = exists
+        ? prev.multiStrategies.filter(
+            (s) => !(s.indicatorType === indicatorType && s.signalType === signalType)
+          )
+        : [...prev.multiStrategies, { indicatorType, signalType }];
+      return { ...prev, multiStrategies: next };
+    });
+  };
+
+  const isStrategySelected = (indicatorType: string, signalType: string) =>
+    formState.multiStrategies.some(
+      (s) => s.indicatorType === indicatorType && s.signalType === signalType
+    );
+
   return (
     <div className="rounded-xl border border-white/5 bg-slate-900/50 overflow-hidden">
       <div className="px-4 py-3 border-b border-white/5 bg-white/[0.02]">
@@ -111,6 +132,7 @@ export function BacktestSettings({
       </div>
 
       <div className="p-4 space-y-5">
+        {/* Symbol + Timeframe */}
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-400 mb-1.5">Symbol</label>
@@ -142,6 +164,7 @@ export function BacktestSettings({
           </div>
         </div>
 
+        {/* Dates */}
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-400 mb-1.5">Start Date</label>
@@ -165,53 +188,190 @@ export function BacktestSettings({
 
         <div className="border-t border-white/5" />
 
+        {/* Backtest Mode Toggle */}
         <div>
-          <label className="block text-xs font-medium text-slate-400 mb-2">Indicator</label>
-          <div className="grid grid-cols-1 gap-2">
-            {strategies.map((indicator) => (
-              <button
-                key={indicator.id}
-                type="button"
-                onClick={() => handleIndicatorChange(indicator.id)}
-                className={`px-3 py-2.5 rounded-lg text-left text-sm font-medium transition-all ${
-                  formState.indicatorType === indicator.id
-                    ? "bg-cyan-500/20 border-cyan-500/50 text-cyan-400 border"
-                    : "bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10"
-                }`}
-              >
-                {indicator.name}
-              </button>
-            ))}
+          <label className="block text-xs font-medium text-slate-400 mb-2">Backtest Mode</label>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setFormState((prev) => ({ ...prev, backtestMode: "single" }))}
+              className={`px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+                !isMulti
+                  ? "bg-cyan-500/20 border-cyan-500/50 text-cyan-400 border"
+                  : "bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10"
+              }`}
+            >
+              Single Indicator
+            </button>
+            <button
+              type="button"
+              onClick={() => setFormState((prev) => ({ ...prev, backtestMode: "multi" }))}
+              className={`px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+                isMulti
+                  ? "bg-purple-500/20 border-purple-500/50 text-purple-400 border"
+                  : "bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10"
+              }`}
+            >
+              Multi-Indicator Setup
+            </button>
           </div>
         </div>
 
-        {availableStrategies.length > 0 && (
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-2">Strategy</label>
-            <div className="space-y-2">
-              {availableStrategies.map((strategy) => (
-                <button
-                  key={strategy.id}
-                  type="button"
-                  onClick={() => updateField("signalType", strategy.id)}
-                  className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
-                    formState.signalType === strategy.id
-                      ? "bg-cyan-500/10 border-cyan-500/40 border"
-                      : "bg-white/[0.03] border border-white/5 hover:bg-white/5"
-                  }`}
-                >
-                  <div className={`text-sm font-medium ${formState.signalType === strategy.id ? "text-cyan-400" : "text-slate-300"}`}>
-                    {strategy.name}
-                  </div>
-                  <div className="text-xs text-slate-500 mt-0.5">{strategy.description}</div>
-                </button>
-              ))}
+        {/* Single Mode: existing UI */}
+        {!isMulti && (
+          <>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-2">Indicator</label>
+              <div className="grid grid-cols-1 gap-2">
+                {strategies.map((indicator) => (
+                  <button
+                    key={indicator.id}
+                    type="button"
+                    onClick={() => handleIndicatorChange(indicator.id)}
+                    className={`px-3 py-2.5 rounded-lg text-left text-sm font-medium transition-all ${
+                      formState.indicatorType === indicator.id
+                        ? "bg-cyan-500/20 border-cyan-500/50 text-cyan-400 border"
+                        : "bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    {indicator.name}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+
+            {availableStrategies.length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-2">Strategy</label>
+                <div className="space-y-2">
+                  {availableStrategies.map((strategy) => (
+                    <button
+                      key={strategy.id}
+                      type="button"
+                      onClick={() => updateField("signalType", strategy.id)}
+                      className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                        formState.signalType === strategy.id
+                          ? "bg-cyan-500/10 border-cyan-500/40 border"
+                          : "bg-white/[0.03] border border-white/5 hover:bg-white/5"
+                      }`}
+                    >
+                      <div className={`text-sm font-medium ${formState.signalType === strategy.id ? "text-cyan-400" : "text-slate-300"}`}>
+                        {strategy.name}
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5">{strategy.description}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Multi Mode: indicator + strategy checkboxes */}
+        {isMulti && (
+          <>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-2">
+                Select Indicators & Algorithms
+                <span className="text-slate-500 font-normal ml-1">
+                  ({formState.multiStrategies.length} selected)
+                </span>
+              </label>
+              <div className="space-y-3">
+                {strategies.map((indicator) => (
+                  <div key={indicator.id} className="rounded-lg border border-white/5 bg-white/[0.02] overflow-hidden">
+                    <div className="px-3 py-2 bg-white/[0.03] border-b border-white/5">
+                      <span className="text-xs font-semibold text-slate-300">{indicator.name}</span>
+                    </div>
+                    <div className="p-2 space-y-1">
+                      {indicator.strategies.map((strat) => {
+                        const selected = isStrategySelected(indicator.id, strat.id);
+                        return (
+                          <button
+                            key={strat.id}
+                            type="button"
+                            onClick={() => toggleMultiStrategy(indicator.id, strat.id)}
+                            className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left transition-all ${
+                              selected
+                                ? "bg-purple-500/15 border border-purple-500/30"
+                                : "border border-transparent hover:bg-white/5"
+                            }`}
+                          >
+                            <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
+                              selected
+                                ? "bg-purple-500 border-purple-500"
+                                : "border-white/20 bg-white/5"
+                            }`}>
+                              {selected && (
+                                <svg className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
+                                  <path d="M5 13l4 4L19 7" />
+                                </svg>
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <div className={`text-xs font-medium ${selected ? "text-purple-300" : "text-slate-400"}`}>
+                                {strat.name}
+                              </div>
+                              <div className="text-[10px] text-slate-600 truncate">{strat.description}</div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Confluence Mode */}
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-2">Confluence Mode</label>
+              <div className="grid grid-cols-3 gap-2">
+                {(["AND", "OR", "THRESHOLD"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setFormState((prev) => ({ ...prev, confluenceMode: mode }))}
+                    className={`px-2.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                      formState.confluenceMode === mode
+                        ? "bg-purple-500/20 border-purple-500/50 text-purple-400 border"
+                        : "bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10"
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] text-slate-600 mt-1.5">
+                {formState.confluenceMode === "AND" && "All selected indicators must agree on direction"}
+                {formState.confluenceMode === "OR" && "Any indicator signal triggers a trade"}
+                {formState.confluenceMode === "THRESHOLD" && "At least N indicators must agree"}
+              </p>
+            </div>
+
+            {/* Min Confluence (for THRESHOLD) */}
+            {formState.confluenceMode === "THRESHOLD" && (
+              <div>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                  Min. Confluence Count
+                </label>
+                <input
+                  type="number"
+                  value={formState.minConfluence}
+                  onChange={(e) => updateField("minConfluence", e.target.value)}
+                  min="1"
+                  max={formState.multiStrategies.length || 10}
+                  step="1"
+                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-purple-500/50 focus:ring-1 focus:ring-purple-500/20"
+                />
+              </div>
+            )}
+          </>
         )}
 
         <div className="border-t border-white/5" />
 
+        {/* Trading Parameters */}
         <div>
           <h3 className="text-xs font-medium text-slate-400 mb-3">Trading Parameters</h3>
 
@@ -297,7 +457,8 @@ export function BacktestSettings({
           </div>
         </div>
 
-        {currentIndicator && Object.keys(currentIndicator.defaultParameters).length > 0 && (
+        {/* Indicator Parameters (single mode only) */}
+        {!isMulti && currentIndicator && Object.keys(currentIndicator.defaultParameters).length > 0 && (
           <>
             <div className="border-t border-white/5" />
             <div>
@@ -338,13 +499,16 @@ export function BacktestSettings({
           </>
         )}
 
+        {/* Run button */}
         <button
           type="button"
           onClick={onRunBacktest}
-          disabled={isLoading}
+          disabled={isLoading || (isMulti && formState.multiStrategies.length < 2)}
           className={`w-full py-3 rounded-lg font-semibold text-sm transition-all shadow-lg ${
             canRunBacktest
-              ? "bg-gradient-to-r from-cyan-500 to-teal-500 text-white hover:from-cyan-400 hover:to-teal-400 shadow-cyan-500/20"
+              ? isMulti
+                ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:from-purple-400 hover:to-pink-400 shadow-purple-500/20"
+                : "bg-gradient-to-r from-cyan-500 to-teal-500 text-white hover:from-cyan-400 hover:to-teal-400 shadow-cyan-500/20"
               : "border border-cyan-500/20 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/15 shadow-black/30"
           } disabled:opacity-50 disabled:cursor-not-allowed`}
         >
@@ -357,7 +521,13 @@ export function BacktestSettings({
               Running...
             </span>
           ) : canRunBacktest ? (
-            "Run Backtest"
+            isMulti ? (
+              formState.multiStrategies.length < 2
+                ? "Select at least 2 strategies"
+                : `Run Multi-Indicator Backtest (${formState.multiStrategies.length} strategies)`
+            ) : (
+              "Run Backtest"
+            )
           ) : (
             <span className="inline-flex items-center justify-center gap-2">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
