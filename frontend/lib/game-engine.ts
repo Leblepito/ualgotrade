@@ -7,7 +7,10 @@ export type GameId =
   | "entry_sniper"
   | "order_block_hunt"
   | "wave_counter"
-  | "risk_roulette";
+  | "risk_roulette"
+  | "market_pacman"
+  | "bollinger_storm"
+  | "block_master";
 
 export type PlanCode = "free" | "pro" | "premium";
 
@@ -23,6 +26,15 @@ export const XP_TABLE: Record<string, number> = {
   order_block_hunt_correct: 30,
   wave_counter_correct: 15,
   risk_roulette_correct: 25,
+  // Arcade games
+  pacman_dot: 1,
+  pacman_order_block: 5,
+  pacman_whale_eaten: 20,
+  pacman_level_clear: 50,
+  bollinger_correct_guess: 30,
+  bollinger_wrong_guess: 0,
+  block_master_correct: 50,
+  block_master_wrong: 0,
 };
 
 /* ------------------------------------------------------------------ */
@@ -60,6 +72,10 @@ export const GAME_ACCESS: Record<GameId, PlanCode[]> = {
   order_block_hunt: ["pro", "premium"],
   wave_counter: ["pro", "premium"],
   risk_roulette: ["premium"],
+  // Arcade games — free for everyone
+  market_pacman: ["free", "pro", "premium"],
+  bollinger_storm: ["free", "pro", "premium"],
+  block_master: ["free", "pro", "premium"],
 };
 
 export const DAILY_LIMITS: Partial<Record<GameId, Record<PlanCode, number>>> = {
