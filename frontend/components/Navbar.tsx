@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { getAccessToken, setAccessToken, signOut as authSignOut } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n/context";
 import { LOCALES, LOCALE_FLAGS, LOCALE_NAMES, type Locale } from "@/lib/i18n/locales";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 /* ------------------------------------------------------------------ */
 /*  Language Switcher Dropdown                                          */
@@ -257,6 +258,9 @@ export const Navbar = () => {
                         </Link>
 
                         <div className="h-8 w-[1px] bg-white/10 mx-1"></div>
+
+                        {/* Theme toggle */}
+                        <ThemeToggle />
 
                         {/* Language switcher */}
                         <LanguageSwitcher />
