@@ -34,35 +34,212 @@ namespace FinancePlatform.API.Services
             var normalized = (symbol ?? "BTCUSDT").Trim().ToUpperInvariant();
             limit = Math.Clamp(limit, 1, 1000);
 
-            var url = $"https://fapi.binance.com/fapi/v1/fundingRate?symbol={normalized}&limit={limit}";
-            if (startTimeMs.HasValue) url += $"&startTime={startTimeMs.Value}";
-            if (endTimeMs.HasValue) url += $"&endTime={endTimeMs.Value}";
+            // Try Binance first
+            var result = await TryBinanceHistoricalAsync(normalized, limit, startTimeMs, endTimeMs, ct);
+            if (result.Count > 0) return result;
 
-            using var res = await _httpClient.GetAsync(url, ct);
-            if (!res.IsSuccessStatusCode)
-                return new List<FundingRateHistoryDto>();
+            // Fallback to Bybit when Binance is geo-blocked (HTTP 451)
+            result = await TryBybitHistoricalAsync(normalized, limit, startTimeMs, endTimeMs, ct);
+            if (result.Count > 0) return result;
 
-            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
-            if (doc.RootElement.ValueKind != JsonValueKind.Array)
-                return new List<FundingRateHistoryDto>();
-
-            var result = new List<FundingRateHistoryDto>();
-            foreach (var item in doc.RootElement.EnumerateArray())
-            {
-                if (!item.TryGetProperty("fundingRate", out var rateEl) ||
-                    !item.TryGetProperty("fundingTime", out var timeEl))
-                    continue;
-
-                if (!decimal.TryParse(rateEl.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var rate))
-                    continue;
-
-                var timeMs = timeEl.GetInt64();
-                var timeSec = timeMs / 1000;
-
-                result.Add(new FundingRateHistoryDto(timeSec, rate, rate * 100m));
-            }
-
+            // Fallback to OKX (works from US servers)
+            result = await TryOkxHistoricalAsync(normalized, limit, ct);
             return result;
+        }
+
+        private async Task<List<FundingRateHistoryDto>> TryBinanceHistoricalAsync(
+            string symbol, int limit, long? startTimeMs, long? endTimeMs, CancellationToken ct)
+        {
+            try
+            {
+                var url = $"https://fapi.binance.com/fapi/v1/fundingRate?symbol={symbol}&limit={limit}";
+                if (startTimeMs.HasValue) url += $"&startTime={startTimeMs.Value}";
+                if (endTimeMs.HasValue) url += $"&endTime={endTimeMs.Value}";
+
+                using var res = await _httpClient.GetAsync(url, ct);
+                if (!res.IsSuccessStatusCode)
+                    return new List<FundingRateHistoryDto>();
+
+                using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+                if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                    return new List<FundingRateHistoryDto>();
+
+                var result = new List<FundingRateHistoryDto>();
+                foreach (var item in doc.RootElement.EnumerateArray())
+                {
+                    if (!item.TryGetProperty("fundingRate", out var rateEl) ||
+                        !item.TryGetProperty("fundingTime", out var timeEl))
+                        continue;
+
+                    if (!decimal.TryParse(rateEl.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var rate))
+                        continue;
+
+                    var timeMs = timeEl.GetInt64();
+                    var timeSec = timeMs / 1000;
+
+                    result.Add(new FundingRateHistoryDto(timeSec, rate, rate * 100m));
+                }
+
+                return result;
+            }
+            catch
+            {
+                return new List<FundingRateHistoryDto>();
+            }
+        }
+
+        private async Task<List<FundingRateHistoryDto>> TryBybitHistoricalAsync(
+            string symbol, int limit, long? startTimeMs, long? endTimeMs, CancellationToken ct)
+        {
+            try
+            {
+                var result = new List<FundingRateHistoryDto>();
+                // Bybit max per page = 200, so paginate if needed
+                int remaining = limit;
+                long? cursor = endTimeMs;
+
+                while (remaining > 0)
+                {
+                    int pageSize = Math.Min(remaining, 200);
+                    var url = $"https://api.bybit.com/v5/market/funding/history?category=linear&symbol={symbol}&limit={pageSize}";
+                    if (startTimeMs.HasValue) url += $"&startTime={startTimeMs.Value}";
+                    if (cursor.HasValue) url += $"&endTime={cursor.Value}";
+
+                    using var res = await _httpClient.GetAsync(url, ct);
+                    if (!res.IsSuccessStatusCode) break;
+
+                    using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+                    if (!doc.RootElement.TryGetProperty("result", out var resultEl) ||
+                        !resultEl.TryGetProperty("list", out var list) ||
+                        list.ValueKind != JsonValueKind.Array ||
+                        list.GetArrayLength() == 0)
+                        break;
+
+                    int fetched = 0;
+                    long earliestTimeMs = long.MaxValue;
+
+                    foreach (var item in list.EnumerateArray())
+                    {
+                        if (!item.TryGetProperty("fundingRate", out var rateEl) ||
+                            !item.TryGetProperty("fundingRateTimestamp", out var timeEl))
+                            continue;
+
+                        if (!decimal.TryParse(rateEl.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var rate))
+                            continue;
+
+                        long timeMs;
+                        if (timeEl.ValueKind == JsonValueKind.String)
+                        {
+                            if (!long.TryParse(timeEl.GetString(), out timeMs)) continue;
+                        }
+                        else
+                        {
+                            timeMs = timeEl.GetInt64();
+                        }
+
+                        if (timeMs < earliestTimeMs) earliestTimeMs = timeMs;
+                        var timeSec = timeMs / 1000;
+
+                        result.Add(new FundingRateHistoryDto(timeSec, rate, rate * 100m));
+                        fetched++;
+                    }
+
+                    remaining -= fetched;
+                    if (fetched < pageSize) break; // No more data
+
+                    // Move cursor to before the earliest item
+                    cursor = earliestTimeMs - 1;
+                }
+
+                // Bybit returns newest-first; sort oldest-first to match Binance
+                result.Sort((a, b) => a.Time.CompareTo(b.Time));
+                return result;
+            }
+            catch
+            {
+                return new List<FundingRateHistoryDto>();
+            }
+        }
+
+        /// <summary>
+        /// Convert "BTCUSDT" → "BTC-USDT-SWAP" for OKX API format.
+        /// </summary>
+        private static string ToOkxInstId(string symbol)
+        {
+            // Remove USDT suffix and rebuild
+            if (symbol.EndsWith("USDT", StringComparison.OrdinalIgnoreCase))
+            {
+                var baseCoin = symbol[..^4]; // e.g. "BTC"
+                return $"{baseCoin}-USDT-SWAP";
+            }
+            return $"{symbol}-SWAP";
+        }
+
+        private async Task<List<FundingRateHistoryDto>> TryOkxHistoricalAsync(
+            string symbol, int limit, CancellationToken ct)
+        {
+            try
+            {
+                var instId = ToOkxInstId(symbol);
+                var result = new List<FundingRateHistoryDto>();
+                int remaining = limit;
+                string? afterParam = null; // OKX pagination: fundingTime of oldest entry
+
+                while (remaining > 0)
+                {
+                    int pageSize = Math.Min(remaining, 100); // OKX max per page = 100
+                    var url = $"https://www.okx.com/api/v5/public/funding-rate-history?instId={instId}&limit={pageSize}";
+                    if (afterParam != null) url += $"&after={afterParam}";
+
+                    using var res = await _httpClient.GetAsync(url, ct);
+                    if (!res.IsSuccessStatusCode) break;
+
+                    using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+                    if (!doc.RootElement.TryGetProperty("data", out var data) ||
+                        data.ValueKind != JsonValueKind.Array ||
+                        data.GetArrayLength() == 0)
+                        break;
+
+                    int fetched = 0;
+                    string? oldestFundingTime = null;
+
+                    foreach (var item in data.EnumerateArray())
+                    {
+                        if (!item.TryGetProperty("fundingRate", out var rateEl) ||
+                            !item.TryGetProperty("fundingTime", out var timeEl))
+                            continue;
+
+                        var rateStr = rateEl.GetString();
+                        var timeStr = timeEl.GetString();
+                        if (rateStr == null || timeStr == null) continue;
+
+                        if (!decimal.TryParse(rateStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var rate))
+                            continue;
+
+                        if (!long.TryParse(timeStr, out var timeMs))
+                            continue;
+
+                        var timeSec = timeMs / 1000;
+                        result.Add(new FundingRateHistoryDto(timeSec, rate, rate * 100m));
+                        oldestFundingTime = timeStr;
+                        fetched++;
+                    }
+
+                    remaining -= fetched;
+                    if (fetched < pageSize || oldestFundingTime == null) break;
+
+                    // OKX "after" = return records before this fundingTime
+                    afterParam = oldestFundingTime;
+                }
+
+                // OKX returns newest-first; sort oldest-first
+                result.Sort((a, b) => a.Time.CompareTo(b.Time));
+                return result;
+            }
+            catch
+            {
+                return new List<FundingRateHistoryDto>();
+            }
         }
 
         public async Task<(decimal current, decimal predicted)> GetBtcAggregatedFundingRateAsync(CancellationToken cancellationToken)
@@ -99,31 +276,75 @@ namespace FinancePlatform.API.Services
             }
 
             var normalized = symbol.Trim().ToUpperInvariant();
-            var url = $"https://fapi.binance.com/fapi/v1/fundingRate?symbol={normalized}&limit=1";
-            using var res = await _httpClient.GetAsync(url, cancellationToken);
-            if (!res.IsSuccessStatusCode)
-            {
-                throw new InvalidOperationException($"Binance funding request failed for {normalized}: {(int)res.StatusCode}");
-            }
 
-            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(cancellationToken));
-            if (doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() == 0)
+            // Try Binance first
+            try
             {
-                throw new InvalidOperationException($"fundingRate array was not found for {normalized}.");
+                var url = $"https://fapi.binance.com/fapi/v1/fundingRate?symbol={normalized}&limit=1";
+                using var res = await _httpClient.GetAsync(url, cancellationToken);
+                if (res.IsSuccessStatusCode)
+                {
+                    using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(cancellationToken));
+                    if (doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.GetArrayLength() > 0)
+                    {
+                        var first = doc.RootElement[0];
+                        if (first.TryGetProperty("fundingRate", out var rateEl) &&
+                            decimal.TryParse(rateEl.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var rate))
+                        {
+                            return rate * 100m;
+                        }
+                    }
+                }
             }
+            catch { /* Binance failed, try Bybit */ }
 
-            var first = doc.RootElement[0];
-            if (!first.TryGetProperty("fundingRate", out var rateEl))
+            // Fallback to Bybit
+            try
             {
-                throw new InvalidOperationException($"fundingRate field was not found for {normalized}.");
+                var bybitUrl = $"https://api.bybit.com/v5/market/funding/history?category=linear&symbol={normalized}&limit=1";
+                using var bybitRes = await _httpClient.GetAsync(bybitUrl, cancellationToken);
+                if (bybitRes.IsSuccessStatusCode)
+                {
+                    using var doc = JsonDocument.Parse(await bybitRes.Content.ReadAsStringAsync(cancellationToken));
+                    if (doc.RootElement.TryGetProperty("result", out var resultEl) &&
+                        resultEl.TryGetProperty("list", out var list) &&
+                        list.ValueKind == JsonValueKind.Array && list.GetArrayLength() > 0)
+                    {
+                        var first = list[0];
+                        if (first.TryGetProperty("fundingRate", out var rateEl) &&
+                            decimal.TryParse(rateEl.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var rate))
+                        {
+                            return rate * 100m;
+                        }
+                    }
+                }
             }
+            catch { /* Bybit also failed */ }
 
-            if (!decimal.TryParse(rateEl.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var rate))
+            // Fallback to OKX
+            try
             {
-                throw new InvalidOperationException($"fundingRate parse failed for {normalized}.");
+                var okxInstId = ToOkxInstId(normalized);
+                var okxUrl = $"https://www.okx.com/api/v5/public/funding-rate?instId={okxInstId}";
+                using var okxRes = await _httpClient.GetAsync(okxUrl, cancellationToken);
+                if (okxRes.IsSuccessStatusCode)
+                {
+                    using var doc = JsonDocument.Parse(await okxRes.Content.ReadAsStringAsync(cancellationToken));
+                    if (doc.RootElement.TryGetProperty("data", out var data) &&
+                        data.ValueKind == JsonValueKind.Array && data.GetArrayLength() > 0)
+                    {
+                        var first = data[0];
+                        if (first.TryGetProperty("fundingRate", out var rateEl) &&
+                            decimal.TryParse(rateEl.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var rate))
+                        {
+                            return rate * 100m;
+                        }
+                    }
+                }
             }
+            catch { /* OKX also failed */ }
 
-            return rate * 100m;
+            throw new InvalidOperationException($"Funding rate not available for {normalized} from any exchange.");
         }
 
         private async Task<(List<FundingData> current, List<FundingData> predicted)> FetchAllRatesAsync(CancellationToken cancellationToken)
