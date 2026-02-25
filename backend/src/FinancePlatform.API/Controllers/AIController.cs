@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using FinancePlatform.API.Services;
 using FinancePlatform.API.Auth;
@@ -14,6 +15,22 @@ namespace FinancePlatform.API.Controllers
         private readonly TradingExpertService _expertService;
         private readonly FundingRateService _fundingService;
 
+        /// <summary>In-memory IP tracker for guest question limit (1 per IP).</summary>
+        private static readonly ConcurrentDictionary<string, DateTime> _guestQuestions = new();
+
+        /// <summary>Blocked trading/analysis topics for guest users.</summary>
+        private static readonly string[] _blockedGuestTopics = new[]
+        {
+            "analiz", "analysis", "backtest", "trade", "entry", "signal", "sinyal",
+            "fiyat", "price", "btc", "eth", "usdt", "coin", "kripto", "crypto",
+            "elliott", "smc", "order block", "fibonacci", "scalp", "swing",
+            "long", "short", "leverage", "margin", "futures", "spot",
+            "indicator", "rsi", "macd", "bollinger", "moving average",
+            "destek", "direnc", "support", "resistance", "trend",
+            "mum", "candle", "doji", "hammer", "engulfing",
+            "tp", "sl", "take profit", "stop loss", "risk"
+        };
+
         public AIController(
             IAIAgentService aiService,
             TradingExpertService expertService,
@@ -24,12 +41,73 @@ namespace FinancePlatform.API.Controllers
             _fundingService = fundingService;
         }
 
+        /// <summary>Get client IP, considering X-Forwarded-For for reverse proxies.</summary>
+        private string GetClientIp()
+        {
+            var forwarded = HttpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+            if (!string.IsNullOrEmpty(forwarded))
+                return forwarded.Split(',')[0].Trim();
+            return HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        }
+
+        /// <summary>Check if the current request is from an authenticated user.</summary>
+        private bool IsAuthenticated()
+        {
+            return User?.Identity?.IsAuthenticated == true;
+        }
+
+        /// <summary>
+        /// Enforce guest limit: 1 question per IP, only plan/pricing topics allowed.
+        /// Returns null if allowed, or an IActionResult to return immediately.
+        /// </summary>
+        private IActionResult? EnforceGuestLimit(string message)
+        {
+            if (IsAuthenticated()) return null; // Authenticated users → no limit
+
+            var ip = GetClientIp();
+
+            // Check if IP already used their free question
+            if (_guestQuestions.ContainsKey(ip))
+            {
+                return StatusCode(429, new
+                {
+                    error = "guest_limit_reached",
+                    message = "You've used your free question. Sign up for unlimited access!",
+                    messagetr = "Ucretsiz soru hakkinizi kullandiniz. Sinirsiz erisim icin uye olun!",
+                    signupUrl = "/auth"
+                });
+            }
+
+            // Topic filter — block trading/analysis topics for guests
+            var msgLower = message.ToLowerInvariant();
+            if (_blockedGuestTopics.Any(t => msgLower.Contains(t)))
+            {
+                return Ok(new
+                {
+                    reply = "Bu tur teknik sorular icin uye olmaniz gerekiyor! u2Algo'da uye olarak sinirsiz AI analiz, backtest, sinyal ve daha fazlasina erisebilirsiniz.\n\nBize planlarimiz, ozelliklerimiz veya uyelik hakkinda sorular sorabilirsiniz.\n\n---\n\nYou need to sign up for technical questions like this! As a u2Algo member, you get unlimited AI analysis, backtesting, signals and more.\n\nYou can ask us about our plans, features, or membership.",
+                    agent = "u2Algo Guide",
+                    ageGroup = "adults",
+                    guestMode = true,
+                    isGuestRestricted = true,
+                    disclaimer = "Sign up at /auth for full access."
+                });
+            }
+
+            // Record IP — this is their 1 free question
+            _guestQuestions[ip] = DateTime.UtcNow;
+            return null;
+        }
+
         /// <summary>Kids chat — "Grandmaster Owl" for children's education.</summary>
         [HttpPost("chat")]
         public async Task<IActionResult> Chat([FromBody] ChatRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Message))
                 return BadRequest("Message cannot be empty.");
+
+            // Guest limit enforcement
+            var guestBlock = EnforceGuestLimit(request.Message);
+            if (guestBlock != null) return guestBlock;
 
             var marketSummary = await _fundingService.GetRecentMarketSummary();
             var response = await _aiService.GetResponseAsync(request.Message, marketSummary);
@@ -40,12 +118,17 @@ namespace FinancePlatform.API.Controllers
         /// <summary>
         /// Expert chat — age-group-aware AI trading expert.
         /// Kids get "Grandmaster Owl", teens get "Coach Alpha", adults get "u2Algo Expert".
+        /// Guest users: 1 question per IP, only plan/pricing topics.
         /// </summary>
         [HttpPost("expert")]
         public async Task<IActionResult> ExpertChat([FromBody] ExpertChatRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Message))
                 return BadRequest(new { error = "Message cannot be empty." });
+
+            // Guest limit enforcement
+            var guestBlock = EnforceGuestLimit(request.Message);
+            if (guestBlock != null) return guestBlock;
 
             var validAgeGroups = new[] { "kids", "teens", "adults" };
             var ageGroup = Array.Exists(validAgeGroups, x => x == (request.AgeGroup ?? "adults"))

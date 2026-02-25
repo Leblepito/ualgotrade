@@ -195,7 +195,7 @@ public sealed class PostgresAuthRepository
         var roles = await GetRoleCodesAsync(userId, ct);
         if (roles.Contains("admin"))
         {
-            return ("premium", 10, 999);
+            return ("premium", 9999, 9999);
         }
 
         const string sql = """
