@@ -1063,6 +1063,37 @@ export default function GamesPage() {
               Play Now →
             </div>
           </Link>
+          {/* Jigoku no Shinobi: Fibonacci Temple */}
+          <Link
+            href="/education/games/shinobi-temple"
+            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-orange-500/40 transition-all hover:shadow-[0_0_30px_rgba(249,115,22,0.1)] sm:col-span-2 lg:col-span-3"
+          >
+            <div className="flex items-start justify-between mb-3">
+              <span className="text-4xl">{"\u26E9\uFE0F"}</span>
+              <div className="flex flex-col items-end gap-1">
+                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-orange-400 bg-orange-500/10 border-orange-500/30">
+                  Co-Op 3D
+                </span>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+                  Free
+                </span>
+              </div>
+            </div>
+            <h3 className="text-lg font-bold text-white mb-2">Jigoku no Shinobi: Fibonacci Temple</h3>
+            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
+              Isometric 3D co-op puzzle adventure! Two shinobi navigate 5 temple floors, each teaching a trading concept:
+              Fibonacci retracements, Elliott Waves, Support/Resistance breakouts, Order Blocks, and the Golden Ratio.
+              Collect tokens, avoid liquidity traps, break resistance walls together. Pure skill, no luck!
+            </p>
+            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+              <span>{"\u{1F55B}"} ~20 min</span>
+              <span>{"\u{1F3AE}"} 2 Players &bull; WASD + Arrows</span>
+              <span>{"\u{1F4CA}"} 5 Trading Concepts</span>
+            </div>
+            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-orange-500 to-rose-500 group-hover:from-orange-400 group-hover:to-rose-400 text-white text-center transition-colors">
+              Enter the Temple {"\u2192"}
+            </div>
+          </Link>
         </div>
       </section>
 
@@ -1090,6 +1121,7 @@ export default function GamesPage() {
                   ["🤑 Market Pac-Man", "✅ Free", "✅ Free", "✅ Free"],
                   ["🌊 Storm Valley", "✅ Free", "✅ Free", "✅ Free"],
                   ["🧱 Block Master", "✅ Free", "✅ Free", "✅ Free"],
+                  ["⛩️ Shinobi Temple", "✅ Free", "✅ Free", "✅ Free"],
                 ].map(([game, free, pro, prem]) => (
                   <tr key={game} className="border-t border-white/5">
                     <td className="py-2.5 text-slate-200">{game}</td>
