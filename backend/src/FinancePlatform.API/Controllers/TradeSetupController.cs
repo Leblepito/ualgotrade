@@ -1,0 +1,60 @@
+using System.Threading;
+using System.Threading.Tasks;
+using FinancePlatform.API.Services;
+using Microsoft.AspNetCore.Mvc;
+
+namespace FinancePlatform.API.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class TradeSetupController : ControllerBase
+{
+    private readonly FundingMsbSetupService _setupService;
+
+    public TradeSetupController(FundingMsbSetupService setupService)
+    {
+        _setupService = setupService;
+    }
+
+    /// <summary>
+    /// Scan for Funding Rate + MSB trade setups.
+    /// When HTF funding rate is negative (red candle closed), looks for bullish MSB on LTF to build LONG setup.
+    /// </summary>
+    [HttpGet("funding-msb")]
+    public async Task<IActionResult> ScanFundingMsb(
+        [FromQuery] string symbol = "BTCUSDT",
+        [FromQuery] string htf = "1d",
+        [FromQuery] string ltf = "1h",
+        [FromQuery] int lookback = 500,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _setupService.ScanForSetupsAsync(
+            symbol, htf, ltf, lookback, cancellationToken);
+
+        Response.Headers["Cache-Control"] = "public, max-age=120";
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Get the most recent active setup (if any) for quick chart overlay.
+    /// </summary>
+    [HttpGet("funding-msb/active")]
+    public async Task<IActionResult> GetActiveFundingMsb(
+        [FromQuery] string symbol = "BTCUSDT",
+        [FromQuery] string htf = "1d",
+        [FromQuery] string ltf = "1h",
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _setupService.ScanForSetupsAsync(
+            symbol, htf, ltf, 500, cancellationToken);
+
+        var activeSetup = result.Setups.Count > 0 ? result.Setups[0] : null;
+
+        return Ok(new
+        {
+            setupPhaseActive = result.SetupPhaseActive,
+            fundingRate = result.LastFundingRate,
+            setup = activeSetup
+        });
+    }
+}
