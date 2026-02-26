@@ -135,8 +135,7 @@ public sealed class SwarmHub
 
     private Task HandleClientMessage(string clientId, string text, CancellationToken ct)
     {
-        // Clients can send ping/subscribe messages; for now just log
-        _logger.LogDebug("Message from {ClientId}: {Text}", clientId, text);
+        _logger.LogInformation("WebSocket message received from {ClientId}: {Text}", clientId, text);
         return Task.CompletedTask;
     }
 }

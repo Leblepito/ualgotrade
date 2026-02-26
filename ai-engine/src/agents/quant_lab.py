@@ -16,7 +16,6 @@ Analysis pipeline:
 
 import logging
 from datetime import datetime, timezone
-from typing import Optional
 
 import numpy as np
 
@@ -181,8 +180,8 @@ class QuantLabAgent(BaseAgent):
                 try:
                     delta = (r["closed_at"] - r["opened_at"]).total_seconds() / 3600
                     valid_holds.append(delta)
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.debug("Holding period calc failed for position: %s", e)
         if valid_holds:
             avg_holding = round(float(np.mean(valid_holds)), 1)
 
@@ -208,37 +207,46 @@ class QuantLabAgent(BaseAgent):
         }
 
     async def _analyze_agent_accuracy(self, lookback_days: int = 7) -> dict:
-        """Analyze how well each agent's consensus votes predicted signal outcomes."""
+        """Analyze how well each agent's consensus votes predicted signal outcomes.
+
+        Uses a single query instead of per-agent queries to reduce DB round-trips.
+        """
         agents = ["alpha_scout", "technical_analyst", "risk_sentinel"]
-        accuracy: dict = {}
+        accuracy: dict = {a: {"total_votes": 0, "accuracy": None, "avg_confidence": None} for a in agents}
 
-        for agent_name in agents:
-            try:
-                rows = await db_pool.fetch(
-                    """SELECT cv.vote, cv.confidence, s.status, s.direction
-                       FROM ualgo_consensus_vote cv
-                       JOIN ualgo_signal s ON s.id = cv.signal_id
-                       WHERE cv.agent_name = $1
-                       AND s.created_at >= NOW() - INTERVAL '1 day' * $2
-                       ORDER BY s.created_at DESC""",
-                    agent_name,
-                    lookback_days,
-                )
-            except Exception as e:
-                logger.error(f"[{self.name}] accuracy query failed for {agent_name}: {e}")
-                rows = []
+        try:
+            rows = await db_pool.fetch(
+                """SELECT cv.agent_name, cv.vote, cv.confidence, s.status
+                   FROM ualgo_consensus_vote cv
+                   JOIN ualgo_signal s ON s.id = cv.signal_id
+                   WHERE cv.agent_name = ANY($1)
+                   AND s.created_at >= NOW() - INTERVAL '1 day' * $2
+                   ORDER BY s.created_at DESC""",
+                agents,
+                lookback_days,
+            )
+        except Exception as e:
+            logger.error(f"[{self.name}] accuracy query failed: {e}")
+            return accuracy
 
-            if not rows:
-                accuracy[agent_name] = {"total_votes": 0, "accuracy": None, "avg_confidence": None}
+        # Group rows by agent
+        agent_rows: dict[str, list] = {a: [] for a in agents}
+        for r in rows:
+            name = r["agent_name"]
+            if name in agent_rows:
+                agent_rows[name].append(r)
+
+        for agent_name, agent_data in agent_rows.items():
+            if not agent_data:
                 continue
 
-            total = len(rows)
+            total = len(agent_data)
             correct = sum(
-                1 for r in rows
+                1 for r in agent_data
                 if (r["vote"] == "approve" and r["status"] in ("approved", "executed"))
                 or (r["vote"] == "reject" and r["status"] == "rejected")
             )
-            confidences = [float(r["confidence"]) for r in rows if r["confidence"] is not None]
+            confidences = [float(r["confidence"]) for r in agent_data if r["confidence"] is not None]
 
             accuracy[agent_name] = {
                 "total_votes": total,
@@ -246,7 +254,7 @@ class QuantLabAgent(BaseAgent):
                 "accuracy": round(correct / total, 4) if total > 0 else None,
                 "avg_confidence": round(float(np.mean(confidences)), 4) if confidences else None,
                 "overconfident": (
-                    sum(1 for r in rows if float(r["confidence"] or 0) > 0.8) / total
+                    sum(1 for r in agent_data if float(r["confidence"] or 0) > 0.8) / total
                     if total > 0 else 0
                 ),
             }

@@ -2,6 +2,8 @@
 
 import json
 from datetime import date, datetime, timezone
+
+import numpy as np
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -81,7 +83,6 @@ async def generate_daily_analysis(request: AnalysisRequest):
         ]
         breaker_blocks = detect_breaker_blocks(candles)
 
-        import numpy as np
         elliott = detect_elliott_wave(np.array(closes))
         sr_result = detect_support_resistance(np.array(highs), np.array(lows), np.array(closes))
         # Flatten S/R into list of zone dicts for confluence checks
@@ -103,15 +104,13 @@ async def generate_daily_analysis(request: AnalysisRequest):
         # Determine Elliott trend
         elliott_trend = "corrective"
         if elliott and isinstance(elliott, dict):
-            wave = elliott.get("current_wave", "")
-            if isinstance(wave, str):
-                if wave in ("1", "3", "5"):
+            wave = elliott.get("wave_count", 0)
+            trend = elliott.get("trend", "unknown")
+            if isinstance(wave, (int, float)):
+                if wave in (1, 3, 5) and trend == "bullish":
                     elliott_trend = "impulse_up"
-                elif wave in ("A", "C"):
+                elif wave in (1, 3, 5) and trend == "bearish":
                     elliott_trend = "impulse_down"
-            elif isinstance(wave, (int, float)):
-                if wave in (1, 3, 5):
-                    elliott_trend = "impulse_up"
 
         # Generate entry zones based on confluence
         entry_zones = []

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getMe } from "@/lib/auth";
+import { apiBaseUrl } from "@/lib/publicEnv";
 
 function formatFundingRate(value: number): string {
   const sign = value >= 0 ? "+" : "";
@@ -38,10 +39,8 @@ export function FundingRateBanner() {
     })();
 
     const fetchFunding = async () => {
-      const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-      
       try {
-        const res = await fetch(`${apiBaseUrl}/api/FundingRate/btc`, { 
+        const res = await fetch(`${apiBaseUrl()}/api/FundingRate/btc`, {
           cache: "no-store"
         });
         

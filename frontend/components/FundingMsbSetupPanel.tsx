@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { apiBaseUrl } from "@/lib/publicEnv";
 
 export type TradeSetupData = {
   symbol: string;
@@ -38,10 +39,6 @@ type ScanResponse = {
 
 const HTF_OPTIONS = ["8h", "1d", "1w", "1M"];
 const LTF_OPTIONS = ["5m", "15m", "1h", "4h"];
-
-function apiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-}
 
 export default function FundingMsbSetupPanel({
   symbol,

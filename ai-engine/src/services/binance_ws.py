@@ -1,13 +1,9 @@
-"""Binance WebSocket client for real-time price data."""
+"""Binance REST client for OHLCV price data."""
 
-import asyncio
-import json
 import logging
 from collections import defaultdict
 
 import httpx
-
-from src.config import settings
 
 logger = logging.getLogger(__name__)
 

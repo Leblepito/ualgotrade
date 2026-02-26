@@ -28,6 +28,7 @@ class AgentInfo(BaseModel):
     role: str
     status: AgentStatus
     last_heartbeat: datetime | None = None
+    active_tasks: int = 0
     scan_interval: int = 60
     signals_generated: int = 0
 

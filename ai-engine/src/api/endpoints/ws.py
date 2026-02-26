@@ -49,14 +49,12 @@ def _ensure_subscribed():
     if _subscribed:
         return
     for topic in (
-        "signal",
-        "heartbeat",
-        "scan_result",
-        "consensus",
-        "risk_alert",
-        "kill_switch",
-        "optimization",
-        "agent_status",
+        "analysis.alpha_scout",
+        "analysis.technical_analyst",
+        "analysis.risk_sentinel",
+        "analysis.orchestrator",
+        "analysis.quant_lab",
+        "risk.kill_switch",
     ):
         message_bus.subscribe(topic, _on_agent_event)
     _subscribed = True

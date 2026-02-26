@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FinancePlatform.API.Auth;
+using FinancePlatform.API.Helpers;
 using FinancePlatform.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -44,17 +45,14 @@ public sealed class StripeController : ControllerBase
         [FromBody] CheckoutRequest request,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request?.PlanCode))
-            return BadRequest(new { error = "planCode is required (pro or premium)." });
-
-        var planCode = request.PlanCode.ToLowerInvariant();
-        if (planCode is not "pro" and not "premium")
-            return BadRequest(new { error = "planCode must be 'pro' or 'premium'." });
+        var (planCode, validationError) = PlanValidationHelper.ValidatePlanCode(request?.PlanCode);
+        if (validationError is not null)
+            return validationError;
 
         var userId = AuthService.GetUserId(User);
         var email = User.Claims.FirstOrDefault(c => c.Type == System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Email)?.Value ?? "";
 
-        var session = await _stripe.CreateCheckoutSessionAsync(userId, email, planCode, ct);
+        var session = await _stripe.CreateCheckoutSessionAsync(userId, email, planCode!, ct);
 
         return Ok(new { sessionId = session.Id, url = session.Url });
     }
@@ -68,17 +66,14 @@ public sealed class StripeController : ControllerBase
         [FromBody] CheckoutRequest request,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request?.PlanCode))
-            return BadRequest(new { error = "planCode is required (pro or premium)." });
-
-        var planCode = request.PlanCode.ToLowerInvariant();
-        if (planCode is not "pro" and not "premium")
-            return BadRequest(new { error = "planCode must be 'pro' or 'premium'." });
+        var (planCode, validationError) = PlanValidationHelper.ValidatePlanCode(request?.PlanCode);
+        if (validationError is not null)
+            return validationError;
 
         var userId = AuthService.GetUserId(User);
         var email = User.Claims.FirstOrDefault(c => c.Type == System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Email)?.Value ?? "";
 
-        var session = await _stripe.CreateOnetimeCheckoutSessionAsync(userId, email, planCode, ct);
+        var session = await _stripe.CreateOnetimeCheckoutSessionAsync(userId, email, planCode!, ct);
 
         return Ok(new { sessionId = session.Id, url = session.Url });
     }

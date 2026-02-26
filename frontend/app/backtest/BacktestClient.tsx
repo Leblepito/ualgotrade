@@ -9,10 +9,7 @@ import type { BacktestResult, BacktestFormState, IndicatorInfo } from "@/types/b
 import { DEFAULT_FORM_STATE, formStateToRequest } from "@/types/backtest";
 import { getMe, postAuthed } from "@/lib/auth";
 import { UpgradeModal } from "@/components/UpgradeModal";
-
-function apiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-}
+import { apiBaseUrl } from "@/lib/publicEnv";
 
 export default function BacktestClient() {
   const [formState, setFormState] = useState<BacktestFormState>(DEFAULT_FORM_STATE);

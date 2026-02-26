@@ -1,6 +1,11 @@
 {
-  "dependencies": {
-    "@google/generative-ai": "^0.24.1",
-    "pg": "^8.18.0"
+  "private": true,
+  "name": "ualgotrade-monorepo",
+  "description": "AI-Powered Algorithmic Cryptocurrency Trading Platform",
+  "scripts": {
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev:school": "cd school && npm run dev",
+    "build:frontend": "cd frontend && npm run build",
+    "build:school": "cd school && npm run build"
   }
 }
