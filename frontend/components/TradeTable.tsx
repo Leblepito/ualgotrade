@@ -3,6 +3,9 @@
 import { useState, useMemo } from "react";
 import type { TradeRecord } from "@/types/backtest";
 import { formatCurrency, formatPercent, formatDate } from "@/types/backtest";
+import { Badge } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ClipboardList } from "lucide-react";
 
 interface TradeTableProps {
   trades: TradeRecord[];
@@ -78,12 +81,11 @@ export function TradeTable({ trades }: TradeTableProps) {
 
   if (trades.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 text-slate-500">
-        <svg className="w-12 h-12 mb-3 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-        </svg>
-        <p>No trades executed during this backtest</p>
-      </div>
+      <EmptyState
+        icon={<ClipboardList className="w-6 h-6 text-[var(--u2-text-muted)]" />}
+        title="No trades executed"
+        description="No trades were executed during this backtest"
+      />
     );
   }
 
@@ -151,15 +153,9 @@ export function TradeTable({ trades }: TradeTableProps) {
                 <tr key={trade.id} className="hover:bg-white/[0.02] transition-colors">
                   <td className="px-3 py-2.5 text-slate-400">{trade.id}</td>
                   <td className="px-3 py-2.5">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-                        trade.direction === "LONG"
-                          ? "bg-green-500/10 text-green-400"
-                          : "bg-red-500/10 text-red-400"
-                      }`}
-                    >
+                    <Badge variant={trade.direction === "LONG" ? "success" : "danger"} size="sm">
                       {trade.direction}
-                    </span>
+                    </Badge>
                   </td>
                   <td className="px-3 py-2.5 text-slate-300 whitespace-nowrap">
                     {formatDate(trade.entryDate)}
@@ -202,18 +198,18 @@ export function TradeTable({ trades }: TradeTableProps) {
 }
 
 function ExitReasonBadge({ reason }: { reason: string }) {
-  const config: Record<string, { bg: string; text: string; label: string }> = {
-    TP: { bg: "bg-green-500/10", text: "text-green-400", label: "TP" },
-    SL: { bg: "bg-red-500/10", text: "text-red-400", label: "SL" },
-    Signal: { bg: "bg-blue-500/10", text: "text-blue-400", label: "Signal" },
-    EndOfData: { bg: "bg-slate-500/10", text: "text-slate-400", label: "End" },
+  const config: Record<string, { variant: "success" | "danger" | "info" | "neutral"; label: string }> = {
+    TP: { variant: "success", label: "TP" },
+    SL: { variant: "danger", label: "SL" },
+    Signal: { variant: "info", label: "Signal" },
+    EndOfData: { variant: "neutral", label: "End" },
   };
 
-  const { bg, text, label } = config[reason] || config.EndOfData;
+  const { variant, label } = config[reason] || config.EndOfData;
 
   return (
-    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${bg} ${text}`}>
+    <Badge variant={variant} size="sm">
       {label}
-    </span>
+    </Badge>
   );
 }

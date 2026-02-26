@@ -2,6 +2,10 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { getAccessToken } from "@/lib/auth";
+import { Modal, ModalFooter } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/Button";
+import { Tabs, TabPanel } from "@/components/ui/Tabs";
+import { Badge } from "@/components/ui/Badge";
 
 interface Alert {
     id: string;
@@ -303,41 +307,27 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
     return (
         <>
-            {telegramJoinOpen && (
-                <div className="fixed inset-0 z-[10000]">
-                    <button
-                        type="button"
-                        className="absolute inset-0 bg-black/70"
-                        onClick={() => setTelegramJoinOpen(false)}
-                        aria-label="Close"
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center p-4">
-                        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 p-5 shadow-2xl shadow-black/60">
-                            <h3 className="text-lg font-bold text-white">Join Telegram Channel</h3>
-                            <p className="mt-2 text-sm text-slate-400">
-                                Alerts are available for Pro/Premium members after joining our Telegram channel.
-                            </p>
-                            <div className="mt-4 flex flex-col gap-2">
-                                <a
-                                    href={TELEGRAM_JOIN_URL}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2.5 text-center text-sm font-semibold text-white hover:from-cyan-400 hover:to-blue-500"
-                                >
-                                    Open Telegram
-                                </a>
-                                <button
-                                    type="button"
-                                    onClick={confirmTelegramJoined}
-                                    className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:bg-white/10"
-                                >
-                                    I Joined, Continue
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <Modal
+                open={telegramJoinOpen}
+                onClose={() => setTelegramJoinOpen(false)}
+                title="Join Telegram Channel"
+                description="Alerts are available for Pro/Premium members after joining our Telegram channel."
+                size="sm"
+            >
+                <ModalFooter className="flex-col">
+                    <a
+                        href={TELEGRAM_JOIN_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full"
+                    >
+                        <Button variant="primary" className="w-full">Open Telegram</Button>
+                    </a>
+                    <Button variant="secondary" className="w-full" onClick={confirmTelegramJoined}>
+                        I Joined, Continue
+                    </Button>
+                </ModalFooter>
+            </Modal>
 
             {triggeredAlerts.length > 0 && (
                 <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm">
@@ -382,9 +372,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                 </svg>
                 <span className="hidden xs:inline">Alerts</span>
                 {activeAlerts.length > 0 && (
-                    <span className="bg-cyan-500/20 text-cyan-400 text-[10px] px-1 py-0.5 rounded-full">
-                        {activeAlerts.length}
-                    </span>
+                    <Badge variant="info" size="sm">{activeAlerts.length}</Badge>
                 )}
                 {triggeredList.length > 0 && (
                     <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full animate-pulse" />
@@ -393,38 +381,25 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
             {isOpen && (
                 <div className="absolute top-full right-0 mt-2 w-[380px] bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl z-[200] overflow-hidden">
-                    <div className="flex border-b border-white/10">
-                        <button
-                            onClick={() => setTab("price")}
-                            className={`flex-1 px-4 py-3 text-xs font-semibold tracking-wider transition-colors ${tab === "price" ? "text-cyan-400 border-b-2 border-cyan-400" : "text-slate-400 hover:text-white"
-                                }`}
-                        >
-                            Price Alert
-                        </button>
-                        <button
-                            onClick={() => setTab("indicator")}
-                            className={`flex-1 px-4 py-3 text-xs font-semibold tracking-wider transition-colors ${tab === "indicator" ? "text-cyan-400 border-b-2 border-cyan-400" : "text-slate-400 hover:text-white"
-                                }`}
-                        >
-                            Indicator
-                        </button>
-                        <button
-                            onClick={() => setTab("setup")}
-                            className={`flex-1 px-4 py-3 text-xs font-semibold tracking-wider transition-colors ${tab === "setup" ? "text-purple-400 border-b-2 border-purple-400" : "text-slate-400 hover:text-white"
-                                }`}
-                        >
-                            Setup
-                        </button>
-                    </div>
+                    <Tabs
+                        tabs={[
+                            { id: "price", label: "Price Alert" },
+                            { id: "indicator", label: "Indicator" },
+                            { id: "setup", label: "Setup" },
+                        ]}
+                        activeTab={tab}
+                        onTabChange={(id) => setTab(id as "price" | "indicator" | "setup")}
+                        size="sm"
+                    />
 
                     <div className="p-4 space-y-3">
                         {error && (
-                            <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2 text-xs text-red-400">
+                            <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2 text-xs text-red-400" role="alert">
                                 {error}
                             </div>
                         )}
 
-                        {tab === "price" && (
+                        <TabPanel id="price" activeTab={tab}>
                             <div className="space-y-3">
                                 <div className="space-y-1">
                                     <label className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Condition</label>
@@ -500,17 +475,17 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                     />
                                 </div>
 
-                                <button
+                                <Button
                                     onClick={createPriceAlert}
-                                    disabled={loading}
-                                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold hover:from-cyan-400 hover:to-blue-500 transition-all disabled:opacity-50 mt-2"
+                                    loading={loading}
+                                    className="w-full mt-2"
                                 >
-                                    {loading ? "Creating..." : "Create"}
-                                </button>
+                                    Create
+                                </Button>
                             </div>
-                        )}
+                        </TabPanel>
 
-                        {tab === "indicator" && (
+                        <TabPanel id="indicator" activeTab={tab}>
                             <div className="space-y-3">
                                 <div className="space-y-1.5 max-h-32 overflow-y-auto border border-white/5 rounded-lg p-1">
                                     {INDICATOR_ALERTS.map((ia, idx) => (
@@ -566,17 +541,18 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                     )}
                                 </div>
 
-                                <button
+                                <Button
                                     onClick={createIndicatorAlert}
-                                    disabled={loading}
-                                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-violet-500 to-purple-600 text-white text-sm font-semibold hover:from-violet-400 hover:to-purple-500 transition-all disabled:opacity-50 mt-2"
+                                    loading={loading}
+                                    variant="accent"
+                                    className="w-full mt-2"
                                 >
-                                    {loading ? "Creating..." : "Create"}
-                                </button>
+                                    Create
+                                </Button>
                             </div>
-                        )}
+                        </TabPanel>
 
-                        {tab === "setup" && (
+                        <TabPanel id="setup" activeTab={tab}>
                             <div className="space-y-3">
                                 <p className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Select Strategies (min 2)</p>
                                 <div className="space-y-2 max-h-44 overflow-y-auto border border-white/5 rounded-lg p-2">
@@ -677,15 +653,17 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                     )}
                                 </div>
 
-                                <button
+                                <Button
                                     onClick={createSetupAlert}
-                                    disabled={loading || setupStrategies.length < 2}
-                                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-pink-600 text-white text-sm font-semibold hover:from-purple-400 hover:to-pink-500 transition-all disabled:opacity-50 mt-2"
+                                    disabled={setupStrategies.length < 2}
+                                    loading={loading}
+                                    variant="accent"
+                                    className="w-full mt-2"
                                 >
-                                    {loading ? "Creating..." : `Create Setup Alert (${setupStrategies.length} strategies)`}
-                                </button>
+                                    {`Create Setup Alert (${setupStrategies.length} strategies)`}
+                                </Button>
                             </div>
-                        )}
+                        </TabPanel>
                     </div>
 
                     {activeAlerts.length > 0 && (
