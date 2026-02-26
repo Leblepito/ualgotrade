@@ -1,7 +1,8 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FinancialChart, type EnabledIndicators } from "@/components/FinancialChart";
+import dynamic from "next/dynamic";
+import type { EnabledIndicators } from "@/components/FinancialChart";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { SymbolSelector } from "@/components/SymbolSelector";
@@ -19,6 +20,19 @@ import { type Drawing, type DrawingState, createDrawingState } from "@/lib/drawi
 import { Watchlist } from "@/components/Watchlist";
 import FundingMsbSetupPanel, { type TradeSetupData } from "@/components/FundingMsbSetupPanel";
 import type { IChartApi } from "lightweight-charts";
+import { SkeletonPulse } from "@/components/Skeleton";
+
+const FinancialChart = dynamic(
+  () => import("@/components/FinancialChart").then((mod) => mod.FinancialChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-full flex items-center justify-center bg-black/50 rounded-lg">
+        <SkeletonPulse className="w-full h-full" />
+      </div>
+    ),
+  },
+);
 
 export default function IndicatorsClient({ children }: { children?: React.ReactNode }) {
   const [symbol, setSymbol] = useState("BTCUSDT");
