@@ -330,7 +330,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
             </Modal>
 
             {triggeredAlerts.length > 0 && (
-                <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm">
+                <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm" role="alert" aria-live="assertive">
                     {triggeredAlerts.map((alert) => (
                         <div
                             key={alert.id}

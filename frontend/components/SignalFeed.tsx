@@ -31,7 +31,7 @@ export function SignalFeed({ signals }: { signals: TradingSignal[] }) {
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" aria-live="polite" aria-label="Trading signals feed">
       {signals.map((signal) => (
         <div
           key={signal.id}
