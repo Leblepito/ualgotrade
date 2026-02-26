@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using FinancePlatform.API.Auth;
+using FinancePlatform.API.Helpers;
 using FinancePlatform.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -36,18 +37,15 @@ public sealed class CryptoPaymentController : ControllerBase
         [FromBody] CryptoCheckoutRequest request,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request?.PlanCode))
-            return BadRequest(new { error = "planCode is required (pro or premium)." });
-
-        var planCode = request.PlanCode.ToLowerInvariant();
-        if (planCode is not "pro" and not "premium")
-            return BadRequest(new { error = "planCode must be 'pro' or 'premium'." });
+        var (planCode, validationError) = PlanValidationHelper.ValidatePlanCode(request?.PlanCode);
+        if (validationError is not null)
+            return validationError;
 
         var userId = AuthService.GetUserId(User);
 
         try
         {
-            var (invoiceUrl, invoiceId) = await _nowPayments.CreateInvoiceAsync(userId, planCode, ct);
+            var (invoiceUrl, invoiceId) = await _nowPayments.CreateInvoiceAsync(userId, planCode!, ct);
             return Ok(new { invoiceUrl, invoiceId });
         }
         catch (Exception ex)

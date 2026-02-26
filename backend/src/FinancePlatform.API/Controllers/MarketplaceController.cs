@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FinancePlatform.API.Auth;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using NpgsqlTypes;
 using System.Text.Json;
@@ -19,10 +20,12 @@ namespace FinancePlatform.API.Controllers
     public class MarketplaceController : ControllerBase
     {
         private readonly NpgsqlDataSource _db;
+        private readonly ILogger<MarketplaceController> _logger;
 
-        public MarketplaceController(NpgsqlDataSource db)
+        public MarketplaceController(NpgsqlDataSource db, ILogger<MarketplaceController> logger)
         {
             _db = db;
+            _logger = logger;
         }
 
         /// <summary>Get all available indicators in the marketplace.</summary>
@@ -30,7 +33,8 @@ namespace FinancePlatform.API.Controllers
         public async Task<IActionResult> GetIndicators([FromQuery] string category = null, CancellationToken ct = default)
         {
             Guid? userId = null;
-            try { userId = AuthService.GetUserId(User); } catch { /* anonymous */ }
+            try { userId = AuthService.GetUserId(User); }
+            catch (Exception ex) { _logger.LogDebug(ex, "Anonymous access — could not resolve userId"); }
 
             await using var conn = await _db.OpenConnectionAsync(ct);
             await using var cmd = conn.CreateCommand();
@@ -93,7 +97,8 @@ namespace FinancePlatform.API.Controllers
         public async Task<IActionResult> GetIndicatorBySlug(string slug, CancellationToken ct)
         {
             Guid? userId = null;
-            try { userId = AuthService.GetUserId(User); } catch { /* anonymous */ }
+            try { userId = AuthService.GetUserId(User); }
+            catch (Exception ex) { _logger.LogDebug(ex, "Anonymous access — could not resolve userId"); }
 
             await using var conn = await _db.OpenConnectionAsync(ct);
             await using var cmd = conn.CreateCommand();

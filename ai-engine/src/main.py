@@ -1,5 +1,6 @@
 """uKeyTr AI Engine — FastAPI entry point."""
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -9,6 +10,8 @@ from src.config import settings
 from src.services.db import db_pool
 from src.tasks.scheduler import start_scheduler, stop_scheduler
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -17,8 +20,7 @@ async def lifespan(app: FastAPI):
         try:
             await db_pool.connect(settings.database_url)
         except Exception as e:
-            import logging
-            logging.warning(f"Database connection failed (non-fatal): {e}")
+            logger.warning("Database connection failed (non-fatal): %s", e)
     start_scheduler()
     yield
     stop_scheduler()

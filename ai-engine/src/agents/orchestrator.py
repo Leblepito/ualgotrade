@@ -410,7 +410,7 @@ class PrimeOrchestrator(BaseAgent):
         """Fetch OHLCV candle data from Binance via the binance_ws service."""
         try:
             from src.services.binance_ws import get_recent_candles
-            return await get_recent_candles(symbol, timeframe=timeframe, limit=limit)
+            return await get_recent_candles(symbol, interval=timeframe, limit=limit)
         except Exception as e:
             logger.warning(f"[{self.name}] candle fetch failed for {symbol}: {e}")
             return []

@@ -13,6 +13,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { IndicatorParameters } from "@/types/indicators";
 import type { DrawingTool } from "@/components/DrawingToolbar";
 import { type Drawing, type DrawingState, renderDrawings, generateDrawingId, nextDrawingColor, createDrawingState } from "@/lib/drawings";
+import { apiBaseUrl } from "@/lib/publicEnv";
 import type { TradeSetupData } from "@/components/FundingMsbSetupPanel";
 
 export type IndicatorId = string;
@@ -106,10 +107,6 @@ async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal, cache: "no-store" });
   if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
   return res.json() as Promise<T>;
-}
-
-function apiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
 }
 
 function parseApiDateToUnixSeconds(dateString: string): number | null {
@@ -1132,8 +1129,6 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
   const handleDrawingMouseDown = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const tool = activeToolRef.current;
     if (tool === "cursor" || !tool) return;
-
-    console.log("Drawing MouseDown:", tool, e.clientX, e.clientY);
 
     const chart = chartRef.current;
     const candleSeries = candleSeriesRef.current;

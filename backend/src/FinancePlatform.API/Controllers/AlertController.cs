@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using FinancePlatform.API.Auth;
 using FinancePlatform.Domain.Models;
 using FinancePlatform.API.Services;
+using Microsoft.Extensions.Logging;
 
 namespace FinancePlatform.API.Controllers
 {
@@ -17,11 +18,13 @@ namespace FinancePlatform.API.Controllers
     {
         private readonly AlertRepository _repo;
         private readonly AlertBackgroundService _alertService;
+        private readonly ILogger<AlertController> _logger;
 
-        public AlertController(AlertRepository repo, AlertBackgroundService alertService)
+        public AlertController(AlertRepository repo, AlertBackgroundService alertService, ILogger<AlertController> logger)
         {
             _repo = repo;
             _alertService = alertService;
+            _logger = logger;
         }
 
 
@@ -51,7 +54,17 @@ namespace FinancePlatform.API.Controllers
             var userId = AuthService.GetUserId(User);
             var id = await _repo.CreateAlertAsync(userId, request, ct);
 
-            _ = Task.Run(() => _alertService.TriggerImmediateAnalysisAsync(default), CancellationToken.None);
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await _alertService.TriggerImmediateAnalysisAsync(default);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Background alert analysis failed after creating alert");
+                }
+            }, CancellationToken.None);
 
             return Ok(new { id });
         }

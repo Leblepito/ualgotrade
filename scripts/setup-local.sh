@@ -10,7 +10,7 @@ echo "=== uKeyTr Local Setup ==="
 command -v docker >/dev/null 2>&1 || { echo "Error: docker is required"; exit 1; }
 command -v dotnet >/dev/null 2>&1 || { echo "Error: dotnet SDK is required"; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "Error: node.js is required"; exit 1; }
-command -v python3 >/dev/null 2>&1 || { echo "Warning: python3 not found, ai-engine will only run via Docker"; }
+command -v python3 >/dev/null 2>&1 || { echo "Error: python3 is required for ai-engine"; exit 1; }
 
 # Create .env from example if not exists
 if [ ! -f .env ]; then

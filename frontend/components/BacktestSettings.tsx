@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { BacktestFormState, IndicatorInfo, SymbolInfo, TimeframeInfo } from "@/types/backtest";
+import { apiBaseUrl } from "@/lib/publicEnv";
 
 interface BacktestSettingsProps {
   formState: BacktestFormState;
@@ -12,10 +13,6 @@ interface BacktestSettingsProps {
   setStrategies: React.Dispatch<React.SetStateAction<IndicatorInfo[]>>;
   canRunBacktest?: boolean;
   backtestLimitText?: string | null;
-}
-
-function apiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -63,7 +60,7 @@ export function BacktestSettings({
         setSymbols(symbolsData);
         setTimeframes(timeframesData);
       })
-      .catch((err) => console.error("Failed to fetch backtest options:", err));
+      .catch(() => {/* silently ignore fetch errors */});
 
     return () => {
       cancelled = true;
