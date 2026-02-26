@@ -254,7 +254,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
               )}
 
               <div className="rounded-lg sm:rounded-xl overflow-hidden border border-white/5 shadow-2xl shadow-black/50 bg-black">
-                <div className={`w-full ${enabledIndicators["funding-rate"] ? "h-[350px] sm:h-[420px] md:h-[480px] lg:h-[480px]" : "h-[400px] sm:h-[500px] md:h-[600px] lg:h-[650px]"}`}>
+                <div className={`w-full ${enabledIndicators["funding-rate"] ? "h-[280px] sm:h-[350px] md:h-[420px] lg:h-[480px]" : "h-[320px] sm:h-[420px] md:h-[550px] lg:h-[650px]"}`}>
                   <FinancialChart
                     symbol={symbol}
                     interval={interval}

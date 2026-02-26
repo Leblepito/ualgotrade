@@ -31,13 +31,13 @@ export default function SwarmDashboard() {
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       <Navbar />
-      <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="max-w-7xl mx-auto px-3 py-4 sm:px-4 sm:py-6 md:px-6 md:py-8">
 
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-5 sm:mb-8">
           <div>
-            <h1 className="text-2xl font-bold">AI Agent Swarm</h1>
-            <p className="text-sm text-slate-400 mt-1 flex items-center gap-3">
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold">AI Agent Swarm</h1>
+            <p className="text-xs sm:text-sm text-slate-400 mt-1 flex flex-wrap items-center gap-2 sm:gap-3">
               Real-time multi-agent trading intelligence
               {!isRealtime && (
                 <span className="text-amber-400 text-xs bg-amber-400/10 px-2 py-0.5 rounded-full">
@@ -50,15 +50,15 @@ export default function SwarmDashboard() {
               )}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <WSStatusIndicator status={wsStatus} />
             {isRealtime && (
               <button
                 onClick={handleScan}
                 disabled={scanning || wsStatus !== "connected"}
-                className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 text-white text-sm font-medium rounded-lg transition-colors"
+                className="px-3 py-1.5 sm:px-4 sm:py-2 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 text-white text-xs sm:text-sm font-medium rounded-lg transition-colors"
               >
-                {scanning ? "Scanning..." : "⚡ Scan Now"}
+                {scanning ? "Scanning..." : "Scan Now"}
               </button>
             )}
           </div>
@@ -84,10 +84,10 @@ export default function SwarmDashboard() {
         </div>
 
         {/* Main Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 lg:gap-6">
 
           {/* Left: Agents + Risk */}
-          <div className="space-y-4">
+          <div className="space-y-3 md:space-y-4">
             <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">
               Agents
               {wsStatus === "connected" && (
@@ -112,7 +112,7 @@ export default function SwarmDashboard() {
           </div>
 
           {/* Center: Topology + Signals */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="md:col-span-1 lg:col-span-2 space-y-4 lg:space-y-6">
             <SwarmTopology agents={swarmStatus?.agents || []} />
 
             <div>
