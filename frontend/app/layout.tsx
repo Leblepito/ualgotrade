@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
-import { getSiteOrigin, getSiteUrl, SITE_DESCRIPTION, SITE_NAME, LOCALE_META } from "@/lib/site";
+import { getSiteOrigin, getSiteUrl, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 import { I18nProvider } from "@/lib/i18n/context";
 import { ExpertChatWrapper } from "@/components/ExpertChatWrapper";
 import { SwarmProvider } from "@/contexts/SwarmWebSocketContext";
@@ -9,8 +9,16 @@ import { SignalNotificationTray } from "@/components/SignalNotificationTray";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { NotificationBanner } from "@/components/NotificationBanner";
 
-const inter = Inter({ subsets: ["latin"], variable: '--font-inter' });
-const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: '--font-space' });
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-space",
+  display: "swap",
+});
 
 const siteUrl = getSiteOrigin();
 const siteUrlStr = getSiteUrl();
