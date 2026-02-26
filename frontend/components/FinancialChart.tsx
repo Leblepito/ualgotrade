@@ -1220,10 +1220,10 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
 
       {ohlcData && (
         <div
-          className="absolute top-2 left-2 pointer-events-none z-20"
+          className="absolute top-1 left-1 sm:top-2 sm:left-2 pointer-events-none z-20 max-w-[calc(100%-0.5rem)] sm:max-w-[calc(100%-1rem)]"
           style={{ fontFamily: 'ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace' }}
         >
-          <div className="flex flex-wrap items-center gap-x-2 text-xs">
+          <div className="flex flex-wrap items-center gap-x-1 sm:gap-x-2 text-[10px] sm:text-xs">
             <span className="text-slate-400 font-medium">{symbol}</span>
             <span className="text-slate-600">{"\u2022"}</span>
             <span className="text-slate-500">{interval}</span>
