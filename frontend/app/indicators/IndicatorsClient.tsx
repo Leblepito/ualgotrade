@@ -10,6 +10,7 @@ import { IndicatorPopup } from "@/components/IndicatorPopup";
 import { getDefaultParameters, type IndicatorParameters } from "@/types/indicators";
 import FundingRatePanel from "@/components/FundingRatePanel";
 import FundingRateSubChart from "@/components/FundingRateSubChart";
+import { apiBaseUrl } from "@/lib/publicEnv";
 import { getMe } from "@/lib/auth";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { DrawingToolbar, type DrawingTool } from "@/components/DrawingToolbar";
@@ -75,11 +76,10 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
 
   useEffect(() => {
     let cancelled = false;
-    const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
 
     const fetchPrice = async () => {
       try {
-        const res = await fetch(`${apiBaseUrl}/api/MarketData/price/${symbol}`, { cache: "no-store" });
+        const res = await fetch(`${apiBaseUrl()}/api/MarketData/price/${symbol}`, { cache: "no-store" });
         if (!res.ok) return;
         const data = (await res.json()) as { price: number };
         if (!cancelled) setLatestPrice(Number.isFinite(data.price) ? data.price : null);

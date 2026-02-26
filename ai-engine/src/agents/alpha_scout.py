@@ -256,7 +256,8 @@ class AlphaScoutAgent(BaseAgent):
         try:
             blob = TextBlob(article["title"] + " " + article.get("summary", ""))
             nlp_score = blob.sentiment.polarity
-        except Exception:
+        except Exception as e:
+            logger.debug("TextBlob analysis failed: %s", e)
             nlp_score = 0.0
 
         # Title-weighted: headlines carry 1.5x signal of body text
@@ -272,7 +273,8 @@ class AlphaScoutAgent(BaseAgent):
                 pub_dt = parsedate_to_datetime(published)
                 age_hours = (datetime.now(timezone.utc) - pub_dt).total_seconds() / 3600
                 time_weight = max(0.3, 1.0 - (age_hours / 72))  # Decay over 72h, floor at 0.3
-            except Exception:
+            except Exception as e:
+                logger.debug("Date parsing failed for '%s': %s", published, e)
                 time_weight = 0.7
 
         # Final blend: 50% keywords, 30% title NLP, 20% body NLP — scaled by time decay
@@ -316,7 +318,8 @@ class AlphaScoutAgent(BaseAgent):
             )
             for entry in feed.entries[:10]:
                 articles.append(entry.get("title", "").lower())
-        except Exception:
+        except Exception as e:
+            logger.warning("Macro overlay feed fetch failed: %s", e)
             return 0.0
 
         if not articles:

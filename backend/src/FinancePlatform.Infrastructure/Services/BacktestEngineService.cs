@@ -61,19 +61,19 @@ namespace FinancePlatform.Infrastructure.Services
 
             if (candles == null || candles.Count < minCandles)
             {
-                throw new Exception($"Insufficient data for backtest. Need at least {minCandles} candles for {request.Timeframe} timeframe, got {candles?.Count ?? 0}");
+                throw new InvalidOperationException($"Insufficient data for backtest. Need at least {minCandles} candles for {request.Timeframe} timeframe, got {candles?.Count ?? 0}");
             }
 
             int startIndex = candles.FindIndex(c => c.DateTime >= request.StartDate);
             if (startIndex < 0)
             {
-                throw new Exception("Insufficient data for backtest. No candles found on/after StartDate.");
+                throw new ArgumentException("Insufficient data for backtest. No candles found on/after StartDate.", nameof(request));
             }
 
             int inRangeCount = candles.Count - startIndex;
             if (inRangeCount < minCandles)
             {
-                throw new Exception($"Insufficient data for backtest. Need at least {minCandles} candles from StartDate for {request.Timeframe}, got {inRangeCount}");
+                throw new InvalidOperationException($"Insufficient data for backtest. Need at least {minCandles} candles from StartDate for {request.Timeframe}, got {inRangeCount}");
             }
 
             var indicatorData = CalculateIndicators(candles, request);
@@ -833,11 +833,11 @@ namespace FinancePlatform.Infrastructure.Services
             // Fetch candles once (shared across all indicators)
             var candles = await FetchHistoricalDataAsync(request.Symbol, request.Timeframe, request.StartDate, request.EndDate);
             if (candles == null || candles.Count < minCandles)
-                throw new Exception($"Insufficient data for multi-indicator backtest. Need at least {minCandles} candles, got {candles?.Count ?? 0}");
+                throw new InvalidOperationException($"Insufficient data for multi-indicator backtest. Need at least {minCandles} candles, got {candles?.Count ?? 0}");
 
             int startIndex = candles.FindIndex(c => c.DateTime >= request.StartDate);
             if (startIndex < 0)
-                throw new Exception("No candles found on/after StartDate.");
+                throw new ArgumentException("No candles found on/after StartDate.", nameof(request));
 
             // Calculate indicators and generate signals for each strategy
             var signalSets = new List<List<TradingSignal>>();

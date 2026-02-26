@@ -9,6 +9,7 @@ import {
   type Time,
 } from "lightweight-charts";
 import { useEffect, useRef } from "react";
+import { apiBaseUrl } from "@/lib/publicEnv";
 
 interface FundingRateSubChartProps {
   symbol: string;
@@ -34,10 +35,6 @@ function computeSMA(data: { time: Time; value: number }[], period: number) {
     result.push({ time: data[i].time, value: sum / period });
   }
   return result;
-}
-
-function apiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
 }
 
 export default function FundingRateSubChart({

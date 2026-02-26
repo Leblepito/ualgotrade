@@ -76,18 +76,30 @@ class DecisionEngine:
         return result
 
     async def _persist_votes(self, signal_id: int, votes: list[ConsensusVote]):
-        """Store individual votes in the database."""
-        for vote in votes:
-            await db_pool.execute(
-                """INSERT INTO ualgo_consensus_vote
-                   (signal_id, agent_name, vote, confidence, reasoning)
-                   VALUES ($1, $2, $3, $4, $5::jsonb)""",
+        """Store votes in the database using a batch insert."""
+        if not votes:
+            return
+        # Build parameterized VALUES clause for batch insert
+        value_parts = []
+        params: list = []
+        for i, vote in enumerate(votes):
+            base = i * 5
+            value_parts.append(
+                f"(${base+1}, ${base+2}, ${base+3}, ${base+4}, ${base+5}::jsonb)"
+            )
+            params.extend([
                 signal_id,
                 vote.agent_name,
                 vote.vote.value,
                 vote.confidence,
                 json.dumps(vote.reasoning),
-            )
+            ])
+        query = (
+            "INSERT INTO ualgo_consensus_vote "
+            "(signal_id, agent_name, vote, confidence, reasoning) VALUES "
+            + ", ".join(value_parts)
+        )
+        await db_pool.execute(query, *params)
 
 
 decision_engine = DecisionEngine()

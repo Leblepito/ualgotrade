@@ -1,8 +1,7 @@
 """MessageBus — Inter-agent communication via in-process pub/sub."""
 
-import asyncio
 import logging
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Coroutine
@@ -25,8 +24,7 @@ class MessageBus:
 
     def __init__(self):
         self._subscribers: dict[str, list[Callable]] = defaultdict(list)
-        self._message_log: list[AgentMessage] = []
-        self._max_log_size = 1000
+        self._message_log: deque[AgentMessage] = deque(maxlen=1000)
 
     def subscribe(self, topic: str, handler: Callable[[AgentMessage], Coroutine]):
         """Subscribe a handler to a topic."""
@@ -40,8 +38,6 @@ class MessageBus:
     async def publish(self, message: AgentMessage):
         """Publish a message to all subscribers of its topic."""
         self._message_log.append(message)
-        if len(self._message_log) > self._max_log_size:
-            self._message_log = self._message_log[-self._max_log_size:]
 
         handlers = self._subscribers.get(message.topic, [])
         for handler in handlers:

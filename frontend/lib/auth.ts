@@ -7,6 +7,8 @@
   roles: string[];
 };
 
+import { apiBaseUrl } from "@/lib/publicEnv";
+
 export type MeResult = {
   userId: string;
   email: string | null;
@@ -18,10 +20,6 @@ export type MeResult = {
 };
 
 const ACCESS_TOKEN_KEY = "fp_access_token";
-
-function apiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-}
 
 export function getAccessToken(): string | null {
   if (typeof window === "undefined") return null;

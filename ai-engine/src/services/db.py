@@ -17,20 +17,30 @@ class DatabasePool:
             await self.pool.close()
             self.pool = None
 
+    def _require_pool(self) -> asyncpg.Pool:
+        """Return pool or raise if not connected."""
+        if self.pool is None:
+            raise RuntimeError("Database pool not connected. Call connect() first.")
+        return self.pool
+
     async def fetch(self, query: str, *args) -> list[asyncpg.Record]:
-        async with self.pool.acquire() as conn:
+        pool = self._require_pool()
+        async with pool.acquire() as conn:
             return await conn.fetch(query, *args)
 
     async def fetchrow(self, query: str, *args) -> asyncpg.Record | None:
-        async with self.pool.acquire() as conn:
+        pool = self._require_pool()
+        async with pool.acquire() as conn:
             return await conn.fetchrow(query, *args)
 
     async def fetchval(self, query: str, *args):
-        async with self.pool.acquire() as conn:
+        pool = self._require_pool()
+        async with pool.acquire() as conn:
             return await conn.fetchval(query, *args)
 
     async def execute(self, query: str, *args) -> str:
-        async with self.pool.acquire() as conn:
+        pool = self._require_pool()
+        async with pool.acquire() as conn:
             return await conn.execute(query, *args)
 
 

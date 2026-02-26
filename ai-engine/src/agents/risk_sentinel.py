@@ -224,38 +224,49 @@ class RiskSentinelAgent(BaseAgent):
         return result
 
     async def _get_portfolio_state(self) -> dict:
-        """Query current portfolio metrics from the database."""
+        """Query current portfolio metrics from the database (single query)."""
         try:
-            open_count = await db_pool.fetchval(
-                "SELECT COUNT(*) FROM ualgo_position WHERE status = 'open'"
-            ) or 0
-
-            total_unrealized = await db_pool.fetchval(
-                "SELECT COALESCE(SUM(unrealized_pnl), 0) FROM ualgo_position WHERE status = 'open'"
-            ) or 0
-
-            latest_snapshot = await db_pool.fetchrow(
-                "SELECT * FROM ualgo_portfolio_snapshot ORDER BY snapshot_date DESC LIMIT 1"
+            row = await db_pool.fetchrow(
+                """SELECT
+                     (SELECT COUNT(*) FROM ualgo_position WHERE status = 'open') AS open_count,
+                     (SELECT COALESCE(SUM(unrealized_pnl), 0) FROM ualgo_position WHERE status = 'open') AS total_unrealized,
+                     s.total_value AS snapshot_value,
+                     s.max_drawdown AS snapshot_dd
+                   FROM (
+                     SELECT total_value, max_drawdown
+                     FROM ualgo_portfolio_snapshot
+                     ORDER BY snapshot_date DESC LIMIT 1
+                   ) s"""
             )
 
-            total_value = float(latest_snapshot["total_value"]) if latest_snapshot else 10_000.0
-            daily_pnl_pct = float(total_unrealized) / total_value if total_value > 0 else 0.0
-            max_dd = (
-                float(latest_snapshot["max_drawdown"])
-                if latest_snapshot and latest_snapshot["max_drawdown"]
-                else 0.0
-            )
+            if row:
+                open_count = int(row["open_count"])
+                total_unrealized = float(row["total_unrealized"])
+                total_value = float(row["snapshot_value"]) if row["snapshot_value"] else 10_000.0
+                max_dd = float(row["snapshot_dd"]) if row["snapshot_dd"] else 0.0
+            else:
+                # No snapshot yet — query positions only
+                fallback = await db_pool.fetchrow(
+                    """SELECT COUNT(*) AS cnt,
+                              COALESCE(SUM(unrealized_pnl), 0) AS pnl
+                       FROM ualgo_position WHERE status = 'open'"""
+                )
+                open_count = int(fallback["cnt"]) if fallback else 0
+                total_unrealized = float(fallback["pnl"]) if fallback else 0.0
+                total_value = 10_000.0
+                max_dd = 0.0
+
+            daily_pnl_pct = total_unrealized / total_value if total_value > 0 else 0.0
 
             return {
-                "open_positions": int(open_count),
+                "open_positions": open_count,
                 "total_value": total_value,
-                "unrealized_pnl": float(total_unrealized),
+                "unrealized_pnl": total_unrealized,
                 "daily_pnl_pct": daily_pnl_pct,
                 "max_drawdown_pct": max_dd,
             }
         except Exception as e:
             logger.error(f"[{self.name}] portfolio query failed: {e}")
-            # Return safe defaults — don't block on DB error
             return {
                 "open_positions": 0,
                 "total_value": 10_000.0,
