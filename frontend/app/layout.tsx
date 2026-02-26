@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { getSiteOrigin, getSiteUrl, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 import { I18nProvider } from "@/lib/i18n/context";
@@ -9,13 +9,13 @@ import { SignalNotificationTray } from "@/components/SignalNotificationTray";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { NotificationBanner } from "@/components/NotificationBanner";
 
-const inter = Inter({
-  subsets: ["latin"],
+const inter = localFont({
+  src: "./fonts/inter-var.woff2",
   variable: "--font-inter",
   display: "swap",
 });
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
+const spaceGrotesk = localFont({
+  src: "./fonts/space-grotesk-var.woff2",
   variable: "--font-space",
   display: "swap",
 });
