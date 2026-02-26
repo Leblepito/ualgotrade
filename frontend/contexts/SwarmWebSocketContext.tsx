@@ -9,7 +9,7 @@ import React, {
   useState,
 } from "react";
 import { useSwarmWebSocket } from "@/hooks/useSwarmWebSocket";
-import { getMe, type MeResult } from "@/lib/auth";
+import { useUser } from "@/hooks/useUser";
 import type { SwarmStatus, TradingSignal } from "@/types/swarm";
 import { notifySignal } from "@/lib/notifications";
 
@@ -100,15 +100,10 @@ const TOAST_AUTO_DISMISS_MS = 8000;
 const MAX_TOASTS = 5;
 
 export function SwarmProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<MeResult | null>(null);
+  const { user } = useUser();
   const [signalToasts, setSignalToasts] = useState<SignalToast[]>([]);
   const [alertToasts, setAlertToasts] = useState<AlertToast[]>([]);
   const lastSignalIdRef = useRef<number>(-1);
-
-  // Load user once on mount
-  useEffect(() => {
-    getMe().then(setUser).catch(() => {});
-  }, []);
 
   const planCode = user?.planCode ?? null;
   const delayMs = getDelayMs(planCode);

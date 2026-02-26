@@ -13,7 +13,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { IndicatorParameters } from "@/types/indicators";
 import type { DrawingTool } from "@/components/DrawingToolbar";
 import { type Drawing, type DrawingState, renderDrawings, generateDrawingId, nextDrawingColor, createDrawingState } from "@/lib/drawings";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { fetcher } from "@/lib/fetcher";
 import type { TradeSetupData } from "@/components/FundingMsbSetupPanel";
 
 export type IndicatorId = string;
@@ -102,12 +102,6 @@ type CandleDto = {
   low: number;
   close: number;
 };
-
-async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(url, { signal, cache: "no-store" });
-  if (!res.ok) throw new Error(`Request failed: ${res.status} ${res.statusText}`);
-  return res.json() as Promise<T>;
-}
 
 function parseApiDateToUnixSeconds(dateString: string): number | null {
   const trimmed = dateString.trim();
@@ -206,7 +200,6 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     const currentParams = indicatorParamsRef.current;
     const sym = symbolRef.current;
     const int = intervalRef.current;
-    const base = apiBaseUrl();
 
     if (clearFirst) {
       srRef.current = null;
@@ -222,9 +215,9 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       const multiplicativeFactor = srParams.multiplicativeFactor ?? 8;
       const extendLast = srParams.extendLast ?? 6;
       tasks.push(
-        fetchJson<SupportResistanceResponse>(
-          `${base}/api/Indicators/support-resistance/${sym}?interval=${encodeURIComponent(int)}&extendLast=${extendLast}&atrLength=${atrLength}&multiplicativeFactor=${multiplicativeFactor}&limit=${limit}`,
-          signal
+        fetcher<SupportResistanceResponse>(
+          `/api/Indicators/support-resistance/${sym}?interval=${encodeURIComponent(int)}&extendLast=${extendLast}&atrLength=${atrLength}&multiplicativeFactor=${multiplicativeFactor}&limit=${limit}`,
+          { signal }
         ).then((data) => {
           if (!onCancelled()) srRef.current = data;
         }).catch(() => { })
@@ -236,9 +229,9 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       const zigZagLength = msParams.zigZagLength ?? 7;
       const fibFactor = msParams.fibFactor ?? 0.33;
       tasks.push(
-        fetchJson<MarketStructureResponse>(
-          `${base}/api/Indicators/market-structure/${sym}?timeframe=${encodeURIComponent(int)}&limit=${limit}&zigZagLength=${zigZagLength}&fibFactor=${fibFactor}`,
-          signal
+        fetcher<MarketStructureResponse>(
+          `/api/Indicators/market-structure/${sym}?timeframe=${encodeURIComponent(int)}&limit=${limit}&zigZagLength=${zigZagLength}&fibFactor=${fibFactor}`,
+          { signal }
         ).then((data) => {
           if (!onCancelled()) msRef.current = data;
         }).catch(() => { })
@@ -254,9 +247,9 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       const useLength2 = ewParams.useLength2 ?? true;
       const useLength3 = ewParams.useLength3 ?? false;
       tasks.push(
-        fetchJson<ElliottWaveResponse>(
-          `${base}/api/Indicators/elliott-wave/${sym}?timeframe=${encodeURIComponent(int)}&limit=${Math.max(limit, 1000)}&length1=${length1}&length2=${length2}&length3=${length3}&useLength1=${useLength1}&useLength2=${useLength2}&useLength3=${useLength3}`,
-          signal
+        fetcher<ElliottWaveResponse>(
+          `/api/Indicators/elliott-wave/${sym}?timeframe=${encodeURIComponent(int)}&limit=${Math.max(limit, 1000)}&length1=${length1}&length2=${length2}&length3=${length3}&useLength1=${useLength1}&useLength2=${useLength2}&useLength3=${useLength3}`,
+          { signal }
         ).then((data) => {
           if (!onCancelled()) ewRef.current = data;
         }).catch(() => { })
@@ -899,11 +892,10 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       isLoadingHistoryRef.current = true;
 
       try {
-        const base = apiBaseUrl();
         const endTimeMs = earliestTimestampRef.current * 1000 - 1;
-        const olderCandles = await fetchJson<CandleDto[]>(
-          `${base}/api/MarketData/${symbol}?interval=${encodeURIComponent(interval)}&limit=500&endTimeMs=${endTimeMs}`,
-          abortController.signal
+        const olderCandles = await fetcher<CandleDto[]>(
+          `/api/MarketData/${symbol}?interval=${encodeURIComponent(interval)}&limit=500&endTimeMs=${endTimeMs}`,
+          { signal: abortController.signal }
         );
 
         if (cancelled || lastFetchedKeyRef.current !== currentDataKey) {
@@ -957,11 +949,9 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
 
     const fetchAll = async () => {
       try {
-        const base = apiBaseUrl();
-
-        const candles = await fetchJson<CandleDto[]>(
-          `${base}/api/MarketData/${symbol}?interval=${encodeURIComponent(interval)}&limit=500`,
-          abortController.signal
+        const candles = await fetcher<CandleDto[]>(
+          `/api/MarketData/${symbol}?interval=${encodeURIComponent(interval)}&limit=500`,
+          { signal: abortController.signal }
         );
 
         if (cancelled) return;
@@ -995,10 +985,9 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
           try {
             if (cancelled || lastFetchedKeyRef.current !== currentDataKey) return;
 
-            const base = apiBaseUrl();
-            const latest = await fetchJson<{ symbol: string; price: number; time: number }>(
-              `${base}/api/MarketData/price/${symbol}`,
-              abortController.signal
+            const latest = await fetcher<{ symbol: string; price: number; time: number }>(
+              `/api/MarketData/price/${symbol}`,
+              { signal: abortController.signal }
             );
 
             if (cancelled || lastFetchedKeyRef.current !== currentDataKey) return;
@@ -1024,10 +1013,9 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
           try {
             if (cancelled || lastFetchedKeyRef.current !== currentDataKey) return;
 
-            const base = apiBaseUrl();
-            const latest = await fetchJson<CandleDto[]>(
-              `${base}/api/MarketData/${symbol}?interval=${encodeURIComponent(interval)}&limit=2`,
-              abortController.signal
+            const latest = await fetcher<CandleDto[]>(
+              `/api/MarketData/${symbol}?interval=${encodeURIComponent(interval)}&limit=2`,
+              { signal: abortController.signal }
             );
 
             if (cancelled || lastFetchedKeyRef.current !== currentDataKey) return;
