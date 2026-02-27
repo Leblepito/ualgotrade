@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { BacktestFormState, IndicatorInfo, SymbolInfo, TimeframeInfo } from "@/types/backtest";
 import { apiBaseUrl } from "@/lib/publicEnv";
+import { Button } from "@/components/ui/Button";
 
 interface BacktestSettingsProps {
   formState: BacktestFormState;
@@ -497,27 +498,19 @@ export function BacktestSettings({
         )}
 
         {/* Run button */}
-        <button
-          type="button"
+        <Button
           onClick={onRunBacktest}
-          disabled={isLoading || (isMulti && formState.multiStrategies.length < 2)}
-          className={`w-full py-3 rounded-lg font-semibold text-sm transition-all shadow-lg ${
-            canRunBacktest
-              ? isMulti
-                ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:from-purple-400 hover:to-pink-400 shadow-purple-500/20"
-                : "bg-gradient-to-r from-cyan-500 to-teal-500 text-white hover:from-cyan-400 hover:to-teal-400 shadow-cyan-500/20"
-              : "border border-cyan-500/20 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/15 shadow-black/30"
-          } disabled:opacity-50 disabled:cursor-not-allowed`}
+          disabled={isMulti && formState.multiStrategies.length < 2}
+          loading={isLoading}
+          variant={canRunBacktest ? (isMulti ? "accent" : "primary") : "secondary"}
+          className="w-full"
+          icon={!canRunBacktest && !isLoading ? (
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 11V7a4 4 0 00-8 0v4m0 0h8m-8 0v8a2 2 0 002 2h4a2 2 0 002-2v-8" />
+            </svg>
+          ) : undefined}
         >
-          {isLoading ? (
-            <span className="flex items-center justify-center gap-2">
-              <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-              </svg>
-              Running...
-            </span>
-          ) : canRunBacktest ? (
+          {canRunBacktest ? (
             isMulti ? (
               formState.multiStrategies.length < 2
                 ? "Select at least 2 strategies"
@@ -526,14 +519,9 @@ export function BacktestSettings({
               "Run Backtest"
             )
           ) : (
-            <span className="inline-flex items-center justify-center gap-2">
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 11V7a4 4 0 00-8 0v4m0 0h8m-8 0v8a2 2 0 002 2h4a2 2 0 002-2v-8" />
-              </svg>
-              Unlock Backtest (Pro/Premium)
-            </span>
+            "Unlock Backtest (Pro/Premium)"
           )}
-        </button>
+        </Button>
       </div>
     </div>
   );

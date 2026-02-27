@@ -35,6 +35,9 @@ function LanguageSwitcher() {
                 onClick={() => setOpen((v) => !v)}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm font-medium text-slate-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors border border-white/10"
                 title="Change language"
+                aria-expanded={open}
+                aria-haspopup="listbox"
+                aria-label="Change language"
             >
                 <span className="text-base leading-none">{LOCALE_FLAGS[locale]}</span>
                 <span className="uppercase text-[11px] font-bold tracking-wider">{locale}</span>
@@ -43,17 +46,20 @@ function LanguageSwitcher() {
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
+                    aria-hidden="true"
                 >
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
             </button>
 
             {open && (
-                <div className="absolute right-0 top-full mt-1 w-40 bg-slate-900 border border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden">
+                <div className="absolute right-0 top-full mt-1 w-40 bg-slate-900 border border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden" role="listbox" aria-label="Select language">
                     {LOCALES.map((loc) => (
                         <button
                             key={loc}
                             type="button"
+                            role="option"
+                            aria-selected={loc === locale}
                             onClick={() => {
                                 setLocale(loc as Locale);
                                 setOpen(false);
@@ -67,7 +73,7 @@ function LanguageSwitcher() {
                             <span className="text-base">{LOCALE_FLAGS[loc as Locale]}</span>
                             <span>{LOCALE_NAMES[loc as Locale]}</span>
                             {loc === locale && (
-                                <svg className="w-3.5 h-3.5 ml-auto text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg className="w-3.5 h-3.5 ml-auto text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                                 </svg>
                             )}
@@ -182,7 +188,7 @@ export const Navbar = () => {
     const displayLabel = user?.displayName || user?.email || "Account";
 
     return (
-        <nav className="w-full relative z-50 border-b border-white/5 bg-slate-900/50 backdrop-blur-sm">
+        <nav aria-label="Main navigation" className="w-full relative z-50 border-b border-white/5 bg-slate-900/50 backdrop-blur-sm">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex items-center justify-between h-16 sm:h-20">
                     <Link href="/" className="flex items-center gap-2 sm:gap-3 group">
@@ -295,7 +301,7 @@ export const Navbar = () => {
                                 href="/auth"
                                 className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-300 hover:text-white transition-colors group"
                             >
-                                <svg className="w-5 h-5 text-slate-500 group-hover:text-cyan-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg className="w-5 h-5 text-slate-500 group-hover:text-cyan-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                 </svg>
                                 <span>{t("nav_sign_in")}</span>
@@ -307,13 +313,15 @@ export const Navbar = () => {
                         type="button"
                         onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                         className="sm:hidden p-2 text-slate-400 hover:text-white transition-colors"
+                        aria-expanded={mobileMenuOpen}
+                        aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
                     >
                         {mobileMenuOpen ? (
-                            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                             </svg>
                         ) : (
-                            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
                             </svg>
                         )}

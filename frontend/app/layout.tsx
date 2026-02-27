@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
-import { getSiteOrigin, getSiteUrl, SITE_DESCRIPTION, SITE_NAME, LOCALE_META } from "@/lib/site";
+import { getSiteOrigin, getSiteUrl, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 import { I18nProvider } from "@/lib/i18n/context";
 import { ExpertChatWrapper } from "@/components/ExpertChatWrapper";
 import { SwarmProvider } from "@/contexts/SwarmWebSocketContext";
@@ -9,8 +9,16 @@ import { SignalNotificationTray } from "@/components/SignalNotificationTray";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { NotificationBanner } from "@/components/NotificationBanner";
 
-const inter = Inter({ subsets: ["latin"], variable: '--font-inter' });
-const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: '--font-space' });
+const inter = localFont({
+  src: "./fonts/inter-var.woff2",
+  variable: "--font-inter",
+  display: "swap",
+});
+const spaceGrotesk = localFont({
+  src: "./fonts/space-grotesk-var.woff2",
+  variable: "--font-space",
+  display: "swap",
+});
 
 const siteUrl = getSiteOrigin();
 const siteUrlStr = getSiteUrl();
@@ -136,12 +144,21 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className={`${inter.variable} ${spaceGrotesk.variable} font-sans bg-black text-slate-200 antialiased selection:bg-cyan-500/30 selection:text-cyan-200`}>
+        {/* Skip to main content — a11y */}
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-cyan-500 focus:text-white focus:text-sm focus:font-semibold"
+        >
+          Skip to main content
+        </a>
         <div className="fixed inset-0 z-[-1] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-black via-black to-black opacity-100 pointer-events-none"></div>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }} />
         <I18nProvider>
           <SwarmProvider>
-            {children}
+            <main id="main-content">
+              {children}
+            </main>
             <SignalNotificationTray />
             <ExpertChatWrapper />
             <OnboardingWizard />

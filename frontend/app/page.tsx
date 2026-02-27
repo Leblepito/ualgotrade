@@ -1,35 +1,116 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useI18n } from "@/lib/i18n/context";
+import { Button } from "@/components/ui/Button";
 
 /* ------------------------------------------------------------------ */
-/*  Stats counter — animated number                                    */
+/*  Animated stat counter with Intersection Observer                    */
 /* ------------------------------------------------------------------ */
 
-function Stat({ value, label }: { value: string; label: string }) {
+function AnimatedStat({ value, label }: { value: string; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [display, setDisplay] = useState(value);
+  const hasAnimated = useRef(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const numericMatch = value.match(/^(\d+)/);
+    if (!numericMatch) return; // non-numeric values like "24/7" show immediately
+
+    const target = parseInt(numericMatch[1], 10);
+    const suffix = value.slice(numericMatch[0].length); // captures "+" etc.
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !hasAnimated.current) {
+          hasAnimated.current = true;
+          const duration = 1200;
+          const start = performance.now();
+
+          const tick = (now: number) => {
+            const elapsed = now - start;
+            const progress = Math.min(elapsed / duration, 1);
+            // ease-out cubic
+            const eased = 1 - Math.pow(1 - progress, 3);
+            const current = Math.round(target * eased);
+            setDisplay(`${current}${suffix}`);
+            if (progress < 1) requestAnimationFrame(tick);
+          };
+
+          requestAnimationFrame(tick);
+        }
+      },
+      { threshold: 0.5 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [value]);
+
   return (
-    <div className="text-center">
-      <div className="text-3xl sm:text-4xl font-bold text-white font-space">{value}</div>
+    <div ref={ref} className="text-center">
+      <div className="text-3xl sm:text-4xl font-bold text-white font-space">{display}</div>
       <div className="text-xs sm:text-sm text-slate-400 mt-1">{label}</div>
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/*  Feature card                                                        */
+/*  Feature card with hover glow                                        */
 /* ------------------------------------------------------------------ */
 
 function FeatureCard({ icon, title, desc, color }: { icon: string; title: string; desc: string; color: string }) {
   return (
-    <div className="group relative rounded-2xl border border-white/5 bg-slate-900/60 backdrop-blur-xl p-6 hover:border-cyan-500/20 hover:bg-slate-800/60 transition-all duration-300">
-      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center text-2xl mb-4 shadow-lg`}>
-        {icon}
+    <div className="group relative rounded-2xl border border-white/5 bg-slate-900/60 backdrop-blur-xl p-6 hover:border-cyan-500/20 hover:bg-slate-800/60 transition-all duration-300 hover:scale-[1.02]">
+      {/* Hover glow effect */}
+      <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-cyan-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+      <div className="relative">
+        <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center text-2xl mb-4 shadow-lg group-hover:scale-110 transition-transform duration-300`}>
+          {icon}
+        </div>
+        <h3 className="text-lg font-bold text-white mb-2">{title}</h3>
+        <p className="text-sm text-slate-400 leading-relaxed">{desc}</p>
       </div>
-      <h3 className="text-lg font-bold text-white mb-2">{title}</h3>
-      <p className="text-sm text-slate-400 leading-relaxed">{desc}</p>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Hero Agent Pulse — 5 nodes showing live analysis                    */
+/* ------------------------------------------------------------------ */
+
+function AgentPulse() {
+  const agents = [
+    { name: "Trend", color: "bg-cyan-500", delay: "0s" },
+    { name: "SMC", color: "bg-violet-500", delay: "0.3s" },
+    { name: "Elliott", color: "bg-emerald-500", delay: "0.6s" },
+    { name: "Risk", color: "bg-amber-500", delay: "0.9s" },
+    { name: "Signal", color: "bg-rose-500", delay: "1.2s" },
+  ];
+
+  return (
+    <div className="flex items-center justify-center gap-3 sm:gap-4 mt-8">
+      {agents.map((agent) => (
+        <div key={agent.name} className="flex flex-col items-center gap-1.5">
+          <div className="relative">
+            <div
+              className={`w-3 h-3 sm:w-4 sm:h-4 rounded-full ${agent.color} animate-pulse`}
+              style={{ animationDelay: agent.delay }}
+            />
+            <div
+              className={`absolute inset-0 rounded-full ${agent.color} opacity-30 animate-ping`}
+              style={{ animationDelay: agent.delay, animationDuration: "2s" }}
+            />
+          </div>
+          <span className="text-[9px] sm:text-[10px] text-slate-500 font-medium uppercase tracking-wider">
+            {agent.name}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -87,8 +168,8 @@ export default function Home() {
       {/* Hero */}
       <section className="relative flex flex-col items-center justify-center px-4 pt-20 pb-16 sm:pt-28 sm:pb-24 overflow-hidden">
         {/* Glow bg */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-cyan-500/10 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute top-20 right-1/4 w-[300px] h-[300px] bg-violet-500/8 rounded-full blur-[100px] pointer-events-none" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[300px] h-[300px] sm:w-[600px] sm:h-[600px] bg-cyan-500/10 rounded-full blur-[80px] sm:blur-[120px] pointer-events-none" />
+        <div className="absolute top-20 right-1/4 w-[200px] h-[200px] sm:w-[300px] sm:h-[300px] bg-violet-500/8 rounded-full blur-[60px] sm:blur-[100px] pointer-events-none" />
 
         <div className="relative z-10 text-center max-w-4xl mx-auto">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-cyan-500/20 bg-cyan-500/5 text-cyan-400 text-xs font-semibold mb-6">
@@ -108,18 +189,19 @@ export default function Home() {
             {t("land_subtitle")}
           </p>
 
+          {/* Agent pulse animation */}
+          <AgentPulse />
+
           <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link
-              href="/auth"
-              className="px-8 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-semibold text-sm hover:from-cyan-400 hover:to-blue-500 transition-all shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 hover:scale-105"
-            >
-              {t("land_cta_start")}
+            <Link href="/auth">
+              <Button variant="primary" size="lg" className="hover:scale-105 transition-transform">
+                {t("land_cta_start")}
+              </Button>
             </Link>
-            <Link
-              href="/indicators"
-              className="px-8 py-3.5 rounded-xl border border-white/10 bg-white/5 text-slate-200 font-semibold text-sm hover:bg-white/10 hover:border-white/20 transition-all"
-            >
-              {t("land_cta_demo")}
+            <Link href="/indicators">
+              <Button variant="secondary" size="lg">
+                {t("land_cta_demo")}
+              </Button>
             </Link>
           </div>
         </div>
@@ -128,10 +210,10 @@ export default function Home() {
       {/* Stats */}
       <section className="py-12 border-y border-white/5 bg-slate-900/30">
         <div className="max-w-5xl mx-auto px-4 grid grid-cols-2 sm:grid-cols-4 gap-8">
-          <Stat value="5" label={t("land_stat_agents")} />
-          <Stat value="15+" label={t("land_stat_indicators")} />
-          <Stat value="24/7" label={t("land_stat_analysis")} />
-          <Stat value="6" label={t("land_stat_languages")} />
+          <AnimatedStat value="5" label={t("land_stat_agents")} />
+          <AnimatedStat value="15+" label={t("land_stat_indicators")} />
+          <AnimatedStat value="24/7" label={t("land_stat_analysis")} />
+          <AnimatedStat value="6" label={t("land_stat_languages")} />
         </div>
       </section>
 
@@ -160,14 +242,16 @@ export default function Home() {
           <h2 className="text-3xl sm:text-4xl font-bold font-space text-white text-center mb-14">
             {t("land_how_title")}
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 relative">
+            {/* Connector line (desktop only) */}
+            <div className="hidden sm:block absolute top-10 left-[20%] right-[20%] h-0.5 bg-gradient-to-r from-cyan-500/30 via-blue-500/30 to-violet-500/30" aria-hidden="true" />
             {[
               { step: "01", icon: "📝", title: t("land_how_1"), desc: t("land_how_1_desc") },
               { step: "02", icon: "🤖", title: t("land_how_2"), desc: t("land_how_2_desc") },
               { step: "03", icon: "🎯", title: t("land_how_3"), desc: t("land_how_3_desc") },
             ].map((s, i) => (
-              <div key={i} className="text-center">
-                <div className="text-5xl mb-4">{s.icon}</div>
+              <div key={i} className="text-center relative">
+                <div className="text-5xl mb-4 relative z-10">{s.icon}</div>
                 <div className="text-xs text-cyan-400 font-bold mb-2 tracking-wider">{t("land_step")} {s.step}</div>
                 <h3 className="text-lg font-bold text-white mb-2">{s.title}</h3>
                 <p className="text-sm text-slate-400">{s.desc}</p>
@@ -195,10 +279,10 @@ export default function Home() {
               { icon: "🌍", label: t("land_trust_global"), desc: t("land_trust_global_desc") },
               { icon: "🛡️", label: t("land_trust_risk"), desc: t("land_trust_risk_desc") },
             ].map((b, i) => (
-              <div key={i} className="rounded-xl border border-white/5 bg-slate-900/60 backdrop-blur-xl p-5 text-center hover:border-cyan-500/20 transition-all duration-300">
-                <div className="text-3xl mb-3">{b.icon}</div>
-                <div className="text-sm font-bold text-white mb-1">{b.label}</div>
-                <div className="text-xs text-slate-500">{b.desc}</div>
+              <div key={i} className="rounded-xl border border-white/5 bg-slate-900/60 backdrop-blur-xl p-4 sm:p-5 text-center hover:border-cyan-500/20 transition-all duration-300">
+                <div className="text-2xl sm:text-3xl mb-2 sm:mb-3">{b.icon}</div>
+                <div className="text-xs sm:text-sm font-bold text-white mb-1">{b.label}</div>
+                <div className="text-[10px] sm:text-xs text-slate-500">{b.desc}</div>
               </div>
             ))}
           </div>
@@ -259,17 +343,15 @@ export default function Home() {
             {t("land_cta_sub")}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link
-              href="/auth"
-              className="px-10 py-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold text-base hover:from-cyan-400 hover:to-blue-500 transition-all shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 hover:scale-105"
-            >
-              {t("land_cta_start")}
+            <Link href="/auth">
+              <Button variant="primary" size="lg" className="hover:scale-105 transition-transform text-base">
+                {t("land_cta_start")}
+              </Button>
             </Link>
-            <Link
-              href="/pricing"
-              className="px-10 py-4 rounded-xl border border-white/10 bg-white/5 text-slate-200 font-semibold text-base hover:bg-white/10 transition-all"
-            >
-              {t("land_cta_pricing")}
+            <Link href="/pricing">
+              <Button variant="secondary" size="lg" className="text-base">
+                {t("land_cta_pricing")}
+              </Button>
             </Link>
           </div>
         </div>

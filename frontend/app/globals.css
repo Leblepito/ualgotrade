@@ -1,42 +1,120 @@
 @import "tailwindcss";
 
+/* ══════════════════════════════════════════════════════════
+   U2Algo Design Token System — CSS Custom Properties
+   Synced with lib/design-tokens.ts
+   ══════════════════════════════════════════════════════════ */
+
 :root {
-  --background: #000000;
-  --foreground: #f8fafc;
+  /* Brand */
+  --u2-primary: #06b6d4;
+  --u2-primary-light: #22d3ee;
+  --u2-primary-dark: #0891b2;
+  --u2-primary-muted: rgba(6, 182, 212, 0.1);
+  --u2-primary-border: rgba(6, 182, 212, 0.3);
+  --u2-secondary: #3b82f6;
+  --u2-secondary-dark: #2563eb;
+  --u2-accent: #a855f7;
+  --u2-accent-muted: rgba(168, 85, 247, 0.1);
+
+  /* Status */
+  --u2-success: #34d399;
+  --u2-success-bg: rgba(52, 211, 153, 0.1);
+  --u2-danger: #f87171;
+  --u2-danger-bg: rgba(248, 113, 113, 0.1);
+  --u2-warning: #fbbf24;
+  --u2-warning-bg: rgba(251, 191, 36, 0.1);
+
+  /* Surfaces */
+  --u2-surface-base: #000000;
+  --u2-surface-raised: rgba(15, 23, 42, 0.6);
+  --u2-surface-overlay: rgba(30, 41, 59, 0.4);
+  --u2-surface-hover: rgba(30, 41, 59, 0.6);
+  --u2-nav-bg: rgba(15, 23, 42, 0.5);
+
+  /* Borders */
+  --u2-border-subtle: rgba(255, 255, 255, 0.05);
+  --u2-border-default: rgba(255, 255, 255, 0.1);
+  --u2-border-hover: rgba(255, 255, 255, 0.2);
+
+  /* Text */
+  --u2-text-primary: #f8fafc;
+  --u2-text-secondary: #94a3b8;
+  --u2-text-muted: #64748b;
+
+  /* Effects */
+  --u2-glass-blur: 24px;
+  --u2-shadow-glow: 0 0 20px rgba(6, 182, 212, 0.25);
+  --u2-shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+
+  /* Radius */
+  --u2-radius-sm: 6px;
+  --u2-radius-md: 8px;
+  --u2-radius-lg: 12px;
+  --u2-radius-xl: 16px;
+
+  /* Legacy compat */
+  --background: var(--u2-surface-base);
+  --foreground: var(--u2-text-primary);
 }
 
-/* Light mode overrides */
+/* ── Light Mode ──────────────────────────────────────── */
 .light {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --u2-surface-base: #f8fafc;
+  --u2-surface-raised: rgba(255, 255, 255, 0.85);
+  --u2-surface-overlay: rgba(255, 255, 255, 0.6);
+  --u2-surface-hover: rgba(241, 245, 249, 0.8);
+  --u2-nav-bg: rgba(255, 255, 255, 0.9);
+  --u2-border-subtle: rgba(0, 0, 0, 0.04);
+  --u2-border-default: rgba(0, 0, 0, 0.08);
+  --u2-border-hover: rgba(0, 0, 0, 0.15);
+  --u2-text-primary: #0f172a;
+  --u2-text-secondary: #334155;
+  --u2-text-muted: #64748b;
+  --u2-shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+  --background: var(--u2-surface-base);
+  --foreground: var(--u2-text-primary);
 }
 
-.light .bg-black { background: #f8fafc !important; }
-.light .bg-slate-900\/60, .light .bg-slate-900\/50, .light .bg-slate-900\/30 { background: rgba(255,255,255,0.85) !important; }
-.light .bg-slate-800\/40 { background: rgba(255,255,255,0.6) !important; }
-.light .border-white\/5, .light .border-white\/10 { border-color: rgba(0,0,0,0.08) !important; }
-.light .text-white { color: #0f172a !important; }
-.light .text-slate-200 { color: #334155 !important; }
+/* Light mode class-based overrides (backward compat with existing Tailwind classes) */
+.light .bg-black { background: var(--u2-surface-base) !important; }
+.light .bg-slate-900\/60, .light .bg-slate-900\/50, .light .bg-slate-900\/30 { background: var(--u2-surface-raised) !important; }
+.light .bg-slate-800\/40 { background: var(--u2-surface-overlay) !important; }
+.light .border-white\/5, .light .border-white\/10 { border-color: var(--u2-border-default) !important; }
+.light .text-white { color: var(--u2-text-primary) !important; }
+.light .text-slate-200 { color: var(--u2-text-secondary) !important; }
 .light .text-slate-300 { color: #475569 !important; }
-.light .text-slate-400 { color: #64748b !important; }
+.light .text-slate-400 { color: var(--u2-text-muted) !important; }
 .light .text-slate-500 { color: #94a3b8 !important; }
-.light .bg-white\/5 { background: rgba(0,0,0,0.04) !important; }
-.light .bg-white\/10 { background: rgba(0,0,0,0.06) !important; }
-.light nav { background: rgba(255,255,255,0.9) !important; backdrop-filter: blur(12px); }
-.light .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0,0,0,0.1) !important; }
+.light .bg-white\/5 { background: rgba(0, 0, 0, 0.04) !important; }
+.light .bg-white\/10 { background: rgba(0, 0, 0, 0.06) !important; }
+.light nav { background: var(--u2-nav-bg) !important; backdrop-filter: blur(12px); }
+.light .shadow-2xl { box-shadow: var(--u2-shadow-lg) !important; }
 
+/* ── Tailwind Theme Binding ──────────────────────────── */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 }
 
+/* ── Utility Classes ─────────────────────────────────── */
 @layer utilities {
   .glass-panel {
-    @apply bg-slate-900/60 backdrop-blur-xl border border-white/10 shadow-2xl;
+    background: var(--u2-surface-raised);
+    backdrop-filter: blur(var(--u2-glass-blur));
+    border: 1px solid var(--u2-border-default);
+    box-shadow: var(--u2-shadow-lg);
   }
-  
+
   .glass-card {
-    @apply bg-slate-800/40 backdrop-blur-md border border-white/5 hover:bg-slate-800/60 hover:border-cyan-500/30 transition-all duration-300;
+    background: var(--u2-surface-overlay);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--u2-border-subtle);
+    transition: all 300ms ease-out;
+  }
+  .glass-card:hover {
+    background: var(--u2-surface-hover);
+    border-color: var(--u2-primary-border);
   }
 
   .text-gradient {
@@ -44,69 +122,70 @@
   }
 }
 
+/* ── Base ────────────────────────────────────────────── */
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--u2-surface-base);
+  color: var(--u2-text-primary);
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
+/* ── Animations ──────────────────────────────────────── */
 @keyframes fade-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
+.animate-fade-in { animation: fade-in 0.25s ease-out; }
 
-.animate-fade-in {
-  animation: fade-in 0.25s ease-out;
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
 }
+.animate-slide-up { animation: slide-up 0.5s ease-out; }
+
+@keyframes glow-pulse {
+  0%, 100% { opacity: 0.1; }
+  50% { opacity: 0.2; }
+}
+.animate-glow-pulse { animation: glow-pulse 4s ease-in-out infinite; }
 
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
-
 .skeleton-shimmer {
   background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite ease-in-out;
 }
 
-/* Smooth page transitions */
-@keyframes slide-up {
-  from { opacity: 0; transform: translateY(20px); }
+/* Modal / Dropdown animations */
+@keyframes modal-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes modal-content-in {
+  from { opacity: 0; transform: scale(0.95) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes dropdown-in {
+  from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-.animate-slide-up {
-  animation: slide-up 0.5s ease-out;
-}
-
-/* Glow effect for hero */
-@keyframes glow-pulse {
-  0%, 100% { opacity: 0.1; }
-  50% { opacity: 0.2; }
-}
-
-.animate-glow-pulse {
-  animation: glow-pulse 4s ease-in-out infinite;
-}
-
-/* Mobile improvements */
+/* ── Mobile ──────────────────────────────────────────── */
 @media (max-width: 640px) {
-  /* Better touch targets */
-  button, a {
-    min-height: 36px;
-  }
-
-  /* Horizontal scroll for toolbar overflow */
+  button, a { min-height: 36px; }
   .overflow-x-auto {
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
-  .overflow-x-auto::-webkit-scrollbar {
-    display: none;
-  }
+  .overflow-x-auto::-webkit-scrollbar { display: none; }
 }
 
-/* PWA standalone mode */
+/* ── PWA Safe Area ───────────────────────────────────── */
 @media (display-mode: standalone) {
   body {
     padding-top: env(safe-area-inset-top);
@@ -116,19 +195,13 @@ body {
   }
 }
 
-/* Smooth scrolling */
-html {
-  scroll-behavior: smooth;
-}
-
-/* Focus visible for accessibility */
+/* ── Accessibility ───────────────────────────────────── */
 :focus-visible {
-  outline: 2px solid rgba(6, 182, 212, 0.5);
+  outline: 2px solid var(--u2-primary);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--u2-radius-sm);
 }
 
-/* Reduced motion for a11y */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

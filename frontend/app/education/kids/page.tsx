@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
 import kidsSlides from "@/lib/kids-slides.json";
 import { useI18n } from "@/lib/i18n/context";
 import { LOCALES, LOCALE_FLAGS, type Locale } from "@/lib/i18n/locales";
@@ -26,6 +25,38 @@ interface KidsSlide {
 }
 
 const slides: KidsSlide[] = kidsSlides as KidsSlide[];
+
+/* ------------------------------------------------------------------ */
+/*  Animated wrapper (replaces framer-motion)                           */
+/* ------------------------------------------------------------------ */
+
+function SlideTransition({
+  slideKey,
+  children,
+}: {
+  slideKey: number;
+  children: React.ReactNode;
+}) {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    setVisible(false);
+    const frame = requestAnimationFrame(() => setVisible(true));
+    return () => cancelAnimationFrame(frame);
+  }, [slideKey]);
+
+  return (
+    <div
+      className="transition-all duration-400 ease-out"
+      style={{
+        opacity: visible ? 1 : 0,
+        transform: visible ? "translateX(0)" : "translateX(60px)",
+      }}
+    >
+      {children}
+    </div>
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /*  Quiz mini component                                                 */
@@ -99,9 +130,18 @@ export default function KidsPage() {
   const [selectedLang, setSelectedLang] = useState<string>(locale);
   const [completedSlides, setCompletedSlides] = useState<Set<number>>(new Set());
   const [quizKey, setQuizKey] = useState(0);
+  const [showBanner, setShowBanner] = useState(false);
 
   const slide = slides[currentSlide];
   const lang = selectedLang;
+
+  const allComplete = completedSlides.size === slides.length;
+
+  useEffect(() => {
+    if (allComplete) {
+      requestAnimationFrame(() => setShowBanner(true));
+    }
+  }, [allComplete]);
 
   const goNext = () => {
     if (currentSlide < slides.length - 1) {
@@ -192,81 +232,75 @@ export default function KidsPage() {
 
       {/* Slide area */}
       <section className="max-w-4xl mx-auto px-6 py-10">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentSlide}
-            initial={{ opacity: 0, x: 60 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -60 }}
-            transition={{ duration: 0.4, ease: "easeOut" }}
-          >
-            {/* Slide card */}
-            <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-8 shadow-2xl">
-              <div className="flex items-start gap-4 mb-6">
-                <div className="text-6xl leading-none">{slide.emoji}</div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-1">
-                    <span className="text-xs font-bold uppercase tracking-widest text-indigo-400 border border-indigo-500/30 rounded-full px-2 py-0.5">
-                      Slide {currentSlide + 1}/{slides.length}
-                    </span>
-                  </div>
-                  <h2 className="text-2xl sm:text-3xl font-extrabold text-white leading-tight">
-                    {slide.title[lang] || slide.title["en"]}
-                  </h2>
+        <SlideTransition slideKey={currentSlide}>
+          {/* Slide card */}
+          <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-8 shadow-2xl">
+            <div className="flex items-start gap-4 mb-6">
+              <div className="text-6xl leading-none">{slide.emoji}</div>
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-1">
+                  <span className="text-xs font-bold uppercase tracking-widest text-indigo-400 border border-indigo-500/30 rounded-full px-2 py-0.5">
+                    Slide {currentSlide + 1}/{slides.length}
+                  </span>
                 </div>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-white leading-tight">
+                  {slide.title[lang] || slide.title["en"]}
+                </h2>
               </div>
-
-              <div className="bg-indigo-950/40 border border-indigo-500/15 rounded-2xl p-6 mb-4">
-                <p className="text-slate-200 text-base sm:text-lg leading-relaxed whitespace-pre-line">
-                  {slide.content[lang] || slide.content["en"]}
-                </p>
-              </div>
-
-              <p className="text-xs text-slate-500 mb-6 italic">🎨 {slide.visual_cue}</p>
-
-              <SlideQuiz
-                key={quizKey}
-                quiz={slide.quiz}
-                lang={lang}
-                onCorrect={handleCorrect}
-              />
             </div>
 
-            {/* Navigation */}
-            <div className="flex items-center justify-between mt-6">
-              <button
-                onClick={goPrev}
-                disabled={currentSlide === 0}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed text-sm font-medium"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
-                Previous
-              </button>
-
-              <span className="text-sm text-slate-500">{currentSlide + 1} / {slides.length}</span>
-
-              <button
-                onClick={goNext}
-                disabled={currentSlide === slides.length - 1}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed text-sm font-semibold"
-              >
-                Next
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
+            <div className="bg-indigo-950/40 border border-indigo-500/15 rounded-2xl p-6 mb-4">
+              <p className="text-slate-200 text-base sm:text-lg leading-relaxed whitespace-pre-line">
+                {slide.content[lang] || slide.content["en"]}
+              </p>
             </div>
-          </motion.div>
-        </AnimatePresence>
+
+            <p className="text-xs text-slate-500 mb-6 italic">🎨 {slide.visual_cue}</p>
+
+            <SlideQuiz
+              key={quizKey}
+              quiz={slide.quiz}
+              lang={lang}
+              onCorrect={handleCorrect}
+            />
+          </div>
+
+          {/* Navigation */}
+          <div className="flex items-center justify-between mt-6">
+            <button
+              onClick={goPrev}
+              disabled={currentSlide === 0}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed text-sm font-medium"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              </svg>
+              Previous
+            </button>
+
+            <span className="text-sm text-slate-500">{currentSlide + 1} / {slides.length}</span>
+
+            <button
+              onClick={goNext}
+              disabled={currentSlide === slides.length - 1}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed text-sm font-semibold"
+            >
+              Next
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </SlideTransition>
 
         {/* Completion banner */}
-        {completedSlides.size === slides.length && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="mt-8 bg-gradient-to-r from-emerald-900/40 to-cyan-900/40 border border-emerald-500/30 rounded-2xl p-6 text-center"
+        {allComplete && (
+          <div
+            className="mt-8 bg-gradient-to-r from-emerald-900/40 to-cyan-900/40 border border-emerald-500/30 rounded-2xl p-6 text-center transition-all duration-500 ease-out"
+            style={{
+              opacity: showBanner ? 1 : 0,
+              transform: showBanner ? "scale(1)" : "scale(0.95)",
+            }}
           >
             <div className="text-5xl mb-3">🏆</div>
             <h3 className="text-xl font-bold text-white mb-2">You completed all slides!</h3>
@@ -279,7 +313,7 @@ export default function KidsPage() {
             >
               Go to Trading School →
             </Link>
-          </motion.div>
+          </div>
         )}
       </section>
     </div>

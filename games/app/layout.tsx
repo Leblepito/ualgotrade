@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space" });
+const inter = localFont({ src: "./fonts/inter-var.woff2", variable: "--font-inter", display: "swap" });
+const spaceGrotesk = localFont({ src: "./fonts/space-grotesk-var.woff2", variable: "--font-space", display: "swap" });
 
 export const metadata: Metadata = {
   title: "U2Algo Games",
