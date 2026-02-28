@@ -1,10 +1,16 @@
 import type { NextConfig } from "next";
+import withBundleAnalyzer from "@next/bundle-analyzer";
 
 const nextConfig: NextConfig = {
     output: "standalone",
     outputFileTracingRoot: process.cwd(),
     turbopack: {
         root: process.cwd(),
+    },
+    images: {
+        formats: ["image/webp", "image/avif"],
+        deviceSizes: [640, 750, 828, 1080, 1200, 1920],
+        imageSizes: [16, 32, 48, 64, 96, 128, 256],
     },
     // Exclude cockpit sub-app from standalone output tracing
     outputFileTracingExcludes: {
@@ -31,4 +37,5 @@ const nextConfig: NextConfig = {
     },
 };
 
-export default nextConfig;
+const analyze = withBundleAnalyzer({ enabled: process.env.ANALYZE === "true" });
+export default analyze(nextConfig);

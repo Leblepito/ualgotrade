@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { signIn, signUp } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n/context";
@@ -86,11 +87,14 @@ export default function AuthClient() {
 
         <div className="relative z-10 flex flex-col justify-center px-12 xl:px-20">
           <Link href="/" className="flex items-center gap-3 mb-12">
-            <img
+            <Image
               src="/brand/logo-mark.svg"
               alt="U2Algo"
+              width={48}
+              height={48}
               className="w-12 h-12 rounded-xl border border-white/10 bg-slate-900"
               draggable={false}
+              unoptimized
             />
             <div className="flex flex-col">
               <span className="text-2xl font-bold tracking-tight text-white font-space">U2ALGO</span>
@@ -135,11 +139,14 @@ export default function AuthClient() {
       <div className="w-full lg:w-1/2 flex items-center justify-center p-8">
         <div className="w-full max-w-md">
           <Link href="/" className="flex items-center gap-3 mb-8 lg:hidden">
-            <img
+            <Image
               src="/brand/logo-mark.svg"
               alt="U2Algo"
+              width={40}
+              height={40}
               className="w-10 h-10 rounded-xl border border-white/10 bg-slate-900"
               draggable={false}
+              unoptimized
             />
             <div className="flex flex-col">
               <span className="text-lg font-bold tracking-tight text-white font-space">U2ALGO</span>

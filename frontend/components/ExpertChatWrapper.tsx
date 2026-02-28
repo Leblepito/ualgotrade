@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 
 const ExpertChat = dynamic(
   () => import("@/components/ExpertChat").then((mod) => mod.ExpertChat),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 
 export function ExpertChatWrapper() {
