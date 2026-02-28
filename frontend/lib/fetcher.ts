@@ -50,9 +50,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** SWR-compatible fetcher for GET requests with auth */
-export function fetcher<T>(path: string): Promise<T> {
-  return request<T>(path);
+/** SWR-compatible fetcher for GET requests with auth. Pass optional RequestInit for signal, headers, etc. */
+export function fetcher<T>(path: string, init?: RequestInit): Promise<T> {
+  return request<T>(path, init);
 }
 
 /** POST with auth */

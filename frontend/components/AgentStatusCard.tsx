@@ -32,8 +32,8 @@ export function AgentStatusCard({ agent }: { agent: AgentInfo }) {
             {agent.name.replace("_", " ")}
           </h3>
         </div>
-        <div className="flex items-center gap-1.5">
-          <div className={`w-2 h-2 rounded-full ${dotColor} animate-pulse`} />
+        <div className="flex items-center gap-1.5" role="status" aria-label={`${agent.name.replace("_", " ")} status: ${agent.status}`}>
+          <div className={`w-2 h-2 rounded-full ${dotColor} animate-pulse`} aria-hidden="true" />
           <span className="text-xs text-slate-400 capitalize">{agent.status}</span>
         </div>
       </div>

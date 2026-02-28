@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { getAccessToken, getMe, type MeResult } from "@/lib/auth";
+import { getAccessToken } from "@/lib/auth";
+import { useUser } from "@/hooks/useUser";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -52,15 +53,11 @@ const API_BASE = typeof window !== "undefined"
 export default function DailyAnalysisPage() {
   const [analyses, setAnalyses] = useState<DailyAnalysis[]>([]);
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<MeResult | null>(null);
+  const { user } = useUser();
   const [selectedSymbol, setSelectedSymbol] = useState("BTCUSDT");
   const [selectedAnalysis, setSelectedAnalysis] = useState<DailyAnalysis | null>(null);
 
   const SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"];
-
-  useEffect(() => {
-    getMe().then(setUser).catch(() => {});
-  }, []);
 
   const fetchAnalyses = useCallback(async () => {
     setLoading(true);

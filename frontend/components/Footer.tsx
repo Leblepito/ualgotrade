@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 export const Footer = () => {
     return (
         <footer className="w-full mt-auto border-t border-white/5 bg-slate-900/30 backdrop-blur-sm">
@@ -5,11 +7,14 @@ export const Footer = () => {
                 <div className="grid grid-cols-1 gap-8 mb-8">
                     <div>
                         <div className="flex items-center gap-2 mb-4">
-                            <img
+                            <Image
                                 src="/brand/logo-mark.svg"
                                 alt="U2Algo"
+                                width={32}
+                                height={32}
                                 className="w-8 h-8 rounded-lg border border-white/10 bg-slate-900"
                                 draggable={false}
+                                unoptimized
                             />
                             <span className="text-lg font-bold text-white font-space">U2ALGO</span>
                         </div>

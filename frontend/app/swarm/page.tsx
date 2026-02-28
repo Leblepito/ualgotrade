@@ -56,6 +56,7 @@ export default function SwarmDashboard() {
               <button
                 onClick={handleScan}
                 disabled={scanning || wsStatus !== "connected"}
+                aria-label="Trigger manual market scan"
                 className="px-3 py-1.5 sm:px-4 sm:py-2 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 text-white text-xs sm:text-sm font-medium rounded-lg transition-colors"
               >
                 {scanning ? "Scanning..." : "Scan Now"}
@@ -87,12 +88,12 @@ export default function SwarmDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 lg:gap-6">
 
           {/* Left: Agents + Risk */}
-          <div className="space-y-3 md:space-y-4">
+          <section aria-label="AI Agents" className="space-y-3 md:space-y-4">
             <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">
               Agents
               {wsStatus === "connected" && (
                 <span className="ml-2 text-[10px] text-emerald-400 normal-case font-normal">
-                  ● live
+                  <span aria-hidden="true">●</span> live
                 </span>
               )}
             </h2>
@@ -109,13 +110,13 @@ export default function SwarmDashboard() {
               killSwitchActive={killSwitch}
               activePositions={swarmStatus?.active_positions || 0}
             />
-          </div>
+          </section>
 
           {/* Center: Topology + Signals */}
           <div className="md:col-span-1 lg:col-span-2 space-y-4 lg:space-y-6">
             <SwarmTopology agents={swarmStatus?.agents || []} />
 
-            <div>
+            <section aria-label="Recent Signals">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">
                   Recent Signals
@@ -125,7 +126,7 @@ export default function SwarmDashboard() {
                 </a>
               </div>
               <SignalFeed signals={signals} />
-            </div>
+            </section>
           </div>
         </div>
 

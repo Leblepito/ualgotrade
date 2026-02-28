@@ -9,7 +9,7 @@ import {
   getStreak, incrementStreak, resetStreak,
   XP_TABLE, type PlanCode,
 } from "@/lib/game-engine";
-import { getMe } from "@/lib/auth";
+import { useUser } from "@/hooks/useUser";
 
 /* ================================================================== */
 /*  GAME 1 — Candle Quiz (15 patterns, free)                           */
@@ -840,14 +840,12 @@ const GAME_META = [
 
 export default function GamesPage() {
   const [activeGame, setActiveGame] = useState<string | null>(null);
-  const [plan, setPlan] = useState<PlanCode>("free");
+  const { user: meUser } = useUser();
+  const plan = (meUser?.planCode as PlanCode) || "free";
   const [xp, setXp] = useState(0);
 
   useEffect(() => {
     setXp(getXP());
-    getMe().then((me) => {
-      setPlan((me.planCode as PlanCode) || "free");
-    }).catch(() => {});
   }, []);
 
   const refreshXP = () => setXp(getXP());

@@ -12,7 +12,7 @@ import { getDefaultParameters, type IndicatorParameters } from "@/types/indicato
 import FundingRatePanel from "@/components/FundingRatePanel";
 import FundingRateSubChart from "@/components/FundingRateSubChart";
 import { apiBaseUrl } from "@/lib/publicEnv";
-import { getMe } from "@/lib/auth";
+import { useUser } from "@/hooks/useUser";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { DrawingToolbar, type DrawingTool } from "@/components/DrawingToolbar";
 import { AlertPanel } from "@/components/AlertPanel";
@@ -48,7 +48,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
 
   const [indicatorParams, setIndicatorParams] = useState<IndicatorParameters>(() => getDefaultParameters());
   const [popupOpen, setPopupOpen] = useState(false);
-  const [isPaid, setIsPaid] = useState(false);
+  const { isPro: isPaid } = useUser();
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [lockedName, setLockedName] = useState<string>("this indicator");
 
@@ -70,22 +70,6 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
 
   const clearAllDrawings = useCallback(() => {
     setDrawingState(createDrawingState());
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const me = await getMe();
-        const paid = me.planCode === "pro" || me.planCode === "premium";
-        if (!cancelled) setIsPaid(paid);
-      } catch {
-        if (!cancelled) setIsPaid(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   useEffect(() => {

@@ -17,6 +17,7 @@ function LanguageSwitcher() {
     const { locale, setLocale } = useI18n();
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
         function handleClick(e: MouseEvent) {
@@ -28,9 +29,28 @@ function LanguageSwitcher() {
         return () => document.removeEventListener("mousedown", handleClick);
     }, []);
 
+    const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+        if (e.key === "Escape") {
+            setOpen(false);
+            triggerRef.current?.focus();
+        }
+        if (!open) return;
+        const idx = LOCALES.indexOf(locale);
+        if (e.key === "ArrowDown") {
+            e.preventDefault();
+            const next = LOCALES[(idx + 1) % LOCALES.length] as Locale;
+            setLocale(next);
+        } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            const prev = LOCALES[(idx - 1 + LOCALES.length) % LOCALES.length] as Locale;
+            setLocale(prev);
+        }
+    }, [open, locale, setLocale]);
+
     return (
-        <div ref={ref} className="relative">
+        <div ref={ref} className="relative" onKeyDown={handleKeyDown}>
             <button
+                ref={triggerRef}
                 type="button"
                 onClick={() => setOpen((v) => !v)}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm font-medium text-slate-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors border border-white/10"
