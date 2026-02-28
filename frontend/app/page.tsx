@@ -11,29 +11,24 @@ import { Button } from "@/components/ui/Button";
 /*  FadeInSection — Intersection Observer fade+slide on scroll          */
 /* ------------------------------------------------------------------ */
 
-function FadeInSection({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
+const REDUCED_MOTION =
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    // Respect reduced-motion preference
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setVisible(true);
-      return;
-    }
+function FadeInSection({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  const [visible, setVisible] = useState(REDUCED_MOTION);
+
+  const observeRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node || REDUCED_MOTION) return;
     const observer = new IntersectionObserver(
       ([entry]) => { if (entry.isIntersecting) { setVisible(true); observer.disconnect(); } },
       { threshold: 0.1 },
     );
-    observer.observe(el);
-    return () => observer.disconnect();
+    observer.observe(node);
   }, []);
 
   return (
     <div
-      ref={ref}
+      ref={observeRef}
       className={`transition-all duration-700 ease-out ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"} ${className}`}
     >
       {children}

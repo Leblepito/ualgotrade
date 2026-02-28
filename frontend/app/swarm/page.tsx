@@ -56,6 +56,7 @@ export default function SwarmDashboard() {
               <button
                 onClick={handleScan}
                 disabled={scanning || wsStatus !== "connected"}
+                aria-label="Trigger manual market scan"
                 className="px-3 py-1.5 sm:px-4 sm:py-2 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 text-white text-xs sm:text-sm font-medium rounded-lg transition-colors"
               >
                 {scanning ? "Scanning..." : "Scan Now"}
