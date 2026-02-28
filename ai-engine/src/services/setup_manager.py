@@ -10,7 +10,6 @@ Responsibilities:
 
 import json
 import logging
-from datetime import datetime, timezone
 
 from src.services.db import db_pool
 
@@ -36,12 +35,8 @@ async def save_setup(
         source: Origin of the setup (backtest, live_scan, manual)
 
     Returns:
-        Setup UUID if saved, None if filtered out or DB unavailable
+        Setup UUID if saved, None if DB unavailable
     """
-    if db_pool.is_in_memory:
-        logger.info("In-memory mode — setup saved to memory store only")
-        return _save_to_memory(setup, user_id, backtest_result, source)
-
     monthly_return = 0.0
     win_rate = 0.0
     bt_pnl_pct = 0.0
@@ -166,9 +161,6 @@ async def activate_bot(setup_id: str) -> dict:
     Returns:
         Activation result dict
     """
-    if db_pool.is_in_memory:
-        return {"activated": True, "setup_id": setup_id, "mode": "in_memory"}
-
     try:
         row = await db_pool.fetchrow(
             "SELECT * FROM elliott_smc_setup WHERE id = $1::uuid",
@@ -207,9 +199,6 @@ async def activate_bot(setup_id: str) -> dict:
 
 async def deactivate_bot(setup_id: str) -> dict:
     """Deactivate a running bot."""
-    if db_pool.is_in_memory:
-        return {"deactivated": True, "setup_id": setup_id}
-
     try:
         await db_pool.execute(
             """UPDATE elliott_smc_setup
@@ -233,9 +222,6 @@ async def get_top_setups(
 
     Returns setups ordered by monthly return descending.
     """
-    if db_pool.is_in_memory:
-        return []
-
     try:
         rows = await db_pool.fetch(
             """SELECT id, setup_type, direction, symbol, timeframe,
@@ -281,9 +267,6 @@ async def get_top_setups(
 
 async def get_active_bots() -> list[dict]:
     """Retrieve all currently active trading bots."""
-    if db_pool.is_in_memory:
-        return []
-
     try:
         rows = await db_pool.fetch(
             """SELECT id, setup_type, direction, symbol, timeframe,
@@ -323,26 +306,3 @@ async def get_active_bots() -> list[dict]:
     except Exception as e:
         logger.error("Failed to fetch active bots: %s", e)
         return []
-
-
-def _save_to_memory(
-    setup: dict,
-    user_id: str | None,
-    backtest_result: dict | None,
-    source: str,
-) -> str:
-    """Fallback: save setup to in-memory store."""
-    mem_id = db_pool.mem.insert_memory(
-        agent_name="setup_manager",
-        memory_type="elliott_smc_setup",
-        symbol=setup.get("symbol", "BTCUSDT"),
-        content=json.dumps({
-            "setup": setup,
-            "user_id": user_id,
-            "backtest_result": backtest_result,
-            "source": source,
-        }),
-        importance=0.9,
-        ttl_hours=720,  # 30 days
-    )
-    return str(mem_id)
