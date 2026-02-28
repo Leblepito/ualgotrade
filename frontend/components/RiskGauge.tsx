@@ -26,14 +26,21 @@ export function RiskGauge({ killSwitchActive, activePositions, maxPositions = 5 
   }
 
   return (
-    <div className="bg-slate-800/50 border border-white/5 rounded-xl p-4">
+    <div className="bg-slate-800/50 border border-white/5 rounded-xl p-4" aria-label="Risk level">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold text-white">Risk Level</h3>
-        <span className={`text-sm font-bold ${riskColor}`}>{riskLevel}</span>
+        <span className={`text-sm font-bold ${riskColor}`} aria-live="polite">{riskLevel}</span>
       </div>
 
       {/* Gauge bar */}
-      <div className="w-full h-2 bg-slate-700 rounded-full overflow-hidden mb-3">
+      <div
+        className="w-full h-2 bg-slate-700 rounded-full overflow-hidden mb-3"
+        role="meter"
+        aria-valuenow={Math.min(Math.round(exposurePct), 100)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`Exposure: ${exposurePct.toFixed(0)}%`}
+      >
         <div
           className={`h-full rounded-full transition-all duration-500 ${
             killSwitchActive

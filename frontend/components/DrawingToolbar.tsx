@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useCallback } from "react";
 
 export type DrawingTool = "cursor" | "horizontal_line" | "trend_line" | "rectangle" | "fibonacci";
 
@@ -65,15 +65,33 @@ const TOOLS: { id: DrawingTool; label: string; icon: React.ReactNode }[] = [
 ];
 
 export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onToolChange, onClearAll, drawingCount }) => {
+    const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+        const ids = TOOLS.map((t) => t.id);
+        const idx = ids.indexOf(activeTool);
+        if (e.key === "ArrowRight") {
+            e.preventDefault();
+            onToolChange(ids[(idx + 1) % ids.length]);
+        } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            onToolChange(ids[(idx - 1 + ids.length) % ids.length]);
+        }
+    }, [activeTool, onToolChange]);
+
     return (
         <div className="overflow-x-auto scrollbar-hide">
-            <div className="flex items-center gap-1 bg-white/5 backdrop-blur-md border border-white/10 rounded-xl p-0.5 sm:p-1 w-max sm:w-auto">
+            <div
+                className="flex items-center gap-1 bg-white/5 backdrop-blur-md border border-white/10 rounded-xl p-0.5 sm:p-1 w-max sm:w-auto"
+                role="toolbar"
+                aria-label="Drawing tools"
+                onKeyDown={handleKeyDown}
+            >
                 {TOOLS.map((tool) => (
                     <button
                         key={tool.id}
                         onClick={() => onToolChange(tool.id)}
                         title={tool.label}
-                        className={`relative flex-shrink-0 p-1.5 sm:p-2 rounded-lg transition-all duration-200 ${activeTool === tool.id
+                        aria-pressed={activeTool === tool.id}
+                        className={`relative flex-shrink-0 p-1.5 sm:p-2 rounded-lg transition-all duration-200 focus-visible:ring-2 focus-visible:ring-cyan-500/50 ${activeTool === tool.id
                                 ? "bg-cyan-500/20 text-cyan-400 shadow-lg shadow-cyan-500/10"
                                 : "text-slate-400 hover:text-white hover:bg-white/10"
                             }`}
