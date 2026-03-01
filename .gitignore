@@ -58,6 +58,8 @@ next-env.d.ts
 # Sensitive / temporary
 tmp_vars.json
 *.local.json
+bot_state.json
+uAlgoTra-4-bot.xlsx
 
 # Package locks (keep only root or per-service)
 # frontend/package-lock.json

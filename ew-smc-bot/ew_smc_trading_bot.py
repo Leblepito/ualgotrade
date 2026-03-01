@@ -162,6 +162,11 @@ class BotConfig:
     backtest_days: int = 90
     backtest_start_date: str = ""
     backtest_end_date: str = ""
+    # Backtest realism
+    commission_pct: float = 0.04  # Binance taker fee (0.04%)
+    slippage_pct: float = 0.02   # Estimated slippage (0.02%)
+    spread_pct: float = 0.01     # Estimated bid/ask spread (0.01%)
+    backtest_future_candles: int = 200  # Max candles to simulate trade forward
 
 
 @dataclass
@@ -224,6 +229,12 @@ class ActiveTrade:
     pnl_usdt: float = 0.0
     pnl_pct: float = 0.0
     reasoning: list = field(default_factory=list)
+    # Order tracking for live mode
+    entry_order_id: str = ""
+    sl_order_id: str = ""
+    tp_order_id: str = ""
+    entry_filled: bool = False
+    amount: float = 0.0  # Position amount in base currency
 
 
 @dataclass
@@ -244,6 +255,13 @@ class BotState:
     max_portfolio: float = 10000.0
     kill_switch_triggered: bool = False
     signals_generated: int = 0
+    # Daily/monthly tracking
+    current_day: str = ""  # YYYY-MM-DD for daily reset
+    current_month: str = ""  # YYYY-MM for monthly target
+    monthly_pnl: float = 0.0
+    monthly_target_reached: bool = False
+    weekly_pnl: float = 0.0
+    weekly_loss_limit_hit: bool = False
 
 
 # ============================================================================
@@ -1553,10 +1571,31 @@ class ExchangeClient:
         else:
             logger.info("Connected to Binance SPOT LIVE")
 
+    MAX_RETRIES = 3
+    RETRY_DELAYS = [1, 2, 4]  # Exponential backoff seconds
+
+    def _retry_api_call(self, func, *args, **kwargs):
+        """Execute an API call with retry logic and exponential backoff."""
+        last_error = None
+        for attempt in range(self.MAX_RETRIES):
+            try:
+                return func(*args, **kwargs)
+            except (ccxt.NetworkError, ccxt.ExchangeNotAvailable, ccxt.RequestTimeout) as e:
+                last_error = e
+                delay = self.RETRY_DELAYS[min(attempt, len(self.RETRY_DELAYS) - 1)]
+                logger.warning("API call failed (attempt %d/%d): %s. Retrying in %ds...",
+                               attempt + 1, self.MAX_RETRIES, e, delay)
+                time.sleep(delay)
+            except (ccxt.AuthenticationError, ccxt.InsufficientFunds, ccxt.InvalidOrder) as e:
+                logger.error("Non-retryable API error: %s", e)
+                raise
+        logger.error("API call failed after %d retries: %s", self.MAX_RETRIES, last_error)
+        raise last_error
+
     def test_connection(self) -> bool:
         """Test exchange connection by fetching server time."""
         try:
-            server_time = self.exchange.fetch_time()
+            server_time = self._retry_api_call(self.exchange.fetch_time)
             local_time = int(time.time() * 1000)
             diff_ms = abs(server_time - local_time)
             logger.info("Connection OK | Server time: %s | Clock diff: %dms",
@@ -1570,9 +1609,9 @@ class ExchangeClient:
             return False
 
     def fetch_ohlcv(self, symbol: str, timeframe: str, limit: int = 200, since: int | None = None) -> list[dict]:
-        """Fetch OHLCV candle data."""
+        """Fetch OHLCV candle data with retry."""
         try:
-            ohlcv = self.exchange.fetch_ohlcv(symbol, timeframe, since=since, limit=limit)
+            ohlcv = self._retry_api_call(self.exchange.fetch_ohlcv, symbol, timeframe, since=since, limit=limit)
             candles = []
             for row in ohlcv:
                 candles.append({
@@ -1590,9 +1629,9 @@ class ExchangeClient:
             return []
 
     def fetch_ticker(self, symbol: str) -> dict | None:
-        """Fetch current ticker/price."""
+        """Fetch current ticker/price with retry."""
         try:
-            return self.exchange.fetch_ticker(symbol)
+            return self._retry_api_call(self.exchange.fetch_ticker, symbol)
         except Exception as e:
             logger.error("Failed to fetch ticker for %s: %s", symbol, e)
             return None
@@ -1605,23 +1644,87 @@ class ExchangeClient:
         return None
 
     def create_order(self, symbol: str, side: str, amount: float,
-                     order_type: str = "market", price: float | None = None) -> dict | None:
-        """Create an order on the exchange."""
+                     order_type: str = "market", price: float | None = None,
+                     params: dict | None = None) -> dict | None:
+        """Create an order on the exchange with retry."""
         try:
+            extra = params or {}
             if order_type == "limit" and price:
-                order = self.exchange.create_order(symbol, "limit", side, amount, price)
+                order = self._retry_api_call(
+                    self.exchange.create_order, symbol, "limit", side, amount, price, extra)
             else:
-                order = self.exchange.create_order(symbol, "market", side, amount)
-            logger.info("Order created: %s %s %s amount=%.6f", order_type, side, symbol, amount)
+                order = self._retry_api_call(
+                    self.exchange.create_order, symbol, "market", side, amount, None, extra)
+            logger.info("Order created: %s %s %s amount=%.6f | ID=%s",
+                        order_type, side, symbol, amount, order.get("id", "unknown"))
             return order
         except Exception as e:
             logger.error("Failed to create order: %s", e)
             return None
 
-    def get_balance(self) -> dict:
-        """Get account balance."""
+    def fetch_order(self, order_id: str, symbol: str) -> dict | None:
+        """Fetch order status by ID."""
         try:
-            balance = self.exchange.fetch_balance()
+            return self._retry_api_call(self.exchange.fetch_order, order_id, symbol)
+        except Exception as e:
+            logger.error("Failed to fetch order %s: %s", order_id, e)
+            return None
+
+    def cancel_order(self, order_id: str, symbol: str) -> bool:
+        """Cancel an open order."""
+        try:
+            self._retry_api_call(self.exchange.cancel_order, order_id, symbol)
+            logger.info("Order cancelled: %s %s", order_id, symbol)
+            return True
+        except Exception as e:
+            logger.error("Failed to cancel order %s: %s", order_id, e)
+            return False
+
+    def set_stop_loss_take_profit(self, symbol: str, side: str, amount: float,
+                                  sl_price: float, tp_price: float) -> dict:
+        """Place SL and TP orders on exchange. Returns order IDs."""
+        result = {"sl_order_id": None, "tp_order_id": None}
+
+        # Stop loss order (stop-market)
+        sl_side = "sell" if side == "buy" else "buy"
+        sl_order = self.create_order(
+            symbol, sl_side, amount, order_type="market",
+            params={"stopPrice": sl_price, "type": "STOP_MARKET", "reduceOnly": True})
+        if sl_order:
+            result["sl_order_id"] = sl_order.get("id")
+
+        # Take profit order (take-profit-market)
+        tp_order = self.create_order(
+            symbol, sl_side, amount, order_type="market",
+            params={"stopPrice": tp_price, "type": "TAKE_PROFIT_MARKET", "reduceOnly": True})
+        if tp_order:
+            result["tp_order_id"] = tp_order.get("id")
+
+        return result
+
+    def fetch_open_orders(self, symbol: str) -> list:
+        """Fetch all open orders for a symbol."""
+        try:
+            return self._retry_api_call(self.exchange.fetch_open_orders, symbol)
+        except Exception as e:
+            logger.error("Failed to fetch open orders for %s: %s", symbol, e)
+            return []
+
+    def cancel_all_orders(self, symbol: str) -> bool:
+        """Cancel all open orders for a symbol."""
+        try:
+            orders = self.fetch_open_orders(symbol)
+            for order in orders:
+                self.cancel_order(order["id"], symbol)
+            return True
+        except Exception as e:
+            logger.error("Failed to cancel all orders for %s: %s", symbol, e)
+            return False
+
+    def get_balance(self) -> dict:
+        """Get account balance with retry."""
+        try:
+            balance = self._retry_api_call(self.exchange.fetch_balance)
             usdt = balance.get("USDT", {})
             return {
                 "total": float(usdt.get("total", 0)),
@@ -1887,6 +1990,8 @@ class ExcelManager:
 class EWSMCTradingBot:
     """Elliott Wave + SMC Algorithmic Trading Bot."""
 
+    STATE_FILE = "bot_state.json"
+
     def __init__(self, config: BotConfig, exchange: ExchangeClient | None = None):
         self.config = config
         self.exchange = exchange
@@ -1898,6 +2003,93 @@ class EWSMCTradingBot:
         self.excel = ExcelManager()
         self._trade_counter = 0
         self._setups_log = []
+
+    # -- State Persistence --
+
+    def save_state(self):
+        """Save bot state to JSON for crash recovery."""
+        try:
+            state_data = {
+                "portfolio_usdt": self.state.portfolio_usdt,
+                "initial_portfolio": self.state.initial_portfolio,
+                "total_pnl": self.state.total_pnl,
+                "daily_pnl": self.state.daily_pnl,
+                "monthly_pnl": self.state.monthly_pnl,
+                "weekly_pnl": self.state.weekly_pnl,
+                "win_count": self.state.win_count,
+                "loss_count": self.state.loss_count,
+                "daily_trades": self.state.daily_trades,
+                "max_portfolio": self.state.max_portfolio,
+                "last_loss_time": self.state.last_loss_time,
+                "signals_generated": self.state.signals_generated,
+                "current_day": self.state.current_day,
+                "current_month": self.state.current_month,
+                "kill_switch_triggered": self.state.kill_switch_triggered,
+                "trade_counter": self._trade_counter,
+                "active_trades": [t.__dict__ for t in self.state.active_trades],
+                "closed_trades_count": len(self.state.closed_trades),
+                "saved_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            }
+            with open(self.STATE_FILE, "w") as f:
+                json.dump(state_data, f, indent=2, default=str)
+            logger.debug("State saved to %s", self.STATE_FILE)
+        except Exception as e:
+            logger.error("Failed to save state: %s", e)
+
+    def load_state(self) -> bool:
+        """Load bot state from JSON after restart."""
+        try:
+            if not os.path.exists(self.STATE_FILE):
+                return False
+
+            with open(self.STATE_FILE, "r") as f:
+                data = json.load(f)
+
+            self.state.portfolio_usdt = data.get("portfolio_usdt", self.config.initial_portfolio)
+            self.state.initial_portfolio = data.get("initial_portfolio", self.config.initial_portfolio)
+            self.state.total_pnl = data.get("total_pnl", 0)
+            self.state.daily_pnl = data.get("daily_pnl", 0)
+            self.state.monthly_pnl = data.get("monthly_pnl", 0)
+            self.state.weekly_pnl = data.get("weekly_pnl", 0)
+            self.state.win_count = data.get("win_count", 0)
+            self.state.loss_count = data.get("loss_count", 0)
+            self.state.daily_trades = data.get("daily_trades", 0)
+            self.state.max_portfolio = data.get("max_portfolio", self.state.portfolio_usdt)
+            self.state.last_loss_time = data.get("last_loss_time", 0)
+            self.state.signals_generated = data.get("signals_generated", 0)
+            self.state.current_day = data.get("current_day", "")
+            self.state.current_month = data.get("current_month", "")
+            self.state.kill_switch_triggered = data.get("kill_switch_triggered", False)
+            self._trade_counter = data.get("trade_counter", 0)
+
+            # Restore active trades
+            for td in data.get("active_trades", []):
+                trade = ActiveTrade(
+                    trade_id=td["trade_id"], symbol=td["symbol"],
+                    direction=td["direction"], entry_price=td["entry_price"],
+                    stop_loss=td["stop_loss"],
+                    take_profit_1=td["take_profit_1"], take_profit_2=td["take_profit_2"],
+                    take_profit_3=td["take_profit_3"],
+                    position_size_usdt=td["position_size_usdt"],
+                    setup_type=td["setup_type"], confidence=td["confidence"],
+                    score=td["score"], entry_time=td["entry_time"],
+                    timeframe=td.get("timeframe", "4h"), status=td.get("status", "open"),
+                    entry_order_id=td.get("entry_order_id", ""),
+                    sl_order_id=td.get("sl_order_id", ""),
+                    tp_order_id=td.get("tp_order_id", ""),
+                    entry_filled=td.get("entry_filled", True),
+                    amount=td.get("amount", 0),
+                )
+                self.state.active_trades.append(trade)
+
+            saved_at = data.get("saved_at", "unknown")
+            logger.info("State restored from %s (saved at %s)", self.STATE_FILE, saved_at)
+            logger.info("  Portfolio: $%.2f | PnL: $%.2f | Active trades: %d",
+                        self.state.portfolio_usdt, self.state.total_pnl, len(self.state.active_trades))
+            return True
+        except Exception as e:
+            logger.error("Failed to load state: %s", e)
+            return False
 
     # -- Lifecycle --
 
@@ -1941,21 +2133,29 @@ class EWSMCTradingBot:
     def get_status(self) -> dict:
         """Get current bot status."""
         total = self.state.win_count + self.state.loss_count
+        winning_pnl = sum(t.pnl_usdt for t in self.state.closed_trades if t.pnl_usdt > 0)
+        losing_pnl = abs(sum(t.pnl_usdt for t in self.state.closed_trades if t.pnl_usdt <= 0))
+        profit_factor = winning_pnl / max(0.01, losing_pnl)
+
         return {
             "is_running": self.state.is_running,
             "mode": self.config.mode.value,
             "portfolio_usdt": round(self.state.portfolio_usdt, 2),
             "total_pnl": round(self.state.total_pnl, 2),
             "total_pnl_pct": round(self.state.total_pnl / max(1, self.state.initial_portfolio) * 100, 2),
+            "daily_pnl": round(self.state.daily_pnl, 2),
+            "monthly_pnl": round(self.state.monthly_pnl, 2),
             "active_trades": len(self.state.active_trades),
             "closed_trades": len(self.state.closed_trades),
             "daily_trades": self.state.daily_trades,
             "win_count": self.state.win_count,
             "loss_count": self.state.loss_count,
             "win_rate": round(self.state.win_count / max(1, total) * 100, 1),
+            "profit_factor": round(profit_factor, 2),
             "signals_generated": self.state.signals_generated,
             "kill_switch_triggered": self.state.kill_switch_triggered,
             "current_drawdown_pct": round(self._current_drawdown_pct(), 2),
+            "monthly_target_reached": self.state.monthly_target_reached,
         }
 
     # -- Scanning --
@@ -1966,7 +2166,15 @@ class EWSMCTradingBot:
             logger.error("No exchange connection")
             return
 
+        # Daily/monthly reset check
+        self._check_daily_reset()
+        self._check_monthly_reset()
+
         if self._check_kill_switch():
+            return
+
+        if self.state.monthly_target_reached:
+            logger.info("Monthly target reached (%.1f%%). Conservative mode.", self.config.monthly_target_pct)
             return
 
         if self._is_in_cooldown():
@@ -1989,6 +2197,10 @@ class EWSMCTradingBot:
                 self._scan_symbol(symbol, timeframe)
 
         self.state.last_scan_time = time.time()
+
+        # Save state after each scan (crash recovery)
+        if self.config.mode in (BotMode.PAPER, BotMode.LIVE):
+            self.save_state()
 
     def _scan_symbol(self, symbol: str, timeframe: str):
         """Scan a single symbol/timeframe pair for setups."""
@@ -2038,7 +2250,7 @@ class EWSMCTradingBot:
     # -- Trade Execution --
 
     def _execute_trade(self, setup: dict, symbol: str, timeframe: str):
-        """Execute a trade from a validated setup."""
+        """Execute a trade from a validated setup with full order tracking."""
         risk_usdt = self.state.portfolio_usdt * (self.config.max_risk_per_trade_pct / 100.0)
         entry_price = setup["entry_price"]
         sl_distance = abs(entry_price - setup["stop_loss"])
@@ -2051,6 +2263,8 @@ class EWSMCTradingBot:
 
         self._trade_counter += 1
         trade_id = f"EW_{self._trade_counter}_{symbol.replace('/', '')}_{int(time.time())}"
+
+        amount = position_size_usdt / entry_price
 
         trade = ActiveTrade(
             trade_id=trade_id, symbol=symbol,
@@ -2066,30 +2280,67 @@ class EWSMCTradingBot:
             entry_time=time.time(),
             timeframe=timeframe,
             reasoning=setup.get("reasoning", []),
+            amount=amount,
         )
-
-        self.state.active_trades.append(trade)
-        self.state.daily_trades += 1
 
         direction_icon = "[LONG]" if setup["direction"] == "LONG" else "[SHORT]"
-        logger.info(
-            "%s Trade opened: %s %s @ $%.2f | SL=$%.2f TP1=$%.2f | Size=$%.2f",
-            direction_icon, trade_id, symbol, entry_price,
-            setup["stop_loss"], setup["take_profit_1"], position_size_usdt,
-        )
 
         # Execute on exchange for live mode
         if self.config.mode == BotMode.LIVE and self.exchange:
             side = "buy" if setup["direction"] == "LONG" else "sell"
-            amount = position_size_usdt / entry_price
             order = self.exchange.create_order(symbol, side, amount)
-            if order:
-                logger.info("  Exchange order ID: %s", order.get("id", "unknown"))
+            if not order:
+                logger.error("  Failed to execute entry order for %s - trade cancelled", trade_id)
+                return
+
+            trade.entry_order_id = order.get("id", "")
+
+            # Verify fill
+            filled_order = self.exchange.fetch_order(trade.entry_order_id, symbol)
+            if filled_order:
+                fill_status = filled_order.get("status", "unknown")
+                if fill_status == "closed":
+                    trade.entry_filled = True
+                    actual_price = float(filled_order.get("average", entry_price))
+                    trade.entry_price = actual_price
+                    trade.amount = float(filled_order.get("filled", amount))
+                    logger.info("  Entry FILLED: %s @ $%.2f (requested $%.2f)",
+                                trade.entry_order_id, actual_price, entry_price)
+                elif fill_status == "open":
+                    trade.entry_filled = False
+                    logger.info("  Entry order OPEN (pending fill): %s", trade.entry_order_id)
+                else:
+                    logger.warning("  Entry order status: %s - %s", fill_status, trade.entry_order_id)
+            else:
+                trade.entry_filled = True  # Assume filled if can't verify
+
+            # Place SL/TP orders on exchange
+            sl_tp = self.exchange.set_stop_loss_take_profit(
+                symbol, side, trade.amount,
+                sl_price=setup["stop_loss"],
+                tp_price=setup["take_profit_1"],  # TP1 as initial TP
+            )
+            trade.sl_order_id = sl_tp.get("sl_order_id", "")
+            trade.tp_order_id = sl_tp.get("tp_order_id", "")
+
+            if trade.sl_order_id:
+                logger.info("  SL order placed: %s @ $%.2f", trade.sl_order_id, setup["stop_loss"])
+            if trade.tp_order_id:
+                logger.info("  TP order placed: %s @ $%.2f", trade.tp_order_id, setup["take_profit_1"])
+
+        self.state.active_trades.append(trade)
+        self.state.daily_trades += 1
+
+        logger.info(
+            "%s Trade opened: %s %s @ $%.2f | SL=$%.2f TP1=$%.2f | Size=$%.2f",
+            direction_icon, trade_id, symbol, trade.entry_price,
+            setup["stop_loss"], setup["take_profit_1"], position_size_usdt,
+        )
 
     # -- Position Management --
 
     def _check_open_positions(self):
-        """Check all open positions for SL/TP hits."""
+        """Check all open positions for SL/TP hits with exchange order sync."""
         if not self.exchange:
             return
 
@@ -2098,6 +2349,13 @@ class EWSMCTradingBot:
         for trade in self.state.active_trades:
             if trade.status not in ("open", "tp1_hit", "tp2_hit"):
                 continue
+
+            # For live mode: check if SL/TP orders were filled on exchange
+            if self.config.mode == BotMode.LIVE and trade.sl_order_id:
+                exchange_closed = self._check_exchange_orders(trade)
+                if exchange_closed:
+                    trades_to_close.append(trade)
+                    continue
 
             current_price = self.exchange.get_current_price(trade.symbol)
             if current_price is None:
@@ -2115,6 +2373,11 @@ class EWSMCTradingBot:
                 trades_to_close.append(trade)
                 self.state.loss_count += 1
                 self.state.last_loss_time = time.time()
+
+                # Cancel remaining orders on exchange
+                if self.config.mode == BotMode.LIVE and self.exchange:
+                    self._close_position_on_exchange(trade, current_price)
+
                 logger.info("  STOP LOSS: %s | PnL=$%.2f (%.2f%%)",
                             trade.trade_id, trade.pnl_usdt, trade.pnl_pct)
                 continue
@@ -2129,6 +2392,12 @@ class EWSMCTradingBot:
                     self.state.total_pnl += partial_pnl
                     self.state.daily_pnl += partial_pnl
                     self.state.portfolio_usdt += partial_pnl
+
+                    # Live: close 50%, update SL/TP on exchange
+                    if self.config.mode == BotMode.LIVE and self.exchange:
+                        self._partial_close_on_exchange(trade, 0.5, current_price)
+                        self._update_exchange_sl_tp(trade)
+
                     logger.info("  TP1 HIT: %s | Partial=$%.2f | SL->BE", trade.trade_id, partial_pnl)
                     continue
 
@@ -2142,6 +2411,12 @@ class EWSMCTradingBot:
                     self.state.total_pnl += partial_pnl
                     self.state.daily_pnl += partial_pnl
                     self.state.portfolio_usdt += partial_pnl
+
+                    # Live: close 30%, update SL/TP on exchange
+                    if self.config.mode == BotMode.LIVE and self.exchange:
+                        self._partial_close_on_exchange(trade, 0.6, current_price)  # 0.6 of remaining 0.5
+                        self._update_exchange_sl_tp(trade)
+
                     logger.info("  TP2 HIT: %s | Partial=$%.2f | SL->TP1", trade.trade_id, partial_pnl)
                     continue
 
@@ -2155,6 +2430,11 @@ class EWSMCTradingBot:
                     self._calculate_pnl(trade)
                     trades_to_close.append(trade)
                     self.state.win_count += 1
+
+                    # Live: close remaining position
+                    if self.config.mode == BotMode.LIVE and self.exchange:
+                        self._close_position_on_exchange(trade, current_price)
+
                     logger.info("  TP3 HIT (FULL CLOSE): %s | PnL=$%.2f (%.2f%%)",
                                 trade.trade_id, trade.pnl_usdt, trade.pnl_pct)
                     continue
@@ -2163,6 +2443,89 @@ class EWSMCTradingBot:
             self.state.active_trades.remove(trade)
             self.state.closed_trades.append(trade)
             self._update_portfolio(trade)
+
+    def _check_exchange_orders(self, trade: ActiveTrade) -> bool:
+        """Check if SL or TP orders were filled on exchange. Returns True if trade closed."""
+        if trade.sl_order_id:
+            sl_order = self.exchange.fetch_order(trade.sl_order_id, trade.symbol)
+            if sl_order and sl_order.get("status") == "closed":
+                trade.exit_price = float(sl_order.get("average", trade.stop_loss))
+                trade.exit_time = time.time()
+                trade.status = "stopped"
+                self._calculate_pnl(trade)
+                self.state.loss_count += 1
+                self.state.last_loss_time = time.time()
+                # Cancel remaining TP order
+                if trade.tp_order_id:
+                    self.exchange.cancel_order(trade.tp_order_id, trade.symbol)
+                logger.info("  EXCHANGE SL FILLED: %s @ $%.2f", trade.trade_id, trade.exit_price)
+                return True
+
+        if trade.tp_order_id:
+            tp_order = self.exchange.fetch_order(trade.tp_order_id, trade.symbol)
+            if tp_order and tp_order.get("status") == "closed":
+                trade.exit_price = float(tp_order.get("average", trade.take_profit_1))
+                trade.exit_time = time.time()
+                trade.status = "closed"
+                self._calculate_pnl(trade)
+                self.state.win_count += 1
+                # Cancel remaining SL order
+                if trade.sl_order_id:
+                    self.exchange.cancel_order(trade.sl_order_id, trade.symbol)
+                logger.info("  EXCHANGE TP FILLED: %s @ $%.2f", trade.trade_id, trade.exit_price)
+                return True
+
+        return False
+
+    def _partial_close_on_exchange(self, trade: ActiveTrade, fraction: float, price: float):
+        """Close a fraction of the position on exchange."""
+        close_amount = trade.amount * fraction
+        side = "sell" if trade.direction == "LONG" else "buy"
+        order = self.exchange.create_order(
+            trade.symbol, side, close_amount,
+            params={"reduceOnly": True})
+        if order:
+            trade.amount -= close_amount
+            logger.info("  Partial close: %.4f %s @ $%.2f", close_amount, trade.symbol, price)
+
+    def _close_position_on_exchange(self, trade: ActiveTrade, price: float):
+        """Fully close position and cancel all open orders on exchange."""
+        # Cancel existing SL/TP orders
+        self.exchange.cancel_all_orders(trade.symbol)
+
+        # Close remaining position
+        if trade.amount > 0:
+            side = "sell" if trade.direction == "LONG" else "buy"
+            order = self.exchange.create_order(
+                trade.symbol, side, trade.amount,
+                params={"reduceOnly": True})
+            if order:
+                logger.info("  Position closed on exchange: %s %.4f @ $%.2f",
+                            trade.symbol, trade.amount, price)
+
+    def _update_exchange_sl_tp(self, trade: ActiveTrade):
+        """Cancel old SL/TP and place new ones after partial close."""
+        # Cancel existing orders
+        if trade.sl_order_id:
+            self.exchange.cancel_order(trade.sl_order_id, trade.symbol)
+        if trade.tp_order_id:
+            self.exchange.cancel_order(trade.tp_order_id, trade.symbol)
+
+        # Determine next TP level
+        if trade.status == "tp1_hit":
+            next_tp = trade.take_profit_2
+        elif trade.status == "tp2_hit":
+            next_tp = trade.take_profit_3
+        else:
+            next_tp = trade.take_profit_1
+
+        side = "buy" if trade.direction == "LONG" else "sell"
+        sl_tp = self.exchange.set_stop_loss_take_profit(
+            trade.symbol, side, trade.amount,
+            sl_price=trade.stop_loss, tp_price=next_tp)
+        trade.sl_order_id = sl_tp.get("sl_order_id", "")
+        trade.tp_order_id = sl_tp.get("tp_order_id", "")
+        logger.info("  Updated SL=$%.2f TP=$%.2f on exchange", trade.stop_loss, next_tp)
 
     def _calculate_pnl(self, trade: ActiveTrade):
         """Calculate final PnL for a trade."""
@@ -2184,6 +2547,8 @@ class EWSMCTradingBot:
         """Update portfolio value after closing a trade."""
         self.state.total_pnl += trade.pnl_usdt
         self.state.daily_pnl += trade.pnl_usdt
+        self.state.monthly_pnl += trade.pnl_usdt
+        self.state.weekly_pnl += trade.pnl_usdt
         self.state.portfolio_usdt += trade.pnl_usdt
         self.state.max_portfolio = max(self.state.max_portfolio, self.state.portfolio_usdt)
 
@@ -2212,12 +2577,60 @@ class EWSMCTradingBot:
             return False
         return time.time() - self.state.last_loss_time < self.config.cooldown_after_loss_seconds
 
+    def _check_daily_reset(self):
+        """Reset daily counters at midnight UTC."""
+        today = datetime.utcnow().strftime("%Y-%m-%d")
+        if self.state.current_day != today:
+            if self.state.current_day:  # Not first run
+                logger.info("=== DAILY RESET === (prev day PnL: $%.2f, trades: %d)",
+                            self.state.daily_pnl, self.state.daily_trades)
+            self.state.current_day = today
+            self.state.daily_trades = 0
+            self.state.daily_pnl = 0.0
+
+    def _check_monthly_reset(self):
+        """Reset monthly counters at month start and check monthly target."""
+        this_month = datetime.utcnow().strftime("%Y-%m")
+        if self.state.current_month != this_month:
+            if self.state.current_month:  # Not first run
+                logger.info("=== MONTHLY RESET === (prev month PnL: $%.2f)", self.state.monthly_pnl)
+            self.state.current_month = this_month
+            self.state.monthly_pnl = 0.0
+            self.state.monthly_target_reached = False
+
+        # Check if monthly target reached
+        if self.config.monthly_target_pct > 0:
+            monthly_return_pct = self.state.monthly_pnl / max(1, self.state.portfolio_usdt) * 100
+            if monthly_return_pct >= self.config.monthly_target_pct:
+                self.state.monthly_target_reached = True
+
     # -- Reporting --
 
     def _generate_summary(self) -> dict:
-        """Generate a performance summary."""
+        """Generate an enhanced performance summary."""
         total_trades = self.state.win_count + self.state.loss_count
         win_rate = self.state.win_count / max(1, total_trades) * 100
+
+        # Profit factor
+        winning_pnl = sum(t.pnl_usdt for t in self.state.closed_trades if t.pnl_usdt > 0)
+        losing_pnl = abs(sum(t.pnl_usdt for t in self.state.closed_trades if t.pnl_usdt <= 0))
+        profit_factor = winning_pnl / max(0.01, losing_pnl)
+
+        # Average win/loss
+        avg_win = winning_pnl / max(1, self.state.win_count)
+        avg_loss = losing_pnl / max(1, self.state.loss_count)
+
+        # Setup breakdown
+        setup_breakdown = {}
+        for t in self.state.closed_trades:
+            st = t.setup_type
+            if st not in setup_breakdown:
+                setup_breakdown[st] = {"count": 0, "wins": 0, "pnl": 0.0}
+            setup_breakdown[st]["count"] += 1
+            setup_breakdown[st]["pnl"] += t.pnl_usdt
+            if t.pnl_usdt > 0:
+                setup_breakdown[st]["wins"] += 1
+
         return {
             "total_trades": total_trades,
             "wins": self.state.win_count,
@@ -2228,9 +2641,15 @@ class EWSMCTradingBot:
             "portfolio_usdt": round(self.state.portfolio_usdt, 2),
             "initial_portfolio": round(self.state.initial_portfolio, 2),
             "max_drawdown_pct": round(self._current_drawdown_pct(), 2),
+            "profit_factor": round(profit_factor, 2),
+            "avg_win": round(avg_win, 2),
+            "avg_loss": round(avg_loss, 2),
+            "daily_pnl": round(self.state.daily_pnl, 2),
+            "monthly_pnl": round(self.state.monthly_pnl, 2),
             "signals_generated": self.state.signals_generated,
             "active_positions": len(self.state.active_trades),
             "mode": self.config.mode.value,
+            "setup_breakdown": setup_breakdown,
         }
 
 
@@ -2239,14 +2658,17 @@ class EWSMCTradingBot:
 # ============================================================================
 
 class BacktestEngine:
-    """Run backtest on historical data using walk-forward simulation."""
+    """Run backtest on historical data with realistic cost modeling."""
 
     def __init__(self, bot: EWSMCTradingBot):
         self.bot = bot
+        self._equity_curve: list[float] = []
+        self._trade_pnls: list[float] = []
+        self._active_bt_trades: list[dict] = []  # Track concurrent positions
 
     def run(self, symbol: str = "BTC/USDT", timeframe: str = "4h",
             start_date: str = "", end_date: str = "") -> dict:
-        """Run backtest on historical data."""
+        """Run backtest on historical data with commission, slippage, spread."""
         if not self.bot.exchange:
             logger.error("Exchange connection required for backtest")
             return {}
@@ -2256,8 +2678,12 @@ class BacktestEngine:
         if not end_date:
             end_date = datetime.now().strftime("%Y-%m-%d")
 
+        cfg = self.bot.config
         logger.info("=" * 70)
         logger.info("BACKTEST: %s %s | %s to %s", symbol, timeframe, start_date, end_date)
+        logger.info("  Commission: %.3f%% | Slippage: %.3f%% | Spread: %.3f%%",
+                     cfg.commission_pct, cfg.slippage_pct, cfg.spread_pct)
+        logger.info("  Future candle window: %d", cfg.backtest_future_candles)
         logger.info("=" * 70)
 
         candles = self.bot.exchange.fetch_historical_ohlcv(symbol, timeframe, start_date, end_date)
@@ -2274,17 +2700,34 @@ class BacktestEngine:
             "trades": [], "setups_found": 0,
         }
 
+        self._equity_curve = [self.bot.state.portfolio_usdt]
+        self._trade_pnls = []
+        self._active_bt_trades = []
+        total_commission_paid = 0.0
+
         # Walk-forward: scan every N candles
         window_size = max(MIN_CANDLES, 100)
         step = max(1, len(candles) // 200)  # ~200 scan points
+        last_entry_candle_idx = -step  # Prevent overlapping entries
 
         for i in range(window_size, len(candles), step):
+            # Check and close active backtest trades at this candle index
+            self._process_active_bt_trades(candles, i)
+
+            # Skip if too many open positions
+            if len(self._active_bt_trades) >= cfg.max_open_positions:
+                continue
+
+            # Prevent re-entry too soon after last trade
+            if i - last_entry_candle_idx < step:
+                continue
+
             window = candles[max(0, i - window_size):i]
 
             setups = scan_elliott_smc_setups(
                 window,
-                min_confidence=self.bot.config.min_confidence,
-                min_rr=self.bot.config.min_risk_reward,
+                min_confidence=cfg.min_confidence,
+                min_rr=cfg.min_risk_reward,
             )
 
             if not setups:
@@ -2293,65 +2736,84 @@ class BacktestEngine:
             results["setups_found"] += len(setups)
             best = setups[0]
 
-            # Simulate trade forward
-            future_candles = candles[i:min(i + 50, len(candles))]
+            # Simulate trade forward with realistic costs
+            max_future = cfg.backtest_future_candles
+            future_candles = candles[i:min(i + max_future, len(candles))]
             if not future_candles:
                 continue
 
-            trade_result = self._simulate_trade(best, future_candles, symbol, timeframe)
+            trade_result = self._simulate_trade(best, future_candles, symbol, timeframe, i)
             if trade_result:
                 results["trades"].append(trade_result)
-                self.bot.state.closed_trades.append(ActiveTrade(**trade_result))
+                total_commission_paid += trade_result.get("commission_usdt", 0)
+
+                # Remove keys not in ActiveTrade before creating instance
+                trade_for_state = {k: v for k, v in trade_result.items()
+                                   if k in ActiveTrade.__dataclass_fields__}
+                self.bot.state.closed_trades.append(ActiveTrade(**trade_for_state))
 
                 if trade_result["pnl_usdt"] > 0:
                     self.bot.state.win_count += 1
                 else:
                     self.bot.state.loss_count += 1
 
+                self._trade_pnls.append(trade_result["pnl_usdt"])
                 self.bot.state.total_pnl += trade_result["pnl_usdt"]
                 self.bot.state.portfolio_usdt += trade_result["pnl_usdt"]
                 self.bot.state.max_portfolio = max(self.bot.state.max_portfolio, self.bot.state.portfolio_usdt)
+                self._equity_curve.append(self.bot.state.portfolio_usdt)
 
-        # Generate summary
-        total = len(results["trades"])
-        wins = sum(1 for t in results["trades"] if t["pnl_usdt"] > 0)
-        losses = total - wins
-        total_pnl = sum(t["pnl_usdt"] for t in results["trades"])
-        avg_rr = np.mean([t.get("risk_reward", 0) for t in results["trades"]]) if results["trades"] else 0
+                last_entry_candle_idx = i
 
-        results["summary"] = {
-            "total_trades": total,
-            "wins": wins,
-            "losses": losses,
-            "win_rate": round(wins / max(1, total) * 100, 1),
-            "total_pnl": round(total_pnl, 2),
-            "total_pnl_pct": round(total_pnl / max(1, self.bot.config.initial_portfolio) * 100, 2),
-            "avg_risk_reward": round(avg_rr, 2),
-            "setups_found": results["setups_found"],
-            "portfolio_final": round(self.bot.state.portfolio_usdt, 2),
-            "max_drawdown_pct": round(self.bot._current_drawdown_pct(), 2),
-        }
+                # Kill switch check
+                if self.bot._check_kill_switch():
+                    logger.warning("Backtest stopped early: kill switch triggered")
+                    break
 
-        logger.info("-" * 50)
-        logger.info("BACKTEST RESULTS:")
-        logger.info("  Trades: %d (W:%d L:%d)", total, wins, losses)
-        logger.info("  Win Rate: %.1f%%", results["summary"]["win_rate"])
-        logger.info("  Total PnL: $%.2f (%.2f%%)", total_pnl, results["summary"]["total_pnl_pct"])
-        logger.info("  Avg R:R: %.2f", avg_rr)
-        logger.info("  Setups Found: %d", results["setups_found"])
-        logger.info("  Final Portfolio: $%.2f", self.bot.state.portfolio_usdt)
-        logger.info("-" * 50)
+        # Generate enhanced summary
+        results["summary"] = self._generate_bt_summary(results, total_commission_paid)
+        self._log_bt_results(results["summary"])
 
         return results
 
-    def _simulate_trade(self, setup: dict, future_candles: list, symbol: str, timeframe: str) -> dict | None:
-        """Simulate a trade on future candle data."""
-        entry = setup["entry_price"]
+    def _process_active_bt_trades(self, candles: list, current_idx: int):
+        """Check active backtest trades for exit at current candle."""
+        trades_to_remove = []
+        for bt_trade in self._active_bt_trades:
+            end_idx = bt_trade.get("end_candle_idx", current_idx)
+            if current_idx >= end_idx:
+                trades_to_remove.append(bt_trade)
+        for t in trades_to_remove:
+            self._active_bt_trades.remove(t)
+
+    def _apply_slippage(self, price: float, is_entry: bool, is_long: bool) -> float:
+        """Apply slippage + spread to a price (worse fill for the trader)."""
+        cfg = self.bot.config
+        total_slip_pct = (cfg.slippage_pct + cfg.spread_pct / 2) / 100.0
+
+        if is_entry:
+            # Entry: long pays more, short gets less
+            return price * (1 + total_slip_pct) if is_long else price * (1 - total_slip_pct)
+        else:
+            # Exit: long gets less, short pays more
+            return price * (1 - total_slip_pct) if is_long else price * (1 + total_slip_pct)
+
+    def _calc_commission(self, notional: float) -> float:
+        """Calculate round-trip commission (entry + exit)."""
+        return notional * (self.bot.config.commission_pct / 100.0) * 2
+
+    def _simulate_trade(self, setup: dict, future_candles: list,
+                        symbol: str, timeframe: str, entry_candle_idx: int) -> dict | None:
+        """Simulate a trade with commission, slippage, and spread."""
+        raw_entry = setup["entry_price"]
         sl = setup["stop_loss"]
         tp1 = setup["take_profit_1"]
         tp2 = setup["take_profit_2"]
         tp3 = setup["take_profit_3"]
         is_long = setup["direction"] == "LONG"
+
+        # Apply slippage to entry
+        entry = self._apply_slippage(raw_entry, is_entry=True, is_long=is_long)
 
         risk_usdt = self.bot.state.portfolio_usdt * (self.bot.config.max_risk_per_trade_pct / 100.0)
         sl_dist = abs(entry - sl)
@@ -2359,67 +2821,231 @@ class BacktestEngine:
             return None
         position_size = min(risk_usdt / (sl_dist / entry), self.bot.state.portfolio_usdt * 0.25)
 
+        # Commission cost
+        commission = self._calc_commission(position_size)
+
         self.bot._trade_counter += 1
         trade_id = f"BT_{self.bot._trade_counter}_{symbol.replace('/', '')}"
 
         exit_price = entry
         status = "open"
         current_sl = sl
+        partial_pnl_realized = 0.0
+        remaining_size_pct = 1.0  # Track how much position is left
 
-        for candle in future_candles:
+        entry_ts = future_candles[0].get("timestamp", 0)
+        exit_ts = entry_ts
+        exit_candle_offset = 0
+
+        for idx, candle in enumerate(future_candles):
             h = candle["high"]
             l = candle["low"]
 
-            # Check SL
+            # Check SL first (worst case within candle)
             if (is_long and l <= current_sl) or (not is_long and h >= current_sl):
-                exit_price = current_sl
+                exit_price = self._apply_slippage(current_sl, is_entry=False, is_long=is_long)
+                exit_ts = candle.get("timestamp", 0)
                 status = "stopped"
+                exit_candle_offset = idx
                 break
 
-            # Check TP levels
+            # Check TP1 (close 50%)
             if status == "open":
                 if (is_long and h >= tp1) or (not is_long and l <= tp1):
+                    tp1_exit = self._apply_slippage(tp1, is_entry=False, is_long=is_long)
+                    if is_long:
+                        partial_pnl_realized += position_size * 0.5 * (tp1_exit - entry) / entry
+                    else:
+                        partial_pnl_realized += position_size * 0.5 * (entry - tp1_exit) / entry
+                    remaining_size_pct = 0.5
                     status = "tp1_hit"
-                    current_sl = entry  # Move SL to BE
+                    current_sl = entry  # SL -> breakeven
                     continue
 
+            # Check TP2 (close 30%)
             if status == "tp1_hit":
                 if (is_long and h >= tp2) or (not is_long and l <= tp2):
+                    tp2_exit = self._apply_slippage(tp2, is_entry=False, is_long=is_long)
+                    if is_long:
+                        partial_pnl_realized += position_size * 0.3 * (tp2_exit - entry) / entry
+                    else:
+                        partial_pnl_realized += position_size * 0.3 * (entry - tp2_exit) / entry
+                    remaining_size_pct = 0.2
                     status = "tp2_hit"
-                    current_sl = tp1
+                    current_sl = tp1  # SL -> TP1
                     continue
 
+            # Check TP3 (close remaining 20%)
             if status == "tp2_hit":
                 if (is_long and h >= tp3) or (not is_long and l <= tp3):
-                    exit_price = tp3
+                    exit_price = self._apply_slippage(tp3, is_entry=False, is_long=is_long)
+                    exit_ts = candle.get("timestamp", 0)
                     status = "closed"
+                    exit_candle_offset = idx
                     break
 
-        # If still open at end of window, close at last price
+        # If still open at end of window, close at last candle close
         if status in ("open", "tp1_hit", "tp2_hit"):
-            exit_price = future_candles[-1]["close"]
-            status = "closed_eow"  # end of window
+            raw_close = future_candles[-1]["close"]
+            exit_price = self._apply_slippage(raw_close, is_entry=False, is_long=is_long)
+            exit_ts = future_candles[-1].get("timestamp", 0)
+            status = "closed_eow"
+            exit_candle_offset = len(future_candles) - 1
 
-        # Calculate PnL
+        # Calculate remaining position PnL
         if is_long:
-            pnl_pct = (exit_price - entry) / entry * 100
+            remaining_pnl = position_size * remaining_size_pct * (exit_price - entry) / entry
         else:
-            pnl_pct = (entry - exit_price) / entry * 100
+            remaining_pnl = position_size * remaining_size_pct * (entry - exit_price) / entry
 
-        pnl_usdt = position_size * pnl_pct / 100
+        gross_pnl = partial_pnl_realized + remaining_pnl
+        net_pnl = gross_pnl - commission
+
+        if entry == 0:
+            pnl_pct = 0.0
+        else:
+            pnl_pct = net_pnl / position_size * 100
+
+        # Track active trade for concurrent position management
+        self._active_bt_trades.append({
+            "trade_id": trade_id,
+            "end_candle_idx": entry_candle_idx + exit_candle_offset,
+        })
 
         return {
             "trade_id": trade_id, "symbol": symbol, "direction": setup["direction"],
-            "entry_price": entry, "exit_price": round(exit_price, 8),
+            "entry_price": round(entry, 8), "exit_price": round(exit_price, 8),
             "stop_loss": sl, "take_profit_1": tp1, "take_profit_2": tp2, "take_profit_3": tp3,
             "position_size_usdt": round(position_size, 2),
             "setup_type": setup["setup_type"], "confidence": setup["confidence"],
-            "score": setup["score"], "entry_time": time.time(), "exit_time": time.time(),
+            "score": setup["score"],
+            "entry_time": entry_ts / 1000 if entry_ts > 1e10 else entry_ts,
+            "exit_time": exit_ts / 1000 if exit_ts > 1e10 else exit_ts,
             "timeframe": timeframe, "status": status,
-            "pnl_usdt": round(pnl_usdt, 2), "pnl_pct": round(pnl_pct, 2),
+            "pnl_usdt": round(net_pnl, 2), "pnl_pct": round(pnl_pct, 2),
             "risk_reward": setup["risk_reward"],
             "reasoning": setup.get("reasoning", []),
+            # Extra backtest fields
+            "gross_pnl_usdt": round(gross_pnl, 2),
+            "commission_usdt": round(commission, 2),
+            "slippage_entry": round(entry - raw_entry, 8),
         }
+
+    def _generate_bt_summary(self, results: dict, total_commission: float) -> dict:
+        """Generate enhanced backtest summary with performance metrics."""
+        trades = results["trades"]
+        total = len(trades)
+        wins = sum(1 for t in trades if t["pnl_usdt"] > 0)
+        losses = total - wins
+        total_pnl = sum(t["pnl_usdt"] for t in trades)
+        gross_pnl = sum(t.get("gross_pnl_usdt", t["pnl_usdt"]) for t in trades)
+
+        avg_rr = np.mean([t.get("risk_reward", 0) for t in trades]) if trades else 0
+        avg_win = np.mean([t["pnl_usdt"] for t in trades if t["pnl_usdt"] > 0]) if wins > 0 else 0
+        avg_loss = np.mean([t["pnl_usdt"] for t in trades if t["pnl_usdt"] <= 0]) if losses > 0 else 0
+
+        # Profit factor
+        total_wins = sum(t["pnl_usdt"] for t in trades if t["pnl_usdt"] > 0)
+        total_losses = abs(sum(t["pnl_usdt"] for t in trades if t["pnl_usdt"] <= 0))
+        profit_factor = total_wins / max(0.01, total_losses)
+
+        # Max consecutive wins/losses
+        max_consec_wins, max_consec_losses = 0, 0
+        curr_wins, curr_losses = 0, 0
+        for t in trades:
+            if t["pnl_usdt"] > 0:
+                curr_wins += 1
+                curr_losses = 0
+                max_consec_wins = max(max_consec_wins, curr_wins)
+            else:
+                curr_losses += 1
+                curr_wins = 0
+                max_consec_losses = max(max_consec_losses, curr_losses)
+
+        # Max drawdown from equity curve
+        max_dd_pct = 0.0
+        peak = self._equity_curve[0] if self._equity_curve else self.bot.config.initial_portfolio
+        for eq in self._equity_curve:
+            peak = max(peak, eq)
+            dd = (peak - eq) / peak * 100 if peak > 0 else 0
+            max_dd_pct = max(max_dd_pct, dd)
+
+        # Sharpe ratio (annualized, assuming daily returns from trade PnLs)
+        sharpe_ratio = 0.0
+        sortino_ratio = 0.0
+        if len(self._trade_pnls) > 1:
+            returns = np.array(self._trade_pnls) / max(1, self.bot.config.initial_portfolio)
+            mean_ret = np.mean(returns)
+            std_ret = np.std(returns)
+            if std_ret > 0:
+                sharpe_ratio = (mean_ret / std_ret) * np.sqrt(252)
+            # Sortino: only downside deviation
+            downside = returns[returns < 0]
+            if len(downside) > 0:
+                downside_std = np.std(downside)
+                if downside_std > 0:
+                    sortino_ratio = (mean_ret / downside_std) * np.sqrt(252)
+
+        # Setup type breakdown
+        setup_breakdown = {}
+        for t in trades:
+            st = t.get("setup_type", "unknown")
+            if st not in setup_breakdown:
+                setup_breakdown[st] = {"count": 0, "wins": 0, "pnl": 0.0}
+            setup_breakdown[st]["count"] += 1
+            setup_breakdown[st]["pnl"] += t["pnl_usdt"]
+            if t["pnl_usdt"] > 0:
+                setup_breakdown[st]["wins"] += 1
+
+        return {
+            "total_trades": total,
+            "wins": wins, "losses": losses,
+            "win_rate": round(wins / max(1, total) * 100, 1),
+            "total_pnl": round(total_pnl, 2),
+            "gross_pnl": round(gross_pnl, 2),
+            "total_commission": round(total_commission, 2),
+            "total_pnl_pct": round(total_pnl / max(1, self.bot.config.initial_portfolio) * 100, 2),
+            "avg_risk_reward": round(avg_rr, 2),
+            "avg_win": round(avg_win, 2),
+            "avg_loss": round(avg_loss, 2),
+            "profit_factor": round(profit_factor, 2),
+            "max_consecutive_wins": max_consec_wins,
+            "max_consecutive_losses": max_consec_losses,
+            "max_drawdown_pct": round(max_dd_pct, 2),
+            "sharpe_ratio": round(sharpe_ratio, 2),
+            "sortino_ratio": round(sortino_ratio, 2),
+            "setups_found": results["setups_found"],
+            "portfolio_final": round(self.bot.state.portfolio_usdt, 2),
+            "setup_breakdown": setup_breakdown,
+        }
+
+    def _log_bt_results(self, summary: dict):
+        """Log formatted backtest results."""
+        logger.info("-" * 60)
+        logger.info("BACKTEST RESULTS:")
+        logger.info("  Trades: %d (W:%d L:%d)", summary["total_trades"],
+                     summary["wins"], summary["losses"])
+        logger.info("  Win Rate: %.1f%%", summary["win_rate"])
+        logger.info("  Gross PnL: $%.2f | Commission: $%.2f | Net PnL: $%.2f (%.2f%%)",
+                     summary["gross_pnl"], summary["total_commission"],
+                     summary["total_pnl"], summary["total_pnl_pct"])
+        logger.info("  Avg Win: $%.2f | Avg Loss: $%.2f | Avg R:R: %.2f",
+                     summary["avg_win"], summary["avg_loss"], summary["avg_risk_reward"])
+        logger.info("  Profit Factor: %.2f", summary["profit_factor"])
+        logger.info("  Max Drawdown: %.2f%%", summary["max_drawdown_pct"])
+        logger.info("  Sharpe: %.2f | Sortino: %.2f", summary["sharpe_ratio"], summary["sortino_ratio"])
+        logger.info("  Max Consec Wins: %d | Max Consec Losses: %d",
+                     summary["max_consecutive_wins"], summary["max_consecutive_losses"])
+        logger.info("  Final Portfolio: $%.2f", summary["portfolio_final"])
+        logger.info("  Setups Found: %d", summary["setups_found"])
+        # Setup breakdown
+        if summary.get("setup_breakdown"):
+            logger.info("  --- Setup Breakdown ---")
+            for st, data in summary["setup_breakdown"].items():
+                wr = data["wins"] / max(1, data["count"]) * 100
+                logger.info("    %s: %d trades, %.1f%% WR, $%.2f PnL",
+                            st, data["count"], wr, data["pnl"])
+        logger.info("-" * 60)
 
 
 # ============================================================================
@@ -2464,6 +3090,10 @@ def create_excel_template(filepath: str = EXCEL_FILE):
         ("backtest_days", 90, "Backtest period (days)"),
         ("backtest_start_date", "", "Backtest start (YYYY-MM-DD, optional)"),
         ("backtest_end_date", "", "Backtest end (YYYY-MM-DD, optional)"),
+        ("commission_pct", 0.04, "Trading commission/fee per side (%)"),
+        ("slippage_pct", 0.02, "Estimated slippage per trade (%)"),
+        ("spread_pct", 0.01, "Estimated bid/ask spread (%)"),
+        ("backtest_future_candles", 200, "Max candles to simulate trade forward"),
     ]
 
     for row_idx, (param, value, desc) in enumerate(params, 2):
@@ -2688,6 +3318,15 @@ Examples:
                 logger.info("Live trading cancelled.")
                 return
 
+        # Try to restore previous state
+        if bot.load_state():
+            logger.info("Resuming from saved state...")
+            if bot.state.kill_switch_triggered:
+                logger.warning("Kill switch was triggered previously. Reset state file to continue.")
+                return
+        else:
+            logger.info("Starting fresh (no saved state found)")
+
         bot.start()
 
         try:
@@ -2695,16 +3334,18 @@ Examples:
             while bot.state.is_running:
                 scan_count += 1
                 logger.info("-" * 40)
-                logger.info("Scan #%d | Portfolio: $%.2f | PnL: $%.2f | Active: %d",
+                logger.info("Scan #%d | Portfolio: $%.2f | PnL: $%.2f (day: $%.2f, month: $%.2f) | Active: %d",
                             scan_count, bot.state.portfolio_usdt, bot.state.total_pnl,
+                            bot.state.daily_pnl, bot.state.monthly_pnl,
                             len(bot.state.active_trades))
 
                 bot.scan_once()
 
                 status = bot.get_status()
-                logger.info("  Win: %d | Loss: %d | Rate: %.1f%% | DD: %.2f%%",
+                logger.info("  Win: %d | Loss: %d | Rate: %.1f%% | DD: %.2f%% | PF: %.2f",
                             status["win_count"], status["loss_count"],
-                            status["win_rate"], status["current_drawdown_pct"])
+                            status["win_rate"], status["current_drawdown_pct"],
+                            status.get("profit_factor", 0))
 
                 logger.info("  Next scan in %d seconds...", config.scan_interval_seconds)
                 time.sleep(config.scan_interval_seconds)
@@ -2713,14 +3354,28 @@ Examples:
             logger.info("\nBot interrupted by user (Ctrl+C)")
         finally:
             summary = bot.stop()
+            bot.save_state()
             print("\n" + "=" * 50)
             print("  FINAL RESULTS")
             print("=" * 50)
-            print(f"  Mode:       {config.mode.value.upper()}")
-            print(f"  Trades:     {summary['total_trades']} (W:{summary['wins']} L:{summary['losses']})")
-            print(f"  Win Rate:   {summary['win_rate']:.1f}%")
-            print(f"  PnL:        ${summary['total_pnl']:.2f} ({summary['total_pnl_pct']:.2f}%)")
-            print(f"  Portfolio:  ${summary['portfolio_usdt']:.2f}")
+            print(f"  Mode:          {config.mode.value.upper()}")
+            print(f"  Trades:        {summary['total_trades']} (W:{summary['wins']} L:{summary['losses']})")
+            print(f"  Win Rate:      {summary['win_rate']:.1f}%")
+            print(f"  PnL:           ${summary['total_pnl']:.2f} ({summary['total_pnl_pct']:.2f}%)")
+            print(f"  Profit Factor: {summary.get('profit_factor', 0):.2f}")
+            print(f"  Avg Win:       ${summary.get('avg_win', 0):.2f}")
+            print(f"  Avg Loss:      ${summary.get('avg_loss', 0):.2f}")
+            print(f"  Max Drawdown:  {summary['max_drawdown_pct']:.2f}%")
+            print(f"  Portfolio:     ${summary['portfolio_usdt']:.2f}")
+            print(f"  Daily PnL:     ${summary.get('daily_pnl', 0):.2f}")
+            print(f"  Monthly PnL:   ${summary.get('monthly_pnl', 0):.2f}")
+            # Setup breakdown
+            breakdown = summary.get("setup_breakdown", {})
+            if breakdown:
+                print("  --- Setup Breakdown ---")
+                for st, data in breakdown.items():
+                    wr = data["wins"] / max(1, data["count"]) * 100
+                    print(f"    {st}: {data['count']} trades, {wr:.1f}% WR, ${data['pnl']:.2f}")
             print(f"  Results saved to: {args.excel}")
             print("=" * 50)
 
