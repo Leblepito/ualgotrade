@@ -257,6 +257,12 @@ export const Navbar = () => {
                             {t("nav_signals")}
                         </Link>
                         <Link
+                            href="/bot"
+                            className="px-3 py-2 text-sm font-semibold text-emerald-400 hover:text-white hover:bg-emerald-500/10 rounded-lg transition-all"
+                        >
+                            Trading Bot
+                        </Link>
+                        <Link
                             href="/pricing"
                             className="px-3 py-2 text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-all"
                         >
@@ -350,6 +356,9 @@ export const Navbar = () => {
                         </Link>
                         <Link href="/signals" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-all">
                             {t("nav_signals")}
+                        </Link>
+                        <Link href="/bot" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-semibold text-emerald-400 hover:text-white hover:bg-emerald-500/10 rounded-lg transition-all">
+                            Trading Bot
                         </Link>
                         <Link href="/pricing" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-all">
                             {t("nav_pricing")}
