@@ -9,26 +9,25 @@ namespace FinancePlatform.API.Services
     /// <summary>
     /// AI Trading Expert — specialized in Elliott Wave and Smart Money Concepts.
     /// Provides professional-grade analysis for adult traders.
-    /// Separate from the kids-focused "Grandmaster Owl" service.
+    /// Uses Claude as primary, Gemini as fallback.
     /// </summary>
     public class TradingExpertService
     {
         private readonly HttpClient _httpClient;
         private readonly string _apiKey;
         private readonly ILogger<TradingExpertService> _logger;
+        private readonly GeminiService _geminiService;
         private const string ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
 
-        public TradingExpertService(HttpClient httpClient, IConfiguration configuration, ILogger<TradingExpertService> logger)
+        public TradingExpertService(HttpClient httpClient, IConfiguration configuration,
+            ILogger<TradingExpertService> logger, GeminiService geminiService)
         {
             _httpClient = httpClient;
             _logger = logger;
+            _geminiService = geminiService;
             _apiKey = configuration["AI:AnthropicApiKey"];
         }
 
-        /// <summary>
-        /// Get expert analysis on a trading question, with deep knowledge of
-        /// Elliott Wave Theory and Smart Money Concepts.
-        /// </summary>
         public async Task<string> GetExpertResponseAsync(string userMessage, string marketContext = null, string ageGroup = "adults", string tradingStyle = "swing")
         {
             var systemPrompt = GetSystemPrompt(ageGroup, tradingStyle);
@@ -40,23 +39,10 @@ namespace FinancePlatform.API.Services
 
             var maxTokens = ageGroup == "adults" ? 3072 : 1536;
 
-            var requestBody = new
-            {
-                model = "claude-sonnet-4-5-20250929",
-                max_tokens = maxTokens,
-                system = systemPrompt,
-                messages = new[]
-                {
-                    new { role = "user", content = userMessage }
-                }
-            };
-
-            return await SendAnthropicRequest(requestBody);
+            // Try Claude first, then Gemini
+            return await SendWithFallback(systemPrompt, userMessage, maxTokens);
         }
 
-        /// <summary>
-        /// Generate daily analysis with entry zones for a given symbol.
-        /// </summary>
         public async Task<string> GenerateDailyAnalysisAsync(
             string symbol,
             string smcData,
@@ -122,10 +108,35 @@ FUNDING RATE DATA:
 
 Generate the daily analysis JSON.";
 
+            return await SendWithFallback(systemPrompt, userMessage, 4096);
+        }
+
+        private async Task<string> SendWithFallback(string systemPrompt, string userMessage, int maxTokens)
+        {
+            // Try Claude first
+            if (!string.IsNullOrEmpty(_apiKey))
+            {
+                var claudeResult = await TryClaudeAsync(systemPrompt, userMessage, maxTokens);
+                if (claudeResult != null) return claudeResult;
+            }
+
+            // Fallback to Gemini
+            if (_geminiService.IsAvailable)
+            {
+                _logger.LogInformation("Using Gemini fallback for Trading Expert");
+                var geminiResult = await _geminiService.GenerateAsync(systemPrompt, userMessage, maxTokens);
+                if (geminiResult != null) return geminiResult;
+            }
+
+            return "Both AI services are currently unavailable. Please try again later.";
+        }
+
+        private async Task<string> TryClaudeAsync(string systemPrompt, string userMessage, int maxTokens)
+        {
             var requestBody = new
             {
                 model = "claude-sonnet-4-5-20250929",
-                max_tokens = 4096,
+                max_tokens = maxTokens,
                 system = systemPrompt,
                 messages = new[]
                 {
@@ -133,7 +144,43 @@ Generate the daily analysis JSON.";
                 }
             };
 
-            return await SendAnthropicRequest(requestBody);
+            var requestMessage = new HttpRequestMessage(HttpMethod.Post, ANTHROPIC_API_URL);
+            requestMessage.Headers.Add("x-api-key", _apiKey);
+            requestMessage.Headers.Add("anthropic-version", "2023-06-01");
+            requestMessage.Content = new StringContent(
+                JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json");
+
+            try
+            {
+                var response = await _httpClient.SendAsync(requestMessage);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    var errorBody = await response.Content.ReadAsStringAsync();
+                    _logger.LogWarning("Claude API error {StatusCode}: {Body}. Will try Gemini fallback.",
+                        response.StatusCode, errorBody);
+                    return null;
+                }
+
+                var jsonResponse = await response.Content.ReadAsStringAsync();
+                using var doc = JsonDocument.Parse(jsonResponse);
+                var content = doc.RootElement.GetProperty("content");
+
+                foreach (var block in content.EnumerateArray())
+                {
+                    if (block.GetProperty("type").GetString() == "text")
+                    {
+                        return block.GetProperty("text").GetString();
+                    }
+                }
+
+                return null;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Claude API request failed. Will try Gemini fallback.");
+                return null;
+            }
         }
 
         private const string MULTI_LANG_DISCLAIMER = @"
@@ -265,46 +312,6 @@ Risk: [key threat in 1 line]
             };
 
             return stylePrompt + "\n" + baseRules + "\n" + MULTI_LANG_DISCLAIMER;
-        }
-
-        private async Task<string> SendAnthropicRequest(object requestBody)
-        {
-            if (string.IsNullOrEmpty(_apiKey))
-            {
-                _logger.LogWarning("Anthropic API key is missing.");
-                return "AI service is currently unavailable. Please check API configuration.";
-            }
-
-            var requestMessage = new HttpRequestMessage(HttpMethod.Post, ANTHROPIC_API_URL);
-            requestMessage.Headers.Add("x-api-key", _apiKey);
-            requestMessage.Headers.Add("anthropic-version", "2023-06-01");
-            requestMessage.Content = new StringContent(
-                JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json");
-
-            try
-            {
-                var response = await _httpClient.SendAsync(requestMessage);
-                response.EnsureSuccessStatusCode();
-
-                var jsonResponse = await response.Content.ReadAsStringAsync();
-                using var doc = JsonDocument.Parse(jsonResponse);
-                var content = doc.RootElement.GetProperty("content");
-
-                foreach (var block in content.EnumerateArray())
-                {
-                    if (block.GetProperty("type").GetString() == "text")
-                    {
-                        return block.GetProperty("text").GetString();
-                    }
-                }
-
-                return "Analysis could not be generated at this time.";
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error communicating with Anthropic API");
-                return $"AI service error: {ex.Message}. Please try again later.";
-            }
         }
     }
 }

@@ -1,9 +1,14 @@
 // app/api/dr-wave/route.ts
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import Anthropic from '@anthropic-ai/sdk';
 import { NextResponse } from 'next/server';
 
-// Railway'de GEMINI_API_KEY environment variable olarak ekli olmalı
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
+const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || "";
+const genAI = new GoogleGenerativeAI(geminiKey);
+
+const anthropic = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY,
+});
 
 const SYSTEM_PROMPT = `
 ### IDENTITY
@@ -41,31 +46,61 @@ Dr. Wave:
 Hey... Little one! An Order Block is like "The Giant's Footprint". 👣 The Giant stepped there, so the ground became hard. If the price comes back there, it will bounce up like a ball!
 `;
 
+async function callGemini(message: string): Promise<string> {
+  const model = genAI.getGenerativeModel({
+    model: "gemini-2.0-flash",
+    systemInstruction: SYSTEM_PROMPT,
+  });
+  const chat = model.startChat({
+    history: [],
+    generationConfig: { maxOutputTokens: 1000, temperature: 0.7 },
+  });
+  const result = await chat.sendMessage(message);
+  const response = await result.response;
+  return response.text();
+}
+
+async function callClaude(message: string): Promise<string> {
+  const msg = await anthropic.messages.create({
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: 1000,
+    system: SYSTEM_PROMPT,
+    messages: [{ role: 'user', content: message }],
+  });
+  const textBlock = msg.content.find((block) => block.type === 'text');
+  return textBlock ? textBlock.text : 'No response generated.';
+}
+
 export async function POST(req: Request) {
   try {
     const { message } = await req.json();
 
-    // Gemini 1.5 Flash veya Pro modelini seçiyoruz
-    const model = genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
-      systemInstruction: SYSTEM_PROMPT, // Gemini'nin yerel sistem talimatı özelliği
-    });
+    // Try Gemini first (primary for Dr. Wave), fallback to Claude
+    if (geminiKey) {
+      try {
+        const text = await callGemini(message);
+        return NextResponse.json({ result: text, model: 'gemini' });
+      } catch (geminiError) {
+        console.warn("Gemini failed, falling back to Claude:", geminiError);
+      }
+    }
 
-    const chat = model.startChat({
-      history: [],
-      generationConfig: {
-        maxOutputTokens: 1000,
-        temperature: 0.7,
-      },
-    });
+    // Claude fallback
+    if (process.env.ANTHROPIC_API_KEY) {
+      try {
+        const text = await callClaude(message);
+        return NextResponse.json({ result: text, model: 'claude' });
+      } catch (claudeError) {
+        console.error("Claude also failed:", claudeError);
+      }
+    }
 
-    const result = await chat.sendMessage(message);
-    const response = await result.response;
-    const text = response.text();
-
-    return NextResponse.json({ result: text });
+    return NextResponse.json(
+      { error: 'Both AI services are currently unavailable.' },
+      { status: 503 },
+    );
   } catch (error) {
-    console.error("Gemini Error:", error);
+    console.error("Dr. Wave Error:", error);
     return NextResponse.json({ error: 'Dr. Wave is recharging his energy...' }, { status: 500 });
   }
 }

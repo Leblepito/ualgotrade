@@ -33,6 +33,7 @@ services:
       Auth__Issuer: ${AUTH_ISSUER:-ukeytr}
       Auth__Audience: ${AUTH_AUDIENCE:-ukeytr-users}
       AI__AnthropicApiKey: ${ANTHROPIC_API_KEY:-}
+      AI__GeminiApiKey: ${GEMINI_API_KEY:-}
       Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
       Telegram__ChatId: ${TELEGRAM_CHAT_ID:-}
       Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
@@ -58,6 +59,8 @@ services:
       - "3000:3000"
     environment:
       NEXT_PUBLIC_API_BASE_URL: "http://localhost:8080"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     depends_on:
       - backend
 
