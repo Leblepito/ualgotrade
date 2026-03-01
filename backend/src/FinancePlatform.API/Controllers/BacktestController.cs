@@ -20,8 +20,8 @@ namespace FinancePlatform.API.Controllers
         private readonly IBacktestEngineService _backtestEngineService;
         private readonly ILogger<BacktestController> _logger;
 
-        /// <summary>Monthly return threshold (10%) for auto-saving winning setups.</summary>
-        private const decimal MonthlyReturnThreshold = 10m;
+        /// <summary>Monthly return threshold (5%) for auto-saving winning setups.</summary>
+        private const decimal MonthlyReturnThreshold = 5m;
 
         public BacktestController(
             IBacktestEngineService backtestEngineService,
@@ -260,6 +260,25 @@ namespace FinancePlatform.API.Controllers
                         { "useLength1", true },
                         { "useLength2", true },
                         { "useLength3", false }
+                    }
+                },
+                new IndicatorInfo
+                {
+                    Id = "elliott-smc",
+                    Name = "Elliott Wave + SMC",
+                    Strategies = StrategyDefinitions.AvailableStrategies["elliott-smc"],
+                    DefaultParameters = new Dictionary<string, object>
+                    {
+                        { "length1", 4 },
+                        { "length2", 8 },
+                        { "length3", 16 },
+                        { "useLength1", true },
+                        { "useLength2", true },
+                        { "useLength3", false },
+                        { "obLookback", 50 },
+                        { "fvgLookback", 50 },
+                        { "minConfidence", 0.55 },
+                        { "minRiskReward", 1.5 }
                     }
                 }
             };

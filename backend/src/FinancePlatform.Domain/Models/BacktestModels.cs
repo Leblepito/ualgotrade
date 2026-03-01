@@ -320,6 +320,35 @@ namespace FinancePlatform.Domain.Models
                         Description = "LONG at start of Bullish Wave 3, SHORT at start of Bearish Wave 3"
                     }
                 }
+            },
+            {
+                "elliott-smc", new List<StrategyOption>
+                {
+                    new StrategyOption
+                    {
+                        Id = "wave3-ob-entry",
+                        Name = "Wave 3 + Order Block",
+                        Description = "LONG when Wave 2 correction ends at bullish Order Block — ride the strongest impulse wave"
+                    },
+                    new StrategyOption
+                    {
+                        Id = "wave5-reversal",
+                        Name = "Wave 5 + OB Reversal",
+                        Description = "SHORT at Wave 5 terminal near bearish Order Block — catch ABC correction"
+                    },
+                    new StrategyOption
+                    {
+                        Id = "corrective-fvg",
+                        Name = "Corrective + FVG",
+                        Description = "LONG/SHORT when ABC correction ends inside a Fair Value Gap — new impulse entry"
+                    },
+                    new StrategyOption
+                    {
+                        Id = "breaker-wave",
+                        Name = "Breaker Block + Wave",
+                        Description = "Trend reversal confirmed by breaker block and Elliott Wave structure break"
+                    }
+                }
             }
         };
     }

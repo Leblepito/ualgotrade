@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from src.api.endpoints import agents, content, health, optimization, orchestrator, signals, ws
+from src.api.endpoints import agents, content, health, optimization, orchestrator, setups, signals, ws
 from src.api.endpoints import daily_analysis
 
 api_router = APIRouter()
@@ -15,3 +15,4 @@ api_router.include_router(optimization.router, prefix="/optimize", tags=["optimi
 api_router.include_router(daily_analysis.router, tags=["daily-analysis"])
 api_router.include_router(ws.router, tags=["websocket"])
 api_router.include_router(content.router, prefix="/content", tags=["content"])
+api_router.include_router(setups.router, prefix="/setups", tags=["elliott-smc-setups"])

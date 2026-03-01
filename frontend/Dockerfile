@@ -36,7 +36,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
 USER nextjs
 
-# Railway sets PORT dynamically; honour it
+# Railway sets PORT dynamically; Next.js standalone reads it automatically.
+# Default to 3000 so the container also works outside Railway.
 ENV HOSTNAME="0.0.0.0"
+ENV PORT=3000
+EXPOSE ${PORT}
 
 CMD ["node", "server.js"]
