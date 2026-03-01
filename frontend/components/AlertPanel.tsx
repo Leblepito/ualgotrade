@@ -1,11 +1,13 @@
 ﻿"use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { getAccessToken } from "@/lib/auth";
+import { fetcher, postApi, deleteApi } from "@/lib/fetcher";
 import { Modal, ModalFooter } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Tabs, TabPanel } from "@/components/ui/Tabs";
 import { Badge } from "@/components/ui/Badge";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 
 interface Alert {
     id: string;
@@ -34,9 +36,12 @@ interface AlertPanelProps {
     onRequireUpgrade: () => void;
 }
 
-const API_BASE = typeof window !== "undefined"
-    ? process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080"
-    : "";
+const FREQUENCY_OPTIONS = [
+    { value: "OnlyOnce", label: "Only Once" },
+    { value: "OncePerBar", label: "Once Per Bar" },
+    { value: "OncePerBarClose", label: "Once Per Bar Close" },
+];
+
 const TELEGRAM_JOIN_URL =
     process.env.NEXT_PUBLIC_TELEGRAM_CHANNEL_URL || "https://t.me/ukeytr";
 
@@ -67,24 +72,6 @@ const SETUP_STRATEGIES: SetupStrategy[] = [
     { indicatorType: "support-resistance", signalSubtype: "bounce", label: "S/R Bounce", group: "Support / Resistance" },
     { indicatorType: "support-resistance", signalSubtype: "breakout", label: "S/R Breakout", group: "Support / Resistance" },
 ];
-
-async function fetchAuthed<T>(url: string, options: RequestInit = {}): Promise<T> {
-    const token = getAccessToken();
-    const res = await fetch(url, {
-        ...options,
-        headers: {
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            ...(options.headers || {}),
-        },
-        credentials: "include",
-    });
-    if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error((err as { error?: string }).error || `HTTP ${res.status}`);
-    }
-    return res.json();
-}
 
 export const AlertPanel: React.FC<AlertPanelProps> = ({
     symbol,
@@ -125,7 +112,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
     const loadAlerts = useCallback(async () => {
         try {
-            const data = await fetchAuthed<Alert[]>(`${API_BASE}/api/alert`);
+            const data = await fetcher<Alert[]>("/api/alert");
             setAlerts(data);
         } catch {
         }
@@ -133,7 +120,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
     const checkTriggered = useCallback(async () => {
         try {
-            const data = await fetchAuthed<Alert[]>(`${API_BASE}/api/alert/triggered`);
+            const data = await fetcher<Alert[]>("/api/alert/triggered");
             if (data.length > 0) {
                 setTriggeredAlerts(data.filter((a) => {
                     const triggeredTime = new Date(a.triggeredAt || "").getTime();
@@ -163,9 +150,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
         setLoading(true);
         setError(null);
         try {
-            await fetchAuthed(`${API_BASE}/api/alert`, {
-                method: "POST",
-                body: JSON.stringify({
+            await postApi("/api/alert", {
                     symbol,
                     timeframe,
                     alertType: priceDirection === "above" ? "price_above" : "price_below",
@@ -174,7 +159,6 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                     condition: "Crossing",
                     frequency,
                     expirationTime: useExpiration && expirationTime ? new Date(expirationTime).toISOString() : null,
-                }),
             });
             setPriceTarget("");
             setAlertName("");
@@ -193,9 +177,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
         setLoading(true);
         setError(null);
         try {
-            await fetchAuthed(`${API_BASE}/api/alert`, {
-                method: "POST",
-                body: JSON.stringify({
+            await postApi("/api/alert", {
                     symbol,
                     timeframe,
                     alertType: "indicator_signal",
@@ -204,7 +186,6 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                     name: `${symbol} - ${selected.label}`,
                     frequency,
                     expirationTime: useExpiration && expirationTime ? new Date(expirationTime).toISOString() : null,
-                }),
             });
             await loadAlerts();
         } catch (e) {
@@ -241,9 +222,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
             const stratLabels = setupStrategies
                 .map((s) => SETUP_STRATEGIES.find((ss) => ss.indicatorType === s.indicatorType && ss.signalSubtype === s.signalSubtype)?.label || s.signalSubtype)
                 .join(" + ");
-            await fetchAuthed(`${API_BASE}/api/alert`, {
-                method: "POST",
-                body: JSON.stringify({
+            await postApi("/api/alert", {
                     symbol,
                     timeframe,
                     alertType: "setup_signal",
@@ -251,7 +230,6 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                     frequency,
                     expirationTime: useExpiration && expirationTime ? new Date(expirationTime).toISOString() : null,
                     setupConfig,
-                }),
             });
             setSetupStrategies([]);
             await loadAlerts();
@@ -264,7 +242,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
     const deleteAlert = async (id: string) => {
         try {
-            await fetchAuthed(`${API_BASE}/api/alert/${id}`, { method: "DELETE" });
+            await deleteApi(`/api/alert/${id}`);
             await loadAlerts();
         } catch {
         }
@@ -272,7 +250,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
     const dismissAlert = async (id: string) => {
         try {
-            await fetchAuthed(`${API_BASE}/api/alert/${id}/dismiss`, { method: "POST" });
+            await postApi(`/api/alert/${id}/dismiss`, {});
             setTriggeredAlerts((prev) => prev.filter((a) => a.id !== id));
             await loadAlerts();
         } catch {
@@ -401,42 +379,34 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                         <TabPanel id="price" activeTab={tab}>
                             <div className="space-y-3">
-                                <div className="space-y-1">
-                                    <label className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Condition</label>
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <select
-                                            value={priceDirection}
-                                            onChange={(e) => setPriceDirection(e.target.value as "above" | "below")}
-                                            className="bg-white/5 border border-white/10 rounded-lg px-2 py-2 text-xs text-white focus:border-cyan-500/50 outline-none"
-                                            aria-label="Condition Type"
-                                        >
-                                            <option value="above">Cross Above Target</option>
-                                            <option value="below">Cross Below Target</option>
-                                        </select>
-                                        <input
-                                            type="number"
-                                            value={priceTarget}
-                                            onChange={(e) => setPriceTarget(e.target.value)}
-                                            placeholder="Price..."
-                                            className="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500/50 outline-none"
-                                            aria-label="Price Target"
-                                        />
-                                    </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <Select
+                                        size="sm"
+                                        label="Condition"
+                                        value={priceDirection}
+                                        onChange={(e) => setPriceDirection(e.target.value as "above" | "below")}
+                                        options={[
+                                            { value: "above", label: "Cross Above Target" },
+                                            { value: "below", label: "Cross Below Target" },
+                                        ]}
+                                    />
+                                    <Input
+                                        type="number"
+                                        size="sm"
+                                        label="Price"
+                                        value={priceTarget}
+                                        onChange={(e) => setPriceTarget(e.target.value)}
+                                        placeholder="Price..."
+                                    />
                                 </div>
 
-                                <div className="space-y-1">
-                                    <label className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Options</label>
-                                    <select
-                                        value={frequency}
-                                        onChange={(e) => setFrequency(e.target.value)}
-                                        className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:border-cyan-500/50 outline-none"
-                                        aria-label="Frequency"
-                                    >
-                                        <option value="OnlyOnce">Only Once</option>
-                                        <option value="OncePerBar">Once Per Bar</option>
-                                        <option value="OncePerBarClose">Once Per Bar Close</option>
-                                    </select>
-                                </div>
+                                <Select
+                                    size="sm"
+                                    label="Frequency"
+                                    value={frequency}
+                                    onChange={(e) => setFrequency(e.target.value)}
+                                    options={FREQUENCY_OPTIONS}
+                                />
 
                                 <div className="space-y-1">
                                     <div className="flex items-center justify-between">
@@ -453,27 +423,22 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                         </label>
                                     </div>
                                     {useExpiration && (
-                                        <input
+                                        <Input
                                             type="datetime-local"
+                                            size="sm"
                                             value={expirationTime}
                                             onChange={(e) => setExpirationTime(e.target.value)}
-                                            className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:border-cyan-500/50 outline-none"
-                                            aria-label="Expiration Time"
                                         />
                                     )}
                                 </div>
 
-                                <div className="space-y-1">
-                                    <label className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Alert Name</label>
-                                    <input
-                                        type="text"
-                                        value={alertName}
-                                        onChange={(e) => setAlertName(e.target.value)}
-                                        placeholder="Example: BTC Breakout"
-                                        className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500/50 outline-none"
-                                        aria-label="Alert Name"
-                                    />
-                                </div>
+                                <Input
+                                    size="sm"
+                                    label="Alert Name"
+                                    value={alertName}
+                                    onChange={(e) => setAlertName(e.target.value)}
+                                    placeholder="Example: BTC Breakout"
+                                />
 
                                 <Button
                                     onClick={createPriceAlert}
@@ -502,19 +467,13 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                     ))}
                                 </div>
 
-                                <div className="space-y-1">
-                                    <label className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Options</label>
-                                    <select
-                                        value={frequency}
-                                        onChange={(e) => setFrequency(e.target.value)}
-                                        className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:border-cyan-500/50 outline-none"
-                                        aria-label="Frequency"
-                                    >
-                                        <option value="OnlyOnce">Only Once</option>
-                                        <option value="OncePerBar">Once Per Bar</option>
-                                        <option value="OncePerBarClose">Once Per Bar Close</option>
-                                    </select>
-                                </div>
+                                <Select
+                                    size="sm"
+                                    label="Frequency"
+                                    value={frequency}
+                                    onChange={(e) => setFrequency(e.target.value)}
+                                    options={FREQUENCY_OPTIONS}
+                                />
 
                                 <div className="space-y-1">
                                     <div className="flex items-center justify-between">
@@ -531,12 +490,11 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                         </label>
                                     </div>
                                     {useExpiration && (
-                                        <input
+                                        <Input
                                             type="datetime-local"
+                                            size="sm"
                                             value={expirationTime}
                                             onChange={(e) => setExpirationTime(e.target.value)}
-                                            className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:border-cyan-500/50 outline-none"
-                                            aria-label="Expiration Time"
                                         />
                                     )}
                                 </div>
@@ -601,32 +559,24 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                     </div>
                                 )}
 
-                                <div className="space-y-1">
-                                    <label className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Confluence Mode</label>
-                                    <select
-                                        value={setupConfluenceMode}
-                                        onChange={(e) => setSetupConfluenceMode(e.target.value as "AND" | "OR")}
-                                        className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:border-purple-500/50 outline-none"
-                                        aria-label="Confluence Mode"
-                                    >
-                                        <option value="AND">AND — All must agree</option>
-                                        <option value="OR">OR — Any triggers</option>
-                                    </select>
-                                </div>
+                                <Select
+                                    size="sm"
+                                    label="Confluence Mode"
+                                    value={setupConfluenceMode}
+                                    onChange={(e) => setSetupConfluenceMode(e.target.value as "AND" | "OR")}
+                                    options={[
+                                        { value: "AND", label: "AND — All must agree" },
+                                        { value: "OR", label: "OR — Any triggers" },
+                                    ]}
+                                />
 
-                                <div className="space-y-1">
-                                    <label className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Options</label>
-                                    <select
-                                        value={frequency}
-                                        onChange={(e) => setFrequency(e.target.value)}
-                                        className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:border-purple-500/50 outline-none"
-                                        aria-label="Frequency"
-                                    >
-                                        <option value="OnlyOnce">Only Once</option>
-                                        <option value="OncePerBar">Once Per Bar</option>
-                                        <option value="OncePerBarClose">Once Per Bar Close</option>
-                                    </select>
-                                </div>
+                                <Select
+                                    size="sm"
+                                    label="Frequency"
+                                    value={frequency}
+                                    onChange={(e) => setFrequency(e.target.value)}
+                                    options={FREQUENCY_OPTIONS}
+                                />
 
                                 <div className="space-y-1">
                                     <div className="flex items-center justify-between">
@@ -643,12 +593,11 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                         </label>
                                     </div>
                                     {useExpiration && (
-                                        <input
+                                        <Input
                                             type="datetime-local"
+                                            size="sm"
                                             value={expirationTime}
                                             onChange={(e) => setExpirationTime(e.target.value)}
-                                            className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:border-purple-500/50 outline-none"
-                                            aria-label="Expiration Time"
                                         />
                                     )}
                                 </div>

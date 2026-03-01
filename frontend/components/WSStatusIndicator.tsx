@@ -25,6 +25,9 @@ export default function WSStatusIndicator({ status, className = "" }: Props) {
     <span
       className={`inline-flex items-center gap-1.5 text-xs font-medium ${className}`}
       title={`WebSocket: ${cfg.label}`}
+      role="status"
+      aria-live="polite"
+      aria-label={`Connection status: ${cfg.label}`}
     >
       <span
         className="relative flex h-2 w-2"

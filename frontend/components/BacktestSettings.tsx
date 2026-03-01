@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import type { BacktestFormState, IndicatorInfo, SymbolInfo, TimeframeInfo } from "@/types/backtest";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { fetcher } from "@/lib/fetcher";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 
 interface BacktestSettingsProps {
   formState: BacktestFormState;
@@ -14,23 +16,6 @@ interface BacktestSettingsProps {
   setStrategies: React.Dispatch<React.SetStateAction<IndicatorInfo[]>>;
   canRunBacktest?: boolean;
   backtestLimitText?: string | null;
-}
-
-async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { cache: "no-store" });
-  const text = await res.text();
-
-  if (!res.ok) {
-    const snippet = text.replace(/\s+/g, " ").trim().slice(0, 180);
-    throw new Error(`Request failed (${res.status}): ${snippet || "No response body"}`);
-  }
-
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    const snippet = text.replace(/\s+/g, " ").trim().slice(0, 180);
-    throw new Error(`Invalid JSON: ${snippet || "Empty response"}`);
-  }
 }
 
 export function BacktestSettings({
@@ -47,13 +32,12 @@ export function BacktestSettings({
   const [timeframes, setTimeframes] = useState<TimeframeInfo[]>([]);
 
   useEffect(() => {
-    const base = apiBaseUrl();
     let cancelled = false;
 
     Promise.all([
-      fetchJson<IndicatorInfo[]>(`${base}/api/Backtest/strategies`),
-      fetchJson<SymbolInfo[]>(`${base}/api/Backtest/symbols`),
-      fetchJson<TimeframeInfo[]>(`${base}/api/Backtest/timeframes`),
+      fetcher<IndicatorInfo[]>("/api/Backtest/strategies"),
+      fetcher<SymbolInfo[]>("/api/Backtest/symbols"),
+      fetcher<TimeframeInfo[]>("/api/Backtest/timeframes"),
     ])
       .then(([strategiesData, symbolsData, timeframesData]) => {
         if (cancelled) return;
@@ -132,56 +116,38 @@ export function BacktestSettings({
       <div className="p-4 space-y-5">
         {/* Symbol + Timeframe */}
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">Symbol</label>
-            <select
-              value={formState.symbol}
-              onChange={(e) => updateField("symbol", e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 [&>option]:bg-slate-800 [&>option]:text-white"
-            >
-              {symbols.map((s) => (
-                <option key={s.id} value={s.id} className="bg-slate-800 text-white">
-                  {s.id}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">Timeframe</label>
-            <select
-              value={formState.timeframe}
-              onChange={(e) => updateField("timeframe", e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 [&>option]:bg-slate-800 [&>option]:text-white"
-            >
-              {timeframes.map((t) => (
-                <option key={t.id} value={t.id} className="bg-slate-800 text-white">
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            label="Symbol"
+            size="sm"
+            value={formState.symbol}
+            onChange={(e) => updateField("symbol", e.target.value)}
+            options={symbols.map((s) => ({ value: s.id, label: s.id }))}
+          />
+          <Select
+            label="Timeframe"
+            size="sm"
+            value={formState.timeframe}
+            onChange={(e) => updateField("timeframe", e.target.value)}
+            options={timeframes.map((t) => ({ value: t.id, label: t.name }))}
+          />
         </div>
 
         {/* Dates */}
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">Start Date</label>
-            <input
-              type="date"
-              value={formState.startDate}
-              onChange={(e) => updateField("startDate", e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">End Date</label>
-            <input
-              type="date"
-              value={formState.endDate}
-              onChange={(e) => updateField("endDate", e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20"
-            />
-          </div>
+          <Input
+            type="date"
+            label="Start Date"
+            size="sm"
+            value={formState.startDate}
+            onChange={(e) => updateField("startDate", e.target.value)}
+          />
+          <Input
+            type="date"
+            label="End Date"
+            size="sm"
+            value={formState.endDate}
+            onChange={(e) => updateField("endDate", e.target.value)}
+          />
         </div>
 
         <div className="border-t border-white/5" />
@@ -349,20 +315,16 @@ export function BacktestSettings({
 
             {/* Min Confluence (for THRESHOLD) */}
             {formState.confluenceMode === "THRESHOLD" && (
-              <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5">
-                  Min. Confluence Count
-                </label>
-                <input
-                  type="number"
-                  value={formState.minConfluence}
-                  onChange={(e) => updateField("minConfluence", e.target.value)}
-                  min="1"
-                  max={formState.multiStrategies.length || 10}
-                  step="1"
-                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-purple-500/50 focus:ring-1 focus:ring-purple-500/20"
-                />
-              </div>
+              <Input
+                type="number"
+                label="Min. Confluence Count"
+                size="sm"
+                value={formState.minConfluence}
+                onChange={(e) => updateField("minConfluence", e.target.value)}
+                min="1"
+                max={formState.multiStrategies.length || 10}
+                step="1"
+              />
             )}
           </>
         )}
@@ -374,84 +336,72 @@ export function BacktestSettings({
           <h3 className="text-xs font-medium text-slate-400 mb-3">Trading Parameters</h3>
 
           <div className="space-y-3">
-            <div>
-              <label className="block text-xs text-slate-500 mb-1">Initial Wallet (USD)</label>
-              <input
+            <Input
+              type="number"
+              label="Initial Wallet (USD)"
+              size="sm"
+              value={formState.initialWallet}
+              onChange={(e) => updateField("initialWallet", e.target.value)}
+              min="1"
+              step="100"
+            />
+
+            <div className="grid grid-cols-2 gap-3">
+              <Input
                 type="number"
-                value={formState.initialWallet}
-                onChange={(e) => updateField("initialWallet", e.target.value)}
-                min="1"
-                step="100"
-                className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20"
+                label="Stop Loss (%)"
+                size="sm"
+                value={formState.stopLossPercent}
+                onChange={(e) => updateField("stopLossPercent", e.target.value)}
+                min="0.1"
+                max="50"
+                step="0.1"
               />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-slate-500 mb-1">Stop Loss (%)</label>
-                <input
-                  type="number"
-                  value={formState.stopLossPercent}
-                  onChange={(e) => updateField("stopLossPercent", e.target.value)}
-                  min="0.1"
-                  max="50"
-                  step="0.1"
-                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-500 mb-1">Take Profit (%)</label>
-                <input
-                  type="number"
-                  value={formState.takeProfitPercent}
-                  onChange={(e) => updateField("takeProfitPercent", e.target.value)}
-                  min="0.1"
-                  max="100"
-                  step="0.1"
-                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-slate-500 mb-1">Maker Fee (%)</label>
-                <input
-                  type="number"
-                  value={formState.makerFee}
-                  onChange={(e) => updateField("makerFee", e.target.value)}
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-500 mb-1">Taker Fee (%)</label>
-                <input
-                  type="number"
-                  value={formState.takerFee}
-                  onChange={(e) => updateField("takerFee", e.target.value)}
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs text-slate-500 mb-1">Position Size (%)</label>
-              <input
+              <Input
                 type="number"
-                value={formState.positionSizePercent}
-                onChange={(e) => updateField("positionSizePercent", e.target.value)}
-                min="1"
+                label="Take Profit (%)"
+                size="sm"
+                value={formState.takeProfitPercent}
+                onChange={(e) => updateField("takeProfitPercent", e.target.value)}
+                min="0.1"
                 max="100"
-                step="1"
-                className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20"
+                step="0.1"
               />
             </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                type="number"
+                label="Maker Fee (%)"
+                size="sm"
+                value={formState.makerFee}
+                onChange={(e) => updateField("makerFee", e.target.value)}
+                min="0"
+                max="1"
+                step="0.01"
+              />
+              <Input
+                type="number"
+                label="Taker Fee (%)"
+                size="sm"
+                value={formState.takerFee}
+                onChange={(e) => updateField("takerFee", e.target.value)}
+                min="0"
+                max="1"
+                step="0.01"
+              />
+            </div>
+
+            <Input
+              type="number"
+              label="Position Size (%)"
+              size="sm"
+              value={formState.positionSizePercent}
+              onChange={(e) => updateField("positionSizePercent", e.target.value)}
+              min="1"
+              max="100"
+              step="1"
+            />
           </div>
         </div>
 
@@ -465,31 +415,30 @@ export function BacktestSettings({
                 {Object.entries(currentIndicator.defaultParameters).map(([key, defaultValue]) => {
                   const isBoolean = typeof defaultValue === "boolean";
                   const currentValue = formState.parameters[key] ?? String(defaultValue);
+                  const label = key.replace(/([A-Z])/g, " $1").trim();
 
-                  return (
-                    <div key={key}>
-                      <label className="block text-xs text-slate-500 mb-1 capitalize">
-                        {key.replace(/([A-Z])/g, " $1").trim()}
-                      </label>
-                      {isBoolean ? (
-                        <select
-                          value={currentValue}
-                          onChange={(e) => updateParameter(key, e.target.value)}
-                          className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 [&>option]:bg-slate-800 [&>option]:text-white"
-                        >
-                          <option value="true" className="bg-slate-800 text-white">Enabled</option>
-                          <option value="false" className="bg-slate-800 text-white">Disabled</option>
-                        </select>
-                      ) : (
-                        <input
-                          type="number"
-                          value={currentValue}
-                          onChange={(e) => updateParameter(key, e.target.value)}
-                          step={typeof defaultValue === "number" && defaultValue < 1 ? "0.01" : "1"}
-                          className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20"
-                        />
-                      )}
-                    </div>
+                  return isBoolean ? (
+                    <Select
+                      key={key}
+                      label={label}
+                      size="sm"
+                      value={currentValue}
+                      onChange={(e) => updateParameter(key, e.target.value)}
+                      options={[
+                        { value: "true", label: "Enabled" },
+                        { value: "false", label: "Disabled" },
+                      ]}
+                    />
+                  ) : (
+                    <Input
+                      key={key}
+                      type="number"
+                      label={label}
+                      size="sm"
+                      value={currentValue}
+                      onChange={(e) => updateParameter(key, e.target.value)}
+                      step={typeof defaultValue === "number" && defaultValue < 1 ? "0.01" : "1"}
+                    />
                   );
                 })}
               </div>

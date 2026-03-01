@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { getAccessToken, getMe, type MeResult } from "@/lib/auth";
+import { getAccessToken } from "@/lib/auth";
+import { useUser } from "@/hooks/useUser";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -170,12 +171,8 @@ export default function MarketplacePage() {
   const [tab, setTab] = useState<Tab>("all");
   const [indicators, setIndicators] = useState<MarketplaceItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<MeResult | null>(null);
+  const { user } = useUser();
   const [toast, setToast] = useState<string | null>(null);
-
-  useEffect(() => {
-    getMe().then(setUser).catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (toast) {

@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Query
+from pydantic import BaseModel
 
 from src.models.signal import Signal, SignalDirection, SignalStatus
 from src.services.db import db_pool
@@ -11,15 +12,18 @@ from src.services.db import db_pool
 router = APIRouter()
 
 
+class ScanRequest(BaseModel):
+    symbols: list[str] | None = None
+    strategy_id: str = "default"
+
+
 @router.post("/scan")
-async def scan_signals(
-    symbols: list[str] | None = None,
-    strategy_id: str = "default",
-):
+async def scan_signals(body: ScanRequest | None = None):
     """Trigger a full agent scan cycle for given symbols."""
     from src.agents.orchestrator import orchestrator
 
-    target_symbols = symbols or ["BTCUSDT", "ETHUSDT"]
+    target_symbols = (body.symbols if body else None) or ["BTCUSDT", "ETHUSDT"]
+    strategy_id = body.strategy_id if body else "default"
     results = []
 
     for symbol in target_symbols:

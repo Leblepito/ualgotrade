@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getMe } from "@/lib/auth";
+import { useUser } from "@/hooks/useUser";
 import { apiBaseUrl } from "@/lib/publicEnv";
 
 function formatFundingRate(value: number): string {
@@ -18,7 +18,7 @@ type FundingState = {
 };
 
 export function FundingRateBanner() {
-  const [isPaid, setIsPaid] = useState(false);
+  const { isPro: isPaid } = useUser();
   const [state, setState] = useState<FundingState>({
     status: "loading",
     current: 0,
@@ -26,18 +26,6 @@ export function FundingRateBanner() {
   });
 
   useEffect(() => {
-    let cancelled = false;
-
-    (async () => {
-      try {
-        const me = await getMe();
-        const paid = me.planCode === "pro" || me.planCode === "premium";
-        if (!cancelled) setIsPaid(paid);
-      } catch {
-        if (!cancelled) setIsPaid(false);
-      }
-    })();
-
     const fetchFunding = async () => {
       try {
         const res = await fetch(`${apiBaseUrl()}/api/FundingRate/btc`, {
@@ -72,7 +60,6 @@ export function FundingRateBanner() {
 
     const timer = setTimeout(fetchFunding, 1000);
     return () => {
-      cancelled = true;
       clearTimeout(timer);
     };
   }, []);

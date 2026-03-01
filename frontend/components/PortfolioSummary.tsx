@@ -43,9 +43,9 @@ function StatCard({
   valueClass?: string;
 }) {
   return (
-    <div className="bg-slate-800/50 border border-white/5 rounded-xl p-3">
+    <div className="bg-slate-800/50 border border-white/5 rounded-xl p-3" aria-label={`${label}: ${value}`}>
       <p className="text-xs text-slate-500 mb-1">{label}</p>
-      <p className={`text-lg font-bold ${valueClass}`}>{value}</p>
+      <p className={`text-lg font-bold ${valueClass}`} aria-live="polite">{value}</p>
     </div>
   );
 }

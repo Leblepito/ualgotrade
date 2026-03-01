@@ -7,7 +7,8 @@ import { BacktestSettings } from "@/components/BacktestSettings";
 import { BacktestResults } from "@/components/BacktestResults";
 import type { BacktestResult, BacktestFormState, IndicatorInfo } from "@/types/backtest";
 import { DEFAULT_FORM_STATE, formStateToRequest } from "@/types/backtest";
-import { getMe, postAuthed } from "@/lib/auth";
+import { postAuthed } from "@/lib/auth";
+import { useUser } from "@/hooks/useUser";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { apiBaseUrl } from "@/lib/publicEnv";
 
@@ -17,26 +18,12 @@ export default function BacktestClient() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [strategies, setStrategies] = useState<IndicatorInfo[]>([]);
-  const [maxBacktestsPerDay, setMaxBacktestsPerDay] = useState(0);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const { user } = useUser();
 
+  const maxBacktestsPerDay = user?.maxBacktestsPerDay || 0;
   const canRunBacktest = maxBacktestsPerDay > 0;
   const backtestLimitText = canRunBacktest ? `Limit: ${maxBacktestsPerDay}/day` : "Pro/Premium required";
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const me = await getMe();
-        if (!cancelled) setMaxBacktestsPerDay(me.maxBacktestsPerDay || 0);
-      } catch {
-        if (!cancelled) setMaxBacktestsPerDay(0);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const handleRunBacktest = useCallback(async () => {
     if (!canRunBacktest) {

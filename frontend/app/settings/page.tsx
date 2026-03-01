@@ -3,32 +3,25 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getMe, getAccessToken, postAuthed } from "@/lib/auth";
+import { getAccessToken, postAuthed } from "@/lib/auth";
+import { useUser } from "@/hooks/useUser";
 import { useI18n } from "@/lib/i18n/context";
 import { LOCALES, LOCALE_FLAGS, LOCALE_NAMES, type Locale } from "@/lib/i18n/locales";
 import { Navbar } from "@/components/Navbar";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { Card, CardHeader, CardBody } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 
 /* ------------------------------------------------------------------ */
 /*  Plan badge                                                          */
 /* ------------------------------------------------------------------ */
 
 function PlanBadge({ plan }: { plan: string }) {
-  const styles: Record<string, string> = {
-    free: "bg-slate-700/50 text-slate-300 border-slate-600",
-    pro: "bg-blue-500/20 text-blue-300 border-blue-500/40",
-    premium: "bg-amber-500/20 text-amber-300 border-amber-500/40",
-  };
-  const labels: Record<string, string> = {
-    free: "Free",
-    pro: "Pro",
-    premium: "Premium",
-  };
   const key = (plan || "free").toLowerCase();
-  return (
-    <span className={`px-3 py-1 text-xs font-bold uppercase tracking-wider rounded-full border ${styles[key] || styles.free}`}>
-      {labels[key] || key}
-    </span>
-  );
+  const variant = key === "premium" ? "warning" as const : key === "pro" ? "info" as const : "neutral" as const;
+  const labels: Record<string, string> = { free: "Free", pro: "Pro", premium: "Premium" };
+  return <Badge variant={variant}>{labels[key] || key}</Badge>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -39,38 +32,34 @@ export default function SettingsPage() {
   const router = useRouter();
   const { t, locale, setLocale } = useI18n();
 
-  const [me, setMe] = useState<{
-    userId: string;
-    email: string | null;
-    displayName: string | null;
-    planCode: string;
-  } | null>(null);
+  const { user: me, isLoading: meLoading, isError: meError, error: meErrorObj } = useUser();
 
   const [displayName, setDisplayName] = useState("");
+  const [displayNameInit, setDisplayNameInit] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
-  /* Load user info */
+  // Redirect if not logged in
   useEffect(() => {
-    const token = getAccessToken();
-    if (!token) {
+    if (!getAccessToken()) {
       router.push("/auth");
-      return;
     }
-    getMe()
-      .then((data) => {
-        setMe(data);
-        setDisplayName(data.displayName || "");
-      })
-      .catch((err) => {
-        if ((err as Error & { status?: number }).status === 401) {
-          router.push("/auth");
-        } else {
-          setLoadError("Failed to load account info.");
-        }
-      });
   }, [router]);
+
+  // Initialize displayName once user loads
+  useEffect(() => {
+    if (me && !displayNameInit) {
+      setDisplayName(me.displayName || "");
+      setDisplayNameInit(true);
+    }
+  }, [me, displayNameInit]);
+
+  // Redirect on 401
+  useEffect(() => {
+    if (meErrorObj && meErrorObj.status === 401) {
+      router.push("/auth");
+    }
+  }, [meErrorObj, router]);
 
   /* Save display name */
   const saveDisplayName = async () => {
@@ -95,15 +84,15 @@ export default function SettingsPage() {
     setTimeout(() => setSaveMsg(null), 3000);
   };
 
-  if (loadError) {
+  if (meError && meErrorObj?.status !== 401) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
-        <p className="text-rose-400">{loadError}</p>
+        <p className="text-rose-400">Failed to load account info.</p>
       </div>
     );
   }
 
-  if (!me) {
+  if (meLoading || !me) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
         <div className="flex items-center gap-3 text-slate-400">
@@ -165,28 +154,30 @@ export default function SettingsPage() {
             </div>
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">{t("settings_display_name")}</label>
-                <div className="flex gap-3">
-                  <input
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder={me.email || "Your name"}
-                    className="flex-1 px-4 py-2.5 rounded-xl bg-slate-800 border border-white/10 text-white placeholder:text-slate-600 outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 transition-all text-sm"
-                  />
-                  <button
-                    type="button"
+                <div className="flex gap-3 items-end">
+                  <div className="flex-1">
+                    <Input
+                      label={t("settings_display_name")}
+                      size="sm"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder={me.email || "Your name"}
+                    />
+                  </div>
+                  <Button
+                    variant="primary"
+                    size="md"
                     onClick={saveDisplayName}
                     disabled={saving || !displayName.trim()}
-                    className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    loading={saving}
                   >
-                    {saving ? "..." : t("settings_save")}
-                  </button>
+                    {t("settings_save")}
+                  </Button>
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">{t("settings_email")}</label>
+                <label className="block text-sm font-medium text-slate-300 mb-1.5">{t("settings_email")}</label>
                 <p className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-white/5 text-slate-400 text-sm">
                   {me.email}
                 </p>
@@ -244,14 +235,14 @@ export default function SettingsPage() {
                 <PlanBadge plan={me.planCode} />
               </div>
               {me.planCode === "free" && (
-                <Link
-                  href="/pricing"
-                  className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold hover:from-cyan-400 hover:to-blue-500 transition-all"
-                >
-                  {t("settings_upgrade")}
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
+                <Link href="/pricing" className="mt-4 inline-block">
+                  <Button variant="primary" size="md" iconRight={
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  }>
+                    {t("settings_upgrade")}
+                  </Button>
                 </Link>
               )}
             </div>
@@ -266,18 +257,17 @@ export default function SettingsPage() {
             </div>
             <div className="p-6">
               <p className="text-sm text-slate-400 mb-4">{t("settings_delete_desc")}</p>
-              <button
-                type="button"
-                className="px-5 py-2.5 rounded-xl border border-rose-500/30 text-rose-400 text-sm font-semibold hover:bg-rose-500/10 transition-colors"
+              <Button
+                variant="danger"
+                size="md"
                 onClick={() => {
                   if (confirm(t("settings_delete_confirm"))) {
-                    // TODO: implement account deletion API
                     alert(t("settings_delete_contact"));
                   }
                 }}
               >
                 {t("settings_delete_account")}
-              </button>
+              </Button>
             </div>
           </div>
         </section>

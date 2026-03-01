@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { signIn, signUp } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n/context";
 import { LOCALES, LOCALE_FLAGS, LOCALE_NAMES, type Locale } from "@/lib/i18n/locales";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { signUpSchema, signInSchema } from "@/lib/schemas";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -37,7 +41,18 @@ export default function AuthClient() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setTouched({ name: true, email: true, password: true });
-    if (!emailOk || !passwordOk || !nameOk) return;
+
+    // Validate with Zod schema
+    const schema = mode === "signin" ? signInSchema : signUpSchema;
+    const payload = mode === "signin"
+      ? { email: email.trim(), password }
+      : { email: email.trim(), password, displayName: name.trim() || undefined };
+    const result = schema.safeParse(payload);
+    if (!result.success) {
+      setError(result.error.issues[0]?.message || "Validation failed");
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
@@ -46,7 +61,6 @@ export default function AuthClient() {
         await signIn(email.trim(), password);
       } else {
         await signUp(email.trim(), password, name.trim(), selectedLang);
-        // Apply selected language after signup
         setLocale(selectedLang);
       }
       router.push("/indicators");
@@ -73,11 +87,14 @@ export default function AuthClient() {
 
         <div className="relative z-10 flex flex-col justify-center px-12 xl:px-20">
           <Link href="/" className="flex items-center gap-3 mb-12">
-            <img
+            <Image
               src="/brand/logo-mark.svg"
               alt="U2Algo"
+              width={48}
+              height={48}
               className="w-12 h-12 rounded-xl border border-white/10 bg-slate-900"
               draggable={false}
+              unoptimized
             />
             <div className="flex flex-col">
               <span className="text-2xl font-bold tracking-tight text-white font-space">U2ALGO</span>
@@ -122,11 +139,14 @@ export default function AuthClient() {
       <div className="w-full lg:w-1/2 flex items-center justify-center p-8">
         <div className="w-full max-w-md">
           <Link href="/" className="flex items-center gap-3 mb-8 lg:hidden">
-            <img
+            <Image
               src="/brand/logo-mark.svg"
               alt="U2Algo"
+              width={40}
+              height={40}
               className="w-10 h-10 rounded-xl border border-white/10 bg-slate-900"
               draggable={false}
+              unoptimized
             />
             <div className="flex flex-col">
               <span className="text-lg font-bold tracking-tight text-white font-space">U2ALGO</span>
@@ -173,57 +193,40 @@ export default function AuthClient() {
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {mode === "signup" && (
-              <div>
-                <label htmlFor="name" className="block text-sm font-medium text-slate-300 mb-2">
-                  {t("auth_full_name")}
-                </label>
-                <input
-                  id="name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  onBlur={() => setTouched((t) => ({ ...t, name: true }))}
-                  placeholder="John Doe"
-                  className="w-full px-4 py-3 rounded-xl bg-slate-900/50 border border-white/10 text-white placeholder:text-slate-600 outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 transition-all"
-                  required
-                />
-                {touched.name && !nameOk && (
-                  <p className="mt-2 text-xs text-rose-400">{t("auth_name_hint")}</p>
-                )}
-              </div>
-            )}
-
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-300 mb-2">
-                {t("auth_email")}
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                onBlur={() => setTouched((t) => ({ ...t, email: true }))}
-                placeholder="you@example.com"
-                className="w-full px-4 py-3 rounded-xl bg-slate-900/50 border border-white/10 text-white placeholder:text-slate-600 outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 transition-all"
+              <Input
+                id="name"
+                label={t("auth_full_name")}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+                placeholder="John Doe"
+                error={touched.name && !nameOk ? t("auth_name_hint") : undefined}
                 required
               />
-              {touched.email && !emailOk && <p className="mt-2 text-xs text-rose-400">{t("auth_email_hint")}</p>}
-            </div>
+            )}
+
+            <Input
+              id="email"
+              type="email"
+              label={t("auth_email")}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+              placeholder="you@example.com"
+              error={touched.email && !emailOk ? t("auth_email_hint") : undefined}
+              required
+            />
 
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <label htmlFor="password" className="block text-sm font-medium text-slate-300">
-                  {t("auth_password")}
-                </label>
-              </div>
-              <input
+              <Input
                 id="password"
                 type="password"
+                label={t("auth_password")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 onBlur={() => setTouched((t) => ({ ...t, password: true }))}
                 placeholder="••••••••••••"
-                className="w-full px-4 py-3 rounded-xl bg-slate-900/50 border border-white/10 text-white placeholder:text-slate-600 outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 transition-all"
+                error={touched.password && mode === "signup" && !passwordOk ? t("auth_pw_hint") : undefined}
                 required
               />
 
@@ -235,10 +238,6 @@ export default function AuthClient() {
                   <Rule ok={pwDigitOk} label={t("auth_pw_digit")} />
                   <Rule ok={pwSymbolOk} label={t("auth_pw_symbol")} />
                 </div>
-              )}
-
-              {touched.password && mode === "signup" && !passwordOk && (
-                <p className="mt-2 text-xs text-rose-400">{t("auth_pw_hint")}</p>
               )}
             </div>
 
@@ -268,29 +267,15 @@ export default function AuthClient() {
               </div>
             )}
 
-            <button
+            <Button
               type="submit"
               disabled={!canSubmit}
-              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-semibold hover:from-cyan-400 hover:to-blue-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 focus:ring-offset-2 focus:ring-offset-black transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              loading={loading}
+              size="lg"
+              className="w-full"
             >
-              {loading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    />
-                  </svg>
-                  {t("common_loading")}
-                </span>
-              ) : mode === "signin" ? (
-                t("auth_sign_in")
-              ) : (
-                t("auth_create_account")
-              )}
-            </button>
+              {mode === "signin" ? t("auth_sign_in") : t("auth_create_account")}
+            </Button>
           </form>
 
           <p className="mt-8 text-center text-sm text-slate-500">

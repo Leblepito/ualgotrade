@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { getAccessToken, getMe } from "@/lib/auth";
+import { getAccessToken } from "@/lib/auth";
+import { useUser } from "@/hooks/useUser";
 
 type Plan = {
   code: "free" | "pro" | "premium";
@@ -62,31 +63,19 @@ type PaymentMethod = "card" | "asia" | "crypto" | "paytr" | "iyzico";
 function PricingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [currentPlan, setCurrentPlan] = useState<string>("free");
+  const { user, isLoggedIn, planCode, mutate: refreshUser } = useUser();
+  const currentPlan = planCode;
   const [loading, setLoading] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [openPaymentMenu, setOpenPaymentMenu] = useState<string | null>(null);
-
-  useEffect(() => {
-    const token = getAccessToken();
-    setIsLoggedIn(!!token);
-    if (token) {
-      getMe()
-        .then((me) => setCurrentPlan(me.planCode))
-        .catch(() => {});
-    }
-  }, []);
 
   // Show success toast if returning from Stripe or crypto
   useEffect(() => {
     if (searchParams.get("session_id") || searchParams.get("crypto_success") || searchParams.get("paytr_success") || searchParams.get("iyzico_success")) {
       setToast("Payment successful! Your plan has been upgraded.");
-      getMe()
-        .then((me) => setCurrentPlan(me.planCode))
-        .catch(() => {});
+      refreshUser();
     }
-  }, [searchParams]);
+  }, [searchParams, refreshUser]);
 
   useEffect(() => {
     if (!toast) return;
