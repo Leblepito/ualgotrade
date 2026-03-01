@@ -357,6 +357,12 @@ class EWSMCBot:
 
     async def _scan_for_setups(self):
         """Scan all configured symbol/timeframe pairs for setups."""
+        # In paper mode, clear candle cache so synthetic data regenerates
+        # each scan with fresh random patterns for more varied signals
+        if self.config.mode == BotMode.PAPER:
+            from src.services.binance_ws import _candle_cache
+            _candle_cache.clear()
+
         for symbol in self.config.symbols:
             for timeframe in self.config.timeframes:
                 try:
@@ -463,6 +469,24 @@ class EWSMCBot:
 
     # ── Position Management ───────────────────────────────────────────
 
+    async def _get_price(self, symbol: str) -> float | None:
+        """Get current price, with synthetic fallback for paper mode."""
+        price = await get_current_price(symbol)
+        if price is not None:
+            return price
+        # Fallback: use last close from cached candles (synthetic data)
+        if self.config.mode == BotMode.PAPER:
+            from src.services.binance_ws import _candle_cache
+            for tf in self.config.timeframes:
+                cached = _candle_cache.get(f"{symbol}_{tf}", [])
+                if cached:
+                    # Simulate small price movement from last close
+                    import random
+                    last_close = cached[-1]["close"]
+                    jitter = last_close * random.gauss(0, 0.005)
+                    return last_close + jitter
+        return None
+
     async def _check_open_positions(self):
         """Check all open positions for SL/TP hits."""
         trades_to_close = []
@@ -471,7 +495,7 @@ class EWSMCBot:
             if trade.status not in ("open", "tp1_hit", "tp2_hit"):
                 continue
 
-            current_price = await get_current_price(trade.symbol)
+            current_price = await self._get_price(trade.symbol)
             if current_price is None:
                 continue
 
