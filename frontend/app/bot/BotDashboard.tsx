@@ -17,14 +17,23 @@ interface BotStatus {
   closed_trades: number;
   daily_trades: number;
   daily_pnl: number;
+  monthly_pnl: number;
+  monthly_target_reached: boolean;
   win_count: number;
   loss_count: number;
   win_rate: number;
+  profit_factor: number;
+  avg_win: number;
+  avg_loss: number;
   signals_generated: number;
   kill_switch_triggered: boolean;
   current_drawdown_pct: number;
   symbols: string[];
   timeframes: string[];
+  setup_breakdown: Record<
+    string,
+    { count: number; wins: number; pnl: number; win_rate: number }
+  >;
 }
 
 interface Trade {
@@ -391,6 +400,11 @@ export default function BotDashboard() {
                   KILL SWITCH
                 </span>
               )}
+              {status?.monthly_target_reached && (
+                <span className="text-xs font-medium bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded-full">
+                  TARGET REACHED
+                </span>
+              )}
             </h1>
             <p className="text-sm text-slate-400 mt-1">
               Elliott Wave + Smart Money Concepts algorithmic trading
@@ -460,23 +474,53 @@ export default function BotDashboard() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <StatCard
-                    label="Active Trades"
-                    value={status?.active_trades ?? 0}
+                    label="Profit Factor"
+                    value={(status?.profit_factor ?? 0).toFixed(2)}
+                    sub={`Avg W: $${(status?.avg_win ?? 0).toFixed(0)} | L: $${(status?.avg_loss ?? 0).toFixed(0)}`}
+                    color={(status?.profit_factor ?? 0) >= 1.5 ? "emerald" : "amber"}
                   />
                   <StatCard
-                    label="Closed Trades"
-                    value={status?.closed_trades ?? 0}
+                    label="Daily P&L"
+                    value={`${(status?.daily_pnl ?? 0) >= 0 ? "+" : ""}$${(status?.daily_pnl ?? 0).toFixed(2)}`}
+                    sub={`Trades today: ${status?.daily_trades ?? 0}/8`}
+                    color={(status?.daily_pnl ?? 0) >= 0 ? "emerald" : "red"}
                   />
                   <StatCard
-                    label="Daily Trades"
-                    value={status?.daily_trades ?? 0}
-                    sub="Max 8/day"
+                    label="Monthly P&L"
+                    value={`${(status?.monthly_pnl ?? 0) >= 0 ? "+" : ""}$${(status?.monthly_pnl ?? 0).toFixed(2)}`}
+                    sub={status?.monthly_target_reached ? "Target reached!" : "Target: 5%"}
+                    color={status?.monthly_target_reached ? "emerald" : "cyan"}
                   />
                   <StatCard
                     label="Signals Found"
                     value={status?.signals_generated ?? 0}
+                    sub={`Active: ${status?.active_trades ?? 0} | Closed: ${status?.closed_trades ?? 0}`}
                   />
                 </div>
+
+                {/* Setup Type Breakdown */}
+                {status?.setup_breakdown && Object.keys(status.setup_breakdown).length > 0 && (
+                  <div className="bg-slate-800/50 rounded-xl border border-white/10 p-6">
+                    <h2 className="text-lg font-bold mb-4">Setup Performance</h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {Object.entries(status.setup_breakdown).map(([type, data]) => (
+                        <div key={type} className="bg-slate-700/30 rounded-lg p-3 flex items-center justify-between">
+                          <div>
+                            <p className="text-sm font-medium text-slate-200">
+                              {type.replace(/_/g, " ")}
+                            </p>
+                            <p className="text-xs text-slate-400">
+                              {data.count} trades | {data.win_rate}% WR
+                            </p>
+                          </div>
+                          <span className={`text-sm font-bold ${data.pnl >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                            {data.pnl >= 0 ? "+" : ""}${data.pnl.toFixed(2)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Bot Control Panel */}
                 <div className="bg-slate-800/50 rounded-xl border border-white/10 p-6">

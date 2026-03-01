@@ -78,6 +78,9 @@ services:
       U2ALGO_TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       U2ALGO_TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       U2ALGO_DEBUG: ${DEBUG:-false}
+      BOT_STATE_FILE: /app/data/bot_state.json
+    volumes:
+      - bot_data:/app/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
@@ -128,3 +131,4 @@ services:
 
 volumes:
   pgdata:
+  bot_data:
