@@ -160,9 +160,75 @@ class DatabasePool:
         try:
             self.pool = await asyncpg.create_pool(dsn, min_size=min_size, max_size=max_size)
             logger.info("Database pool connected")
+            await self._ensure_tables()
         except Exception as e:
             logger.warning("Database connection failed, falling back to in-memory store: %s", e)
             self._in_memory = True
+
+    async def _ensure_tables(self):
+        """Create required tables if they don't exist."""
+        ddl = """
+        CREATE TABLE IF NOT EXISTS ualgo_signal (
+            id SERIAL PRIMARY KEY,
+            symbol VARCHAR(20) NOT NULL,
+            direction VARCHAR(10) NOT NULL,
+            confidence FLOAT NOT NULL DEFAULT 0.5,
+            source_agent VARCHAR(50) NOT NULL DEFAULT 'orchestrator',
+            reasoning JSONB DEFAULT '{}',
+            status VARCHAR(20) NOT NULL DEFAULT 'pending',
+            strategy_id VARCHAR(50) DEFAULT 'default',
+            timeframe VARCHAR(10) DEFAULT '1h',
+            entry_price FLOAT,
+            stop_loss FLOAT,
+            take_profit FLOAT,
+            risk_reward FLOAT,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+
+        CREATE TABLE IF NOT EXISTS ualgo_consensus_vote (
+            id SERIAL PRIMARY KEY,
+            signal_id INT REFERENCES ualgo_signal(id) ON DELETE CASCADE,
+            agent_name VARCHAR(50) NOT NULL,
+            vote VARCHAR(10) NOT NULL,
+            confidence FLOAT DEFAULT 0.5,
+            reasoning JSONB DEFAULT '{}',
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+
+        CREATE TABLE IF NOT EXISTS ualgo_agent_heartbeat (
+            agent_name VARCHAR(50) PRIMARY KEY,
+            status VARCHAR(20) DEFAULT 'alive',
+            active_tasks INT DEFAULT 0,
+            version VARCHAR(20) DEFAULT '1.0.0',
+            uptime_seconds INT DEFAULT 0,
+            last_heartbeat TIMESTAMPTZ DEFAULT NOW()
+        );
+
+        CREATE TABLE IF NOT EXISTS ualgo_agent_memory (
+            id SERIAL PRIMARY KEY,
+            agent_name VARCHAR(50) NOT NULL,
+            memory_type VARCHAR(30) NOT NULL,
+            symbol VARCHAR(20),
+            content JSONB DEFAULT '{}',
+            importance FLOAT DEFAULT 0.5,
+            ttl_hours INT DEFAULT 168,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+
+        -- Add source_agent column if missing (migration for existing DBs)
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_name = 'ualgo_signal' AND column_name = 'source_agent'
+            ) THEN
+                ALTER TABLE ualgo_signal ADD COLUMN source_agent VARCHAR(50) NOT NULL DEFAULT 'orchestrator';
+            END IF;
+        END $$;
+        """
+        async with self.pool.acquire() as conn:
+            await conn.execute(ddl)
+        logger.info("Database tables ensured (with source_agent column)")
 
     async def disconnect(self):
         if self.pool:

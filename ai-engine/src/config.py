@@ -4,11 +4,11 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    # Database
+    # Database — Railway provides DATABASE_URL directly
     database_url: str = "postgresql://postgres:postgres@localhost:5432/ukeytr"
 
     # Service
-    app_name: str = "uKeyTr AI Engine"
+    app_name: str = "u2Algo AI Engine"
     debug: bool = False
     log_level: str = "INFO"
 
@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     max_risk_per_trade: float = 0.02
     kill_switch_drawdown: float = 0.05
 
-    # Extended risk controls (sourced from AAnti Trading Agent spec)
+    # Extended risk controls
     max_daily_trades: int = 10
     cool_down_after_loss_seconds: int = 3600
     max_single_asset_ratio: float = 0.25
@@ -46,11 +46,22 @@ class Settings(BaseSettings):
     extreme_greed_threshold: float = 0.6
     extreme_fear_threshold: float = -0.45
 
-    # Dynamic ATR multipliers (volatility boundaries)
+    # Dynamic ATR multipliers
     high_volatility_atr_pct: float = 0.03
     low_volatility_atr_pct: float = 0.01
+
+    # AI Model
+    gemini_api_key: str = ""
 
     model_config = {"env_prefix": "U2ALGO_", "env_file": ".env"}
 
 
+import os as _os
+
+# Railway injects DATABASE_URL without prefix — handle fallback
+_raw_db = _os.getenv("DATABASE_URL") or _os.getenv("U2ALGO_DATABASE_URL", "")
 settings = Settings()
+if _raw_db and not settings.database_url.startswith("postgresql"):
+    settings.database_url = _raw_db
+elif _raw_db and settings.database_url == "postgresql://postgres:postgres@localhost:5432/ukeytr":
+    settings.database_url = _raw_db

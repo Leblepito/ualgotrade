@@ -99,13 +99,35 @@ async def get_recent_candles(symbol: str, interval: str = "1h", limit: int = 100
         return cached[-limit:]
 
     try:
-        url = "https://api.binance.com/api/v3/klines"
+        # Try multiple Binance endpoints (some regions block api.binance.com)
+        endpoints = [
+            "https://api1.binance.com/api/v3/klines",
+            "https://api2.binance.com/api/v3/klines",
+            "https://api3.binance.com/api/v3/klines",
+            "https://api4.binance.com/api/v3/klines",
+            "https://api.binance.com/api/v3/klines",
+        ]
         params = {"symbol": symbol, "interval": interval, "limit": limit}
+        data = None
 
         async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(url, params=params)
-            resp.raise_for_status()
-            data = resp.json()
+            for url in endpoints:
+                try:
+                    resp = await client.get(url, params=params)
+                    if resp.status_code == 451:
+                        continue  # region blocked, try next
+                    resp.raise_for_status()
+                    data = resp.json()
+                    break
+                except httpx.HTTPStatusError as he:
+                    if he.response.status_code == 451:
+                        continue
+                    raise
+                except httpx.ConnectError:
+                    continue
+
+        if data is None:
+            raise Exception("All Binance endpoints returned 451 or failed")
 
         candles = []
         for k in data:
@@ -138,12 +160,25 @@ async def get_recent_candles(symbol: str, interval: str = "1h", limit: int = 100
 
 async def get_current_price(symbol: str) -> float | None:
     """Get current price from Binance."""
+    endpoints = [
+        f"https://api1.binance.com/api/v3/ticker/price?symbol={symbol}",
+        f"https://api2.binance.com/api/v3/ticker/price?symbol={symbol}",
+        f"https://api3.binance.com/api/v3/ticker/price?symbol={symbol}",
+        f"https://api.binance.com/api/v3/ticker/price?symbol={symbol}",
+    ]
     try:
-        url = f"https://api.binance.com/api/v3/ticker/price?symbol={symbol}"
         async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.get(url)
-            resp.raise_for_status()
-            return float(resp.json()["price"])
+            for url in endpoints:
+                try:
+                    resp = await client.get(url)
+                    if resp.status_code == 451:
+                        continue
+                    resp.raise_for_status()
+                    return float(resp.json()["price"])
+                except (httpx.HTTPStatusError, httpx.ConnectError):
+                    continue
+        logger.error(f"All Binance price endpoints failed for {symbol}")
+        return None
     except Exception as e:
         logger.error(f"Failed to get price for {symbol}: {e}")
         return None
