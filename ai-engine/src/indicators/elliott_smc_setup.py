@@ -28,7 +28,16 @@ import numpy as np
 from src.indicators.bollinger import compute_bollinger
 from src.indicators.elliott_wave import detect_elliott_wave
 from src.indicators.rsi import compute_rsi
-from src.indicators.smc import detect_breaker_blocks, detect_fvg, detect_order_blocks
+from src.indicators.smc import (
+    detect_breaker_blocks,
+    detect_bos,
+    detect_choch,
+    detect_fvg,
+    detect_liquidity_sweep,
+    detect_order_blocks,
+    detect_premium_discount,
+    get_full_smc_analysis,
+)
 from src.indicators.support_resistance import detect_support_resistance
 
 logger = logging.getLogger(__name__)
@@ -123,11 +132,16 @@ def scan_elliott_smc_setups(
     lows = np.array([c["low"] for c in candles], dtype=float)
     current_price = float(closes[-1])
 
-    # Run all indicators
-    elliott = detect_elliott_wave(closes)
-    order_blocks = detect_order_blocks(candles)
-    fvg_zones = detect_fvg(candles)
-    breaker_blocks = detect_breaker_blocks(candles)
+    # Run all indicators — pass highs/lows to Elliott Wave for ZigZag pivot accuracy
+    elliott = detect_elliott_wave(closes, highs=highs, lows=lows)
+    smc = get_full_smc_analysis(candles)
+    order_blocks = smc["order_blocks"]
+    fvg_zones = smc["fvg"]
+    breaker_blocks = smc["breaker_blocks"]
+    choch_signals = smc["choch"]
+    bos_signals = smc["bos"]
+    liquidity_sweeps = smc["liquidity_sweeps"]
+    premium_discount = smc["premium_discount"]
     rsi_data = compute_rsi(closes)
     bb_data = compute_bollinger(closes)
     sr_levels = detect_support_resistance(highs, lows, closes)
@@ -140,6 +154,7 @@ def scan_elliott_smc_setups(
     wave3_setup = _check_wave3_ob_entry(
         elliott, order_blocks, fvg_zones, rsi_data, bb_data, sr_levels,
         current_price, atr, closes,
+        choch_signals=choch_signals, premium_discount=premium_discount,
     )
     if wave3_setup:
         setups.append(wave3_setup)
@@ -149,6 +164,7 @@ def scan_elliott_smc_setups(
     wave5_setup = _check_wave5_reversal(
         elliott, order_blocks, fvg_zones, rsi_data, bb_data,
         current_price, atr, closes,
+        bos_signals=bos_signals, liquidity_sweeps=liquidity_sweeps,
     )
     if wave5_setup:
         setups.append(wave5_setup)
@@ -158,6 +174,7 @@ def scan_elliott_smc_setups(
     corrective_setup = _check_corrective_fvg(
         elliott, fvg_zones, order_blocks, rsi_data, bb_data,
         current_price, atr, closes,
+        premium_discount=premium_discount,
     )
     if corrective_setup:
         setups.append(corrective_setup)
@@ -167,6 +184,7 @@ def scan_elliott_smc_setups(
     breaker_setup = _check_breaker_wave(
         elliott, breaker_blocks, order_blocks, rsi_data, bb_data,
         current_price, atr, closes,
+        choch_signals=choch_signals, bos_signals=bos_signals,
     )
     if breaker_setup:
         setups.append(breaker_setup)
@@ -252,6 +270,9 @@ def _check_wave3_ob_entry(
     current_price: float,
     atr: float,
     closes: np.ndarray,
+    *,
+    choch_signals: list | None = None,
+    premium_discount: dict | None = None,
 ) -> TradeSetup | None:
     """Detect Wave 2 ending at bullish Order Block → Wave 3 entry.
 
@@ -337,21 +358,45 @@ def _check_wave3_ob_entry(
         bb_bonus = 0.05
         reasoning.append("Price at/below Bollinger lower band — mean reversion support")
 
-    # Calculate levels
+    # Premium/Discount zone: buying in discount zone adds confluence
+    pd_bonus = 0.0
+    if premium_discount and premium_discount.get("zone") == "discount":
+        pd_bonus = 0.08
+        reasoning.append(f"Price in DISCOUNT zone ({premium_discount.get('position_pct', 0):.1f}% of range) — institutional buying area")
+
+    # CHOCH confirmation: bullish CHOCH near entry strengthens the case
+    choch_bonus = 0.0
+    if choch_signals:
+        for cs in choch_signals:
+            if cs.get("type") == "bullish_choch" and cs.get("confirmed"):
+                choch_bonus = 0.10
+                reasoning.append(f"Bullish CHOCH confirmed at {cs.get('break_price', 0):.2f} — trend reversal signal")
+                break
+
+    # Wave quality from Fibonacci validation
+    wave_quality_bonus = 0.0
+    fib_valid = elliott.get("fib_validation", {})
+    if fib_valid.get("valid"):
+        wave_quality_bonus = 0.05
+        reasoning.append(f"Fibonacci-validated wave structure (quality: {elliott.get('wave_quality', 0):.2f})")
+
+    # Calculate levels — use Fibonacci projections for wave 3 targets
     ob_strength = best_ob.get("strength", 1.5)
     sl_multiplier = max(1.2, min(2.0, 3.0 - ob_strength * 0.3))
     stop_loss = current_price - sl_multiplier * atr
-    tp1 = current_price + 2.0 * atr
-    tp2 = current_price + 3.5 * atr
-    tp3 = current_price + 5.5 * atr
+
+    fib_levels = elliott.get("fibonacci_levels", {})
+    tp1 = fib_levels.get("w3_1618", current_price + 2.0 * atr)
+    tp2 = fib_levels.get("w3_2000", current_price + 3.5 * atr)
+    tp3 = fib_levels.get("w3_2618", current_price + 5.5 * atr)
 
     sl_dist = abs(current_price - stop_loss)
     tp_dist = abs(tp1 - current_price)
     risk_reward = tp_dist / sl_dist if sl_dist > 0 else 0
 
     # Composite score
-    wave_score = 0.85  # Wave 2→3 is the highest probability EW setup
-    smc_score = min(0.90, 0.60 + ob_strength * 0.05 + fvg_bonus + sr_bonus)
+    wave_score = 0.85 + wave_quality_bonus  # Wave 2→3 is the highest probability EW setup
+    smc_score = min(0.95, 0.60 + ob_strength * 0.05 + fvg_bonus + sr_bonus + pd_bonus + choch_bonus)
     rr_score = min(1.0, risk_reward / 3.0)
 
     confidence = (
@@ -403,6 +448,9 @@ def _check_wave5_reversal(
     current_price: float,
     atr: float,
     closes: np.ndarray,
+    *,
+    bos_signals: list | None = None,
+    liquidity_sweeps: list | None = None,
 ) -> TradeSetup | None:
     """Detect Wave 5 terminal at bearish Order Block → SHORT for ABC correction.
 
@@ -471,6 +519,35 @@ def _check_wave5_reversal(
             reasoning.append(f"Price in FVG zone {gap_bottom:.2f}-{gap_top:.2f}")
             break
 
+    # Liquidity sweep confirmation — wave 5 ending with a sweep is very strong
+    sweep_bonus = 0.0
+    if liquidity_sweeps:
+        for sweep in liquidity_sweeps:
+            if direction == SetupDirection.SHORT and sweep.get("type") == "bearish_sweep":
+                sweep_bonus = 0.12
+                reasoning.append(f"Bearish liquidity sweep at {sweep.get('level', 0):.2f} — smart money distribution")
+                break
+            if direction == SetupDirection.LONG and sweep.get("type") == "bullish_sweep":
+                sweep_bonus = 0.12
+                reasoning.append(f"Bullish liquidity sweep at {sweep.get('level', 0):.2f} — smart money accumulation")
+                break
+
+    # BOS confirmation — break of structure at wave 5 end strengthens reversal
+    bos_bonus = 0.0
+    if bos_signals:
+        for bs in bos_signals:
+            if direction == SetupDirection.SHORT and bs.get("type") == "bearish_bos":
+                bos_bonus = 0.08
+                reasoning.append(f"Bearish BOS at {bs.get('break_price', 0):.2f} — structure broken")
+                break
+            if direction == SetupDirection.LONG and bs.get("type") == "bullish_bos":
+                bos_bonus = 0.08
+                reasoning.append(f"Bullish BOS at {bs.get('break_price', 0):.2f} — structure broken")
+                break
+
+    # Use Fibonacci projection for wave 5 targets
+    fib_levels = elliott.get("fibonacci_levels", {})
+
     # Calculate levels
     if direction == SetupDirection.SHORT:
         stop_loss = current_price + 1.5 * atr
@@ -489,7 +566,7 @@ def _check_wave5_reversal(
 
     # Scoring
     wave_score = 0.75  # Wave 5 reversal is good but riskier than wave 3
-    smc_score = 0.50 + (0.30 if best_ob else 0.0) + fvg_bonus
+    smc_score = min(0.95, 0.50 + (0.30 if best_ob else 0.0) + fvg_bonus + sweep_bonus + bos_bonus)
     rr_score = min(1.0, risk_reward / 3.0)
 
     confidence = (
@@ -539,6 +616,8 @@ def _check_corrective_fvg(
     current_price: float,
     atr: float,
     closes: np.ndarray,
+    *,
+    premium_discount: dict | None = None,
 ) -> TradeSetup | None:
     """Detect ABC correction ending inside a Fair Value Gap → new impulse entry.
 
@@ -633,6 +712,17 @@ def _check_corrective_fvg(
         momentum_score = 0.75
         reasoning.append(f"RSI supports short entry ({current_rsi:.1f})")
 
+    # Premium/Discount zone alignment
+    pd_bonus = 0.0
+    if premium_discount:
+        zone = premium_discount.get("zone", "unknown")
+        if direction == SetupDirection.LONG and zone == "discount":
+            pd_bonus = 0.08
+            reasoning.append(f"Buying in DISCOUNT zone ({premium_discount.get('position_pct', 0):.1f}%) — optimal entry zone")
+        elif direction == SetupDirection.SHORT and zone == "premium":
+            pd_bonus = 0.08
+            reasoning.append(f"Selling in PREMIUM zone ({premium_discount.get('position_pct', 0):.1f}%) — optimal entry zone")
+
     # Calculate levels
     if direction == SetupDirection.LONG:
         stop_loss = min(gap_bottom, current_price) - 1.2 * atr
@@ -651,7 +741,7 @@ def _check_corrective_fvg(
 
     # Scoring
     wave_score = 0.65
-    smc_score = 0.70 + ob_bonus
+    smc_score = min(0.95, 0.70 + ob_bonus + pd_bonus)
     rr_score = min(1.0, risk_reward / 3.0)
 
     confidence = (
@@ -698,6 +788,9 @@ def _check_breaker_wave(
     current_price: float,
     atr: float,
     closes: np.ndarray,
+    *,
+    choch_signals: list | None = None,
+    bos_signals: list | None = None,
 ) -> TradeSetup | None:
     """Detect wave structure break confirmed by breaker block → trend reversal.
 
@@ -767,6 +860,32 @@ def _check_breaker_wave(
     elif direction == SetupDirection.LONG and current_price <= bb_lower_band * 1.01:
         vol_bonus = 0.05
 
+    # CHOCH confirmation — breaker + CHOCH = very high-probability reversal
+    choch_bonus = 0.0
+    if choch_signals:
+        for cs in choch_signals:
+            if direction == SetupDirection.LONG and cs.get("type") == "bullish_choch" and cs.get("confirmed"):
+                choch_bonus = 0.12
+                reasoning.append(f"Bullish CHOCH at {cs.get('break_price', 0):.2f} — confirms breaker block reversal")
+                break
+            if direction == SetupDirection.SHORT and cs.get("type") == "bearish_choch" and cs.get("confirmed"):
+                choch_bonus = 0.12
+                reasoning.append(f"Bearish CHOCH at {cs.get('break_price', 0):.2f} — confirms breaker block reversal")
+                break
+
+    # BOS confirmation
+    bos_bonus_val = 0.0
+    if bos_signals:
+        for bs in bos_signals:
+            if direction == SetupDirection.LONG and bs.get("type") == "bullish_bos":
+                bos_bonus_val = 0.08
+                reasoning.append(f"Bullish BOS at {bs.get('break_price', 0):.2f} — structure supports reversal")
+                break
+            if direction == SetupDirection.SHORT and bs.get("type") == "bearish_bos":
+                bos_bonus_val = 0.08
+                reasoning.append(f"Bearish BOS at {bs.get('break_price', 0):.2f} — structure supports reversal")
+                break
+
     # Calculate levels
     if direction == SetupDirection.LONG:
         stop_loss = current_price - 1.5 * atr
@@ -785,7 +904,7 @@ def _check_breaker_wave(
 
     # Scoring
     wave_score = 0.55 + wave_bonus
-    smc_score = 0.75  # Breaker blocks are high-quality SMC signals
+    smc_score = min(0.95, 0.75 + choch_bonus + bos_bonus_val)  # Breaker blocks are high-quality SMC signals
     rr_score = min(1.0, risk_reward / 3.0)
 
     confidence = (

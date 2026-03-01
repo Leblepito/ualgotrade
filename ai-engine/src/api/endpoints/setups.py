@@ -16,6 +16,7 @@ from src.indicators.elliott_smc_setup import (
     estimate_monthly_return,
     scan_elliott_smc_setups,
 )
+from src.services.ew_smc_bot import bot_status, bot_trades, start_bot, stop_bot
 from src.services.setup_manager import (
     activate_bot,
     deactivate_bot,
@@ -256,3 +257,61 @@ async def list_active_bots():
         "active_bots": bots,
         "count": len(bots),
     }
+
+
+# ── Live EW+SMC Trading Bot Endpoints ────────────────────────────────
+
+
+class StartBotRequest(BaseModel):
+    """Request to start the live EW+SMC trading bot."""
+
+    portfolio_usdt: float = Field(default=10000.0, gt=0)
+    mode: str = Field(default="paper", pattern="^(paper|live)$")
+    symbols: list[str] | None = None
+    timeframes: list[str] | None = None
+
+
+@router.post("/bot/start")
+async def start_trading_bot(request: StartBotRequest):
+    """Start the EW+SMC algorithmic trading bot.
+
+    Modes:
+    - paper: Simulate trades without real orders (default)
+    - live: Execute real orders via Binance API
+    """
+    try:
+        status = await start_bot(
+            portfolio_usdt=request.portfolio_usdt,
+            mode=request.mode,
+            symbols=request.symbols,
+            timeframes=request.timeframes,
+        )
+        return {"started": True, "status": status}
+    except Exception as e:
+        logger.error("Failed to start bot: %s", e)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/bot/stop")
+async def stop_trading_bot():
+    """Stop the EW+SMC algorithmic trading bot and return performance summary."""
+    try:
+        summary = await stop_bot()
+        return {"stopped": True, "summary": summary}
+    except Exception as e:
+        logger.error("Failed to stop bot: %s", e)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/bot/status")
+async def get_bot_status():
+    """Get current status of the EW+SMC trading bot."""
+    status = await bot_status()
+    return status
+
+
+@router.get("/bot/trades")
+async def get_bot_trades():
+    """Get trade history from the EW+SMC trading bot."""
+    trades = await bot_trades()
+    return {"trades": trades, "count": len(trades)}
