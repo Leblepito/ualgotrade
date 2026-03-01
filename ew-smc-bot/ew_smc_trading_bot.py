@@ -1459,32 +1459,115 @@ def _check_breaker_wave(elliott, breaker_blocks, order_blocks, rsi_data, bb_data
 # ============================================================================
 
 class ExchangeClient:
-    """Wrapper around ccxt for Binance connection."""
+    """Wrapper around ccxt for Binance connection.
 
-    def __init__(self, api_key: str = "", api_secret: str = "", testnet: bool = True):
+    Supports 3 environments:
+      - Spot Testnet (Demo): https://demo-api.binance.com
+      - Futures Testnet:     https://testnet.binancefuture.com
+      - Live (Production):   https://api.binance.com
+
+    API Key sources:
+      - Spot Testnet:    https://testnet.binance.vision  (login with GitHub)
+      - Futures Testnet: https://testnet.binancefuture.com (create account)
+      - Live:            https://www.binance.com/en/my/settings/api-management
+    """
+
+    # Binance testnet endpoints (updated 2025+)
+    SPOT_TESTNET_URLS = {
+        "api": "https://demo-api.binance.com",
+        "ws_trade": "wss://demo-ws-api.binance.com",
+        "ws_market": "wss://demo-stream.binance.com",
+    }
+    FUTURES_TESTNET_URLS = {
+        "api": "https://testnet.binancefuture.com",
+        "fapi": "https://testnet.binancefuture.com",
+    }
+
+    def __init__(self, api_key: str = "", api_secret: str = "",
+                 testnet: bool = True, market_type: str = "future"):
+        """Initialize exchange connection.
+
+        Args:
+            api_key: Binance API key (testnet or live)
+            api_secret: Binance API secret
+            testnet: True for testnet/demo, False for live
+            market_type: "spot" or "future"
+        """
         self.testnet = testnet
-        options = {
-            "defaultType": "future",
-            "adjustForTimeDifference": True,
-        }
+        self.market_type = market_type
+        self.api_key = api_key
+        self.api_secret = api_secret
 
-        if testnet:
-            self.exchange = ccxt.binance({
-                "apiKey": api_key,
-                "secret": api_secret,
-                "sandbox": True,
-                "options": options,
-                "enableRateLimit": True,
-            })
-            logger.info("Connected to Binance TESTNET (paper mode)")
+        if market_type == "future":
+            self._init_futures(api_key, api_secret, testnet)
         else:
-            self.exchange = ccxt.binance({
-                "apiKey": api_key,
-                "secret": api_secret,
-                "options": options,
-                "enableRateLimit": True,
-            })
-            logger.info("Connected to Binance LIVE")
+            self._init_spot(api_key, api_secret, testnet)
+
+    def _init_futures(self, api_key: str, api_secret: str, testnet: bool):
+        """Initialize Binance USD-M Futures connection."""
+        self.exchange = ccxt.binanceusdm({
+            "apiKey": api_key,
+            "secret": api_secret,
+            "enableRateLimit": True,
+            "options": {
+                "defaultType": "future",
+                "adjustForTimeDifference": True,
+                "recvWindow": 60000,
+            },
+        })
+        if testnet:
+            self.exchange.set_sandbox_mode(True)
+            # Manual URL override for futures testnet (ccxt bug workaround)
+            self.exchange.urls["api"] = {
+                "fapiPublic": self.FUTURES_TESTNET_URLS["fapi"],
+                "fapiPrivate": self.FUTURES_TESTNET_URLS["fapi"],
+                "fapiPublicV2": self.FUTURES_TESTNET_URLS["fapi"],
+                "fapiPrivateV2": self.FUTURES_TESTNET_URLS["fapi"],
+            }
+            logger.info("Connected to Binance FUTURES TESTNET")
+            logger.info("  Endpoint: %s", self.FUTURES_TESTNET_URLS["fapi"])
+            logger.info("  API Key:  %s...%s", api_key[:8], api_key[-4:] if len(api_key) > 12 else "****")
+        else:
+            logger.info("Connected to Binance FUTURES LIVE")
+
+    def _init_spot(self, api_key: str, api_secret: str, testnet: bool):
+        """Initialize Binance Spot connection."""
+        self.exchange = ccxt.binance({
+            "apiKey": api_key,
+            "secret": api_secret,
+            "enableRateLimit": True,
+            "options": {
+                "defaultType": "spot",
+                "adjustForTimeDifference": True,
+                "recvWindow": 60000,
+            },
+        })
+        if testnet:
+            # Binance changed Spot testnet to demo-api.binance.com (2025+)
+            self.exchange.set_sandbox_mode(True)
+            self.exchange.urls["api"]["public"] = self.SPOT_TESTNET_URLS["api"]
+            self.exchange.urls["api"]["private"] = self.SPOT_TESTNET_URLS["api"]
+            logger.info("Connected to Binance SPOT TESTNET (Demo)")
+            logger.info("  Endpoint: %s", self.SPOT_TESTNET_URLS["api"])
+            logger.info("  API Key:  %s...%s", api_key[:8], api_key[-4:] if len(api_key) > 12 else "****")
+        else:
+            logger.info("Connected to Binance SPOT LIVE")
+
+    def test_connection(self) -> bool:
+        """Test exchange connection by fetching server time."""
+        try:
+            server_time = self.exchange.fetch_time()
+            local_time = int(time.time() * 1000)
+            diff_ms = abs(server_time - local_time)
+            logger.info("Connection OK | Server time: %s | Clock diff: %dms",
+                        datetime.utcfromtimestamp(server_time / 1000).strftime("%Y-%m-%d %H:%M:%S UTC"),
+                        diff_ms)
+            if diff_ms > 5000:
+                logger.warning("Clock difference > 5s (%dms). Sync your system clock!", diff_ms)
+            return True
+        except Exception as e:
+            logger.error("Connection FAILED: %s", e)
+            return False
 
     def fetch_ohlcv(self, symbol: str, timeframe: str, limit: int = 200, since: int | None = None) -> list[dict]:
         """Fetch OHLCV candle data."""
@@ -2482,6 +2565,8 @@ Examples:
 
     parser.add_argument("--mode", choices=["paper", "backtest", "live"], default="paper",
                         help="Trading mode (default: paper)")
+    parser.add_argument("--market", choices=["spot", "future"], default="future",
+                        help="Market type: spot or future (default: future)")
     parser.add_argument("--symbols", type=str, default=None,
                         help="Trading pairs, comma-separated (e.g., BTC/USDT,ETH/USDT)")
     parser.add_argument("--timeframes", type=str, default=None,
@@ -2498,6 +2583,8 @@ Examples:
                         help="Log to file")
     parser.add_argument("--create-template", action="store_true",
                         help="Create Excel template and exit")
+    parser.add_argument("--test-connection", action="store_true",
+                        help="Test exchange connection and exit")
     parser.add_argument("--excel", type=str, default=EXCEL_FILE,
                         help="Excel file path")
 
@@ -2525,6 +2612,9 @@ Examples:
 
     if not api_key or not api_secret:
         logger.warning("Binance API keys not set. Bot will use public endpoints only.")
+        logger.warning("Get testnet keys:")
+        logger.warning("  Spot:    https://testnet.binance.vision  (login with GitHub)")
+        logger.warning("  Futures: https://testnet.binancefuture.com (create account)")
 
     # Load config from Excel
     excel_mgr = ExcelManager(args.excel)
@@ -2549,7 +2639,26 @@ Examples:
 
     # Create exchange client
     is_testnet = config.mode != BotMode.LIVE
-    exchange = ExchangeClient(api_key, api_secret, testnet=is_testnet)
+    market_type = args.market
+    exchange = ExchangeClient(api_key, api_secret, testnet=is_testnet, market_type=market_type)
+
+    # Test connection if requested
+    if args.test_connection:
+        print(f"\nTesting connection to Binance {'TESTNET' if is_testnet else 'LIVE'} ({market_type})...")
+        if exchange.test_connection():
+            print("Connection successful!")
+            if api_key and api_secret:
+                balance = exchange.get_balance()
+                print(f"Balance: ${balance['total']:.2f} USDT (free: ${balance['free']:.2f})")
+            # Test public endpoint
+            price = exchange.get_current_price("BTC/USDT")
+            if price:
+                print(f"BTC/USDT price: ${price:,.2f}")
+            else:
+                print("Warning: Could not fetch BTC/USDT price")
+        else:
+            print("Connection FAILED! Check your API keys and network.")
+        return
 
     # Create bot
     bot = EWSMCTradingBot(config, exchange)
