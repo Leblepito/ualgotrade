@@ -85,7 +85,10 @@ builder.Services.AddHttpClient<FinancePlatform.API.Services.PayTrService>();
 builder.Services.Configure<FinancePlatform.API.Services.IyzicoOptions>(builder.Configuration.GetSection("Iyzico"));
 builder.Services.AddSingleton<FinancePlatform.API.Services.IyzicoService>();
 
-// AI Services
+// AI Services — Claude primary + Gemini fallback
+builder.Services.AddHttpClient<FinancePlatform.API.Services.GeminiService>();
+builder.Services.AddScoped<FinancePlatform.API.Services.GeminiService>();
+
 builder.Services.AddHttpClient<FinancePlatform.API.Services.AnthropicService>();
 builder.Services.AddScoped<FinancePlatform.API.Services.IAIAgentService, FinancePlatform.API.Services.AnthropicService>();
 
