@@ -65,3 +65,6 @@ uAlgoTra-4-bot.xlsx
 # frontend/package-lock.json
 # school/package-lock.json
 nul
+-e 
+# Bot env files
+bots/**/.env
