@@ -1,4 +1,4 @@
-# uAlgoTrade (uAlgoTrade) — AI-Powered Trading Platform
+# u2ALGO — AI-Powered Trading Platform
 
 A polyglot monorepo combining a .NET trading backend, Next.js frontend, and Python AI agent swarm for algorithmic cryptocurrency trading.
 
