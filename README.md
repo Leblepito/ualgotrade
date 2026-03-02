@@ -5,9 +5,9 @@ A polyglot monorepo combining a .NET trading backend, Next.js frontend, and Pyth
 ## Architecture
 
 ```
-Browser → Next.js Frontend (ualgotrade.com)
+Browser → Next.js Frontend (u2algo.com)
               ↓
-         .NET Backend (api.ualgotrade.com)
+         .NET Backend (api.u2algo.com)
            ↓              ↓
     PostgreSQL     Python AI Engine (internal)
    (shared)          ↓         ↓         ↓
@@ -33,8 +33,8 @@ Browser → Next.js Frontend (ualgotrade.com)
 
 ```bash
 # 1. Clone
-git clone https://github.com/Leblepito/uAlgoTrade.git
-cd uAlgoTrade
+git clone https://github.com/Leblepito/u2Algo.git
+cd u2Algo
 
 # 2. Environment
 cp .env.example .env
@@ -83,9 +83,9 @@ The platform uses a hierarchical multi-agent system:
 ## Deployment
 
 Deployed on Railway with subdomain routing:
-- `ualgotrade.com` — Main trading app
-- `api.ualgotrade.com` — Backend API
-- `school.ualgotrade.com` — Education platform
+- `u2algo.com` — Main trading app
+- `api.u2algo.com` — Backend API
+- `u2algo.com/games` — Education platform
 - AI Engine runs on internal networking only
 
 ## License
