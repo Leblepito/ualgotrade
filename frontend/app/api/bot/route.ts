@@ -13,7 +13,9 @@ import { NextRequest, NextResponse } from "next/server";
 const AI_ENGINE_URL =
   process.env.AI_ENGINE_URL ||
   process.env.NEXT_PUBLIC_ENGINE_API_BASE_URL ||
-  "http://localhost:8000";
+  (process.env.RAILWAY_ENVIRONMENT
+    ? "http://ai-engine.railway.internal:8000"
+    : "http://localhost:8000");
 
 export async function GET(request: NextRequest) {
   const action = request.nextUrl.searchParams.get("action") || "status";
