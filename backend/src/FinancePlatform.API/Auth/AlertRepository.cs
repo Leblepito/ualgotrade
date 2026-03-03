@@ -17,6 +17,7 @@ public sealed class AlertRepository
         _connectionString =
             configuration.GetConnectionString("Postgres")
             ?? configuration["POSTGRES_CONNECTION_STRING"]
+            ?? TryBuildFromDatabaseUrl(configuration["DATABASE_PRIVATE_URL"])
             ?? TryBuildFromDatabaseUrl(configuration["DATABASE_URL"])
             ?? throw new InvalidOperationException(
                 "Postgres connection string not configured.");

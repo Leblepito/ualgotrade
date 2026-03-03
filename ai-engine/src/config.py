@@ -58,8 +58,8 @@ class Settings(BaseSettings):
 
 import os as _os
 
-# Railway injects DATABASE_URL without prefix — handle fallback
-_raw_db = _os.getenv("DATABASE_URL") or _os.getenv("U2ALGO_DATABASE_URL", "")
+# Railway: prefer private endpoint (no egress fees) over public DATABASE_URL
+_raw_db = _os.getenv("DATABASE_PRIVATE_URL") or _os.getenv("DATABASE_URL") or _os.getenv("U2ALGO_DATABASE_URL", "")
 settings = Settings()
 if _raw_db and not settings.database_url.startswith("postgresql"):
     settings.database_url = _raw_db

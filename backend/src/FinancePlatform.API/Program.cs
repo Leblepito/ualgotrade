@@ -101,6 +101,7 @@ builder.Services.AddHttpClient<FinancePlatform.API.Services.AiSidecarClient>();
 
 // NpgsqlDataSource for new controllers (Education, Marketplace, Composite Alerts)
 var connStr = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? Environment.GetEnvironmentVariable("DATABASE_PRIVATE_URL")
     ?? Environment.GetEnvironmentVariable("DATABASE_URL");
 if (!string.IsNullOrEmpty(connStr))
 {

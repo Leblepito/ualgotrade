@@ -105,6 +105,7 @@ public sealed class AdminSeedService : BackgroundService
         var connStr = _configuration.GetConnectionString("Postgres")
             ?? _configuration.GetConnectionString("DefaultConnection")
             ?? _configuration["POSTGRES_CONNECTION_STRING"]
+            ?? _configuration["DATABASE_PRIVATE_URL"]
             ?? _configuration["DATABASE_URL"];
 
         if (connStr is null) return null;

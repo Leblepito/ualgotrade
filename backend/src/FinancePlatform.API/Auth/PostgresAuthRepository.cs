@@ -18,6 +18,7 @@ public sealed class PostgresAuthRepository
         _connectionString =
             configuration.GetConnectionString("Postgres")
             ?? configuration["POSTGRES_CONNECTION_STRING"]
+            ?? TryBuildPostgresConnectionStringFromDatabaseUrl(configuration["DATABASE_PRIVATE_URL"])
             ?? TryBuildPostgresConnectionStringFromDatabaseUrl(configuration["DATABASE_URL"])
             ?? TryBuildPostgresConnectionStringFromPgEnv(configuration)
             ?? throw new InvalidOperationException(
