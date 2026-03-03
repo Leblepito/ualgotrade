@@ -1,10 +1,10 @@
 import type { SwarmStatus, TradingSignal, PerformanceData } from "@/types/swarm";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+import { apiBaseUrl } from "@/lib/publicEnv";
 
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
+  const base = apiBaseUrl();
   const token = typeof window !== "undefined" ? localStorage.getItem("fp_access_token") : null;
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${base}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",

@@ -31,7 +31,7 @@ TRADING_MODE=paper
 BOT_SYMBOLS=BTC/USDT,ETH/USDT
 BOT_TIMEFRAME=1h
 ANALYSIS_INTERVAL=900
-CORS_ORIGINS=https://ualgotrade.com,http://localhost:3000
+CORS_ORIGINS=https://u2algo.com,http://localhost:3000
 API_SECRET_KEY=rastgele-uzun-string-üret
 LOG_LEVEL=INFO
 ```
@@ -42,7 +42,7 @@ NOT: `DATABASE_URL` ve `PORT` Railway otomatik sağlar, ekleme.
 
 Build tamamlanınca Railway otomatik domain verir:
 ```
-https://ualgotrade-bot-production-xxxx.up.railway.app
+https://u2algo-bot-production-xxxx.up.railway.app
 ```
 
 Test:
@@ -60,7 +60,7 @@ curl https://YOUR-DOMAIN.up.railway.app/api/v1/bot/status
 ## Adım 5: Custom Domain (Opsiyonel)
 
 1. Settings → Domains → Custom Domain
-2. `bot.ualgotrade.com` gibi subdomain ekle
+2. `bot.u2algo.com` gibi subdomain ekle
 3. DNS'e CNAME kaydı ekle
 
 ## Adım 6: Migration Çalıştır

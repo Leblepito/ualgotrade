@@ -4,7 +4,7 @@
 ### API Endpoints Özeti
 
 ```
-Base URL: https://ualgotrade-bot.up.railway.app  (veya Railway custom domain)
+Base URL: https://u2algo-bot.up.railway.app  (veya Railway custom domain)
 
 GET  /health                       → Sistem sağlığı
 GET  /api/v1/signals               → Son sinyaller

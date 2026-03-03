@@ -19,8 +19,8 @@ export default function SiteFooter() {
         <div className="pt-8 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-slate-500">
           <p>&copy; {new Date().getFullYear()} U2Algo. All rights reserved.</p>
           <div className="flex gap-6">
-            <a href="https://ualgotrade.com/privacy-policy" className="hover:text-slate-300 transition-colors">Privacy Policy</a>
-            <a href="https://ualgotrade.com/terms-of-service" className="hover:text-slate-300 transition-colors">Terms of Service</a>
+            <a href="https://u2algo.com/privacy-policy" className="hover:text-slate-300 transition-colors">Privacy Policy</a>
+            <a href="https://u2algo.com/terms-of-service" className="hover:text-slate-300 transition-colors">Terms of Service</a>
           </div>
         </div>
       </div>

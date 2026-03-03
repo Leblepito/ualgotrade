@@ -374,7 +374,7 @@ ai_c = round(min(max((ew_s/100*0.4+smc_s/100*0.4)*0.8+0.1, 0), 1), 2)
 ### 📁 Önerilen Klasör Yapısı
 
 ```
-ualgotrade_bot/
+u2algo_bot/
 ├── config/
 │   ├── config.yaml           # Ana konfigürasyon
 │   ├── trading_rules.yaml    # EW + SMC kuralları (Excel'den extract)

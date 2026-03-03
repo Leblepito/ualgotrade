@@ -86,7 +86,7 @@ app.include_router(performance.router, prefix="/api/v1", tags=["Performance"])
 async def health():
     return {
         "status": "healthy",
-        "service": "ualgotrade-bot",
+        "service": "u2algo-bot",
         "version": "1.0.0",
         "bot_running": bot_manager.is_running,
         "trading_mode": os.environ.get("TRADING_MODE", "paper"),

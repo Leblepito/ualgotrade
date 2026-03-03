@@ -47,7 +47,7 @@ Railway Dashboard → + New → Service → GitHub Repo (aynı repo)
 | Healthcheck Timeout | 30 |
 | Restart Policy | ON_FAILURE (5) |
 | Serverless | ❌ KAPALI (bot 7/24 çalışmalı) |
-| Domain (public) | `bot.ualgotrade.com` veya Railway default |
+| Domain (public) | `bot.u2algo.com` veya Railway default |
 | Private Network | `ew-smc-trader.railway.internal` |
 
 **Environment Variables:**
@@ -58,7 +58,7 @@ TRADING_MODE=paper
 BOT_SYMBOLS=BTC/USDT,ETH/USDT
 BOT_TIMEFRAME=1h
 ANALYSIS_INTERVAL=900
-CORS_ORIGINS=https://ireska.com,https://ualgotrade.com,http://localhost:3000
+CORS_ORIGINS=https://ireska.com,https://u2algo.com,http://localhost:3000
 API_SECRET_KEY=rastgele-64-char
 LOG_LEVEL=INFO
 DATABASE_URL=${{Postgres.DATABASE_URL}}
@@ -110,7 +110,7 @@ Frontend'den bot API'ye 2 yol var:
 
 **Yol A — Public Domain (basit, önerilen):**
 ```
-ireska.com → HTTPS → bot.ualgotrade.com/api/v1/signals
+ireska.com → HTTPS → bot.u2algo.com/api/v1/signals
 ```
 CORS ayarları zaten yapıldı.
 

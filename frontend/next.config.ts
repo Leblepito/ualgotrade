@@ -21,6 +21,12 @@ const nextConfig: NextConfig = {
         return [
             {
                 source: "/:path*",
+                has: [{ type: "host", value: "www.u2algo.com" }],
+                destination: "https://u2algo.com/:path*",
+                permanent: true,
+            },
+            {
+                source: "/:path*",
                 has: [{ type: "host", value: "www.ualgotrade.com" }],
                 destination: "https://ualgotrade.com/:path*",
                 permanent: true,

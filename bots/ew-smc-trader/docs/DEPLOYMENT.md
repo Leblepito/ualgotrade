@@ -41,8 +41,8 @@ mkdir -p /opt/trading
 cd /opt/trading
 
 # Projeyi kopyala (veya git clone)
-cp -r /path/to/ualgotrade_bot .
-cd ualgotrade_bot
+cp -r /path/to/u2algo_bot .
+cd u2algo_bot
 ```
 
 ### 3. Virtual Environment
@@ -90,7 +90,7 @@ Bot'u arka planda sürekli çalıştırmak için systemd service oluşturun.
 ### 1. Service Dosyası Oluştur
 
 ```bash
-sudo nano /etc/systemd/system/ualgotrade.service
+sudo nano /etc/systemd/system/u2algo.service
 ```
 
 ```ini
@@ -101,15 +101,15 @@ After=network.target
 [Service]
 Type=simple
 User=ubuntu
-WorkingDirectory=/opt/trading/ualgotrade_bot
-ExecStart=/opt/trading/ualgotrade_bot/venv/bin/python main.py --mode paper
+WorkingDirectory=/opt/trading/u2algo_bot
+ExecStart=/opt/trading/u2algo_bot/venv/bin/python main.py --mode paper
 Restart=always
 RestartSec=10
-EnvironmentFile=/opt/trading/ualgotrade_bot/.env
+EnvironmentFile=/opt/trading/u2algo_bot/.env
 
 # Logging
-StandardOutput=append:/opt/trading/ualgotrade_bot/logs/service.log
-StandardError=append:/opt/trading/ualgotrade_bot/logs/service_error.log
+StandardOutput=append:/opt/trading/u2algo_bot/logs/service.log
+StandardError=append:/opt/trading/u2algo_bot/logs/service_error.log
 
 # Resource limits
 MemoryMax=1G
@@ -126,26 +126,26 @@ WantedBy=multi-user.target
 sudo systemctl daemon-reload
 
 # Service'i başlat
-sudo systemctl start ualgotrade
+sudo systemctl start u2algo
 
 # Otomatik başlatma
-sudo systemctl enable ualgotrade
+sudo systemctl enable u2algo
 
 # Durum kontrolü
-sudo systemctl status ualgotrade
+sudo systemctl status u2algo
 ```
 
 ### 3. Service Yönetimi
 
 ```bash
 # Durdur
-sudo systemctl stop ualgotrade
+sudo systemctl stop u2algo
 
 # Yeniden başlat
-sudo systemctl restart ualgotrade
+sudo systemctl restart u2algo
 
 # Logları izle
-journalctl -u ualgotrade -f
+journalctl -u u2algo -f
 ```
 
 ---
@@ -156,13 +156,13 @@ journalctl -u ualgotrade -f
 
 ```bash
 # Ana loglar
-tail -f /opt/trading/ualgotrade_bot/logs/bot_*.log
+tail -f /opt/trading/u2algo_bot/logs/bot_*.log
 
 # Error logları
-tail -f /opt/trading/ualgotrade_bot/logs/errors_*.log
+tail -f /opt/trading/u2algo_bot/logs/errors_*.log
 
 # Service logları
-journalctl -u ualgotrade -f --no-pager
+journalctl -u u2algo -f --no-pager
 ```
 
 ### Performance İzleme
@@ -172,8 +172,8 @@ journalctl -u ualgotrade -f --no-pager
 htop -p $(pgrep -f "python main.py")
 
 # Disk kullanımı
-du -sh /opt/trading/ualgotrade_bot/data/
-du -sh /opt/trading/ualgotrade_bot/logs/
+du -sh /opt/trading/u2algo_bot/data/
+du -sh /opt/trading/u2algo_bot/logs/
 ```
 
 ### Cron ile Günlük Rapor
@@ -183,7 +183,7 @@ du -sh /opt/trading/ualgotrade_bot/logs/
 crontab -e
 
 # Her gün 00:00'da rapor
-0 0 * * * cat /opt/trading/ualgotrade_bot/data/performance_log.csv | tail -1 >> /var/log/trading_daily.log
+0 0 * * * cat /opt/trading/u2algo_bot/data/performance_log.csv | tail -1 >> /var/log/trading_daily.log
 ```
 
 ---
@@ -228,10 +228,10 @@ DATE=$(date +%Y%m%d)
 BACKUP_DIR=/backup/trading
 
 mkdir -p $BACKUP_DIR
-tar -czf $BACKUP_DIR/ualgotrade_$DATE.tar.gz \
-    /opt/trading/ualgotrade_bot/data \
-    /opt/trading/ualgotrade_bot/config \
-    /opt/trading/ualgotrade_bot/.env
+tar -czf $BACKUP_DIR/u2algo_$DATE.tar.gz \
+    /opt/trading/u2algo_bot/data \
+    /opt/trading/u2algo_bot/config \
+    /opt/trading/u2algo_bot/.env
 ```
 
 ### Otomatik Backup (Cron)
@@ -247,7 +247,7 @@ tar -czf $BACKUP_DIR/ualgotrade_$DATE.tar.gz \
 
 ```bash
 # Service durdur
-sudo systemctl stop ualgotrade
+sudo systemctl stop u2algo
 
 # Backup al
 tar -czf backup_$(date +%Y%m%d).tar.gz data config .env
@@ -260,7 +260,7 @@ source venv/bin/activate
 pip install -r requirements.txt
 
 # Service başlat
-sudo systemctl start ualgotrade
+sudo systemctl start u2algo
 ```
 
 ---
@@ -271,10 +271,10 @@ sudo systemctl start ualgotrade
 
 ```bash
 # Hata loglarına bak
-journalctl -u ualgotrade -n 50 --no-pager
+journalctl -u u2algo -n 50 --no-pager
 
 # Manuel test
-cd /opt/trading/ualgotrade_bot
+cd /opt/trading/u2algo_bot
 source venv/bin/activate
 python main.py --test
 ```
@@ -286,7 +286,7 @@ python main.py --test
 watch -n 5 'ps aux | grep python | grep main.py'
 
 # Gerekirse restart
-sudo systemctl restart ualgotrade
+sudo systemctl restart u2algo
 ```
 
 ### Log Dosyaları Çok Büyük
@@ -295,7 +295,7 @@ Log rotation otomatik yapılıyor ama manuel temizlik için:
 
 ```bash
 # 30 günden eski logları sil
-find /opt/trading/ualgotrade_bot/logs -name "*.log" -mtime +30 -delete
+find /opt/trading/u2algo_bot/logs -name "*.log" -mtime +30 -delete
 ```
 
 ---

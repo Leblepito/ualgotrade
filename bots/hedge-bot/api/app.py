@@ -43,7 +43,7 @@ app.add_middleware(
 async def health():
     return {
         "status": "healthy",
-        "service": "ualgotrade-hedge-bot",
+        "service": "u2algo-hedge-bot",
         "version": "0.1.0",
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }

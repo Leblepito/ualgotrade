@@ -1,32 +1,40 @@
 #!/bin/bash
 # Quick deploy script - creates PR, merges it, and triggers Railway deploy
-# Usage: ./deploy.sh <GITHUB_TOKEN>
+# Usage: ./deploy.sh <GITHUB_TOKEN> [BRANCH]
+#
+# BRANCH defaults to the current git branch.
+# Get a token at: https://github.com/settings/tokens/new (select 'repo' scope)
 
 set -e
 
 TOKEN="$1"
 if [ -z "$TOKEN" ]; then
-  echo "Usage: ./deploy.sh <YOUR_GITHUB_TOKEN>"
+  echo "Usage: ./deploy.sh <YOUR_GITHUB_TOKEN> [BRANCH]"
   echo ""
   echo "Get a token at: https://github.com/settings/tokens/new"
   echo "Select 'repo' scope, then run this script with the token."
   exit 1
 fi
 
-REPO="Leblepito/uAlgoTrade"
-HEAD="claude/explain-codebase-mm350n9103cztcyz-sAzvG"
+REPO="Leblepito/u2Algo"
+HEAD="${2:-$(git rev-parse --abbrev-ref HEAD)}"
 BASE="main"
 API="https://api.github.com"
 
-echo "=== Step 1: Creating PR ==="
+if [ "$HEAD" = "$BASE" ]; then
+  echo "Already on $BASE — nothing to merge."
+  exit 0
+fi
+
+echo "=== Step 1: Creating PR ($HEAD → $BASE) ==="
 PR_RESPONSE=$(curl -s -X POST "$API/repos/$REPO/pulls" \
   -H "Authorization: token $TOKEN" \
   -H "Accept: application/vnd.github.v3+json" \
   -d '{
-    "title": "feat: comprehensive UI/UX improvements and codebase optimization",
+    "title": "deploy: merge '"$HEAD"' into main",
     "head": "'"$HEAD"'",
     "base": "'"$BASE"'",
-    "body": "## Summary\n- UI Component Library with design tokens and reusable components\n- Landing page enhancements with animations\n- Performance: code splitting, loading skeletons, SWR data fetching\n- Accessibility improvements and keyboard shortcuts\n- Bug fixes: local fonts, CSS transitions\n- Codebase cleanup and optimization\n\n## Changes\n85 files changed, 12 commits"
+    "body": "Auto-deploy via deploy.sh"
   }')
 
 PR_NUMBER=$(echo "$PR_RESPONSE" | grep -o '"number":[0-9]*' | head -1 | cut -d: -f2)

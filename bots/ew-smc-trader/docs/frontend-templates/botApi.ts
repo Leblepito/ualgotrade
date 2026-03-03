@@ -4,8 +4,8 @@
  * Frontend repo: frontend/src/services/botApi.ts
  */
 
-const BOT_API = process.env.NEXT_PUBLIC_BOT_API_URL || "https://ualgotrade-bot.up.railway.app";
-const BOT_WS  = process.env.NEXT_PUBLIC_BOT_WS_URL  || "wss://ualgotrade-bot.up.railway.app";
+const BOT_API = process.env.NEXT_PUBLIC_BOT_API_URL || "https://u2algo-bot.up.railway.app";
+const BOT_WS  = process.env.NEXT_PUBLIC_BOT_WS_URL  || "wss://u2algo-bot.up.railway.app";
 
 // ─── REST API ────────────────────────────────────────
 

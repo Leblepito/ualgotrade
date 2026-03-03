@@ -1,6 +1,6 @@
 {
   "private": true,
-  "name": "ualgotrade-monorepo",
+  "name": "u2algo-monorepo",
   "description": "AI-Powered Algorithmic Cryptocurrency Trading Platform",
   "scripts": {
     "dev:frontend": "cd frontend && npm run dev",

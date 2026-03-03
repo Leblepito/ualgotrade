@@ -5,9 +5,9 @@
 uKeyTr is a polyglot monorepo with three main services sharing a PostgreSQL database.
 
 ```
-Browser --> Next.js Frontend (ualgotrade.com, port 3000)
+Browser --> Next.js Frontend (u2algo.com, port 3000)
                 |
-           .NET Backend (api.ualgotrade.com, port 8080)
+           .NET Backend (api.u2algo.com, port 8080)
              |              |
       PostgreSQL     Python AI Engine (internal, port 8000)
      (shared DB)       |         |         |
@@ -60,10 +60,10 @@ Browser --> Next.js Frontend (ualgotrade.com, port 3000)
 
 ```
 uKeyTr (Railway Project)
-├── backend     --> api.ualgotrade.com     (public)
-├── frontend    --> ualgotrade.com          (public)
-├── ai-engine   --> internal only       (Railway internal networking)
-├── school      --> school.ualgotrade.com   (public)
+├── backend     --> api.u2algo.com        (public)
+├── frontend    --> u2algo.com            (public)
+├── ai-engine   --> internal only         (Railway internal networking)
+├── school      --> school.u2algo.com     (public)
 └── PostgreSQL  --> Railway Plugin      (shared)
 ```
 

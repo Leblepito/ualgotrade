@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
+import { apiBaseUrl } from "@/lib/publicEnv";
 import { Footer } from "@/components/Footer";
 import { getAccessToken } from "@/lib/auth";
 import { useUser } from "@/hooks/useUser";
@@ -42,9 +43,7 @@ interface EntryZone {
 /*  API                                                                 */
 /* ------------------------------------------------------------------ */
 
-const API_BASE = typeof window !== "undefined"
-  ? process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080"
-  : "";
+const API_BASE = apiBaseUrl();
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                           */

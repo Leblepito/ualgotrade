@@ -197,7 +197,7 @@ export default function SchoolPage() {
                     School modules are available for Pro and Premium users.
                   </p>
                   <a
-                    href="https://ualgotrade.com/pricing"
+                    href="https://u2algo.com/pricing"
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex mt-3 text-sm font-semibold text-cyan-300 hover:text-cyan-200"
