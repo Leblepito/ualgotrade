@@ -15,7 +15,7 @@ export default function SiteNav({ userLabel, onSignOut }: Props) {
     <nav className="w-full relative z-50 border-b border-white/5 bg-slate-900/50 backdrop-blur-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20 gap-4">
-          <a href="https://ualgotrade.com" className="flex items-center gap-2 sm:gap-3 group">
+          <a href="https://u2algo.com" className="flex items-center gap-2 sm:gap-3 group">
             <div className="relative">
               <div className="absolute inset-0 bg-cyan-500 blur-lg opacity-20 group-hover:opacity-40 transition-opacity duration-300"></div>
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl border border-white/10 bg-slate-900 relative flex items-center justify-center text-cyan-300 font-bold">
@@ -31,10 +31,10 @@ export default function SiteNav({ userLabel, onSignOut }: Props) {
           </a>
 
           <div className="hidden sm:flex items-center gap-2 sm:gap-4">
-            <a href="https://ualgotrade.com/indicators" className="px-3 py-2 text-xs sm:text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-all">
+            <a href="https://u2algo.com/indicators" className="px-3 py-2 text-xs sm:text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-all">
               Indicators
             </a>
-            <a href="https://school.ualgotrade.com" className="px-3 py-2 text-xs sm:text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-all">
+            <a href="https://school.u2algo.com" className="px-3 py-2 text-xs sm:text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-all">
               School
             </a>
             <Link href="/" className="px-3 py-2 text-xs sm:text-sm font-semibold text-cyan-300 hover:text-white hover:bg-white/5 rounded-lg transition-all">
@@ -80,14 +80,14 @@ export default function SiteNav({ userLabel, onSignOut }: Props) {
         {mobileMenuOpen ? (
           <div className="sm:hidden border-t border-white/5 py-3 space-y-1">
             <a
-              href="https://ualgotrade.com/indicators"
+              href="https://u2algo.com/indicators"
               className="block px-4 py-3 text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-all"
               onClick={() => setMobileMenuOpen(false)}
             >
               Indicators
             </a>
             <a
-              href="https://school.ualgotrade.com"
+              href="https://school.u2algo.com"
               className="block px-4 py-3 text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-all"
               onClick={() => setMobileMenuOpen(false)}
             >
@@ -122,7 +122,7 @@ export default function SiteNav({ userLabel, onSignOut }: Props) {
               </>
             ) : (
               <a
-                href="https://ualgotrade.com/auth"
+                href="https://u2algo.com/auth"
                 className="block px-4 py-3 text-sm font-semibold text-slate-200 hover:text-white hover:bg-white/5 rounded-lg transition-all"
                 onClick={() => setMobileMenuOpen(false)}
               >

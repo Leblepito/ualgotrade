@@ -7,7 +7,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 
-const WS_BASE = process.env.NEXT_PUBLIC_BOT_WS_URL || "wss://ualgotrade-bot.up.railway.app";
+const WS_BASE = process.env.NEXT_PUBLIC_BOT_WS_URL || "wss://u2algo-bot.up.railway.app";
 
 type WSChannel = "signals" | "trades";
 

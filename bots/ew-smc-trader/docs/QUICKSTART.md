@@ -8,7 +8,7 @@ Bu kılavuz, uAlgoTrade Bot'u 5 dakika içinde çalıştırmanızı sağlar.
 
 ```bash
 # Proje dizinine git
-cd /home/ubuntu/ualgotrade_bot
+cd /home/ubuntu/u2algo_bot
 
 # Bağımlılıkları kur
 pip install -r requirements.txt

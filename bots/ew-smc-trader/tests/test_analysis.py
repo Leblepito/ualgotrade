@@ -5,7 +5,7 @@ uAlgoTrade Bot - Analysis Module Tests
 Elliott Wave, SMC ve Signal Generator testleri.
 
 Çalıştırma:
-    cd /home/ubuntu/ualgotrade_bot
+    cd /home/ubuntu/u2algo_bot
     python -m pytest tests/test_analysis.py -v
     # veya
     python tests/test_analysis.py

@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { getAccessToken } from "@/lib/auth";
+import { apiBaseUrl } from "@/lib/publicEnv";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -210,9 +211,7 @@ const MENTORS: Record<AgeGroup, { name: string; emoji: string; greeting: string;
 /*  API                                                                 */
 /* ------------------------------------------------------------------ */
 
-const API_BASE = typeof window !== "undefined"
-  ? process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080"
-  : "";
+const API_BASE = apiBaseUrl();
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                           */

@@ -3,6 +3,7 @@
 import { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { apiBaseUrl } from "@/lib/publicEnv";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { getAccessToken } from "@/lib/auth";
@@ -98,7 +99,7 @@ function PricingContent() {
 
   const apiCall = async (url: string, body: object) => {
     const token = getAccessToken();
-    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+    const apiBase = apiBaseUrl();
     const res = await fetch(`${apiBase}${url}`, {
       method: "POST",
       headers: {
@@ -160,7 +161,7 @@ function PricingContent() {
     setLoading("manage");
     try {
       const token = getAccessToken();
-      const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+      const apiBase = apiBaseUrl();
       const res = await fetch(`${apiBase}/api/stripe/portal`, {
         method: "POST",
         headers: {
