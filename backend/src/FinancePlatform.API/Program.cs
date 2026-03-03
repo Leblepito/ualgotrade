@@ -158,7 +158,14 @@ builder.Services.AddCors(options =>
         var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
         if (!builder.Environment.IsDevelopment() && allowedOrigins.Length == 0)
         {
-            Console.WriteLine("⚠️  WARNING: Cors:AllowedOrigins not configured. Allowing all origins. Set Cors__AllowedOrigins__0 for production.");
+            // Fallback: allow known production domains when env var is not configured
+            allowedOrigins = new[]
+            {
+                "https://u2algo.com", "https://www.u2algo.com",
+                "https://ualgotrade.com", "https://www.ualgotrade.com",
+                "http://localhost:3000"
+            };
+            Console.WriteLine("⚠️  WARNING: Cors:AllowedOrigins not configured. Using default production origins. Set Cors__AllowedOrigins__0 for explicit control.");
         }
 
         if (allowedOrigins.Length > 0)

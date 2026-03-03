@@ -36,7 +36,7 @@ app = FastAPI(
 )
 
 # CORS — allow frontend domains
-cors_origins = os.getenv("CORS_ORIGINS", "https://ualgotrade.com,https://www.ualgotrade.com,http://localhost:3000")
+cors_origins = os.getenv("CORS_ORIGINS", "https://u2algo.com,https://www.u2algo.com,https://ualgotrade.com,https://www.ualgotrade.com,http://localhost:3000")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins.split(","),

@@ -1,8 +1,8 @@
 # uKeyTr API Reference
 
-## Backend API (api.ualgotrade.com)
+## Backend API (api.u2algo.com)
 
-Base URL: `https://api.ualgotrade.com` (production) or `http://localhost:8080` (dev)
+Base URL: `https://api.u2algo.com` (production) or `http://localhost:8080` (dev)
 
 ### Health
 | Method | Path | Auth | Description |

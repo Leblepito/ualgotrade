@@ -1,11 +1,11 @@
-# uKeyTr Deployment Guide
+# u2Algo Deployment Guide
 
 ## Railway Deployment
 
 ### Prerequisites
 - Railway account with team plan (for internal networking)
-- GitHub repo connected: `github.com/Leblepito/uKeyTr`
-- Custom domains configured: `ualgotrade.com`, `api.ualgotrade.com`, `school.ualgotrade.com`
+- GitHub repo connected: `github.com/Leblepito/u2Algo`
+- Custom domains configured: `u2algo.com`, `api.u2algo.com`
 
 ### Service Configuration
 
@@ -17,14 +17,14 @@
 #### Backend (.NET)
 - Root directory: `backend/`
 - Build: Dockerfile
-- Public domain: `api.ualgotrade.com`
+- Public domain: `api.u2algo.com`
 - Port: 8080
 - Health check: `/health`
 
 #### Frontend (Next.js)
 - Root directory: `frontend/`
 - Build: Dockerfile
-- Public domain: `ualgotrade.com`
+- Public domain: `u2algo.com`
 - Port: 3000
 
 #### AI Engine (Python)
@@ -48,7 +48,8 @@ Auth__SigningKey=<32+ char secret>
 Auth__Issuer=ukeytr
 Auth__Audience=ukeytr-users
 AI__AnthropicApiKey=sk-ant-...
-Cors__AllowedOrigins__0=https://ualgotrade.com
+Cors__AllowedOrigins__0=https://u2algo.com
+Cors__AllowedOrigins__1=https://www.u2algo.com
 ```
 
 **AI Engine:**
@@ -60,17 +61,21 @@ U2ALGO_TELEGRAM_BOT_TOKEN=<optional>
 U2ALGO_TELEGRAM_CHAT_ID=<optional>
 ```
 
-**Frontend:**
+**Frontend (build args — set in Railway Variables):**
 ```
-NEXT_PUBLIC_API_BASE_URL=https://api.ualgotrade.com
+NEXT_PUBLIC_API_BASE_URL=https://api.u2algo.com
 ```
+
+> **Note:** `NEXT_PUBLIC_API_BASE_URL` is a Docker build arg inlined at build time.
+> If not set, the frontend auto-detects the API URL from the browser hostname
+> (e.g., `u2algo.com` → `https://api.u2algo.com`).
 
 ## Local Development
 
 ```bash
 # 1. Clone and setup
-git clone https://github.com/Leblepito/uKeyTr.git
-cd uKeyTr
+git clone https://github.com/Leblepito/u2Algo.git
+cd u2Algo
 cp .env.example .env
 
 # 2. Start all services

@@ -1,6 +1,6 @@
 export function getSiteUrl(): string {
   const raw = (process.env.NEXT_PUBLIC_SITE_URL || "").trim();
-  if (!raw) return "https://ualgotrade.com";
+  if (!raw) return "https://u2algo.com";
 
   const withProtocol = raw.startsWith("http://") || raw.startsWith("https://") ? raw : `https://${raw}`;
   return withProtocol.replace(/\/+$/, "");
