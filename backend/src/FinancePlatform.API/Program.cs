@@ -119,6 +119,9 @@ if (!string.IsNullOrEmpty(connStr))
 builder.Services.AddSingleton<FinancePlatform.API.Hubs.SwarmHub>();
 builder.Services.AddHostedService<FinancePlatform.API.Services.SwarmBroadcastService>();
 
+// Admin user seed (runs once on startup when ADMIN_SEED_EMAIL is set)
+builder.Services.AddHostedService<FinancePlatform.API.Services.AdminSeedService>();
+
 var authOptions = builder.Configuration.GetSection("Auth").Get<AuthOptions>() ?? new AuthOptions();
 if (string.IsNullOrWhiteSpace(authOptions.SigningKey))
 {
