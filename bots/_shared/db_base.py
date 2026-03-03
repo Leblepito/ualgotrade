@@ -24,8 +24,8 @@ class BotBase(DeclarativeBase):
 
 
 def get_db_url() -> str:
-    """DATABASE_URL al, asyncpg formatına çevir."""
-    url = os.environ.get("DATABASE_URL", "")
+    """DATABASE_URL al, asyncpg formatına çevir. Private URL tercih edilir (egress ücreti yok)."""
+    url = os.environ.get("DATABASE_PRIVATE_URL") or os.environ.get("DATABASE_URL", "")
     if not url:
         return ""
     if url.startswith("postgres://"):

@@ -101,6 +101,7 @@ builder.Services.AddHttpClient<FinancePlatform.API.Services.AiSidecarClient>();
 
 // NpgsqlDataSource for new controllers (Education, Marketplace, Composite Alerts)
 var connStr = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? Environment.GetEnvironmentVariable("DATABASE_PRIVATE_URL")
     ?? Environment.GetEnvironmentVariable("DATABASE_URL");
 if (!string.IsNullOrEmpty(connStr))
 {
@@ -118,6 +119,9 @@ if (!string.IsNullOrEmpty(connStr))
 // WebSocket Hub — real-time swarm data broadcasting
 builder.Services.AddSingleton<FinancePlatform.API.Hubs.SwarmHub>();
 builder.Services.AddHostedService<FinancePlatform.API.Services.SwarmBroadcastService>();
+
+// Admin user seed (runs once on startup when ADMIN_SEED_EMAIL is set)
+builder.Services.AddHostedService<FinancePlatform.API.Services.AdminSeedService>();
 
 var authOptions = builder.Configuration.GetSection("Auth").Get<AuthOptions>() ?? new AuthOptions();
 if (string.IsNullOrWhiteSpace(authOptions.SigningKey))

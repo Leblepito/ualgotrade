@@ -23,7 +23,7 @@ target_metadata = Base.metadata
 
 
 def _get_url() -> str:
-    url = os.environ.get("DATABASE_URL", "")
+    url = os.environ.get("DATABASE_PRIVATE_URL") or os.environ.get("DATABASE_URL", "")
     if url.startswith("postgres://"):
         url = url.replace("postgres://", "postgresql://", 1)
     return url

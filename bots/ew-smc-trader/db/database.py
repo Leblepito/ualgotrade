@@ -23,8 +23,8 @@ class Base(DeclarativeBase):
 
 
 def _get_database_url() -> str:
-    """DATABASE_URL'yi al ve asyncpg formatına çevir."""
-    url = os.environ.get("DATABASE_URL", "")
+    """DATABASE_URL'yi al ve asyncpg formatına çevir. Private URL tercih edilir."""
+    url = os.environ.get("DATABASE_PRIVATE_URL") or os.environ.get("DATABASE_URL", "")
 
     if not url:
         logger.warning("DATABASE_URL tanımlı değil — DB devre dışı")
