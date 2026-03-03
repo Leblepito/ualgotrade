@@ -7,7 +7,7 @@ Utility scripts for local development setup and database management.
 | File | Purpose |
 |------|---------|
 | `setup-local.sh` | Full local dev environment setup (checks Docker, .NET, Node, Python; runs migrations) |
-| `run-migrations.sh` | Runs all PostgreSQL migration files in order against the database |
+| `run-migrations.sh` | Runs all PostgreSQL migration files in order against `DATABASE_PRIVATE_URL` (falls back to `DATABASE_URL`) |
 
 ## Usage
 

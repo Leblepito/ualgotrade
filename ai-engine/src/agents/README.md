@@ -12,6 +12,7 @@ The 5 AI trading agents that form the hierarchical multi-agent swarm.
 | `risk_sentinel.py` | Portfolio Guardian — kill switch, drawdown limits, volatility detection |
 | `orchestrator.py` | The Brain — signal collection, consensus voting, final decision |
 | `quant_lab.py` | Nightly Optimizer — performance metrics, parameter tuning |
+| `docs/` | Agent documentation and design notes |
 
 ## Agent Hierarchy
 

@@ -1,13 +1,13 @@
 # AI Engine — Python FastAPI Sidecar
 
-The AI Engine is a Python 3.12 FastAPI service that runs the multi-agent trading swarm. It communicates only with the .NET backend via internal networking (not exposed publicly).
+The AI Engine is a Python 3.12 FastAPI service that runs the multi-agent trading swarm. It communicates only with the .NET backend via Railway internal networking (not exposed publicly).
 
 ## Key Files
 
 | File | Purpose |
 |------|---------|
 | `src/main.py` | FastAPI entry point, lifespan events, `/health` endpoint |
-| `src/config.py` | Pydantic Settings — all `U2ALGO_*` env vars |
+| `src/config.py` | Pydantic Settings — all `U2ALGO_*` env vars (prefers `DATABASE_PRIVATE_URL`) |
 | `src/api/router.py` | API route aggregator |
 | `Dockerfile` | Python 3.12-slim container build |
 | `pyproject.toml` | Dependencies and project metadata |
@@ -38,15 +38,18 @@ Located in `src/indicators/`:
 - `bollinger.py` — Bollinger Bands
 - `smc.py` — Smart Money Concepts (Order Blocks, Fair Value Gaps)
 - `elliott_wave.py` — Elliott Wave detection
+- `elliott_smc_setup.py` — Combined Elliott Wave + SMC setup detection
 - `support_resistance.py` — Pivot-based S/R levels
 
 ## Services
 
 Located in `src/services/`:
-- `binance_ws.py` — Binance REST candle data with caching
-- `sentiment.py` — RSS feed + TextBlob NLP engine
+- `db.py` — AsyncPG connection pool singleton (prefers `DATABASE_PRIVATE_URL`)
+- `binance_ws.py` — Binance REST candle data with 5-minute cache
 - `telegram_notifier.py` — Signal alert notifications
-- `db.py` — AsyncPG connection pool
+- `content_generator.py` — AI content generation service
+- `ew_smc_bot.py` — Elliott Wave + SMC automated trading bot logic
+- `setup_manager.py` — Trade setup detection and management
 
 ## Local Development
 
@@ -70,3 +73,7 @@ python -m src.main
 | GET | `/orchestrate/consensus/{id}` | Consensus vote details |
 | POST | `/optimize/run` | Trigger optimization |
 | GET | `/optimize/performance` | Performance metrics |
+| POST | `/content/generate` | AI content generation |
+| GET | `/daily-analysis/{symbol}` | Daily market analysis |
+| GET | `/setups/active` | Active trade setups |
+| WS | `/ws` | Real-time WebSocket stream |

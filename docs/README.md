@@ -1,6 +1,6 @@
 # Documentation
 
-Architecture and deployment documentation for the uKeyTr platform.
+Architecture and deployment documentation for the U2Algo platform.
 
 ## Key Files
 
