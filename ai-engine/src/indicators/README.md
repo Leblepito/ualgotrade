@@ -10,7 +10,6 @@ Technical analysis indicator calculations used by the Technical Analyst agent.
 | `bollinger.py` | Bollinger Bands — with bandwidth and %B calculations |
 | `smc.py` | Smart Money Concepts — Order Block and Fair Value Gap detection |
 | `elliott_wave.py` | Elliott Wave — simplified wave counting via pivot analysis |
-| `elliott_smc_setup.py` | Combined Elliott Wave + SMC setup detection |
 | `support_resistance.py` | Support/Resistance — pivot-based level detection |
 
 ## Data Format

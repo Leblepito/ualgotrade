@@ -1,72 +1,49 @@
 # Frontend — Next.js 16 Trading Dashboard
 
-The main trading interface built with Next.js 16, React 19, TypeScript, and Tailwind CSS. Includes a built-in API reverse proxy that forwards `/api/*` requests to the .NET backend via Railway's internal networking.
+The main trading interface built with Next.js 16, TypeScript, and Tailwind CSS.
 
 ## Key Files
 
 | File | Purpose |
 |------|---------|
 | `app/page.tsx` | Home/landing page |
-| `app/layout.tsx` | Root layout with Navbar, i18n, theme, WebSocket providers |
-| `lib/publicEnv.ts` | API URL resolution (same-origin in production) |
-| `lib/auth.ts` | Auth client (signUp, signIn, refresh, getMe) |
+| `app/swarm/page.tsx` | AI Swarm dashboard — agent status, topology, signals |
+| `app/signals/page.tsx` | Signal history with status filters |
+| `app/portfolio/page.tsx` | Portfolio performance tracker |
+| `app/performance/page.tsx` | 90-day performance analysis |
+| `app/backtest/page.tsx` | Strategy backtesting interface |
+| `app/indicators/page.tsx` | Technical indicators view |
+| `app/auth/page.tsx` | Login/registration |
 | `lib/swarm.ts` | API client for swarm endpoints |
-| `lib/i18n/` | Multi-language support (EN, TR, TH, AR, RU, ZH) |
-| `Dockerfile` | Multi-stage Next.js production container |
+| `types/swarm.ts` | TypeScript type definitions for swarm data |
+| `Dockerfile` | Next.js production container |
 | `railway.toml` | Railway deployment config |
 
-## API Proxy
+## Components
 
-The catch-all route `app/api/[...proxy]/route.ts` forwards unmatched `/api/*` requests to the backend. Specific routes take precedence:
+### AI Swarm Components (New)
+| Component | Purpose |
+|-----------|---------|
+| `AgentStatusCard.tsx` | Agent status display with icon and heartbeat |
+| `SignalFeed.tsx` | Signal list with direction badges and confidence |
+| `RiskGauge.tsx` | Risk level gauge with kill switch alert |
+| `PortfolioSummary.tsx` | Portfolio value, PnL, win rate stats |
+| `SwarmTopology.tsx` | Visual agent hierarchy diagram |
+| `EquityCurveLarge.tsx` | SVG equity curve chart |
 
-| Frontend Route | Target |
-|---------------|--------|
-| `/api/swarm` | AI Engine (Python) |
-| `/api/bot` | AI Engine (Python) |
-| `/api/chat` | Claude/Gemini API (direct) |
-| `/api/dr-wave` | Claude/Gemini API (direct) |
-| `/api/auth/*`, `/api/account/*`, etc. | .NET Backend (via proxy) |
-
-## Pages
-
-| Route | Description |
-|-------|-------------|
-| `/` | Landing page |
-| `/auth` | Login / Register |
-| `/indicators` | Technical indicators (S/R, Elliott Wave, Market Structure) |
-| `/signals` | AI signal history |
-| `/swarm` | AI Agent Swarm Dashboard |
-| `/analysis` | Market analysis |
-| `/backtest` | Strategy backtesting |
-| `/bot` | Trading bot control |
-| `/portfolio` | Portfolio performance |
-| `/performance` | 90-day analysis |
-| `/marketplace` | Indicator marketplace |
-| `/pricing` | Subscription plans (Free/Pro/Premium) |
-| `/education` | Trading education hub |
-| `/education/school` | Structured courses |
-| `/education/kids` | Kids trading education |
-| `/education/games/*` | Interactive trading games |
-| `/settings` | User settings |
-| `/privacy-policy` | Privacy policy |
-| `/terms-of-service` | Terms of service |
-
-## Components (30+)
-
-### AI & Swarm
-`AgentStatusCard` · `SignalFeed` · `RiskGauge` · `PortfolioSummary` · `SwarmTopology` · `EquityCurveLarge` · `SignalNotificationTray` · `WSStatusIndicator`
-
-### Trading & Charts
-`FinancialChart` · `FundingRatePanel` · `FundingRateBanner` · `FundingRateSubChart` · `FundingMsbSetupPanel` · `ActiveIndicators` · `IndicatorPopup` · `SymbolSelector` · `TimeframeSelector` · `DrawingToolbar` · `Watchlist` · `TradeTable` · `BacktestSettings` · `BacktestResults` · `EquityChart`
-
-### UI & Layout
-`Navbar` · `Footer` · `AlertPanel` · `ExpertChat` · `ExpertChatWrapper` · `OnboardingWizard` · `UpgradeModal` · `NotificationBanner` · `ThemeToggle` · `Skeleton`
+### Existing Components
+| Component | Purpose |
+|-----------|---------|
+| `Navbar.tsx` | Navigation bar with all page links |
+| `TradingChart.tsx` | TradingView-style candlestick chart |
+| `IndicatorPanel.tsx` | Indicator selection and display |
+| And 16+ more... | See `components/` folder |
 
 ## Local Development
 
 ```bash
 cd frontend
-npm install --legacy-peer-deps
+npm install
 npm run dev
 # Runs on http://localhost:3000
 ```
@@ -75,8 +52,20 @@ npm run dev
 
 | Variable | Description |
 |----------|-------------|
-| `NEXT_PUBLIC_API_BASE_URL` | Backend API URL (build-time, optional — proxy handles it) |
-| `BACKEND_INTERNAL_URL` | Backend internal URL for API proxy (runtime, default: Railway auto-detect) |
-| `ANTHROPIC_API_KEY` | Claude API key for Dr. Wave / AI chat |
-| `GEMINI_API_KEY` | Gemini API key for Dr. Wave |
-| `NEXT_PUBLIC_WS_URL` | WebSocket URL for real-time data (optional) |
+| `NEXT_PUBLIC_API_BASE_URL` | Backend API URL (default: `http://localhost:8080`) |
+
+## Pages
+
+| Route | Description |
+|-------|-------------|
+| `/` | Landing page |
+| `/auth` | Login / Register |
+| `/swarm` | AI Agent Swarm Dashboard |
+| `/signals` | Signal History |
+| `/portfolio` | Portfolio Performance |
+| `/performance` | 90-Day Analysis |
+| `/backtest` | Strategy Backtesting |
+| `/indicators` | Technical Indicators |
+| `/data` | Market Data |
+| `/education` | Trading Education |
+| `/pricing` | Subscription Plans |
