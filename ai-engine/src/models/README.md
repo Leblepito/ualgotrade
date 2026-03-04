@@ -9,4 +9,3 @@ Pydantic data models used across the AI Engine.
 | `signal.py` | TradingSignal, SignalDirection, SignalStatus models |
 | `trade.py` | Trade, Position, PortfolioSnapshot models |
 | `agent_config.py` | AgentConfig, AgentRole, SwarmConfig models |
-| `content.py` | Content generation models |

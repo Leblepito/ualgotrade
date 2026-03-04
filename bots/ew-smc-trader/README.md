@@ -1,4 +1,4 @@
-# U2Algo EW-SMC Trading Bot
+# uAlgoTrade Bot
 
 Elliott Wave + Smart Money Concepts trading bot. Railway'de çalışır, FastAPI REST API + WebSocket ile frontend'e servis eder.
 
@@ -32,10 +32,6 @@ curl http://localhost:8080/health
 ## Railway Deploy
 
 Bkz: [docs/RAILWAY_DEPLOY.md](docs/RAILWAY_DEPLOY.md)
-
-## Database
-
-`DATABASE_PRIVATE_URL` tercih edilir (Railway internal networking, egress ücretsiz). Yoksa `DATABASE_URL` kullanılır.
 
 ## API Endpoints
 

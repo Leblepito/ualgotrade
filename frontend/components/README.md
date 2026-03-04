@@ -1,8 +1,8 @@
 # Components
 
-30+ reusable React components for the trading dashboard.
+Reusable React components for the trading dashboard.
 
-## AI & Swarm
+## AI Swarm Components
 
 | File | Purpose |
 |------|---------|
@@ -12,41 +12,23 @@
 | `PortfolioSummary.tsx` | Stats grid — portfolio value, PnL, win rate, signals |
 | `SwarmTopology.tsx` | SVG topology diagram of agent hierarchy |
 | `EquityCurveLarge.tsx` | Large SVG equity curve with area fill |
-| `SignalNotificationTray.tsx` | Real-time signal notifications |
-| `WSStatusIndicator.tsx` | WebSocket connection status indicator |
-| `ExpertChat.tsx` | AI trading expert chat interface |
-| `ExpertChatWrapper.tsx` | Expert chat with auth/subscription check |
 
-## Trading & Charts
+## Trading Components
 
 | File | Purpose |
 |------|---------|
-| `FinancialChart.tsx` | Main TradingView-style candlestick chart |
-| `FundingRatePanel.tsx` | BTC funding rate display |
-| `FundingRateBanner.tsx` | Funding rate alert banner |
-| `FundingRateSubChart.tsx` | Funding rate sub-chart overlay |
-| `FundingMsbSetupPanel.tsx` | Funding + MSB setup panel |
-| `ActiveIndicators.tsx` | Active indicator badges |
-| `IndicatorPopup.tsx` | Indicator selection popup |
-| `SymbolSelector.tsx` | Crypto symbol selector dropdown |
-| `TimeframeSelector.tsx` | Timeframe selection (1m-1M) |
-| `DrawingToolbar.tsx` | Chart drawing tools |
-| `Watchlist.tsx` | Symbol watchlist |
-| `TradeTable.tsx` | Trade history table |
-| `BacktestSettings.tsx` | Backtest configuration form |
-| `BacktestResults.tsx` | Backtest result display |
-| `EquityChart.tsx` | Equity curve chart |
+| `Navbar.tsx` | Main navigation with desktop and mobile menu |
+| `TradingChart.tsx` | Candlestick chart with TradingView-style rendering |
+| `IndicatorPanel.tsx` | Indicator selector and overlay panel |
+| `TickerBar.tsx` | Live ticker strip |
+| `BacktestPanel.tsx` | Backtest configuration and results |
+| `PriceAlertForm.tsx` | Price alert creation form |
 
-## UI & Layout
+## Layout Components
 
 | File | Purpose |
 |------|---------|
-| `Navbar.tsx` | Main navigation (desktop + mobile) |
+| `Hero.tsx` | Landing page hero section |
+| `Features.tsx` | Feature showcase grid |
 | `Footer.tsx` | Site footer |
-| `AlertPanel.tsx` | Price alert management panel |
-| `OnboardingWizard.tsx` | New user onboarding wizard |
-| `UpgradeModal.tsx` | Subscription upgrade modal |
-| `NotificationBanner.tsx` | System notification banner |
-| `ThemeToggle.tsx` | Dark/light theme toggle |
-| `Skeleton.tsx` | Loading skeleton components |
-| `ui/` | Shared UI primitives (buttons, inputs, etc.) |
+| `PricingCards.tsx` | Subscription tier comparison |
