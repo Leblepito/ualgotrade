@@ -17,11 +17,9 @@ export type MeResult = {
   maxBacktestsPerDay: number;
 };
 
-const TOKEN_KEY = "ukeytr_school_access_token";
+import { apiBaseUrl } from "@/lib/publicEnv";
 
-function apiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-}
+const TOKEN_KEY = "ukeytr_school_access_token";
 
 export function getAccessToken(): string | null {
   if (typeof window === "undefined") return null;

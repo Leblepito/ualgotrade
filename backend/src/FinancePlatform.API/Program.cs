@@ -160,32 +160,23 @@ builder.Services.AddCors(options =>
     options.AddPolicy("Default", policy =>
     {
         var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
-        if (!builder.Environment.IsDevelopment() && allowedOrigins.Length == 0)
+        if (allowedOrigins.Length == 0)
         {
-            // Fallback: allow known production domains when env var is not configured
+            // Fallback: allow known origins when env var is not configured
             allowedOrigins = new[]
             {
                 "https://u2algo.com", "https://www.u2algo.com",
                 "https://ualgotrade.com", "https://www.ualgotrade.com",
                 "https://school.u2algo.com", "https://games.u2algo.com",
-                "http://localhost:3000", "http://localhost:3001", "http://localhost:3002"
+                "http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://localhost:3003"
             };
-            Console.WriteLine("⚠️  WARNING: Cors:AllowedOrigins not configured. Using default production origins. Set Cors__AllowedOrigins__0 for explicit control.");
+            Console.WriteLine("⚠️  WARNING: Cors:AllowedOrigins not configured. Using default origins. Set Cors__AllowedOrigins__0 for explicit control.");
         }
 
-        if (allowedOrigins.Length > 0)
-        {
-            policy.WithOrigins(allowedOrigins)
-                .AllowAnyHeader()
-                .AllowAnyMethod()
-                .AllowCredentials();
-        }
-        else
-        {
-            policy.AllowAnyOrigin()
-                .AllowAnyHeader()
-                .AllowAnyMethod();
-        }
+        policy.WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 
