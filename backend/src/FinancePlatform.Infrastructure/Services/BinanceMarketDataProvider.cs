@@ -16,7 +16,19 @@ namespace FinancePlatform.Infrastructure.Services
         private readonly HttpClient _httpClient;
         private readonly CoinGeckoMarketDataProvider _coinGecko;
         private readonly ILogger<BinanceMarketDataProvider> _logger;
-        private readonly string _baseUrl;
+
+        /// <summary>
+        /// Binance API mirrors ordered by reliability.
+        /// data-api.binance.vision is CDN-backed and has no geo-restrictions (no 451/403).
+        /// </summary>
+        private static readonly string[] Mirrors = new[]
+        {
+            "https://data-api.binance.vision",
+            "https://api.binance.com",
+            "https://api1.binance.com",
+            "https://api2.binance.com",
+            "https://api3.binance.com",
+        };
 
         public BinanceMarketDataProvider(
             HttpClient httpClient,
@@ -27,20 +39,19 @@ namespace FinancePlatform.Infrastructure.Services
             _httpClient = httpClient;
             _coinGecko = coinGecko;
             _logger = logger;
-            _baseUrl = configuration["Binance:BaseUrl"] ?? "https://api.binance.com";
         }
 
         public async Task<List<Candle>> GetKlinesAsync(string symbol, string interval, int limit = 500, long? endTime = null)
         {
-            var url = $"{_baseUrl}/api/v3/klines?symbol={symbol.ToUpper()}&interval={interval}&limit={limit}";
+            var query = $"/api/v3/klines?symbol={symbol.ToUpper()}&interval={interval}&limit={limit}";
             if (endTime.HasValue)
             {
-                url += $"&endTime={endTime.Value}";
+                query += $"&endTime={endTime.Value}";
             }
 
-            HttpResponseMessage? successResponse = null;
-            for (int attempt = 1; attempt <= 4; attempt++)
+            foreach (var mirror in Mirrors)
             {
+                var url = $"{mirror}{query}";
                 HttpResponseMessage response;
                 try
                 {
@@ -48,54 +59,37 @@ namespace FinancePlatform.Infrastructure.Services
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning("Binance: Request failed on attempt {Attempt}: {Message}", attempt, ex.Message);
-                    if (attempt >= 3)
-                    {
-                        _logger.LogWarning("Binance: Connection error for {Symbol}, falling back to CoinGecko", symbol);
-                        return await _coinGecko.GetKlinesAsync(symbol, interval, limit, endTime);
-                    }
-                    await Task.Delay(750 * attempt);
+                    _logger.LogWarning("Binance [{Mirror}]: Request failed: {Message}", mirror, ex.Message);
                     continue;
                 }
 
                 if (response.IsSuccessStatusCode)
                 {
-                    successResponse = response;
-                    break;
+                    var json = await response.Content.ReadAsStringAsync();
+                    return ParseBinanceResponse(json);
                 }
 
                 var statusCode = (int)response.StatusCode;
 
-                // 451 = Unavailable For Legal Reasons (US IP blocked), 403 = Forbidden
                 if (statusCode == 451 || statusCode == 403)
                 {
-                    _logger.LogWarning("Binance: Received {StatusCode} — falling back to CoinGecko for {Symbol}", statusCode, symbol);
-                    return await _coinGecko.GetKlinesAsync(symbol, interval, limit, endTime);
+                    _logger.LogWarning("Binance [{Mirror}]: {StatusCode} for {Symbol}, trying next mirror", mirror, statusCode, symbol);
+                    continue;
                 }
 
                 if (statusCode == 429 || statusCode >= 500)
                 {
-                    if (attempt >= 4)
-                    {
-                        _logger.LogWarning("Binance: Max retries reached for {Symbol}, falling back to CoinGecko", symbol);
-                        return await _coinGecko.GetKlinesAsync(symbol, interval, limit, endTime);
-                    }
-                    await Task.Delay(750 * attempt);
+                    _logger.LogWarning("Binance [{Mirror}]: {StatusCode} for {Symbol}, trying next mirror", mirror, statusCode, symbol);
+                    await Task.Delay(500);
                     continue;
                 }
 
-                _logger.LogWarning("Binance: Unexpected {StatusCode} for {Symbol}, falling back to CoinGecko", statusCode, symbol);
-                return await _coinGecko.GetKlinesAsync(symbol, interval, limit, endTime);
+                _logger.LogWarning("Binance [{Mirror}]: Unexpected {StatusCode} for {Symbol}, trying next mirror", mirror, statusCode, symbol);
+                continue;
             }
 
-            if (successResponse == null)
-            {
-                _logger.LogWarning("Binance: No success response for {Symbol}, falling back to CoinGecko", symbol);
-                return await _coinGecko.GetKlinesAsync(symbol, interval, limit, endTime);
-            }
-
-            var json = await successResponse.Content.ReadAsStringAsync();
-            return ParseBinanceResponse(json);
+            _logger.LogWarning("Binance: All mirrors failed for {Symbol}, falling back to CoinGecko", symbol);
+            return await _coinGecko.GetKlinesAsync(symbol, interval, limit, endTime);
         }
 
         private List<Candle> ParseBinanceResponse(string json)

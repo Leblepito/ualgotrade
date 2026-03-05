@@ -69,61 +69,69 @@ namespace FinancePlatform.API.Controllers
             return Ok(result);
         }
 
+        private static readonly string[] PriceMirrors = new[]
+        {
+            "https://data-api.binance.vision",
+            "https://api.binance.com",
+            "https://api1.binance.com",
+        };
+
         [HttpGet("price/{symbol}")]
         public async Task<IActionResult> GetLatestPrice(string symbol)
         {
             var httpClient = _httpClientFactory.CreateClient();
             var upperSymbol = symbol.ToUpperInvariant();
 
-            decimal price = 0;
-            string dataSource = "binance";
-
-            // Try Binance first
-            try
+            // Try Binance mirrors (data-api.binance.vision first — no geo-restriction)
+            foreach (var mirror in PriceMirrors)
             {
-                var url = $"https://api.binance.com/api/v3/ticker/price?symbol={upperSymbol}";
-                var response = await httpClient.GetAsync(url);
-
-                if (response.IsSuccessStatusCode)
+                try
                 {
+                    var url = $"{mirror}/api/v3/ticker/price?symbol={upperSymbol}";
+                    var response = await httpClient.GetAsync(url);
+
+                    if (!response.IsSuccessStatusCode)
+                        continue;
+
                     var json = await response.Content.ReadAsStringAsync();
                     using var doc = JsonDocument.Parse(json);
                     var priceString = doc.RootElement.GetProperty("price").GetString();
                     if (priceString != null)
                     {
-                        price = decimal.Parse(priceString, CultureInfo.InvariantCulture);
+                        var price = decimal.Parse(priceString, CultureInfo.InvariantCulture);
+                        Response.Headers["Cache-Control"] = "no-store";
+                        Response.Headers["X-Data-Source"] = mirror;
+                        return Ok(new
+                        {
+                            symbol = upperSymbol,
+                            price,
+                            time = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                            source = "binance"
+                        });
                     }
                 }
-                else
+                catch
                 {
-                    throw new Exception($"Binance returned {(int)response.StatusCode}");
-                }
-            }
-            catch
-            {
-                // Binance failed — try CoinGecko
-                var cgPrice = await _coinGecko.GetLatestPriceAsync(upperSymbol);
-                if (cgPrice.HasValue)
-                {
-                    price = cgPrice.Value;
-                    dataSource = "coingecko";
-                }
-                else
-                {
-                    return Problem("Unable to fetch price from any data source.");
+                    // Mirror failed, try next
                 }
             }
 
-            Response.Headers["Cache-Control"] = "no-store";
-            Response.Headers["X-Data-Source"] = dataSource;
-
-            return Ok(new
+            // All Binance mirrors failed — try CoinGecko
+            var cgPrice = await _coinGecko.GetLatestPriceAsync(upperSymbol);
+            if (cgPrice.HasValue)
             {
-                symbol = upperSymbol,
-                price,
-                time = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                source = dataSource
-            });
+                Response.Headers["Cache-Control"] = "no-store";
+                Response.Headers["X-Data-Source"] = "coingecko";
+                return Ok(new
+                {
+                    symbol = upperSymbol,
+                    price = cgPrice.Value,
+                    time = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                    source = "coingecko"
+                });
+            }
+
+            return Problem("Unable to fetch price from any data source.");
         }
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using FinancePlatform.API.Services;
@@ -28,11 +29,18 @@ public class TradeSetupController : ControllerBase
         [FromQuery] int lookback = 500,
         CancellationToken cancellationToken = default)
     {
-        var result = await _setupService.ScanForSetupsAsync(
-            symbol, htf, ltf, lookback, cancellationToken);
+        try
+        {
+            var result = await _setupService.ScanForSetupsAsync(
+                symbol, htf, ltf, lookback, cancellationToken);
 
-        Response.Headers["Cache-Control"] = "public, max-age=120";
-        return Ok(result);
+            Response.Headers["Cache-Control"] = "public, max-age=120";
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(502, new { error = "Trade setup scan failed", detail = ex.Message });
+        }
     }
 
     /// <summary>
@@ -45,16 +53,23 @@ public class TradeSetupController : ControllerBase
         [FromQuery] string ltf = "1h",
         CancellationToken cancellationToken = default)
     {
-        var result = await _setupService.ScanForSetupsAsync(
-            symbol, htf, ltf, 500, cancellationToken);
-
-        var activeSetup = result.Setups.Count > 0 ? result.Setups[0] : null;
-
-        return Ok(new
+        try
         {
-            setupPhaseActive = result.SetupPhaseActive,
-            fundingRate = result.LastFundingRate,
-            setup = activeSetup
-        });
+            var result = await _setupService.ScanForSetupsAsync(
+                symbol, htf, ltf, 500, cancellationToken);
+
+            var activeSetup = result.Setups.Count > 0 ? result.Setups[0] : null;
+
+            return Ok(new
+            {
+                setupPhaseActive = result.SetupPhaseActive,
+                fundingRate = result.LastFundingRate,
+                setup = activeSetup
+            });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(502, new { error = "Active setup scan failed", detail = ex.Message });
+        }
     }
 }

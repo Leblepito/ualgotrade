@@ -19,10 +19,10 @@ namespace FinancePlatform.API.Controllers
     [Route("api/daily-analysis")]
     public class DailyAnalysisController : ControllerBase
     {
-        private readonly NpgsqlDataSource _db;
+        private readonly NpgsqlDataSource? _db;
         private readonly IAIAgentService _aiService;
 
-        public DailyAnalysisController(NpgsqlDataSource db, IAIAgentService aiService)
+        public DailyAnalysisController(IAIAgentService aiService, NpgsqlDataSource? db = null)
         {
             _db = db;
             _aiService = aiService;
@@ -36,6 +36,9 @@ namespace FinancePlatform.API.Controllers
             [FromQuery] int limit = 7,
             CancellationToken ct = default)
         {
+            if (_db == null)
+                return StatusCode(503, new { error = "Database not configured. Daily analysis requires PostgreSQL." });
+
             var userId = AuthService.GetUserId(User);
 
             // Check subscription tier
@@ -127,6 +130,9 @@ namespace FinancePlatform.API.Controllers
         [Authorize]
         public async Task<IActionResult> GetAnalysisById(Guid id, CancellationToken ct)
         {
+            if (_db == null)
+                return StatusCode(503, new { error = "Database not configured." });
+
             var userId = AuthService.GetUserId(User);
 
             await using var conn = await _db.OpenConnectionAsync(ct);

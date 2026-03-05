@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using FinancePlatform.Application.Interfaces;
@@ -43,15 +44,22 @@ namespace FinancePlatform.API.Controllers
             [FromQuery] int extendLast = 4,
             [FromQuery] int limit = 500)
         {
-            var response = await _supportResistanceService.CalculateSupportResistance(
-                symbol,
-                interval,
-                multiplicativeFactor,
-                atrLength,
-                extendLast,
-                limit);
+            try
+            {
+                var response = await _supportResistanceService.CalculateSupportResistance(
+                    symbol,
+                    interval,
+                    multiplicativeFactor,
+                    atrLength,
+                    extendLast,
+                    limit);
 
-            return Ok(response);
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new { error = "Support/Resistance calculation failed", detail = ex.Message });
+            }
         }
 
         [HttpGet("elliott-wave/{symbol}")]
@@ -66,21 +74,28 @@ namespace FinancePlatform.API.Controllers
             [FromQuery] bool useLength3 = true,
             [FromQuery] int limit = 1000)
         {
-            var request = new ElliottWaveRequest
+            try
             {
-                Symbol = symbol,
-                Timeframe = timeframe,
-                Length1 = length1,
-                Length2 = length2,
-                Length3 = length3,
-                UseLength1 = useLength1,
-                UseLength2 = useLength2,
-                UseLength3 = useLength3,
-                Limit = limit
-            };
+                var request = new ElliottWaveRequest
+                {
+                    Symbol = symbol,
+                    Timeframe = timeframe,
+                    Length1 = length1,
+                    Length2 = length2,
+                    Length3 = length3,
+                    UseLength1 = useLength1,
+                    UseLength2 = useLength2,
+                    UseLength3 = useLength3,
+                    Limit = limit
+                };
 
-            var response = await _elliottWaveService.CalculateElliottWaves(request);
-            return Ok(response);
+                var response = await _elliottWaveService.CalculateElliottWaves(request);
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new { error = "Elliott Wave calculation failed", detail = ex.Message });
+            }
         }
 
         [HttpGet("market-structure/{symbol}")]
@@ -91,17 +106,24 @@ namespace FinancePlatform.API.Controllers
             [FromQuery] int zigZagLength = 7,
             [FromQuery] float fibFactor = 0.33f)
         {
-            var request = new MarketStructureRequest
+            try
             {
-                Symbol = symbol,
-                Timeframe = timeframe,
-                Limit = limit,
-                ZigZagLength = zigZagLength,
-                FibFactor = fibFactor
-            };
+                var request = new MarketStructureRequest
+                {
+                    Symbol = symbol,
+                    Timeframe = timeframe,
+                    Limit = limit,
+                    ZigZagLength = zigZagLength,
+                    FibFactor = fibFactor
+                };
 
-            var response = await _marketStructureService.CalculateMarketStructureAsync(request);
-            return Ok(response);
+                var response = await _marketStructureService.CalculateMarketStructureAsync(request);
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new { error = "Market Structure calculation failed", detail = ex.Message });
+            }
         }
     }
 }
