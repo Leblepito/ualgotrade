@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using FinancePlatform.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
@@ -24,9 +25,16 @@ namespace FinancePlatform.API.Controllers
             [FromQuery] int atrPeriod = 50,
             [FromQuery] float factor = 8.0f)
         {
-            var result = await _supportResistanceService.CalculateSupportResistance(
-                symbol, interval, factor, atrPeriod);
-            return Ok(result);
+            try
+            {
+                var result = await _supportResistanceService.CalculateSupportResistance(
+                    symbol, interval, factor, atrPeriod);
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new { error = "Analysis calculation failed", detail = ex.Message });
+            }
         }
     }
 }

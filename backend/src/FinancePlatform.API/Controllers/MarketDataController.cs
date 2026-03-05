@@ -47,26 +47,33 @@ namespace FinancePlatform.API.Controllers
                 });
             }
 
-            var candles = await _marketDataProvider.GetKlinesAsync(symbol, interval, limit, effectiveEndTimeMs);
-            var normalizedCandles = candles
-                .GroupBy(c => c.Timestamp)
-                .Select(g => g.Last())
-                .OrderBy(c => c.Timestamp)
-                .ToList();
-
-            Response.Headers["Cache-Control"] = "no-store";
-
-            var result = normalizedCandles.Select(c => new
+            try
             {
-                time = c.Timestamp / 1000,
-                timeMs = c.Timestamp,
-                open = c.Open,
-                high = c.High,
-                low = c.Low,
-                close = c.Close,
-                volume = c.Volume
-            });
-            return Ok(result);
+                var candles = await _marketDataProvider.GetKlinesAsync(symbol, interval, limit, effectiveEndTimeMs);
+                var normalizedCandles = candles
+                    .GroupBy(c => c.Timestamp)
+                    .Select(g => g.Last())
+                    .OrderBy(c => c.Timestamp)
+                    .ToList();
+
+                Response.Headers["Cache-Control"] = "no-store";
+
+                var result = normalizedCandles.Select(c => new
+                {
+                    time = c.Timestamp / 1000,
+                    timeMs = c.Timestamp,
+                    open = c.Open,
+                    high = c.High,
+                    low = c.Low,
+                    close = c.Close,
+                    volume = c.Volume
+                });
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new { error = "Failed to fetch market data", detail = ex.Message, symbol, interval });
+            }
         }
 
         private static readonly string[] PriceMirrors = new[]
