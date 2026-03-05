@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Navbar } from "@/components/Navbar";
+import { useUser } from "@/hooks/useUser";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -320,6 +321,7 @@ function SetupCard({ setup }: { setup: SetupResult }) {
 /* ------------------------------------------------------------------ */
 
 export default function BotDashboard() {
+  const { user, isLoading: userLoading, isLoggedIn } = useUser();
   const [status, setStatus] = useState<BotStatus | null>(null);
   const [trades, setTrades] = useState<Trade[]>([]);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
@@ -379,6 +381,34 @@ export default function BotDashboard() {
   };
 
   const isRunning = status?.is_running ?? false;
+
+  if (userLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white">
+        <Navbar />
+        <div className="flex items-center justify-center h-64">
+          <div className="animate-spin h-8 w-8 border-2 border-cyan-400 border-t-transparent rounded-full" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!isLoggedIn) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white">
+        <Navbar />
+        <div className="max-w-md mx-auto mt-24 text-center">
+          <p className="text-xl font-bold mb-2">Authentication Required</p>
+          <p className="text-slate-400 text-sm mb-6">
+            Sign in to access the EW+SMC Trading Bot dashboard.
+          </p>
+          <a href="/auth/signin" className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 px-6 py-2.5 text-sm font-semibold text-white transition-colors">
+            Sign In
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">

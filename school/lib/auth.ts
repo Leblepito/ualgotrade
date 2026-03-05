@@ -85,10 +85,24 @@ export async function signUp(email: string, password: string, displayName?: stri
   return result;
 }
 
+async function refreshAccessToken(): Promise<AuthResult> {
+  const result = await postJson<AuthResult>("/api/auth/refresh", {});
+  setAccessToken(result.accessToken);
+  return result;
+}
+
 export async function getMe(): Promise<MeResult> {
-  const token = getAccessToken();
-  if (!token) throw new Error("Not authenticated.");
-  return await getJson<MeResult>("/api/account/me", token);
+  let token = getAccessToken();
+  if (!token) {
+    const refreshed = await refreshAccessToken();
+    token = refreshed.accessToken;
+  }
+  try {
+    return await getJson<MeResult>("/api/account/me", token);
+  } catch {
+    const refreshed = await refreshAccessToken();
+    return await getJson<MeResult>("/api/account/me", refreshed.accessToken);
+  }
 }
 
 export async function signOut(): Promise<void> {

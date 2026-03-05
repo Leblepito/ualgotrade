@@ -132,7 +132,7 @@ namespace FinancePlatform.API.Controllers
             var paramIdx = 1;
             if (!string.IsNullOrEmpty(ageGroup))
             {
-                sql += $" AND age_group = ${paramIdx}::age_group";
+                sql += $" AND age_group = ${paramIdx}";
                 cmd.Parameters.AddWithValue(ageGroup);
                 paramIdx++;
             }
@@ -383,7 +383,7 @@ namespace FinancePlatform.API.Controllers
 
             if (!string.IsNullOrEmpty(ageGroup))
             {
-                sql += " AND uep.age_group = $1::age_group";
+                sql += " AND uep.age_group = $1";
                 cmd.Parameters.AddWithValue(ageGroup);
                 sql += " ORDER BY uep.xp_total DESC LIMIT $2";
                 cmd.Parameters.AddWithValue(limit);

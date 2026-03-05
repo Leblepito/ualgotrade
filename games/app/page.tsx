@@ -1,9 +1,9 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
-import { getAccessToken, getMe, signIn, signOut, signUp, type MeResult } from "@/lib/auth";
+import { getMe, signIn, signOut, signUp, type MeResult } from "@/lib/auth";
 
 type AuthMode = "signin" | "signup";
 
@@ -25,7 +25,6 @@ export default function GamesPage() {
     let cancelled = false;
     (async () => {
       try {
-        if (!getAccessToken()) return;
         const account = await getMe();
         if (!cancelled) setMe(account);
       } catch {
@@ -34,16 +33,12 @@ export default function GamesPage() {
         if (!cancelled) setLoading(false);
       }
     })();
-
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const isPaid = useMemo(
-    () => (me?.planCode || "free") === "pro" || (me?.planCode || "free") === "premium",
-    [me]
-  );
+  // Games are free for all authenticated users — no plan gating needed
 
   const handleAuth = async (event: FormEvent) => {
     event.preventDefault();
@@ -175,24 +170,7 @@ export default function GamesPage() {
                 </button>
               </section>
 
-              {!isPaid ? (
-                <section className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 sm:p-5">
-                  <p className="font-semibold text-amber-200">Upgrade Required</p>
-                  <p className="text-sm text-amber-100/80 mt-1">
-                    Games are available for Pro and Premium users.
-                  </p>
-                  <a
-                    href="https://u2algo.com/pricing"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex mt-3 text-sm font-semibold text-cyan-300 hover:text-cyan-200"
-                  >
-                    Open pricing
-                  </a>
-                </section>
-              ) : null}
-
-              <section className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${isPaid ? "" : "opacity-60 pointer-events-none"}`}>
+              <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <article className="glass-card rounded-2xl p-4 sm:p-5">
                   <h2 className="text-lg font-semibold text-white">Game 1: Elliott 1-5</h2>
                   <p className="mt-2 text-sm text-slate-300">

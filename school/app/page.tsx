@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
-import { getAccessToken, getMe, signIn, signOut, signUp, type MeResult } from "@/lib/auth";
+import { getMe, signIn, signOut, signUp, type MeResult } from "@/lib/auth";
 
 const lessons = [
   {
@@ -51,7 +51,6 @@ export default function SchoolPage() {
     let cancelled = false;
     (async () => {
       try {
-        if (!getAccessToken()) return;
         const account = await getMe();
         if (!cancelled) setMe(account);
       } catch {

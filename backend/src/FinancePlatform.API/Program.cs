@@ -167,7 +167,8 @@ builder.Services.AddCors(options =>
             {
                 "https://u2algo.com", "https://www.u2algo.com",
                 "https://ualgotrade.com", "https://www.ualgotrade.com",
-                "http://localhost:3000"
+                "https://school.u2algo.com", "https://games.u2algo.com",
+                "http://localhost:3000", "http://localhost:3001", "http://localhost:3002"
             };
             Console.WriteLine("⚠️  WARNING: Cors:AllowedOrigins not configured. Using default production origins. Set Cors__AllowedOrigins__0 for explicit control.");
         }
