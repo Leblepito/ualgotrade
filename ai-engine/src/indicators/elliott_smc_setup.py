@@ -244,6 +244,13 @@ def scan_elliott_smc_setups(
             s.score = max(0, s.score + fr_bonus)
 
     # Filter by minimum thresholds
+    if setups:
+        logger.info("[setup_scan] Pre-filter: %d setups found. Best: conf=%.2f rr=%.1f score=%.1f type=%s dir=%s",
+                    len(setups), max(s.confidence for s in setups),
+                    max(s.risk_reward for s in setups),
+                    max(s.score for s in setups),
+                    setups[0].setup_type.value if setups else "?",
+                    setups[0].direction.value if setups else "?")
     filtered = [
         s for s in setups
         if s.confidence >= min_confidence and s.risk_reward >= min_rr

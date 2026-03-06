@@ -312,7 +312,12 @@ class RiskSentinelAgent(BaseAgent):
                 symbol,
             ) or 0
 
-            ratio = (symbol_open + 1) / max(total_open + 1, 1)  # +1 for the proposed trade
+            # When no positions exist, allow the first trade (ratio=0)
+            # Otherwise, calculate what % this symbol would be after adding proposed trade
+            if total_open == 0:
+                ratio = 0.0  # First trade is always allowed
+            else:
+                ratio = (symbol_open + 1) / (total_open + 1)  # +1 for the proposed trade
             return {"symbol": symbol, "current": int(symbol_open), "ratio": ratio}
         except Exception as e:
             logger.error(f"[{self.name}] concentration check failed: {e}")

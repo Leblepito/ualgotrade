@@ -585,6 +585,12 @@ class EWSMCBot:
                 if self.state.daily_trades < self.config.max_daily_trades:
                     if active_count < self.config.max_open_positions:
                         await self._scan_for_setups()
+                    else:
+                        logger.info("[scan] Skipped — max positions reached (%d/%d)",
+                                    active_count, self.config.max_open_positions)
+                else:
+                    logger.info("[scan] Skipped — daily trade limit reached (%d/%d)",
+                                self.state.daily_trades, self.config.max_daily_trades)
 
                 self.state.last_scan_time = time.time()
                 self.save_state()
@@ -638,6 +644,8 @@ class EWSMCBot:
 
     async def _scan_for_setups(self):
         """Scan all configured symbol/timeframe pairs for setups."""
+        logger.info("[scan] Starting scan for %d symbols, timeframes=%s",
+                    len(self.config.symbols), self.config.timeframes)
         for raw_symbol in self.config.symbols:
             # Auto-resolve best quote currency (USDT vs USDC) by volume
             symbol = await self._resolve_best_pair(raw_symbol)
@@ -676,6 +684,8 @@ class EWSMCBot:
 
                     candles = await get_recent_candles(symbol, timeframe, limit=200)
                     if not candles or len(candles) < 60:
+                        logger.info("[scan] %s %s: skipped — only %d candles (need 60)",
+                                    symbol, timeframe, len(candles) if candles else 0)
                         continue
 
                     setups = scan_elliott_smc_setups(
@@ -688,6 +698,9 @@ class EWSMCBot:
                     )
 
                     if not setups:
+                        logger.info("[scan] %s %s: no setups found (conf>=%.2f, rr>=%.1f)",
+                                    symbol, timeframe, self.config.min_confidence,
+                                    self.config.min_risk_reward)
                         continue
 
                     self.state.signals_generated += len(setups)
