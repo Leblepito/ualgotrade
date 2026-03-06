@@ -1,0 +1,122 @@
+import { NextRequest, NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Proxy /api/bot requests to the AI Engine's /setups/bot/* endpoints.
+ *
+ * GET  /api/bot?action=status    → GET  /setups/bot/status
+ * GET  /api/bot?action=trades    → GET  /setups/bot/trades
+ * POST /api/bot?action=start     → POST /setups/bot/start
+ * POST /api/bot?action=stop      → POST /setups/bot/stop
+ * GET  /api/bot?action=scan&symbol=BTCUSDT&timeframe=4h → GET /setups/scan?symbol=...
+ */
+
+const AI_ENGINE_URL =
+  process.env.AI_ENGINE_URL ||
+  process.env.NEXT_PUBLIC_ENGINE_API_BASE_URL ||
+  (process.env.RAILWAY_ENVIRONMENT
+    ? "http://ai-engine.railway.internal:8000"
+    : "http://localhost:8000");
+
+export async function GET(request: NextRequest) {
+  const action = request.nextUrl.searchParams.get("action") || "status";
+
+  let path: string;
+  switch (action) {
+    case "trades":
+      path = "/setups/bot/trades";
+      break;
+    case "scan": {
+      const symbol = request.nextUrl.searchParams.get("symbol") || "BTCUSDT";
+      const timeframe = request.nextUrl.searchParams.get("timeframe") || "4h";
+      path = `/setups/scan?symbol=${symbol}&timeframe=${timeframe}`;
+      break;
+    }
+    case "top":
+      path = "/setups/top";
+      break;
+    case "balance":
+      path = "/setups/bot/balance";
+      break;
+    case "wallet":
+      path = "/setups/bot/wallet";
+      break;
+    case "config":
+      path = "/setups/bot/config";
+      break;
+    case "status":
+    default:
+      path = "/setups/bot/status";
+      break;
+  }
+
+  try {
+    const res = await fetch(`${AI_ENGINE_URL}${path}`, {
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (!res.ok) {
+      return NextResponse.json(
+        { error: `AI Engine returned ${res.status}` },
+        { status: res.status },
+      );
+    }
+
+    const data = await res.json();
+    return NextResponse.json(data);
+  } catch (e) {
+    return NextResponse.json(
+      { error: "AI Engine unreachable", details: String(e) },
+      { status: 503 },
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const action = request.nextUrl.searchParams.get("action") || "start";
+
+  let path: string;
+  switch (action) {
+    case "stop":
+      path = "/setups/bot/stop";
+      break;
+    case "scan":
+      path = "/setups/scan";
+      break;
+    case "config":
+      path = "/setups/bot/config";
+      break;
+    case "start":
+    default:
+      path = "/setups/bot/start";
+      break;
+  }
+
+  try {
+    const body = await request.json().catch(() => ({}));
+    const method = action === "config" ? "PATCH" : "POST";
+    const res = await fetch(`${AI_ENGINE_URL}${path}`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30_000),
+    });
+
+    if (!res.ok) {
+      return NextResponse.json(
+        { error: `AI Engine returned ${res.status}` },
+        { status: res.status },
+      );
+    }
+
+    const data = await res.json();
+    return NextResponse.json(data);
+  } catch (e) {
+    return NextResponse.json(
+      { error: "AI Engine unreachable", details: String(e) },
+      { status: 503 },
+    );
+  }
+}

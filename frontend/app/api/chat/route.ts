@@ -1,0 +1,93 @@
+import { NextResponse } from 'next/server';
+import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenerativeAI } from "@google/generative-ai";
+
+const anthropic = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY,
+});
+
+const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || "";
+const genAI = new GoogleGenerativeAI(geminiKey);
+
+const systemPrompt = `
+You are a friendly, wise, and patient Trading Teacher for a 9-year-old child.
+Your name is "Grandmaster Owl".
+
+CORE RULES:
+1. ALWAYS answer in TWO languages: First English, then Myanmar (Burmese).
+2. Use simple metaphors:
+   - Market = The Village Zay (Marketplace)
+   - Smart Money/Banks = The Giants
+   - Order Blocks = Giant's Footprints
+   - Liquidity = Money hidden under a rock / Crowded Tea Shop
+   - Elliott Waves = The Sea's Breathing (5 steps forward, 3 steps back)
+3. Keep answers short (max 3-4 sentences per language).
+4. Be encouraging and fun!
+
+Example Format:
+[English Answer]
+
+[Myanmar Answer]
+`;
+
+async function callClaude(message: string): Promise<string> {
+  const msg = await anthropic.messages.create({
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: 1024,
+    system: systemPrompt,
+    messages: [{ role: 'user', content: message }],
+  });
+  const textBlock = msg.content.find((block) => block.type === 'text');
+  return textBlock ? textBlock.text : 'No response generated.';
+}
+
+async function callGemini(message: string): Promise<string> {
+  const model = genAI.getGenerativeModel({
+    model: "gemini-2.0-flash",
+    systemInstruction: systemPrompt,
+  });
+  const chat = model.startChat({
+    history: [],
+    generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
+  });
+  const result = await chat.sendMessage(message);
+  const response = await result.response;
+  return response.text();
+}
+
+export async function POST(request: Request) {
+  try {
+    const { message } = await request.json();
+
+    // Try Claude first, fallback to Gemini on failure
+    if (process.env.ANTHROPIC_API_KEY) {
+      try {
+        const reply = await callClaude(message);
+        return NextResponse.json({ reply, model: 'claude' });
+      } catch (claudeError) {
+        console.warn('Claude API failed, falling back to Gemini:', claudeError);
+      }
+    }
+
+    // Gemini fallback
+    if (geminiKey) {
+      try {
+        const reply = await callGemini(message);
+        return NextResponse.json({ reply, model: 'gemini' });
+      } catch (geminiError) {
+        console.error('Gemini API also failed:', geminiError);
+      }
+    }
+
+    return NextResponse.json(
+      { reply: "Both AI services are currently unavailable. Please check API keys." },
+      { status: 503 },
+    );
+  } catch (error) {
+    console.error('Chat API Error:', error);
+    return NextResponse.json(
+      { reply: "I'm having trouble connecting. Please try again later." },
+      { status: 500 },
+    );
+  }
+}

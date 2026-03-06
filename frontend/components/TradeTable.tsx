@@ -1,0 +1,215 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import type { TradeRecord } from "@/types/backtest";
+import { formatCurrency, formatPercent, formatDate } from "@/types/backtest";
+import { Badge } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ClipboardList } from "lucide-react";
+
+interface TradeTableProps {
+  trades: TradeRecord[];
+}
+
+type SortField = "id" | "entryDate" | "pnL" | "pnLPercent";
+type SortDirection = "asc" | "desc";
+
+function SortIcon({ field, activeField, direction }: { field: SortField; activeField: SortField; direction: SortDirection }) {
+  if (activeField !== field) {
+    return <span className="text-slate-600 ml-1">{"\u2195"}</span>;
+  }
+  return <span className="text-cyan-400 ml-1">{direction === "asc" ? "\u2191" : "\u2193"}</span>;
+}
+
+export function TradeTable({ trades }: TradeTableProps) {
+  const [sortField, setSortField] = useState<SortField>("id");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [filter, setFilter] = useState<"all" | "wins" | "losses">("all");
+
+  const sortedTrades = useMemo(() => {
+    let filtered = [...trades];
+
+    if (filter === "wins") {
+      filtered = filtered.filter((t) => t.pnL > 0);
+    } else if (filter === "losses") {
+      filtered = filtered.filter((t) => t.pnL <= 0);
+    }
+
+    filtered.sort((a, b) => {
+      let aVal: number | string;
+      let bVal: number | string;
+
+      switch (sortField) {
+        case "id":
+          aVal = a.id;
+          bVal = b.id;
+          break;
+        case "entryDate":
+          aVal = new Date(a.entryDate).getTime();
+          bVal = new Date(b.entryDate).getTime();
+          break;
+        case "pnL":
+          aVal = a.pnL;
+          bVal = b.pnL;
+          break;
+        case "pnLPercent":
+          aVal = a.pnLPercent;
+          bVal = b.pnLPercent;
+          break;
+        default:
+          return 0;
+      }
+
+      if (sortDirection === "asc") {
+        return aVal < bVal ? -1 : aVal > bVal ? 1 : 0;
+      } else {
+        return aVal > bVal ? -1 : aVal < bVal ? 1 : 0;
+      }
+    });
+
+    return filtered;
+  }, [trades, sortField, sortDirection, filter]);
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  };
+
+  if (trades.length === 0) {
+    return (
+      <EmptyState
+        icon={<ClipboardList className="w-6 h-6 text-[var(--u2-text-muted)]" />}
+        title="No trades executed"
+        description="No trades were executed during this backtest"
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-slate-500">Filter:</span>
+        {(["all", "wins", "losses"] as const).map((f) => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+              filter === f
+                ? "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30"
+                : "bg-white/5 text-slate-400 border border-white/10 hover:bg-white/10"
+            }`}
+          >
+            {f === "all" ? "All" : f === "wins" ? "Winners" : "Losers"}
+            <span className="ml-1.5 opacity-70">
+              ({f === "all" ? trades.length : f === "wins" ? trades.filter((t) => t.pnL > 0).length : trades.filter((t) => t.pnL <= 0).length})
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="overflow-x-auto rounded-lg border border-white/5">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-white/[0.02] border-b border-white/5">
+              <th
+                className="px-3 py-2.5 text-left font-medium text-slate-400 cursor-pointer hover:text-white transition-colors"
+                onClick={() => handleSort("id")}
+              >
+                # <SortIcon field="id" activeField={sortField} direction={sortDirection} />
+              </th>
+              <th className="px-3 py-2.5 text-left font-medium text-slate-400">Dir</th>
+              <th
+                className="px-3 py-2.5 text-left font-medium text-slate-400 cursor-pointer hover:text-white transition-colors"
+                onClick={() => handleSort("entryDate")}
+              >
+                Entry <SortIcon field="entryDate" activeField={sortField} direction={sortDirection} />
+              </th>
+              <th className="px-3 py-2.5 text-right font-medium text-slate-400">Entry Price</th>
+              <th className="px-3 py-2.5 text-right font-medium text-slate-400">Exit Price</th>
+              <th className="px-3 py-2.5 text-center font-medium text-slate-400">Exit</th>
+              <th
+                className="px-3 py-2.5 text-right font-medium text-slate-400 cursor-pointer hover:text-white transition-colors"
+                onClick={() => handleSort("pnL")}
+              >
+                P&L <SortIcon field="pnL" activeField={sortField} direction={sortDirection} />
+              </th>
+              <th
+                className="px-3 py-2.5 text-right font-medium text-slate-400 cursor-pointer hover:text-white transition-colors"
+                onClick={() => handleSort("pnLPercent")}
+              >
+                P&L % <SortIcon field="pnLPercent" activeField={sortField} direction={sortDirection} />
+              </th>
+              <th className="px-3 py-2.5 text-left font-medium text-slate-400 hidden lg:table-cell">Signal</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {sortedTrades.map((trade) => {
+              const isProfit = trade.pnL > 0;
+              return (
+                <tr key={trade.id} className="hover:bg-white/[0.02] transition-colors">
+                  <td className="px-3 py-2.5 text-slate-400">{trade.id}</td>
+                  <td className="px-3 py-2.5">
+                    <Badge variant={trade.direction === "LONG" ? "success" : "danger"} size="sm">
+                      {trade.direction}
+                    </Badge>
+                  </td>
+                  <td className="px-3 py-2.5 text-slate-300 whitespace-nowrap">
+                    {formatDate(trade.entryDate)}
+                  </td>
+                  <td className="px-3 py-2.5 text-right text-slate-300 font-mono">
+                    {trade.entryPrice.toFixed(2)}
+                  </td>
+                  <td className="px-3 py-2.5 text-right text-slate-300 font-mono">
+                    {trade.exitPrice.toFixed(2)}
+                  </td>
+                  <td className="px-3 py-2.5 text-center">
+                    <ExitReasonBadge reason={trade.exitReason} />
+                  </td>
+                  <td className={`px-3 py-2.5 text-right font-medium ${isProfit ? "text-green-400" : "text-red-400"}`}>
+                    {formatCurrency(trade.pnL)}
+                  </td>
+                  <td className={`px-3 py-2.5 text-right font-medium ${isProfit ? "text-green-400" : "text-red-400"}`}>
+                    {formatPercent(trade.pnLPercent)}
+                  </td>
+                  <td className="px-3 py-2.5 text-slate-500 text-xs hidden lg:table-cell max-w-[200px] truncate">
+                    {trade.signalSource}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex items-center justify-between text-xs text-slate-500">
+        <span>
+          Showing {sortedTrades.length} of {trades.length} trades
+        </span>
+        <span>
+          Total Fees: {formatCurrency(trades.reduce((sum, t) => sum + t.fees, 0))}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function ExitReasonBadge({ reason }: { reason: string }) {
+  const config: Record<string, { variant: "success" | "danger" | "info" | "neutral"; label: string }> = {
+    TP: { variant: "success", label: "TP" },
+    SL: { variant: "danger", label: "SL" },
+    Signal: { variant: "info", label: "Signal" },
+    EndOfData: { variant: "neutral", label: "End" },
+  };
+
+  const { variant, label } = config[reason] || config.EndOfData;
+
+  return (
+    <Badge variant={variant} size="sm">
+      {label}
+    </Badge>
+  );
+}

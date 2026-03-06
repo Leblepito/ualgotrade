@@ -1,0 +1,568 @@
+"""Lightweight async Binance trading client using httpx + HMAC-SHA256.
+
+Supports Spot Testnet (https://testnet.binance.vision) and Live.
+No external dependencies beyond httpx (already used for market data).
+"""
+
+import hashlib
+import hmac
+import logging
+import time
+from urllib.parse import urlencode
+
+import httpx
+
+logger = logging.getLogger(__name__)
+
+TESTNET_SPOT = "https://testnet.binance.vision"
+TESTNET_FUTURES = "https://testnet.binancefuture.com"
+LIVE_BASES = [
+    "https://api1.binance.com",
+    "https://api2.binance.com",
+    "https://api3.binance.com",
+    "https://api.binance.com",
+]
+
+
+class BinanceTradingClient:
+    """Async Binance trading client with HMAC signing.
+
+    Supports Spot (testnet & live) and Futures testnet.
+    Automatically detects region blocks (HTTP 451) and selects working endpoint.
+    """
+
+    def __init__(
+        self,
+        api_key: str,
+        api_secret: str,
+        *,
+        testnet: bool = True,
+        market_type: str = "spot",  # "spot" or "futures"
+        hedge_mode: bool = False,
+    ):
+        self.api_key = api_key
+        self.api_secret = api_secret
+        self.testnet = testnet
+        self.market_type = market_type
+        self._hedge_mode = hedge_mode
+        self._exchange_info_cache: dict[str, dict] = {}
+        self._base_tested = False
+
+        # Set initial base URL
+        if testnet:
+            if market_type == "futures":
+                self.base_url = TESTNET_FUTURES
+                self._api_prefix = "/fapi/v1"
+            else:
+                self.base_url = TESTNET_SPOT
+                self._api_prefix = "/api/v3"
+        else:
+            self.base_url = LIVE_BASES[0]
+            self._api_prefix = "/api/v3"
+
+    async def _ensure_connectivity(self):
+        """Test connectivity and switch to working endpoint if needed."""
+        if self._base_tested:
+            return
+
+        async with httpx.AsyncClient(timeout=5) as c:
+            # Try current base first
+            try:
+                r = await c.get(f"{self.base_url}{self._api_prefix}/ping")
+                if r.status_code == 200:
+                    self._base_tested = True
+                    logger.info("Binance connectivity OK: %s", self.base_url)
+                    return
+            except Exception:
+                pass
+
+            # If testnet spot is blocked, try futures testnet
+            if self.testnet and self.market_type == "spot":
+                try:
+                    r = await c.get(f"{TESTNET_FUTURES}/fapi/v1/ping")
+                    if r.status_code == 200:
+                        logger.info("Spot testnet blocked, switching to Futures testnet")
+                        self.base_url = TESTNET_FUTURES
+                        self._api_prefix = "/fapi/v1"
+                        self.market_type = "futures"
+                        self._base_tested = True
+                        return
+                except Exception:
+                    pass
+
+            # If testnet is fully blocked, try live endpoints
+            if not self.testnet:
+                for base in LIVE_BASES:
+                    try:
+                        r = await c.get(f"{base}/api/v3/ping")
+                        if r.status_code == 200:
+                            self.base_url = base
+                            self._base_tested = True
+                            logger.info("Using live endpoint: %s", base)
+                            return
+                    except Exception:
+                        continue
+
+            logger.warning("No working Binance endpoint found from this region")
+
+    def _sign(self, params: dict) -> dict:
+        """Add timestamp and HMAC-SHA256 signature to params."""
+        params["timestamp"] = int(time.time() * 1000)
+        query = urlencode(params)
+        signature = hmac.new(
+            self.api_secret.encode(), query.encode(), hashlib.sha256
+        ).hexdigest()
+        params["signature"] = signature
+        return params
+
+    def _headers(self) -> dict:
+        return {"X-MBX-APIKEY": self.api_key}
+
+    # ── Account ──────────────────────────────────────────────────────
+
+    async def get_account(self) -> dict:
+        """Get account info and balances."""
+        await self._ensure_connectivity()
+        params = self._sign({})
+        path = "/fapi/v2/account" if self.market_type == "futures" else f"{self._api_prefix}/account"
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(
+                f"{self.base_url}{path}",
+                params=params,
+                headers=self._headers(),
+            )
+            r.raise_for_status()
+            data = r.json()
+
+            # Normalize futures response to match spot format
+            if self.market_type == "futures":
+                balances = []
+                for asset_info in data.get("assets", []):
+                    bal = float(asset_info.get("walletBalance", 0))
+                    if bal > 0:
+                        balances.append({
+                            "asset": asset_info["asset"],
+                            "free": str(asset_info.get("availableBalance", 0)),
+                            "locked": str(float(asset_info.get("walletBalance", 0)) - float(asset_info.get("availableBalance", 0))),
+                        })
+                data["balances"] = balances
+            return data
+
+    async def get_balance(self, asset: str = "USDT") -> dict:
+        """Get balance for a specific asset."""
+        account = await self.get_account()
+        for b in account.get("balances", []):
+            if b["asset"] == asset:
+                return {
+                    "asset": asset,
+                    "free": float(b["free"]),
+                    "locked": float(b["locked"]),
+                    "total": float(b["free"]) + float(b["locked"]),
+                }
+        return {"asset": asset, "free": 0, "locked": 0, "total": 0}
+
+    # ── Exchange Info ────────────────────────────────────────────────
+
+    async def get_exchange_info(self, symbol: str) -> dict:
+        """Get trading rules (lot size, price precision) for a symbol."""
+        if symbol in self._exchange_info_cache:
+            return self._exchange_info_cache[symbol]
+
+        await self._ensure_connectivity()
+        path = f"{self._api_prefix}/exchangeInfo"
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(
+                f"{self.base_url}{path}",
+                params={"symbol": symbol},
+            )
+            r.raise_for_status()
+            data = r.json()
+
+        info = {"step_size": 0.001, "tick_size": 0.01, "min_notional": 10.0,
+                "quantity_precision": 3, "price_precision": 2}
+
+        for s in data.get("symbols", []):
+            if s["symbol"] == symbol:
+                info["price_precision"] = s.get("quotePrecision", 8)
+                for f in s.get("filters", []):
+                    if f["filterType"] == "LOT_SIZE":
+                        info["step_size"] = float(f["stepSize"])
+                        # Derive precision from step size
+                        ss = f["stepSize"].rstrip("0")
+                        info["quantity_precision"] = max(0, len(ss.split(".")[-1]) if "." in ss else 0)
+                        info["min_qty"] = float(f["minQty"])
+                    elif f["filterType"] == "PRICE_FILTER":
+                        info["tick_size"] = float(f["tickSize"])
+                        ts = f["tickSize"].rstrip("0")
+                        info["price_precision"] = max(0, len(ts.split(".")[-1]) if "." in ts else 0)
+                    elif f["filterType"] == "NOTIONAL" or f["filterType"] == "MIN_NOTIONAL":
+                        info["min_notional"] = float(f.get("minNotional", 10))
+                break
+
+        self._exchange_info_cache[symbol] = info
+        return info
+
+    # ── Futures-specific ──────────────────────────────────────────────
+
+    async def set_leverage(self, symbol: str, leverage: int) -> dict:
+        """Set leverage for a futures symbol. No-op for spot."""
+        if self.market_type != "futures":
+            return {"leverage": 1, "symbol": symbol}
+        await self._ensure_connectivity()
+        params = self._sign({"symbol": symbol, "leverage": leverage})
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.post(
+                f"{self.base_url}/fapi/v1/leverage",
+                params=params,
+                headers=self._headers(),
+            )
+            r.raise_for_status()
+            result = r.json()
+            logger.info("Set leverage %sx for %s", leverage, symbol)
+            return result
+
+    async def set_margin_type(self, symbol: str, margin_type: str = "ISOLATED") -> dict:
+        """Set margin type (ISOLATED or CROSSED) for a futures symbol."""
+        if self.market_type != "futures":
+            return {"symbol": symbol, "marginType": margin_type}
+        await self._ensure_connectivity()
+        params = self._sign({"symbol": symbol, "marginType": margin_type})
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.post(
+                f"{self.base_url}/fapi/v1/marginType",
+                params=params,
+                headers=self._headers(),
+            )
+            # 400 means it's already set to the requested type
+            if r.status_code == 400:
+                return {"symbol": symbol, "marginType": margin_type, "already_set": True}
+            r.raise_for_status()
+            return r.json()
+
+    async def set_position_mode(self, hedge: bool = True) -> dict:
+        """Enable or disable hedge mode (dual position side) for futures.
+
+        Hedge mode allows simultaneous LONG and SHORT positions on the same symbol.
+        No-op for spot. Returns silently if already in the requested mode.
+        """
+        if self.market_type != "futures":
+            return {"dualSidePosition": False}
+        await self._ensure_connectivity()
+        params = self._sign({"dualSidePosition": "true" if hedge else "false"})
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.post(
+                f"{self.base_url}/fapi/v1/positionSide/dual",
+                params=params,
+                headers=self._headers(),
+            )
+            if r.status_code == 400:
+                # Already in the requested mode
+                logger.info("Position mode already set to hedge=%s", hedge)
+                return {"dualSidePosition": hedge, "already_set": True}
+            r.raise_for_status()
+            self._hedge_mode = hedge
+            logger.info("Position mode set to hedge=%s", hedge)
+            return r.json()
+
+    async def get_position_mode(self) -> dict:
+        """Query current position mode (one-way or hedge)."""
+        if self.market_type != "futures":
+            return {"dualSidePosition": False}
+        await self._ensure_connectivity()
+        params = self._sign({})
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(
+                f"{self.base_url}/fapi/v1/positionSide/dual",
+                params=params,
+                headers=self._headers(),
+            )
+            r.raise_for_status()
+            data = r.json()
+            self._hedge_mode = data.get("dualSidePosition", False)
+            return data
+
+    # ── Orders ───────────────────────────────────────────────────────
+
+    async def create_market_order(
+        self, symbol: str, side: str, quantity: float,
+        position_side: str | None = None,
+    ) -> dict:
+        """Place a MARKET order. side: BUY or SELL.
+
+        position_side: "LONG" or "SHORT" for hedge mode, None for one-way.
+        """
+        await self._ensure_connectivity()
+        order_params: dict = {
+            "symbol": symbol,
+            "side": side.upper(),
+            "type": "MARKET",
+            "quantity": f"{quantity}",
+        }
+        if position_side and self._hedge_mode and self.market_type == "futures":
+            order_params["positionSide"] = position_side.upper()
+        params = self._sign(order_params)
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.post(
+                f"{self.base_url}{self._api_prefix}/order",
+                params=params,
+                headers=self._headers(),
+            )
+            r.raise_for_status()
+            order = r.json()
+            logger.info("MARKET %s %s qty=%s → orderId=%s status=%s",
+                        side, symbol, quantity, order.get("orderId"), order.get("status"))
+            return order
+
+    async def create_limit_order(
+        self, symbol: str, side: str, quantity: float, price: float,
+        time_in_force: str = "GTC",
+        position_side: str | None = None,
+    ) -> dict:
+        """Place a LIMIT order.
+
+        position_side: "LONG" or "SHORT" for hedge mode, None for one-way.
+        """
+        await self._ensure_connectivity()
+        exchange_info = await self.get_exchange_info(symbol)
+        order_params: dict = {
+            "symbol": symbol,
+            "side": side.upper(),
+            "type": "LIMIT",
+            "timeInForce": time_in_force,
+            "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+            "price": f"{price:.{exchange_info['price_precision']}f}",
+        }
+        if position_side and self._hedge_mode and self.market_type == "futures":
+            order_params["positionSide"] = position_side.upper()
+        params = self._sign(order_params)
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.post(
+                f"{self.base_url}{self._api_prefix}/order",
+                params=params,
+                headers=self._headers(),
+            )
+            r.raise_for_status()
+            order = r.json()
+            logger.info("LIMIT %s %s qty=%s price=%s → orderId=%s",
+                        side, symbol, quantity, price, order.get("orderId"))
+            return order
+
+    async def create_stop_loss_order(
+        self, symbol: str, side: str, quantity: float,
+        stop_price: float, limit_price: float | None = None,
+        position_side: str | None = None,
+    ) -> dict:
+        """Place a stop-loss order (STOP_LOSS_LIMIT for spot, STOP_MARKET for futures).
+
+        position_side: "LONG" or "SHORT" for hedge mode, None for one-way.
+        """
+        await self._ensure_connectivity()
+        exchange_info = await self.get_exchange_info(symbol)
+
+        if self.market_type == "futures":
+            # Futures uses STOP_MARKET
+            order_params: dict = {
+                "symbol": symbol,
+                "side": side.upper(),
+                "type": "STOP_MARKET",
+                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
+            }
+            # closePosition and reduceOnly cannot be used in hedge mode
+            if not (self._hedge_mode and position_side):
+                order_params["closePosition"] = "false"
+            if position_side and self._hedge_mode:
+                order_params["positionSide"] = position_side.upper()
+            params = self._sign(order_params)
+        else:
+            # Spot uses STOP_LOSS_LIMIT
+            if limit_price is None:
+                offset = 1 - 0.001 if side.upper() == "SELL" else 1 + 0.001
+                limit_price = stop_price * offset
+            params = self._sign({
+                "symbol": symbol,
+                "side": side.upper(),
+                "type": "STOP_LOSS_LIMIT",
+                "timeInForce": "GTC",
+                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                "price": f"{limit_price:.{exchange_info['price_precision']}f}",
+                "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
+            })
+
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.post(
+                f"{self.base_url}{self._api_prefix}/order",
+                params=params,
+                headers=self._headers(),
+            )
+            r.raise_for_status()
+            order = r.json()
+            logger.info("STOP_LOSS %s %s qty=%s stop=%s → orderId=%s",
+                        side, symbol, quantity, stop_price, order.get("orderId"))
+            return order
+
+    async def cancel_order(self, symbol: str, order_id: int) -> dict:
+        """Cancel an open order."""
+        await self._ensure_connectivity()
+        params = self._sign({"symbol": symbol, "orderId": order_id})
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.delete(
+                f"{self.base_url}{self._api_prefix}/order",
+                params=params,
+                headers=self._headers(),
+            )
+            r.raise_for_status()
+            logger.info("Cancelled order %s on %s", order_id, symbol)
+            return r.json()
+
+    async def get_order(self, symbol: str, order_id: int) -> dict:
+        """Query an order's status."""
+        await self._ensure_connectivity()
+        params = self._sign({"symbol": symbol, "orderId": order_id})
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(
+                f"{self.base_url}{self._api_prefix}/order",
+                params=params,
+                headers=self._headers(),
+            )
+            r.raise_for_status()
+            return r.json()
+
+    async def get_open_orders(self, symbol: str | None = None) -> list[dict]:
+        """Get all open orders, optionally filtered by symbol."""
+        await self._ensure_connectivity()
+        p: dict = {}
+        if symbol:
+            p["symbol"] = symbol
+        params = self._sign(p)
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(
+                f"{self.base_url}{self._api_prefix}/openOrders",
+                params=params,
+                headers=self._headers(),
+            )
+            r.raise_for_status()
+            return r.json()
+
+    async def cancel_all_orders(self, symbol: str) -> list[dict]:
+        """Cancel all open orders for a symbol."""
+        await self._ensure_connectivity()
+        params = self._sign({"symbol": symbol})
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.delete(
+                f"{self.base_url}{self._api_prefix}/openOrders",
+                params=params,
+                headers=self._headers(),
+            )
+            if r.status_code == 400:
+                return []
+            r.raise_for_status()
+            return r.json()
+
+    # ── Positions (Futures) ────────────────────────────────────────────
+
+    async def get_positions(self) -> list[dict]:
+        """Get open futures positions with unrealized PnL. Returns [] for spot."""
+        if self.market_type != "futures":
+            return []
+        await self._ensure_connectivity()
+        params = self._sign({})
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(
+                f"{self.base_url}/fapi/v2/positionRisk",
+                params=params,
+                headers=self._headers(),
+            )
+            r.raise_for_status()
+            data = r.json()
+
+        positions = []
+        for p in data:
+            amt = float(p.get("positionAmt", 0))
+            if amt == 0:
+                continue
+            # In hedge mode, use positionSide field directly
+            if self._hedge_mode:
+                side = p.get("positionSide", "LONG" if amt > 0 else "SHORT")
+            else:
+                side = "LONG" if amt > 0 else "SHORT"
+            positions.append({
+                "symbol": p["symbol"],
+                "side": side,
+                "position_side": p.get("positionSide", ""),
+                "position_amt": abs(amt),
+                "entry_price": float(p.get("entryPrice", 0)),
+                "mark_price": float(p.get("markPrice", 0)),
+                "unrealized_pnl": float(p.get("unRealizedProfit", 0)),
+                "leverage": int(p.get("leverage", 1)),
+                "margin_type": p.get("marginType", ""),
+                "liquidation_price": float(p.get("liquidationPrice", 0)),
+                "notional": abs(float(p.get("notional", 0))),
+                "roe_pct": round(
+                    float(p.get("unRealizedProfit", 0))
+                    / max(0.01, abs(float(p.get("notional", 0))) / max(1, int(p.get("leverage", 1))))
+                    * 100,
+                    2,
+                ),
+            })
+        return positions
+
+    async def get_wallet_summary(self) -> dict:
+        """Get comprehensive wallet summary: balances + positions + totals."""
+        account = await self.get_account()
+
+        # Extract balances (USDT, USDC, BNB etc.)
+        balances = []
+        total_balance = 0.0
+        for b in account.get("balances", []):
+            free = float(b["free"])
+            locked = float(b["locked"])
+            total = free + locked
+            if total > 0:
+                balances.append({
+                    "asset": b["asset"],
+                    "free": free,
+                    "locked": locked,
+                    "total": total,
+                })
+                if b["asset"] in ("USDT", "USDC", "BUSD"):
+                    total_balance += total
+
+        # Get open positions for futures
+        positions = await self.get_positions()
+        total_unrealized_pnl = sum(p["unrealized_pnl"] for p in positions)
+        total_notional = sum(p["notional"] for p in positions)
+
+        # Futures-specific fields
+        available_balance = float(account.get("availableBalance", 0))
+        total_wallet = float(account.get("totalWalletBalance", total_balance))
+        total_margin = float(account.get("totalInitialMargin", 0))
+        total_maint_margin = float(account.get("totalMaintMargin", 0))
+
+        return {
+            "balances": balances,
+            "positions": positions,
+            "total_wallet_balance": round(total_wallet, 4),
+            "available_balance": round(available_balance, 4),
+            "total_unrealized_pnl": round(total_unrealized_pnl, 4),
+            "total_notional": round(total_notional, 4),
+            "total_initial_margin": round(total_margin, 4),
+            "total_maint_margin": round(total_maint_margin, 4),
+            "position_count": len(positions),
+        }
+
+    # ── Helpers ──────────────────────────────────────────────────────
+
+    def round_quantity(self, qty: float, info: dict) -> float:
+        """Round quantity to match exchange lot size rules."""
+        step = info.get("step_size", 0.001)
+        precision = info.get("quantity_precision", 3)
+        rounded = qty - (qty % step)
+        return round(rounded, precision)
+
+    def round_price(self, price: float, info: dict) -> float:
+        """Round price to match exchange tick size rules."""
+        tick = info.get("tick_size", 0.01)
+        precision = info.get("price_precision", 2)
+        rounded = price - (price % tick)
+        return round(rounded, precision)

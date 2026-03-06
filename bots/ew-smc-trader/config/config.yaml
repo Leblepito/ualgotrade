@@ -1,0 +1,49 @@
+# uAlgoTrade Bot - Ana Konfigürasyon
+# Version: MVP 1.0
+
+exchange:
+  name: binance
+  testnet: false
+  api_key: ${BINANCE_API_KEY}
+  api_secret: ${BINANCE_API_SECRET}
+  market_type: spot  # spot, futures
+  rate_limit: true
+
+trading:
+  mode: paper  # paper, backtest, live
+  symbols:
+    - BTC/USDT
+    - ETH/USDT
+  timeframe: 1h
+  analysis_interval_seconds: 900  # 15 dakika
+  max_daily_signals: 5
+  cooldown_bars: 3
+
+account:
+  initial_balance: 10000.0  # Paper trading için
+  leverage: 1
+  currency: USDT
+
+risk:
+  max_risk_per_trade_pct: 1.5
+  max_daily_loss_pct: 5.0
+  max_open_positions: 3
+  max_position_size_pct: 2.0
+  stop_loss_pct: 2.0
+  take_profit_pct: 6.0
+  compounding: true
+
+signals:
+  ew_weight: 0.40
+  smc_weight: 0.35
+  ai_weight: 0.25
+  min_final_score: 65
+  min_ew_score: 50
+  min_smc_score: 40
+  min_ai_confidence: 0.70
+
+logging:
+  level: INFO
+  console: true
+  file: true
+  log_dir: logs

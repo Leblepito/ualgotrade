@@ -1,0 +1,102 @@
+import { NextRequest, NextResponse } from "next/server";
+
+/**
+ * Proxy GET /api/swarm?action=signals|status|scan
+ * to the AI Engine (Python FastAPI) running at AI_ENGINE_URL.
+ *
+ * This allows the frontend to fetch signals directly from the AI Engine
+ * when the C# backend or WebSocket is unavailable.
+ */
+
+const AI_ENGINE_URL =
+  process.env.AI_ENGINE_URL ||
+  process.env.NEXT_PUBLIC_ENGINE_API_BASE_URL ||
+  (process.env.RAILWAY_ENVIRONMENT
+    ? "http://ai-engine.railway.internal:8000"
+    : "http://localhost:8000");
+
+export async function GET(request: NextRequest) {
+  const action = request.nextUrl.searchParams.get("action") || "signals";
+  const limit = request.nextUrl.searchParams.get("limit") || "20";
+
+  let path: string;
+  switch (action) {
+    case "status":
+      path = "/agents/status";
+      break;
+    case "health":
+      path = "/ping";
+      break;
+    case "bot-status":
+      path = "/setups/bot/status";
+      break;
+    case "signals":
+    default:
+      path = `/signals/recent?limit=${limit}`;
+      break;
+  }
+
+  try {
+    const res = await fetch(`${AI_ENGINE_URL}${path}`, {
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (!res.ok) {
+      return NextResponse.json(
+        { error: `AI Engine returned ${res.status}` },
+        { status: res.status },
+      );
+    }
+
+    const data = await res.json();
+    return NextResponse.json(data);
+  } catch (e) {
+    return NextResponse.json(
+      { error: "AI Engine unreachable", details: String(e) },
+      { status: 503 },
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const action = request.nextUrl.searchParams.get("action") || "scan";
+
+  let path: string;
+  switch (action) {
+    case "scan":
+      path = "/signals/scan";
+      break;
+    case "orchestrate":
+      path = "/orchestrate/run";
+      break;
+    default:
+      path = `/signals/${action}`;
+      break;
+  }
+
+  try {
+    const body = await request.json().catch(() => ({}));
+    const res = await fetch(`${AI_ENGINE_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30_000),
+    });
+
+    if (!res.ok) {
+      return NextResponse.json(
+        { error: `AI Engine returned ${res.status}` },
+        { status: res.status },
+      );
+    }
+
+    const data = await res.json();
+    return NextResponse.json(data);
+  } catch (e) {
+    return NextResponse.json(
+      { error: "AI Engine unreachable", details: String(e) },
+      { status: 503 },
+    );
+  }
+}
