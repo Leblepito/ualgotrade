@@ -355,93 +355,126 @@ class BinanceTradingClient:
         stop_price: float, limit_price: float | None = None,
         position_side: str | None = None,
     ) -> dict:
-        """Place a stop-loss as a plain LIMIT order at the SL price.
+        """Place a stop-loss via Binance Algo Order API (/fapi/v1/algoOrder).
 
-        Binance Futures testnet doesn't support STOP/STOP_MARKET/STOP_LOSS_LIMIT.
-        Using plain LIMIT order at stop price — will sit as open order and fill
-        when price reaches that level.
+        Since 2025-12-09, Binance requires conditional orders (STOP_MARKET etc.)
+        to use the Algo Order endpoint instead of /fapi/v1/order.
         """
         await self._ensure_connectivity()
         exchange_info = await self.get_exchange_info(symbol)
 
-        order_params: dict = {
-            "symbol": symbol,
-            "side": side.upper(),
-            "type": "LIMIT",
-            "timeInForce": "GTC",
-            "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
-            "price": f"{stop_price:.{exchange_info['price_precision']}f}",
-        }
-        if position_side and self._hedge_mode and self.market_type == "futures":
-            order_params["positionSide"] = position_side.upper()
-        params = self._sign(order_params)
+        if self.market_type == "futures":
+            order_params: dict = {
+                "algoType": "CONDITIONAL",
+                "symbol": symbol,
+                "side": side.upper(),
+                "type": "STOP_MARKET",
+                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                "triggerPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
+            }
+            if position_side and self._hedge_mode:
+                order_params["positionSide"] = position_side.upper()
+            params = self._sign(order_params)
 
-        async with httpx.AsyncClient(timeout=10) as c:
-            r = await c.post(
-                f"{self.base_url}{self._api_prefix}/order",
-                params=params,
-                headers=self._headers(),
-            )
-            if not r.is_success:
-                error_body = r.text
-                try:
-                    error_json = r.json()
-                    error_body = f"code={error_json.get('code')} msg={error_json.get('msg')}"
-                except Exception:
-                    pass
-                error_msg = f"SL_LIMIT rejected: {symbol} {side} price={stop_price} → {r.status_code}: {error_body}"
-                logger.error(error_msg)
-                raise Exception(error_msg)
-            order = r.json()
-            logger.info("SL_LIMIT %s %s qty=%s price=%s → orderId=%s status=%s",
-                        side, symbol, quantity, stop_price, order.get("orderId"), order.get("status"))
-            return order
+            async with httpx.AsyncClient(timeout=10) as c:
+                r = await c.post(
+                    f"{self.base_url}/fapi/v1/algoOrder",
+                    params=params,
+                    headers=self._headers(),
+                )
+        else:
+            # Spot — use regular endpoint
+            if limit_price is None:
+                offset = 1 - 0.001 if side.upper() == "SELL" else 1 + 0.001
+                limit_price = stop_price * offset
+            params = self._sign({
+                "symbol": symbol, "side": side.upper(),
+                "type": "STOP_LOSS_LIMIT", "timeInForce": "GTC",
+                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                "price": f"{limit_price:.{exchange_info['price_precision']}f}",
+                "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
+            })
+            async with httpx.AsyncClient(timeout=10) as c:
+                r = await c.post(
+                    f"{self.base_url}{self._api_prefix}/order",
+                    params=params,
+                    headers=self._headers(),
+                )
+
+        if not r.is_success:
+            error_body = r.text
+            try:
+                ej = r.json()
+                error_body = f"code={ej.get('code')} msg={ej.get('msg')}"
+            except Exception:
+                pass
+            error_msg = f"SL rejected: {symbol} {side} trigger={stop_price} → {r.status_code}: {error_body}"
+            logger.error(error_msg)
+            raise Exception(error_msg)
+        order = r.json()
+        logger.info("SL_ALGO %s %s qty=%s trigger=%s → algoId=%s",
+                    side, symbol, quantity, stop_price, order.get("algoId", order.get("orderId")))
+        return order
 
     async def create_take_profit_order(
         self, symbol: str, side: str, quantity: float,
         stop_price: float,
         position_side: str | None = None,
     ) -> dict:
-        """Place a take-profit as a plain LIMIT order at the TP price.
+        """Place a take-profit via Binance Algo Order API (/fapi/v1/algoOrder).
 
-        Binance Futures testnet doesn't support TAKE_PROFIT/TAKE_PROFIT_MARKET.
-        Using plain LIMIT order — will sit as open order and fill when price reaches.
+        Since 2025-12-09, Binance requires conditional orders to use Algo endpoint.
         """
         await self._ensure_connectivity()
         exchange_info = await self.get_exchange_info(symbol)
 
-        order_params: dict = {
-            "symbol": symbol,
-            "side": side.upper(),
-            "type": "LIMIT",
-            "timeInForce": "GTC",
-            "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
-            "price": f"{stop_price:.{exchange_info['price_precision']}f}",
-        }
-        if position_side and self._hedge_mode and self.market_type == "futures":
-            order_params["positionSide"] = position_side.upper()
-        params = self._sign(order_params)
+        if self.market_type == "futures":
+            order_params: dict = {
+                "algoType": "CONDITIONAL",
+                "symbol": symbol,
+                "side": side.upper(),
+                "type": "TAKE_PROFIT_MARKET",
+                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                "triggerPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
+            }
+            if position_side and self._hedge_mode:
+                order_params["positionSide"] = position_side.upper()
+            params = self._sign(order_params)
 
-        async with httpx.AsyncClient(timeout=10) as c:
-            r = await c.post(
-                f"{self.base_url}{self._api_prefix}/order",
-                params=params,
-                headers=self._headers(),
-            )
-            if not r.is_success:
-                error_body = r.text
-                try:
-                    error_json = r.json()
-                    error_body = f"code={error_json.get('code')} msg={error_json.get('msg')}"
-                except Exception:
-                    pass
-                error_msg = f"TP_LIMIT rejected: {symbol} {side} price={stop_price} → {r.status_code}: {error_body}"
-                logger.error(error_msg)
-                raise Exception(error_msg)
-            order = r.json()
-            logger.info("TP_LIMIT %s %s qty=%s price=%s → orderId=%s status=%s",
-                        side, symbol, quantity, stop_price, order.get("orderId"), order.get("status"))
-            return order
+            async with httpx.AsyncClient(timeout=10) as c:
+                r = await c.post(
+                    f"{self.base_url}/fapi/v1/algoOrder",
+                    params=params,
+                    headers=self._headers(),
+                )
+        else:
+            params = self._sign({
+                "symbol": symbol, "side": side.upper(),
+                "type": "LIMIT", "timeInForce": "GTC",
+                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                "price": f"{stop_price:.{exchange_info['price_precision']}f}",
+            })
+            async with httpx.AsyncClient(timeout=10) as c:
+                r = await c.post(
+                    f"{self.base_url}{self._api_prefix}/order",
+                    params=params,
+                    headers=self._headers(),
+                )
+
+        if not r.is_success:
+            error_body = r.text
+            try:
+                ej = r.json()
+                error_body = f"code={ej.get('code')} msg={ej.get('msg')}"
+            except Exception:
+                pass
+            error_msg = f"TP rejected: {symbol} {side} trigger={stop_price} → {r.status_code}: {error_body}"
+            logger.error(error_msg)
+            raise Exception(error_msg)
+        order = r.json()
+        logger.info("TP_ALGO %s %s qty=%s trigger=%s → algoId=%s",
+                    side, symbol, quantity, stop_price, order.get("algoId", order.get("orderId")))
+        return order
 
     async def cancel_order(self, symbol: str, order_id: int) -> dict:
         """Cancel an open order."""
