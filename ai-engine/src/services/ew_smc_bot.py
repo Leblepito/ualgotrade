@@ -1204,17 +1204,108 @@ class EWSMCBot:
                     self.save_state()
                     return
                 else:
-                    # Market order not filled (REJECTED, NEW, etc.) — unusual
-                    logger.warning(
-                        "MARKET order not filled: %s %s status=%s orderId=%s",
-                        symbol, setup["direction"], order_status, order_id,
-                    )
-                    await send_alert(
-                        f"⚠️ <b>Market Order Failed: {symbol}</b>\n"
-                        f"Status: {order_status} | Dir: {setup['direction']}\n"
-                        f"OrderId: {order_id}"
-                    )
-                    return
+                    # Market order returned NEW — Binance testnet sometimes does this
+                    # Wait briefly and check if it filled
+                    logger.info("MARKET order status=%s for %s — checking fill...", order_status, symbol)
+                    filled = False
+                    for wait_attempt in range(5):
+                        await asyncio.sleep(1)
+                        try:
+                            check = await self._trading_client.get_order(symbol, order_id)
+                            check_status = check.get("status", "")
+                            if check_status in ("FILLED", "PARTIALLY_FILLED"):
+                                # It filled! Get fill details
+                                avg_price = float(check.get("avgPrice", 0))
+                                exec_qty = float(check.get("executedQty", 0))
+                                if avg_price > 0:
+                                    trade.entry_price = avg_price
+                                if exec_qty > 0:
+                                    trade.quantity = exec_qty
+                                trade.order_id = order_id
+                                filled = True
+                                logger.info("MARKET order filled after %ds: %s avg=%.4f qty=%.6f",
+                                            wait_attempt + 1, symbol, avg_price, exec_qty)
+                                break
+                            elif check_status in ("CANCELED", "EXPIRED", "REJECTED"):
+                                logger.warning("MARKET order %s for %s", check_status, symbol)
+                                break
+                        except Exception:
+                            pass
+
+                    if filled:
+                        # Add to state and do SL/TP (same flow as immediate fill)
+                        self.state.active_trades.append(trade)
+                        self.state.daily_trades += 1
+                        self.save_state()
+
+                        # SL/TP placement
+                        try:
+                            original_entry = setup["entry_price"]
+                            actual_entry = trade.entry_price
+                            ratio = actual_entry / original_entry if original_entry > 0 and abs(actual_entry - original_entry) / original_entry > 0.01 else 1.0
+                            actual_sl = setup["stop_loss"] * ratio
+                            actual_tp1 = setup["take_profit_1"] * ratio
+                            trade.stop_loss = actual_sl
+                            trade.take_profit_1 = actual_tp1
+
+                            sl_side = "SELL" if setup["direction"] == "LONG" else "BUY"
+                            for att in range(3):
+                                try:
+                                    sl_o = await self._trading_client.create_stop_loss_order(
+                                        symbol=symbol, side=sl_side, quantity=trade.quantity,
+                                        stop_price=self._trading_client.round_price(actual_sl, info),
+                                        position_side=pos_side or None,
+                                    )
+                                    trade.sl_order_id = sl_o.get("orderId", 0)
+                                    tp1_qty = self._trading_client.round_quantity(trade.quantity * 0.5, info)
+                                    if tp1_qty > 0:
+                                        tp1_o = await self._trading_client.create_take_profit_order(
+                                            symbol=symbol, side=sl_side, quantity=tp1_qty,
+                                            stop_price=self._trading_client.round_price(actual_tp1, info),
+                                            position_side=pos_side or None,
+                                        )
+                                        trade.tp1_order_id = tp1_o.get("orderId", 0)
+                                    break
+                                except Exception as e:
+                                    logger.error("SL/TP for %s att %d: %s", symbol, att+1, e)
+                                    if att < 2: await asyncio.sleep(2)
+                        except Exception as e:
+                            logger.error("SL/TP calc failed for %s: %s", symbol, e)
+
+                        # Telegram
+                        try:
+                            de = "🟢" if setup["direction"] == "LONG" else "🔴"
+                            coin = symbol.replace("USDT", "")
+                            sl_pct = abs(actual_sl - trade.entry_price) / max(0.0001, trade.entry_price) * 100 if actual_sl else 0
+                            tp1_pct = abs(actual_tp1 - trade.entry_price) / max(0.0001, trade.entry_price) * 100 if actual_tp1 else 0
+                            rr = tp1_pct / max(0.01, sl_pct) if sl_pct > 0 else 0
+                            await send_alert(
+                                f"{de} <b>NEW TRADE: {symbol}</b>\n\n"
+                                f"📊 {setup['direction']} | ⚡ {self.config.leverage}x\n"
+                                f"💰 Entry: ${trade.entry_price:,.4f}\n"
+                                f"🛑 SL: ${actual_sl:,.4f} ({sl_pct:.1f}%)\n"
+                                f"🎯 TP1: ${actual_tp1:,.4f} ({tp1_pct:.1f}%)\n\n"
+                                f"📐 R:R {rr:.1f}x | Conf {setup['confidence']:.0%}\n"
+                                f"📈 ${position_size_usdt:,.0f} ({trade.quantity} {coin})\n"
+                                f"{'✅ SL+TP OK' if trade.sl_order_id else '⚠️ NO SL/TP'}\n"
+                                f"🏦 {'TESTNET' if settings.binance_testnet else 'LIVE'}"
+                            )
+                        except Exception:
+                            pass
+                        self.save_state()
+                        return
+                    else:
+                        # Really failed — cancel and alert
+                        try:
+                            await self._trading_client.cancel_order(symbol, order_id)
+                        except Exception:
+                            pass
+                        await send_alert(
+                            f"❌ <b>Order Failed: {symbol}</b>\n"
+                            f"MARKET order did not fill after 5s\n"
+                            f"Status: {order_status} | OrderId: {order_id}"
+                        )
+                        return
 
             except Exception as e:
                 logger.error("Live order placement failed for %s: %s", symbol, e)
