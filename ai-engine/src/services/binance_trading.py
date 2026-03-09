@@ -317,10 +317,12 @@ class BinanceTradingClient:
         self, symbol: str, side: str, quantity: float, price: float,
         time_in_force: str = "GTC",
         position_side: str | None = None,
+        reduce_only: bool = False,
     ) -> dict:
         """Place a LIMIT order.
 
         position_side: "LONG" or "SHORT" for hedge mode, None for one-way.
+        reduce_only: True for take-profit orders that close a position (futures only).
         """
         await self._ensure_connectivity()
         exchange_info = await self.get_exchange_info(symbol)
@@ -334,6 +336,9 @@ class BinanceTradingClient:
         }
         if position_side and self._hedge_mode and self.market_type == "futures":
             order_params["positionSide"] = position_side.upper()
+        elif reduce_only and self.market_type == "futures":
+            # One-way mode: use reduceOnly so TP doesn't open a new position
+            order_params["reduceOnly"] = "true"
         params = self._sign(order_params)
         async with httpx.AsyncClient(timeout=10) as c:
             r = await c.post(
@@ -368,11 +373,11 @@ class BinanceTradingClient:
                 "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
                 "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
             }
-            # closePosition and reduceOnly cannot be used in hedge mode
-            if not (self._hedge_mode and position_side):
-                order_params["closePosition"] = "false"
             if position_side and self._hedge_mode:
                 order_params["positionSide"] = position_side.upper()
+            else:
+                # One-way mode: use reduceOnly to close position (not open new one)
+                order_params["reduceOnly"] = "true"
             params = self._sign(order_params)
         else:
             # Spot uses STOP_LOSS_LIMIT

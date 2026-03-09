@@ -932,26 +932,47 @@ class EWSMCBot:
                         trade.entry_price = total_cost / total_qty if total_qty else entry_price
                         trade.quantity = total_qty
 
-                    # Place SL + TP1 immediately
+                    # Place SL + TP1 immediately (with retry)
                     sl_side = "SELL" if setup["direction"] == "LONG" else "BUY"
-                    sl_order = await self._trading_client.create_stop_loss_order(
-                        symbol=symbol, side=sl_side, quantity=trade.quantity,
-                        stop_price=self._trading_client.round_price(setup["stop_loss"], info),
-                        position_side=pos_side or None,
-                    )
-                    trade.sl_order_id = sl_order.get("orderId", 0)
+                    sl_tp_ok = False
+                    for attempt in range(3):
+                        try:
+                            sl_order = await self._trading_client.create_stop_loss_order(
+                                symbol=symbol, side=sl_side, quantity=trade.quantity,
+                                stop_price=self._trading_client.round_price(setup["stop_loss"], info),
+                                position_side=pos_side or None,
+                            )
+                            trade.sl_order_id = sl_order.get("orderId", 0)
 
-                    tp1_qty = self._trading_client.round_quantity(trade.quantity * 0.5, info)
-                    if tp1_qty > 0:
-                        tp1_order = await self._trading_client.create_limit_order(
-                            symbol=symbol, side=sl_side, quantity=tp1_qty,
-                            price=self._trading_client.round_price(setup["take_profit_1"], info),
-                            position_side=pos_side or None,
+                            tp1_qty = self._trading_client.round_quantity(trade.quantity * 0.5, info)
+                            if tp1_qty > 0:
+                                tp1_order = await self._trading_client.create_limit_order(
+                                    symbol=symbol, side=sl_side, quantity=tp1_qty,
+                                    price=self._trading_client.round_price(setup["take_profit_1"], info),
+                                    position_side=pos_side or None,
+                                    reduce_only=True,
+                                )
+                                trade.tp1_order_id = tp1_order.get("orderId", 0)
+
+                            sl_tp_ok = True
+                            break
+                        except Exception as sl_e:
+                            logger.error("SL/TP placement failed for %s (attempt %d/3): %s",
+                                         symbol, attempt + 1, sl_e)
+                            if attempt < 2:
+                                await asyncio.sleep(2)
+
+                    if sl_tp_ok:
+                        logger.info("LIVE order FILLED immediately: entry=%s SL=%s TP1=%s",
+                                    trade.order_id, trade.sl_order_id, trade.tp1_order_id)
+                    else:
+                        logger.error("CRITICAL: LIVE order FILLED but SL/TP FAILED for %s!", symbol)
+                        await send_alert(
+                            f"🚨 <b>WARNING: No SL/TP for {symbol}!</b>\n"
+                            f"Position is OPEN but SL/TP orders FAILED after 3 attempts.\n"
+                            f"Manual intervention required!\n"
+                            f"Entry: ${trade.entry_price:,.2f} | Dir: {setup['direction']}"
                         )
-                        trade.tp1_order_id = tp1_order.get("orderId", 0)
-
-                    logger.info("LIVE order FILLED immediately: entry=%s SL=%s TP1=%s",
-                                trade.order_id, trade.sl_order_id, trade.tp1_order_id)
                 else:
                     # Order is pending (NEW) — save as PendingOrder, not ActiveTrade
                     pending = PendingOrder(
@@ -1138,33 +1159,51 @@ class EWSMCBot:
         )
 
         # Place SL + TP1 orders
-        try:
-            info = await self._trading_client.get_exchange_info(pending.symbol)
-            sl_side = "SELL" if pending.direction == "LONG" else "BUY"
+        sl_tp_ok = False
+        for attempt in range(3):
+            try:
+                info = await self._trading_client.get_exchange_info(pending.symbol)
+                sl_side = "SELL" if pending.direction == "LONG" else "BUY"
 
-            sl_order = await self._trading_client.create_stop_loss_order(
-                symbol=pending.symbol, side=sl_side, quantity=pending.quantity,
-                stop_price=self._trading_client.round_price(pending.stop_loss, info),
-                position_side=pos_side,
-            )
-            trade.sl_order_id = sl_order.get("orderId", 0)
-
-            tp1_qty = self._trading_client.round_quantity(pending.quantity * 0.5, info)
-            if tp1_qty > 0:
-                tp1_order = await self._trading_client.create_limit_order(
-                    symbol=pending.symbol, side=sl_side, quantity=tp1_qty,
-                    price=self._trading_client.round_price(pending.take_profit_1, info),
+                sl_order = await self._trading_client.create_stop_loss_order(
+                    symbol=pending.symbol, side=sl_side, quantity=pending.quantity,
+                    stop_price=self._trading_client.round_price(pending.stop_loss, info),
                     position_side=pos_side,
                 )
-                trade.tp1_order_id = tp1_order.get("orderId", 0)
+                trade.sl_order_id = sl_order.get("orderId", 0)
 
-            logger.info("Promoted pending → active: %s SL=%s TP1=%s",
-                        pending.symbol, trade.sl_order_id, trade.tp1_order_id)
+                tp1_qty = self._trading_client.round_quantity(pending.quantity * 0.5, info)
+                if tp1_qty > 0:
+                    tp1_order = await self._trading_client.create_limit_order(
+                        symbol=pending.symbol, side=sl_side, quantity=tp1_qty,
+                        price=self._trading_client.round_price(pending.take_profit_1, info),
+                        position_side=pos_side,
+                        reduce_only=True,
+                    )
+                    trade.tp1_order_id = tp1_order.get("orderId", 0)
 
-        except Exception as e:
-            logger.error("Failed to place SL/TP after fill for %s: %s", pending.symbol, e)
+                sl_tp_ok = True
+                logger.info("Promoted pending → active: %s SL=%s TP1=%s",
+                            pending.symbol, trade.sl_order_id, trade.tp1_order_id)
+                break  # Success
 
+            except Exception as e:
+                logger.error("Failed to place SL/TP after fill for %s (attempt %d/3): %s",
+                             pending.symbol, attempt + 1, e)
+                if attempt < 2:
+                    await asyncio.sleep(2)  # Wait before retry
+
+        # Always add to active trades (position exists on Binance)
         self.state.active_trades.append(trade)
+
+        if not sl_tp_ok:
+            # Critical: position exists but no SL/TP — alert immediately
+            await send_alert(
+                f"🚨 <b>WARNING: No SL/TP for {pending.symbol}!</b>\n"
+                f"Position is OPEN but SL/TP orders FAILED.\n"
+                f"Manual intervention required!\n"
+                f"Entry: ${fill_price:,.2f} | Direction: {pending.direction}"
+            )
 
         # Send Telegram alert
         direction_emoji = "🟢" if pending.direction == "LONG" else "🔴"
@@ -1358,6 +1397,7 @@ class EWSMCBot:
                         quantity=tp2_qty,
                         price=self._trading_client.round_price(trade.take_profit_2, info),
                         position_side=pos_side,
+                        reduce_only=True,
                     )
                     trade.tp2_order_id = tp2_order.get("orderId", 0)
 
@@ -1407,6 +1447,7 @@ class EWSMCBot:
                         quantity=remaining_qty,
                         price=self._trading_client.round_price(trade.take_profit_3, info),
                         position_side=pos_side,
+                        reduce_only=True,
                     )
                     trade.tp3_order_id = tp3_order.get("orderId", 0)
 
