@@ -32,6 +32,31 @@ export default function SignalsPage() {
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>(["BTCUSDT", "ETHUSDT"]);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // Bot status (from /bot API)
+  const [botStatus, setBotStatus] = useState<{
+    is_running: boolean;
+    active_trades: number;
+    pending_count: number;
+    total_pnl: number;
+    win_rate: number;
+    signals_generated: number;
+    daily_trades: number;
+    pending_orders?: { order_id: number; symbol: string; direction: string; entry_price: number; setup_type: string }[];
+  } | null>(null);
+
+  // Fetch bot status
+  useEffect(() => {
+    const fetchBot = async () => {
+      try {
+        const res = await fetch("/api/bot?action=status");
+        if (res.ok) setBotStatus(await res.json());
+      } catch { /* ignore */ }
+    };
+    fetchBot();
+    const iv = setInterval(fetchBot, 15_000);
+    return () => clearInterval(iv);
+  }, []);
+
   // Use WebSocket signals when connected, otherwise fall back to REST
   const isWsConnected = wsStatus === "connected";
   const signals = isWsConnected && wsSignals.length > 0 ? wsSignals : restSignals;
@@ -234,6 +259,49 @@ export default function SignalsPage() {
               : "border-emerald-500/20 bg-emerald-500/5 text-emerald-300"
           }`}>
             {scanResult}
+          </div>
+        )}
+
+        {/* Bot status banner */}
+        {botStatus && (
+          <div className={`mb-4 rounded-xl border p-3 ${botStatus.is_running ? "border-emerald-500/20 bg-emerald-500/5" : "border-white/10 bg-white/[0.02]"}`}>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <div className="flex items-center gap-1.5">
+                <span className={`h-2 w-2 rounded-full ${botStatus.is_running ? "bg-emerald-400 animate-pulse" : "bg-slate-500"}`} />
+                <span className={`font-semibold ${botStatus.is_running ? "text-emerald-400" : "text-slate-500"}`}>
+                  Bot {botStatus.is_running ? "Running" : "Stopped"}
+                </span>
+              </div>
+              {botStatus.is_running && (
+                <>
+                  <span className="text-slate-500">|</span>
+                  <span className="text-slate-300">Active: <b>{botStatus.active_trades}</b></span>
+                  {botStatus.pending_count > 0 && <span className="text-amber-400">Pending: <b>{botStatus.pending_count}</b></span>}
+                  <span className="text-slate-300">Today: <b>{botStatus.daily_trades}</b> trades</span>
+                  <span className={`font-bold ${botStatus.total_pnl >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                    P&L: ${botStatus.total_pnl.toFixed(2)}
+                  </span>
+                  <span className="text-slate-400">Win: {botStatus.win_rate?.toFixed(0) ?? 0}%</span>
+                </>
+              )}
+              <a href="/bot" className="ml-auto text-cyan-400 hover:text-cyan-300 font-medium">
+                {botStatus.is_running ? "Bot Dashboard →" : "Start Bot →"}
+              </a>
+            </div>
+            {/* Show pending orders */}
+            {botStatus.pending_orders && botStatus.pending_orders.length > 0 && (
+              <div className="mt-2 pt-2 border-t border-white/5 space-y-1">
+                {botStatus.pending_orders.map((p) => (
+                  <div key={p.order_id} className="flex items-center gap-2 text-[11px]">
+                    <span className="text-amber-400/80">⏳</span>
+                    <span className={`font-bold ${p.direction === "LONG" ? "text-emerald-400" : "text-red-400"}`}>{p.direction}</span>
+                    <span className="text-white">{p.symbol}</span>
+                    <span className="text-slate-500">@ ${p.entry_price.toLocaleString()}</span>
+                    <span className="text-slate-600">{p.setup_type.replace(/_/g, " ")}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

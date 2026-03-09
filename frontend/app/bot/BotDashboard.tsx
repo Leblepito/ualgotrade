@@ -1,8 +1,14 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Navbar } from "@/components/Navbar";
 import { useUser } from "@/hooks/useUser";
+import { useSwarmContext } from "@/contexts/SwarmWebSocketContext";
+import { useBinanceStream } from "@/hooks/useBinanceStream";
+import { SignalFeed } from "@/components/SignalFeed";
+import { LiveTickerBar } from "@/components/LiveTickerBar";
+import WSStatusIndicator from "@/components/WSStatusIndicator";
+import type { TradingSignal } from "@/types/swarm";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -490,6 +496,33 @@ function toggleItem(arr: string[], item: string): string[] {
 
 export default function BotDashboard() {
   const { user, isLoading: userLoading, isLoggedIn } = useUser();
+
+  // ── Swarm Context (shared with /signals page) ──────────────────
+  const { signals: wsSignals, rawSignals, wsStatus, killSwitch: wsKillSwitch, delayMs, isRealtime, planCode } = useSwarmContext();
+  const [restSignals, setRestSignals] = useState<TradingSignal[]>([]);
+  const signalPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Use WS signals when connected, REST fallback otherwise
+  const isWsConnected = wsStatus === "connected";
+  const swarmSignals = isWsConnected && wsSignals.length > 0 ? wsSignals : restSignals;
+
+  // Fetch signals via REST (fallback)
+  const fetchSwarmSignals = useCallback(async () => {
+    try {
+      const res = await fetch("/api/swarm?action=signals&limit=50");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.signals && Array.isArray(data.signals)) setRestSignals(data.signals);
+    } catch { /* keep existing */ }
+  }, []);
+
+  useEffect(() => {
+    fetchSwarmSignals();
+    signalPollRef.current = setInterval(fetchSwarmSignals, isWsConnected ? 30_000 : 15_000);
+    return () => { if (signalPollRef.current) clearInterval(signalPollRef.current); };
+  }, [fetchSwarmSignals, isWsConnected]);
+
+  // ── Bot State ──────────────────────────────────────────────────
   const [status, setStatus] = useState<BotStatus | null>(null);
   const [trades, setTrades] = useState<Trade[]>([]);
   const [balance, setBalance] = useState<BinanceBalance | null>(null);
@@ -499,7 +532,16 @@ export default function BotDashboard() {
   const [starting, setStarting] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [scanning, setScanning] = useState(false);
-  const [tab, setTab] = useState<"dashboard" | "trades" | "scan">("dashboard");
+  const [tab, setTab] = useState<"dashboard" | "signals" | "trades" | "scan">("dashboard");
+
+  // ── Binance Live Prices ────────────────────────────────────────
+  const activeSymbols = useMemo(() => {
+    const fromSignals = swarmSignals.map((s) => s.symbol);
+    const fromBot = status?.symbols?.map((s) => s.endsWith("USDT") ? s : `${s}USDT`) ?? [];
+    const fromPositions = status?.wallet?.positions?.map((p) => p.symbol) ?? [];
+    return Array.from(new Set([...fromSignals, ...fromBot, ...fromPositions]));
+  }, [swarmSignals, status]);
+  const { tickers, status: binanceStatus } = useBinanceStream(activeSymbols);
 
   // Bot config form (pre-start)
   const [mode, setMode] = useState("paper");
@@ -513,8 +555,9 @@ export default function BotDashboard() {
   // Scan form — multi-select (synced with Dashboard symbols/timeframes)
   const [scanSymbols, setScanSymbols] = useState<string[]>(["BTC", "ETH"]);
   const [scanTimeframes, setScanTimeframes] = useState<string[]>(["4h", "1h"]);
-  // Trades filter
+  // Trades + signals filter
   const [tradeFilter, setTradeFilter] = useState("");
+  const [signalFilter, setSignalFilter] = useState<string>("all");
 
   // Settings panel (runtime config)
   const [showSettings, setShowSettings] = useState(false);
@@ -726,21 +769,45 @@ export default function BotDashboard() {
             </p>
           </div>
 
-          <div className="flex gap-2">
-            {["dashboard", "trades", "scan"].map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t as typeof tab)}
-                className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                  tab === t
-                    ? "bg-cyan-600 text-white"
-                    : "bg-slate-800 text-slate-400 hover:text-white"
-                }`}
-              >
-                {t.charAt(0).toUpperCase() + t.slice(1)}
-              </button>
-            ))}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex gap-2 flex-wrap">
+              {(["dashboard", "signals", "trades", "scan"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTab(t)}
+                  className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
+                    tab === t
+                      ? "bg-cyan-600 text-white"
+                      : "bg-slate-800 text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {t === "signals" ? "Signals" : t.charAt(0).toUpperCase() + t.slice(1)}
+                  {t === "signals" && swarmSignals.length > 0 && (
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${tab === t ? "bg-white/20" : "bg-cyan-500/20 text-cyan-400"}`}>
+                      {swarmSignals.length}
+                    </span>
+                  )}
+                  {t === "trades" && trades.length > 0 && (
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${tab === t ? "bg-white/20" : "bg-white/10"}`}>
+                      {trades.length}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-3">
+              <WSStatusIndicator status={wsStatus} />
+              <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-white/5 bg-white/[0.02]">
+                <span className={`h-1.5 w-1.5 rounded-full ${binanceStatus === "connected" ? "bg-emerald-400 animate-pulse" : binanceStatus === "connecting" ? "bg-amber-400 animate-pulse" : "bg-slate-500"}`} />
+                <span className="text-[10px] text-slate-400 font-medium">
+                  {binanceStatus === "connected" ? "Binance Live" : binanceStatus === "connecting" ? "Connecting..." : "Offline"}
+                </span>
+              </div>
+            </div>
           </div>
+
+          {/* Live Ticker Bar */}
+          <LiveTickerBar tickers={tickers} status={binanceStatus} symbols={activeSymbols} />
         </div>
 
         {loading ? (
@@ -1352,6 +1419,81 @@ export default function BotDashboard() {
                     </div>
                   )}
                 </div>
+              </div>
+            )}
+
+            {/* ── Signals Tab (integrated from /signals) ──────── */}
+            {tab === "signals" && (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-bold">AI Signals</h2>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      {swarmSignals.length} signals from orchestrator
+                      {!isRealtime && (
+                        <span className="text-amber-400 ml-2">
+                          ({delayMs >= 3600000 ? "1h" : `${Math.round(delayMs / 60000)}m`} delay — <a href="/pricing" className="underline hover:text-amber-300">upgrade</a>)
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {isRunning && (
+                      <span className="flex items-center gap-1.5 text-[10px] font-medium bg-emerald-500/10 text-emerald-400 px-2 py-1 rounded-full border border-emerald-500/20">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        Bot auto-trading
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Signal status filter */}
+                <div className="flex flex-wrap gap-2">
+                  {(["all", "approved", "rejected", "pending", "executed"] as const).map((f) => {
+                    const cnt = f === "all" ? swarmSignals.length : swarmSignals.filter((s) => s.status === f).length;
+                    return (
+                      <button key={f} onClick={() => setSignalFilter(f)}
+                        className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${signalFilter === f ? "bg-cyan-600 text-white" : "bg-slate-800 text-slate-400 hover:text-white"}`}>
+                        {f.charAt(0).toUpperCase() + f.slice(1)}
+                        {cnt > 0 && <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${signalFilter === f ? "bg-white/20" : "bg-white/5"}`}>{cnt}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Active positions & pending orders summary */}
+                {isRunning && (status?.active_trades ?? 0) + (status?.pending_count ?? 0) > 0 && (
+                  <div className="rounded-xl border border-cyan-500/10 bg-cyan-500/5 p-3">
+                    <div className="flex items-center gap-4 text-xs">
+                      <span className="text-cyan-400 font-medium">Active: {status?.active_trades ?? 0}</span>
+                      {(status?.pending_count ?? 0) > 0 && (
+                        <span className="text-amber-400 font-medium">Pending: {status?.pending_count}</span>
+                      )}
+                      <span className="text-slate-400">P&L: <span className={`font-bold ${(status?.total_pnl ?? 0) >= 0 ? "text-emerald-400" : "text-red-400"}`}>${(status?.total_pnl ?? 0).toFixed(2)}</span></span>
+                      <span className="text-slate-400">Win: {status?.win_rate?.toFixed(0) ?? 0}%</span>
+                    </div>
+                    {/* Pending orders detail */}
+                    {(status?.pending_orders?.length ?? 0) > 0 && (
+                      <div className="mt-2 space-y-1">
+                        {status!.pending_orders!.map((p) => (
+                          <div key={p.order_id} className="flex items-center gap-2 text-[11px]">
+                            <span className={`font-bold ${p.direction === "LONG" ? "text-emerald-400" : "text-red-400"}`}>{p.direction}</span>
+                            <span className="text-white font-medium">{p.symbol}</span>
+                            <span className="text-slate-500">@ ${p.entry_price.toLocaleString()}</span>
+                            <span className="text-slate-500">{p.setup_type.replace(/_/g, " ")}</span>
+                            <span className="text-amber-400/70">⏳ pending fill</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Signal feed (shared component with /signals page) */}
+                <SignalFeed
+                  signals={signalFilter === "all" ? swarmSignals : swarmSignals.filter((s) => s.status === signalFilter)}
+                  livePrices={tickers}
+                />
               </div>
             )}
 
