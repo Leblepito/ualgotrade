@@ -1123,23 +1123,29 @@ class EWSMCBot:
                     original_entry = setup["entry_price"]
                     actual_entry = trade.entry_price
                     if original_entry > 0 and abs(actual_entry - original_entry) / original_entry > 0.01:
-                        # Price differs >1% from signal — recalculate SL/TP proportionally
                         ratio = actual_entry / original_entry
                         actual_sl = setup["stop_loss"] * ratio
                         actual_tp1 = setup["take_profit_1"] * ratio
-                        logger.info("Adjusted SL/TP for testnet price: entry %.2f→%.2f, SL %.2f→%.2f, TP1 %.2f→%.2f",
-                                    original_entry, actual_entry, setup["stop_loss"], actual_sl, setup["take_profit_1"], actual_tp1)
+                        actual_tp2 = setup["take_profit_2"] * ratio
+                        actual_tp3 = setup["take_profit_3"] * ratio
+                        logger.info("Adjusted SL/TP for price diff: ratio=%.4f entry %.2f→%.2f",
+                                    ratio, original_entry, actual_entry)
                     else:
                         actual_sl = setup["stop_loss"]
                         actual_tp1 = setup["take_profit_1"]
+                        actual_tp2 = setup["take_profit_2"]
+                        actual_tp3 = setup["take_profit_3"]
 
                     trade.stop_loss = actual_sl
                     trade.take_profit_1 = actual_tp1
+                    trade.take_profit_2 = actual_tp2
+                    trade.take_profit_3 = actual_tp3
 
                     sl_side = "SELL" if setup["direction"] == "LONG" else "BUY"
                     sl_tp_ok = False
                     for attempt in range(3):
                         try:
+                            # SL: STOP_MARKET — triggers when price hits stop
                             sl_order = await self._trading_client.create_stop_loss_order(
                                 symbol=symbol, side=sl_side, quantity=trade.quantity,
                                 stop_price=self._trading_client.round_price(actual_sl, info),
@@ -1147,13 +1153,13 @@ class EWSMCBot:
                             )
                             trade.sl_order_id = sl_order.get("orderId", 0)
 
+                            # TP1: TAKE_PROFIT_MARKET — triggers when price hits target
                             tp1_qty = self._trading_client.round_quantity(trade.quantity * 0.5, info)
                             if tp1_qty > 0:
-                                tp1_order = await self._trading_client.create_limit_order(
+                                tp1_order = await self._trading_client.create_take_profit_order(
                                     symbol=symbol, side=sl_side, quantity=tp1_qty,
-                                    price=self._trading_client.round_price(actual_tp1, info),
+                                    stop_price=self._trading_client.round_price(actual_tp1, info),
                                     position_side=pos_side or None,
-                                    reduce_only=True,
                                 )
                                 trade.tp1_order_id = tp1_order.get("orderId", 0)
 
@@ -1166,16 +1172,45 @@ class EWSMCBot:
                                 await asyncio.sleep(2)
 
                     if sl_tp_ok:
-                        logger.info("LIVE order FILLED immediately: entry=%s SL=%s TP1=%s",
-                                    trade.order_id, trade.sl_order_id, trade.tp1_order_id)
+                        logger.info("MARKET FILL + SL/TP OK: %s %s entry=%.4f SL=%.4f TP1=%.4f",
+                                    symbol, setup["direction"], trade.entry_price, actual_sl, actual_tp1)
                     else:
-                        logger.error("CRITICAL: LIVE order FILLED but SL/TP FAILED for %s!", symbol)
-                        await send_alert(
-                            f"🚨 <b>WARNING: No SL/TP for {symbol}!</b>\n"
-                            f"Position is OPEN but SL/TP orders FAILED after 3 attempts.\n"
-                            f"Manual intervention required!\n"
-                            f"Entry: ${trade.entry_price:,.2f} | Dir: {setup['direction']}"
-                        )
+                        logger.error("CRITICAL: Position OPEN but SL/TP FAILED for %s!", symbol)
+
+                    # ── Add trade to active state ─────────────────────
+                    self.state.active_trades.append(trade)
+                    self.state.daily_trades += 1
+
+                    # ── Telegram notification (detailed) ──────────────
+                    direction_emoji = "🟢" if setup["direction"] == "LONG" else "🔴"
+                    sl_pct = abs(actual_sl - trade.entry_price) / trade.entry_price * 100
+                    tp1_pct = abs(actual_tp1 - trade.entry_price) / trade.entry_price * 100
+                    rr = tp1_pct / max(0.01, sl_pct)
+                    alert_lines = [
+                        f"{direction_emoji} <b>NEW TRADE: {symbol}</b>",
+                        f"",
+                        f"📊 <b>Direction:</b> {setup['direction']}",
+                        f"💰 <b>Entry:</b> ${trade.entry_price:,.4f}",
+                        f"🛑 <b>Stop Loss:</b> ${actual_sl:,.4f} ({sl_pct:.2f}%)",
+                        f"🎯 <b>TP1:</b> ${actual_tp1:,.4f} ({tp1_pct:.2f}%)",
+                    ]
+                    if actual_tp2:
+                        alert_lines.append(f"🎯 <b>TP2:</b> ${actual_tp2:,.4f}")
+                    if actual_tp3:
+                        alert_lines.append(f"🎯 <b>TP3:</b> ${actual_tp3:,.4f}")
+                    alert_lines.extend([
+                        f"",
+                        f"⚡ <b>Leverage:</b> {self.config.leverage}x",
+                        f"📐 <b>R:R:</b> {rr:.1f}x",
+                        f"🎯 <b>Confidence:</b> {setup['confidence']:.0%}",
+                        f"📈 <b>Size:</b> ${position_size_usdt:,.2f} ({trade.quantity} {symbol.replace('USDT','')})",
+                        f"🔧 <b>Setup:</b> {setup['setup_type'].replace('_', ' ').title()}",
+                        f"",
+                        f"{'✅ SL/TP Orders Placed' if sl_tp_ok else '⚠️ SL/TP FAILED — Manual check needed!'}",
+                        f"🏦 Mode: {'TESTNET' if settings.binance_testnet else 'LIVE'}",
+                    ])
+                    await send_alert("\n".join(alert_lines))
+                    return  # Already added to active_trades above
                 else:
                     # Market order not filled (REJECTED, NEW, etc.) — unusual
                     logger.warning(

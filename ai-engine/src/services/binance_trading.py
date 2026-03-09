@@ -365,7 +365,6 @@ class BinanceTradingClient:
         exchange_info = await self.get_exchange_info(symbol)
 
         if self.market_type == "futures":
-            # Futures uses STOP_MARKET
             order_params: dict = {
                 "symbol": symbol,
                 "side": side.upper(),
@@ -376,11 +375,9 @@ class BinanceTradingClient:
             if position_side and self._hedge_mode:
                 order_params["positionSide"] = position_side.upper()
             else:
-                # One-way mode: use reduceOnly to close position (not open new one)
                 order_params["reduceOnly"] = "true"
             params = self._sign(order_params)
         else:
-            # Spot uses STOP_LOSS_LIMIT
             if limit_price is None:
                 offset = 1 - 0.001 if side.upper() == "SELL" else 1 + 0.001
                 limit_price = stop_price * offset
@@ -400,9 +397,64 @@ class BinanceTradingClient:
                 params=params,
                 headers=self._headers(),
             )
+            if not r.is_success:
+                logger.error("STOP_LOSS order rejected: %s %s stop=%s → HTTP %d: %s",
+                             side, symbol, stop_price, r.status_code, r.text)
             r.raise_for_status()
             order = r.json()
             logger.info("STOP_LOSS %s %s qty=%s stop=%s → orderId=%s",
+                        side, symbol, quantity, stop_price, order.get("orderId"))
+            return order
+
+    async def create_take_profit_order(
+        self, symbol: str, side: str, quantity: float,
+        stop_price: float,
+        position_side: str | None = None,
+    ) -> dict:
+        """Place a take-profit order (TAKE_PROFIT_MARKET for futures).
+
+        Uses TAKE_PROFIT_MARKET — triggers a market sell/buy when stopPrice is reached.
+        More reliable than LIMIT orders on testnet where prices differ.
+        """
+        await self._ensure_connectivity()
+        exchange_info = await self.get_exchange_info(symbol)
+
+        if self.market_type == "futures":
+            order_params: dict = {
+                "symbol": symbol,
+                "side": side.upper(),
+                "type": "TAKE_PROFIT_MARKET",
+                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
+            }
+            if position_side and self._hedge_mode:
+                order_params["positionSide"] = position_side.upper()
+            else:
+                order_params["reduceOnly"] = "true"
+            params = self._sign(order_params)
+        else:
+            # Spot fallback — use LIMIT
+            params = self._sign({
+                "symbol": symbol,
+                "side": side.upper(),
+                "type": "LIMIT",
+                "timeInForce": "GTC",
+                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                "price": f"{stop_price:.{exchange_info['price_precision']}f}",
+            })
+
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.post(
+                f"{self.base_url}{self._api_prefix}/order",
+                params=params,
+                headers=self._headers(),
+            )
+            if not r.is_success:
+                logger.error("TAKE_PROFIT order rejected: %s %s price=%s → HTTP %d: %s",
+                             side, symbol, stop_price, r.status_code, r.text)
+            r.raise_for_status()
+            order = r.json()
+            logger.info("TAKE_PROFIT %s %s qty=%s price=%s → orderId=%s",
                         side, symbol, quantity, stop_price, order.get("orderId"))
             return order
 
