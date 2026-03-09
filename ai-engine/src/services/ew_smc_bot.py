@@ -694,6 +694,16 @@ class EWSMCBot:
         Any Binance position not already tracked in active_trades is added as
         an 'external' trade so the bot can monitor and manage it (SL/TP checks).
         """
+        # STEP 1: Remove trades from state that no longer exist on Binance
+        binance_symbols = {pos.get("symbol", "") for pos in positions}
+        stale_trades = [t for t in self.state.active_trades if t.symbol not in binance_symbols]
+        for stale in stale_trades:
+            self.state.active_trades.remove(stale)
+            logger.info("Removed stale trade %s (no Binance position)", stale.symbol)
+        if stale_trades:
+            logger.info("Reconciled: removed %d stale trades from state", len(stale_trades))
+
+        # STEP 2: Add Binance positions not yet in state
         tracked_symbols = {t.symbol for t in self.state.active_trades}
 
         for pos in positions:
