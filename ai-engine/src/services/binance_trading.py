@@ -355,45 +355,26 @@ class BinanceTradingClient:
         stop_price: float, limit_price: float | None = None,
         position_side: str | None = None,
     ) -> dict:
-        """Place a stop-loss order (STOP_LOSS_LIMIT for spot, STOP_MARKET for futures).
+        """Place a stop-loss as a plain LIMIT order at the SL price.
 
-        position_side: "LONG" or "SHORT" for hedge mode, None for one-way.
+        Binance Futures testnet doesn't support STOP/STOP_MARKET/STOP_LOSS_LIMIT.
+        Using plain LIMIT order at stop price — will sit as open order and fill
+        when price reaches that level.
         """
         await self._ensure_connectivity()
         exchange_info = await self.get_exchange_info(symbol)
 
-        if self.market_type == "futures":
-            # Use STOP (limit) instead of STOP_MARKET — testnet doesn't support STOP_MARKET
-            # price = limit price (slightly worse than stopPrice for guaranteed fill)
-            if side.upper() == "SELL":
-                limit_price_val = stop_price * 0.995  # 0.5% slippage allowance
-            else:
-                limit_price_val = stop_price * 1.005
-            order_params: dict = {
-                "symbol": symbol,
-                "side": side.upper(),
-                "type": "STOP",
-                "timeInForce": "GTC",
-                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
-                "price": f"{limit_price_val:.{exchange_info['price_precision']}f}",
-                "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
-            }
-            if position_side and self._hedge_mode:
-                order_params["positionSide"] = position_side.upper()
-            params = self._sign(order_params)
-        else:
-            if limit_price is None:
-                offset = 1 - 0.001 if side.upper() == "SELL" else 1 + 0.001
-                limit_price = stop_price * offset
-            params = self._sign({
-                "symbol": symbol,
-                "side": side.upper(),
-                "type": "STOP_LOSS_LIMIT",
-                "timeInForce": "GTC",
-                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
-                "price": f"{limit_price:.{exchange_info['price_precision']}f}",
-                "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
-            })
+        order_params: dict = {
+            "symbol": symbol,
+            "side": side.upper(),
+            "type": "LIMIT",
+            "timeInForce": "GTC",
+            "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+            "price": f"{stop_price:.{exchange_info['price_precision']}f}",
+        }
+        if position_side and self._hedge_mode and self.market_type == "futures":
+            order_params["positionSide"] = position_side.upper()
+        params = self._sign(order_params)
 
         async with httpx.AsyncClient(timeout=10) as c:
             r = await c.post(
@@ -408,12 +389,12 @@ class BinanceTradingClient:
                     error_body = f"code={error_json.get('code')} msg={error_json.get('msg')}"
                 except Exception:
                     pass
-                error_msg = f"STOP_LOSS rejected: {symbol} {side} stop={stop_price} → {r.status_code}: {error_body}"
+                error_msg = f"SL_LIMIT rejected: {symbol} {side} price={stop_price} → {r.status_code}: {error_body}"
                 logger.error(error_msg)
                 raise Exception(error_msg)
             order = r.json()
-            logger.info("STOP_LOSS %s %s qty=%s stop=%s → orderId=%s",
-                        side, symbol, quantity, stop_price, order.get("orderId"))
+            logger.info("SL_LIMIT %s %s qty=%s price=%s → orderId=%s status=%s",
+                        side, symbol, quantity, stop_price, order.get("orderId"), order.get("status"))
             return order
 
     async def create_take_profit_order(
@@ -421,43 +402,25 @@ class BinanceTradingClient:
         stop_price: float,
         position_side: str | None = None,
     ) -> dict:
-        """Place a take-profit order (TAKE_PROFIT_MARKET for futures).
+        """Place a take-profit as a plain LIMIT order at the TP price.
 
-        Uses TAKE_PROFIT_MARKET — triggers a market sell/buy when stopPrice is reached.
-        More reliable than LIMIT orders on testnet where prices differ.
+        Binance Futures testnet doesn't support TAKE_PROFIT/TAKE_PROFIT_MARKET.
+        Using plain LIMIT order — will sit as open order and fill when price reaches.
         """
         await self._ensure_connectivity()
         exchange_info = await self.get_exchange_info(symbol)
 
-        if self.market_type == "futures":
-            # Use TAKE_PROFIT (limit) instead of TAKE_PROFIT_MARKET — testnet doesn't support it
-            # price = limit price (slightly better than stopPrice for guaranteed fill)
-            if side.upper() == "SELL":
-                limit_price_val = stop_price * 0.995
-            else:
-                limit_price_val = stop_price * 1.005
-            order_params: dict = {
-                "symbol": symbol,
-                "side": side.upper(),
-                "type": "TAKE_PROFIT",
-                "timeInForce": "GTC",
-                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
-                "price": f"{limit_price_val:.{exchange_info['price_precision']}f}",
-                "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
-            }
-            if position_side and self._hedge_mode:
-                order_params["positionSide"] = position_side.upper()
-            params = self._sign(order_params)
-        else:
-            # Spot fallback — use LIMIT
-            params = self._sign({
-                "symbol": symbol,
-                "side": side.upper(),
-                "type": "LIMIT",
-                "timeInForce": "GTC",
-                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
-                "price": f"{stop_price:.{exchange_info['price_precision']}f}",
-            })
+        order_params: dict = {
+            "symbol": symbol,
+            "side": side.upper(),
+            "type": "LIMIT",
+            "timeInForce": "GTC",
+            "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+            "price": f"{stop_price:.{exchange_info['price_precision']}f}",
+        }
+        if position_side and self._hedge_mode and self.market_type == "futures":
+            order_params["positionSide"] = position_side.upper()
+        params = self._sign(order_params)
 
         async with httpx.AsyncClient(timeout=10) as c:
             r = await c.post(
@@ -472,12 +435,12 @@ class BinanceTradingClient:
                     error_body = f"code={error_json.get('code')} msg={error_json.get('msg')}"
                 except Exception:
                     pass
-                error_msg = f"TAKE_PROFIT rejected: {symbol} {side} stop={stop_price} → {r.status_code}: {error_body}"
+                error_msg = f"TP_LIMIT rejected: {symbol} {side} price={stop_price} → {r.status_code}: {error_body}"
                 logger.error(error_msg)
                 raise Exception(error_msg)
             order = r.json()
-            logger.info("TAKE_PROFIT %s %s qty=%s price=%s → orderId=%s",
-                        side, symbol, quantity, stop_price, order.get("orderId"))
+            logger.info("TP_LIMIT %s %s qty=%s price=%s → orderId=%s status=%s",
+                        side, symbol, quantity, stop_price, order.get("orderId"), order.get("status"))
             return order
 
     async def cancel_order(self, symbol: str, order_id: int) -> dict:
