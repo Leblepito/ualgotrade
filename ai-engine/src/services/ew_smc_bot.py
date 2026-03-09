@@ -382,6 +382,11 @@ class EWSMCBot:
 
                 # Sync existing Binance positions into active_trades
                 await self._sync_binance_positions(wallet.get("positions", []))
+
+                # Cancel orphan orders (orders with no matching active trade)
+                # This frees locked margin from previous bot sessions
+                if wallet.get("position_count", 0) == 0 and wallet.get("available_balance", 0) < wallet.get("total_wallet_balance", 0) * 0.5:
+                    await self._cancel_all_orphan_orders()
             except Exception as e:
                 logger.warning("Failed to sync wallet on start: %s", e)
 
@@ -741,6 +746,44 @@ class EWSMCBot:
         if len(self.state.active_trades) > len(tracked_symbols):
             synced = len(self.state.active_trades) - len(tracked_symbols)
             logger.info("Total %d existing positions synced from Binance", synced)
+
+    async def _cancel_all_orphan_orders(self):
+        """Cancel all open orders on Binance that have no matching active trade.
+
+        This frees locked margin from previous bot sessions where orders
+        were placed but the bot was restarted/redeployed before they could
+        be tracked or cancelled.
+        """
+        if not self._trading_client:
+            return
+        try:
+            open_orders = await self._trading_client.get_open_orders()
+            if not open_orders:
+                return
+
+            tracked_symbols = {t.symbol for t in self.state.active_trades}
+            pending_symbols = {p.symbol for p in self.state.pending_orders}
+            all_tracked = tracked_symbols | pending_symbols
+
+            orphan_count = 0
+            for order in open_orders:
+                symbol = order.get("symbol", "")
+                if symbol not in all_tracked:
+                    try:
+                        await self._trading_client.cancel_order(symbol, order["orderId"])
+                        orphan_count += 1
+                    except Exception as e:
+                        logger.warning("Failed to cancel orphan order %s on %s: %s",
+                                       order.get("orderId"), symbol, e)
+
+            if orphan_count > 0:
+                logger.info("Cancelled %d orphan orders (freed locked margin)", orphan_count)
+                await send_alert(
+                    f"🧹 <b>Cleaned Up {orphan_count} Orphan Orders</b>\n"
+                    f"Freed locked margin from previous session"
+                )
+        except Exception as e:
+            logger.warning("Failed to cancel orphan orders: %s", e)
 
     async def _fetch_wallet(self):
         """Fetch wallet data from Binance (throttled to every 30s)."""
