@@ -363,16 +363,23 @@ class BinanceTradingClient:
         exchange_info = await self.get_exchange_info(symbol)
 
         if self.market_type == "futures":
+            # Use STOP (limit) instead of STOP_MARKET — testnet doesn't support STOP_MARKET
+            # price = limit price (slightly worse than stopPrice for guaranteed fill)
+            if side.upper() == "SELL":
+                limit_price_val = stop_price * 0.995  # 0.5% slippage allowance
+            else:
+                limit_price_val = stop_price * 1.005
             order_params: dict = {
                 "symbol": symbol,
                 "side": side.upper(),
-                "type": "STOP_MARKET",
+                "type": "STOP",
+                "timeInForce": "GTC",
                 "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                "price": f"{limit_price_val:.{exchange_info['price_precision']}f}",
                 "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
             }
             if position_side and self._hedge_mode:
                 order_params["positionSide"] = position_side.upper()
-            # Note: reduceOnly removed — causes 400 with quantity on Binance Futures testnet
             params = self._sign(order_params)
         else:
             if limit_price is None:
@@ -423,16 +430,23 @@ class BinanceTradingClient:
         exchange_info = await self.get_exchange_info(symbol)
 
         if self.market_type == "futures":
+            # Use TAKE_PROFIT (limit) instead of TAKE_PROFIT_MARKET — testnet doesn't support it
+            # price = limit price (slightly better than stopPrice for guaranteed fill)
+            if side.upper() == "SELL":
+                limit_price_val = stop_price * 0.995
+            else:
+                limit_price_val = stop_price * 1.005
             order_params: dict = {
                 "symbol": symbol,
                 "side": side.upper(),
-                "type": "TAKE_PROFIT_MARKET",
+                "type": "TAKE_PROFIT",
+                "timeInForce": "GTC",
                 "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                "price": f"{limit_price_val:.{exchange_info['price_precision']}f}",
                 "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
             }
             if position_side and self._hedge_mode:
                 order_params["positionSide"] = position_side.upper()
-            # Note: reduceOnly removed — causes 400 with quantity on Binance Futures testnet
             params = self._sign(order_params)
         else:
             # Spot fallback — use LIMIT
