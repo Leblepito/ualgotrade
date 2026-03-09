@@ -589,6 +589,10 @@ class EWSMCBot:
             executed = 0
             active_symbols = {t.symbol for t in self.state.active_trades}
             pending_symbols = {p.symbol for p in self.state.pending_orders}
+            # Also include wallet positions (Binance) to avoid duplicate orders
+            if self._wallet_cache and self._wallet_cache.get("positions"):
+                for wp in self._wallet_cache["positions"]:
+                    active_symbols.add(wp.get("symbol", ""))
 
             for row in rows:
                 symbol = row["symbol"]
