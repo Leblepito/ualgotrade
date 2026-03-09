@@ -336,9 +336,7 @@ class BinanceTradingClient:
         }
         if position_side and self._hedge_mode and self.market_type == "futures":
             order_params["positionSide"] = position_side.upper()
-        elif reduce_only and self.market_type == "futures":
-            # One-way mode: use reduceOnly so TP doesn't open a new position
-            order_params["reduceOnly"] = "true"
+        # reduceOnly removed — causes 400 on Binance Futures testnet with quantity
         params = self._sign(order_params)
         async with httpx.AsyncClient(timeout=10) as c:
             r = await c.post(
@@ -374,8 +372,7 @@ class BinanceTradingClient:
             }
             if position_side and self._hedge_mode:
                 order_params["positionSide"] = position_side.upper()
-            else:
-                order_params["reduceOnly"] = "true"
+            # Note: reduceOnly removed — causes 400 with quantity on Binance Futures testnet
             params = self._sign(order_params)
         else:
             if limit_price is None:
@@ -429,8 +426,7 @@ class BinanceTradingClient:
             }
             if position_side and self._hedge_mode:
                 order_params["positionSide"] = position_side.upper()
-            else:
-                order_params["reduceOnly"] = "true"
+            # Note: reduceOnly removed — causes 400 with quantity on Binance Futures testnet
             params = self._sign(order_params)
         else:
             # Spot fallback — use LIMIT
