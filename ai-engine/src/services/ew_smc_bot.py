@@ -800,7 +800,7 @@ class EWSMCBot:
             logger.warning("Failed to cancel orphan orders: %s", e)
 
     async def _fetch_wallet(self):
-        """Fetch wallet data from Binance (throttled to every 30s)."""
+        """Fetch wallet data from Binance (throttled to every 30s) and reconcile state."""
         if not self._trading_client:
             return
         now = time.time()
@@ -809,6 +809,14 @@ class EWSMCBot:
         try:
             self._wallet_cache = await self._trading_client.get_wallet_summary()
             self._wallet_last_fetch = now
+
+            # Periodic reconciliation: remove stale trades not on Binance
+            if self._wallet_cache:
+                binance_symbols = {p.get("symbol", "") for p in self._wallet_cache.get("positions", [])}
+                stale = [t for t in self.state.active_trades if t.symbol not in binance_symbols]
+                for s in stale:
+                    self.state.active_trades.remove(s)
+                    logger.info("Reconciled: removed closed trade %s", s.symbol)
         except Exception as e:
             logger.warning("Wallet fetch failed: %s", e)
 
