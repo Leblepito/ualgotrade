@@ -395,9 +395,15 @@ class BinanceTradingClient:
                 headers=self._headers(),
             )
             if not r.is_success:
-                logger.error("STOP_LOSS order rejected: %s %s stop=%s → HTTP %d: %s",
-                             side, symbol, stop_price, r.status_code, r.text)
-            r.raise_for_status()
+                error_body = r.text
+                try:
+                    error_json = r.json()
+                    error_body = f"code={error_json.get('code')} msg={error_json.get('msg')}"
+                except Exception:
+                    pass
+                error_msg = f"STOP_LOSS rejected: {symbol} {side} stop={stop_price} → {r.status_code}: {error_body}"
+                logger.error(error_msg)
+                raise Exception(error_msg)
             order = r.json()
             logger.info("STOP_LOSS %s %s qty=%s stop=%s → orderId=%s",
                         side, symbol, quantity, stop_price, order.get("orderId"))
@@ -446,9 +452,15 @@ class BinanceTradingClient:
                 headers=self._headers(),
             )
             if not r.is_success:
-                logger.error("TAKE_PROFIT order rejected: %s %s price=%s → HTTP %d: %s",
-                             side, symbol, stop_price, r.status_code, r.text)
-            r.raise_for_status()
+                error_body = r.text
+                try:
+                    error_json = r.json()
+                    error_body = f"code={error_json.get('code')} msg={error_json.get('msg')}"
+                except Exception:
+                    pass
+                error_msg = f"TAKE_PROFIT rejected: {symbol} {side} stop={stop_price} → {r.status_code}: {error_body}"
+                logger.error(error_msg)
+                raise Exception(error_msg)
             order = r.json()
             logger.info("TAKE_PROFIT %s %s qty=%s price=%s → orderId=%s",
                         side, symbol, quantity, stop_price, order.get("orderId"))
