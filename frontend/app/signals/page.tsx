@@ -21,6 +21,16 @@ const SCAN_SYMBOLS = [
   { id: "ADAUSDT", label: "ADA", name: "Cardano" },
   { id: "DOTUSDT", label: "DOT", name: "Polkadot" },
   { id: "LINKUSDT", label: "LINK", name: "Chainlink" },
+  { id: "MATICUSDT", label: "MATIC", name: "Polygon" },
+  { id: "UNIUSDT", label: "UNI", name: "Uniswap" },
+  { id: "ATOMUSDT", label: "ATOM", name: "Cosmos" },
+  { id: "LTCUSDT", label: "LTC", name: "Litecoin" },
+  { id: "FILUSDT", label: "FIL", name: "Filecoin" },
+  { id: "APTUSDT", label: "APT", name: "Aptos" },
+  { id: "ARBUSDT", label: "ARB", name: "Arbitrum" },
+  { id: "OPUSDT", label: "OP", name: "Optimism" },
+  { id: "SUIUSDT", label: "SUI", name: "Sui" },
+  { id: "NEARUSDT", label: "NEAR", name: "Near" },
 ];
 
 export default function SignalsPage() {

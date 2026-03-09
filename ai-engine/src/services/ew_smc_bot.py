@@ -1087,20 +1087,20 @@ class EWSMCBot:
 
                 rounded_entry = self._trading_client.round_price(entry_price, info)
 
-                # 1. Place LIMIT entry order (pending — waits for price)
-                order = await self._trading_client.create_limit_order(
+                # 1. Place MARKET order for immediate fill
+                #    (LIMIT orders don't work reliably on testnet due to price differences)
+                side = "BUY" if setup["direction"] == "LONG" else "SELL"
+                order = await self._trading_client.create_market_order(
                     symbol=symbol,
-                    side="BUY" if setup["direction"] == "LONG" else "SELL",
+                    side=side,
                     quantity=qty,
-                    price=rounded_entry,
-                    time_in_force="GTC",
                     position_side=pos_side or None,
                 )
                 order_id = order.get("orderId", 0)
+                order_status = order.get("status", "")
 
-                # Check if order filled immediately
-                if order.get("status") == "FILLED":
-                    # Filled instantly — treat as active trade with SL/TP
+                if order_status in ("FILLED", "PARTIALLY_FILLED"):
+                    # Market order filled — set up trade with SL/TP
                     trade.order_id = order_id
                     trade.quantity = qty
                     fills = order.get("fills", [])
@@ -1109,15 +1109,40 @@ class EWSMCBot:
                         total_cost = sum(float(f["price"]) * float(f["qty"]) for f in fills)
                         trade.entry_price = total_cost / total_qty if total_qty else entry_price
                         trade.quantity = total_qty
+                    else:
+                        # Futures market orders may not have fills array — use avgPrice
+                        avg_price = float(order.get("avgPrice", 0))
+                        if avg_price > 0:
+                            trade.entry_price = avg_price
+                        cum_qty = float(order.get("executedQty", 0))
+                        if cum_qty > 0:
+                            trade.quantity = cum_qty
 
                     # Place SL + TP1 immediately (with retry)
+                    # Recalculate SL/TP relative to actual fill price (testnet prices differ)
+                    original_entry = setup["entry_price"]
+                    actual_entry = trade.entry_price
+                    if original_entry > 0 and abs(actual_entry - original_entry) / original_entry > 0.01:
+                        # Price differs >1% from signal — recalculate SL/TP proportionally
+                        ratio = actual_entry / original_entry
+                        actual_sl = setup["stop_loss"] * ratio
+                        actual_tp1 = setup["take_profit_1"] * ratio
+                        logger.info("Adjusted SL/TP for testnet price: entry %.2f→%.2f, SL %.2f→%.2f, TP1 %.2f→%.2f",
+                                    original_entry, actual_entry, setup["stop_loss"], actual_sl, setup["take_profit_1"], actual_tp1)
+                    else:
+                        actual_sl = setup["stop_loss"]
+                        actual_tp1 = setup["take_profit_1"]
+
+                    trade.stop_loss = actual_sl
+                    trade.take_profit_1 = actual_tp1
+
                     sl_side = "SELL" if setup["direction"] == "LONG" else "BUY"
                     sl_tp_ok = False
                     for attempt in range(3):
                         try:
                             sl_order = await self._trading_client.create_stop_loss_order(
                                 symbol=symbol, side=sl_side, quantity=trade.quantity,
-                                stop_price=self._trading_client.round_price(setup["stop_loss"], info),
+                                stop_price=self._trading_client.round_price(actual_sl, info),
                                 position_side=pos_side or None,
                             )
                             trade.sl_order_id = sl_order.get("orderId", 0)
@@ -1126,7 +1151,7 @@ class EWSMCBot:
                             if tp1_qty > 0:
                                 tp1_order = await self._trading_client.create_limit_order(
                                     symbol=symbol, side=sl_side, quantity=tp1_qty,
-                                    price=self._trading_client.round_price(setup["take_profit_1"], info),
+                                    price=self._trading_client.round_price(actual_tp1, info),
                                     position_side=pos_side or None,
                                     reduce_only=True,
                                 )
@@ -1152,48 +1177,17 @@ class EWSMCBot:
                             f"Entry: ${trade.entry_price:,.2f} | Dir: {setup['direction']}"
                         )
                 else:
-                    # Order is pending (NEW) — save as PendingOrder, not ActiveTrade
-                    pending = PendingOrder(
-                        order_id=order_id,
-                        symbol=symbol,
-                        direction=setup["direction"],
-                        entry_price=rounded_entry,
-                        stop_loss=setup["stop_loss"],
-                        take_profit_1=setup["take_profit_1"],
-                        take_profit_2=setup["take_profit_2"],
-                        take_profit_3=setup["take_profit_3"],
-                        position_size_usdt=round(position_size_usdt, 2),
-                        quantity=qty,
-                        setup_type=setup["setup_type"],
-                        confidence=setup["confidence"],
-                        score=setup["score"],
-                        timeframe=timeframe,
-                        position_side=pos_side,
-                        reasoning=setup.get("reasoning", []),
-                        created_at=time.time(),
+                    # Market order not filled (REJECTED, NEW, etc.) — unusual
+                    logger.warning(
+                        "MARKET order not filled: %s %s status=%s orderId=%s",
+                        symbol, setup["direction"], order_status, order_id,
                     )
-                    self.state.pending_orders.append(pending)
-                    self.state.daily_trades += 1
-
-                    logger.info(
-                        "LIMIT order placed (pending): %s %s %s @ %.2f orderId=%s",
-                        symbol, setup["direction"], setup["setup_type"],
-                        rounded_entry, order_id,
-                    )
-
-                    # Send Telegram alert for pending order
-                    direction_emoji = "🟢" if setup["direction"] == "LONG" else "🔴"
                     await send_alert(
-                        f"{direction_emoji} <b>Pending Order: {symbol}</b>\n"
-                        f"Type: {setup['setup_type']}\n"
-                        f"Direction: {setup['direction']}\n"
-                        f"Entry: ${rounded_entry:,.2f} (LIMIT)\n"
-                        f"Stop Loss: ${setup['stop_loss']:,.2f}\n"
-                        f"TP1: ${setup['take_profit_1']:,.2f}\n"
-                        f"R:R: {setup['risk_reward']:.1f}x | Conf: {setup['confidence']:.1%}\n"
-                        f"Size: ${position_size_usdt:,.2f}"
+                        f"⚠️ <b>Market Order Failed: {symbol}</b>\n"
+                        f"Status: {order_status} | Dir: {setup['direction']}\n"
+                        f"OrderId: {order_id}"
                     )
-                    return  # Don't add to active_trades yet
+                    return
 
             except Exception as e:
                 logger.error("Live order placement failed for %s: %s", symbol, e)
