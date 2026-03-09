@@ -48,15 +48,15 @@ class BotConfig:
     mode: BotMode = BotMode.PAPER
     symbols: list[str] = field(default_factory=lambda: ["BTCUSDT", "ETHUSDT"])
     timeframes: list[str] = field(default_factory=lambda: ["4h", "1h"])
-    scan_interval_seconds: int = 300       # 5 minutes
-    min_confidence: float = 0.60
-    min_risk_reward: float = 1.8
-    max_risk_per_trade_pct: float = 2.0    # 2% of portfolio per trade
-    max_daily_trades: int = 8
-    max_open_positions: int = 3
-    max_drawdown_pct: float = 5.0          # Kill switch at 5% drawdown
-    cooldown_after_loss_seconds: int = 3600  # 1 hour after loss
-    monthly_target_pct: float = 5.0
+    scan_interval_seconds: int = 60        # 1 minute
+    min_confidence: float = 0.50
+    min_risk_reward: float = 1.0
+    max_risk_per_trade_pct: float = 5.0    # 5% of portfolio per trade
+    max_daily_trades: int = 999            # effectively unlimited
+    max_open_positions: int = 20           # effectively unlimited
+    max_drawdown_pct: float = 100.0        # disabled (100% = never trigger)
+    cooldown_after_loss_seconds: int = 0   # no cooldown
+    monthly_target_pct: float = 0.0        # disabled (0 = no cap)
     # Leverage and market type
     leverage: int = 1                      # 1x = no leverage (spot-like)
     market_type: str = "futures"           # "spot" or "futures"
@@ -1876,12 +1876,15 @@ async def start_bot(
     hedge_mode: bool = False,
     auto_quote_select: bool = True,
     min_confidence: float = 0.50,
-    min_risk_reward: float = 1.3,
-    max_open_positions: int = 10,
-    max_daily_trades: int = 12,
-    scan_interval_seconds: int = 120,
-    confluence_mode: str = "THRESHOLD",
-    min_confluence: int = 2,
+    min_risk_reward: float = 1.0,
+    max_open_positions: int = 20,
+    max_daily_trades: int = 999,
+    scan_interval_seconds: int = 60,
+    confluence_mode: str = "OR",
+    min_confluence: int = 1,
+    max_drawdown_pct: float = 100.0,
+    cooldown_after_loss_seconds: int = 0,
+    monthly_target_pct: float = 0.0,
 ) -> dict:
     """Start the trading bot."""
     global _bot_instance
@@ -1898,8 +1901,11 @@ async def start_bot(
         max_open_positions=max_open_positions,
         max_daily_trades=max_daily_trades,
         scan_interval_seconds=scan_interval_seconds,
-        confluence_mode=confluence_mode if confluence_mode in ("AND", "OR", "THRESHOLD") else "THRESHOLD",
+        confluence_mode=confluence_mode if confluence_mode in ("AND", "OR", "THRESHOLD") else "OR",
         min_confluence=max(1, min(10, min_confluence)),
+        max_drawdown_pct=max_drawdown_pct,
+        cooldown_after_loss_seconds=cooldown_after_loss_seconds,
+        monthly_target_pct=monthly_target_pct,
     )
     _bot_instance = EWSMCBot(config)
     await _bot_instance.start(portfolio_usdt)
