@@ -344,6 +344,8 @@ class UpdateConfigRequest(BaseModel):
     auto_quote_select: bool | None = None
     enabled_setups: list[str] | None = None
     enabled_indicators: list[str] | None = None
+    confluence_mode: str | None = Field(default=None, pattern="^(AND|OR|THRESHOLD)$")
+    min_confluence: int | None = Field(default=None, ge=1, le=10)
 
 
 @router.get("/bot/config")

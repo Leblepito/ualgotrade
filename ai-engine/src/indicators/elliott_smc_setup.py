@@ -73,6 +73,7 @@ class TradeSetup:
     indicators: dict = field(default_factory=dict)
     wave_context: dict = field(default_factory=dict)
     smc_context: dict = field(default_factory=dict)
+    confirming_indicators: list[str] = field(default_factory=list)  # Which indicators confirmed this setup
 
     def to_dict(self) -> dict:
         return {
@@ -90,6 +91,8 @@ class TradeSetup:
             "indicators": self.indicators,
             "wave_context": self.wave_context,
             "smc_context": self.smc_context,
+            "confirming_indicators": self.confirming_indicators,
+            "confluence_count": len(self.confirming_indicators),
         }
 
 
@@ -116,6 +119,8 @@ def scan_elliott_smc_setups(
     enabled_setups: list[str] | None = None,
     enabled_indicators: list[str] | None = None,
     funding_rate: float | None = None,
+    confluence_mode: str = "THRESHOLD",
+    min_confluence: int = 2,
 ) -> list[dict]:
     """Scan candle data for Elliott Wave + SMC confluence setups.
 
@@ -126,6 +131,8 @@ def scan_elliott_smc_setups(
         enabled_setups: List of setup types to scan for (None = all)
         enabled_indicators: List of indicators to use (None = all)
         funding_rate: Current funding rate in percentage (e.g. 0.01 = 0.01%). None = skip.
+        confluence_mode: How indicators must agree — "AND" (all), "OR" (any), "THRESHOLD" (min N)
+        min_confluence: Minimum number of confirming indicators (only for THRESHOLD mode)
 
     Returns:
         List of TradeSetup dicts, sorted by score descending
@@ -255,6 +262,47 @@ def scan_elliott_smc_setups(
         s for s in setups
         if s.confidence >= min_confidence and s.risk_reward >= min_rr
     ]
+
+    # ── Confluence filtering ─────────────────────────────────────────
+    # Determine which indicators confirmed each setup by parsing reasoning
+    # and checking which indicator data was actually used in scoring.
+    indicator_keywords = {
+        "elliott_wave": ["wave", "elliott", "impulse", "corrective", "fibonacci"],
+        "smc": ["order block", "fvg", "fair value", "breaker", "choch", "bos", "liquidity", "premium", "discount"],
+        "rsi": ["rsi", "overbought", "oversold", "divergence"],
+        "bollinger": ["bollinger", "squeeze", "bandwidth", "percent_b", "bb_"],
+        "support_resistance": ["support", "resistance", "s/r", "level"],
+        "funding_rate": ["funding rate", "funding"],
+    }
+    for s in filtered:
+        confirming = []
+        reasoning_lower = " ".join(s.reasoning).lower()
+        for ind_name in active_indicators:
+            keywords = indicator_keywords.get(ind_name, [])
+            if any(kw in reasoning_lower for kw in keywords):
+                confirming.append(ind_name)
+        s.confirming_indicators = confirming
+
+    # Apply confluence mode
+    total_active = len(active_indicators)
+    if confluence_mode == "AND":
+        # ALL active indicators must confirm
+        filtered = [s for s in filtered if len(s.confirming_indicators) >= total_active]
+        if filtered:
+            logger.info("[confluence] AND mode: %d/%d setups passed (need all %d indicators)",
+                        len(filtered), len(setups), total_active)
+    elif confluence_mode == "OR":
+        # ANY single indicator is enough (most permissive — keep all)
+        if filtered:
+            logger.info("[confluence] OR mode: %d setups (any 1 indicator enough)", len(filtered))
+    elif confluence_mode == "THRESHOLD":
+        # At least min_confluence indicators must agree
+        threshold = max(1, min(min_confluence, total_active))
+        filtered = [s for s in filtered if len(s.confirming_indicators) >= threshold]
+        if filtered:
+            logger.info("[confluence] THRESHOLD mode: %d/%d setups passed (need >= %d indicators)",
+                        len(filtered), len(setups), threshold)
+    # ─────────────────────────────────────────────────────────────────
 
     # Sort by score descending
     filtered.sort(key=lambda s: s.score, reverse=True)

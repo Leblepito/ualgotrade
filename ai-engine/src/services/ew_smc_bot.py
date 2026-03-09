@@ -71,6 +71,12 @@ class BotConfig:
     enabled_indicators: list[str] = field(default_factory=lambda: [
         "elliott_wave", "smc", "rsi", "bollinger", "support_resistance", "funding_rate",
     ])
+    # Confluence logic — how setups and indicators must combine to produce a signal
+    #   "AND"       = ALL enabled indicators must confirm (strictest)
+    #   "OR"        = ANY single indicator is enough (most permissive)
+    #   "THRESHOLD" = At least min_confluence indicators must agree
+    confluence_mode: str = "THRESHOLD"  # "AND" | "OR" | "THRESHOLD"
+    min_confluence: int = 2             # Only used when confluence_mode == "THRESHOLD"
 
 
 DEFAULT_CONFIG = BotConfig()
@@ -460,6 +466,8 @@ class EWSMCBot:
             "auto_quote_select": self.config.auto_quote_select,
             "enabled_setups": self.config.enabled_setups,
             "enabled_indicators": self.config.enabled_indicators,
+            "confluence_mode": self.config.confluence_mode,
+            "min_confluence": self.config.min_confluence,
         }
 
     def update_config(self, updates: dict) -> dict:
@@ -475,6 +483,7 @@ class EWSMCBot:
             "max_drawdown_pct", "cooldown_after_loss_seconds", "monthly_target_pct",
             "leverage", "market_type", "hedge_mode", "auto_quote_select",
             "enabled_setups", "enabled_indicators",
+            "confluence_mode", "min_confluence",
         }
         changed = []
         for key, value in updates.items():
@@ -782,6 +791,8 @@ class EWSMCBot:
                         enabled_setups=self.config.enabled_setups,
                         enabled_indicators=self.config.enabled_indicators,
                         funding_rate=funding_rate_pct,
+                        confluence_mode=self.config.confluence_mode,
+                        min_confluence=self.config.min_confluence,
                     )
 
                     if not setups:

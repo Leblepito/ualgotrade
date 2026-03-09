@@ -303,6 +303,8 @@ interface BotConfig {
   auto_quote_select: boolean;
   enabled_setups: string[];
   enabled_indicators: string[];
+  confluence_mode: "AND" | "OR" | "THRESHOLD";
+  min_confluence: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -585,6 +587,8 @@ export default function BotDashboard() {
   const [cfgEnabledIndicators, setCfgEnabledIndicators] = useState<string[]>([
     "elliott_wave", "smc", "rsi", "bollinger", "support_resistance",
   ]);
+  const [cfgConfluenceMode, setCfgConfluenceMode] = useState<"AND" | "OR" | "THRESHOLD">("THRESHOLD");
+  const [cfgMinConfluence, setCfgMinConfluence] = useState("2");
 
   const syncConfigToForm = useCallback((cfg: BotConfig) => {
     setCfgSymbols(cfg.symbols);
@@ -603,6 +607,8 @@ export default function BotDashboard() {
     setCfgAutoQuoteSelect(cfg.auto_quote_select ?? true);
     setCfgEnabledSetups(cfg.enabled_setups);
     setCfgEnabledIndicators(cfg.enabled_indicators);
+    setCfgConfluenceMode(cfg.confluence_mode ?? "THRESHOLD");
+    setCfgMinConfluence(String(cfg.min_confluence ?? 2));
   }, []);
 
   const refresh = useCallback(async () => {
@@ -676,6 +682,8 @@ export default function BotDashboard() {
       auto_quote_select: cfgAutoQuoteSelect,
       enabled_setups: cfgEnabledSetups,
       enabled_indicators: cfgEnabledIndicators,
+      confluence_mode: cfgConfluenceMode,
+      min_confluence: parseInt(cfgMinConfluence) || 2,
     };
     const result = await updateConfig(updates);
     if (result) {
@@ -1229,6 +1237,42 @@ export default function BotDashboard() {
                         </div>
                       </div>
 
+                      {/* Confluence Mode — pre-start */}
+                      <div className="rounded-xl border border-purple-500/10 bg-purple-500/5 p-4 space-y-3">
+                        <label className="block text-xs font-semibold text-purple-300">Confluence Mode</label>
+                        <div className="grid grid-cols-3 gap-2">
+                          {(["AND", "OR", "THRESHOLD"] as const).map((mode) => (
+                            <button key={mode} type="button"
+                              onClick={() => setCfgConfluenceMode(mode)}
+                              className={`px-2.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                                cfgConfluenceMode === mode
+                                  ? "bg-purple-500/20 border-purple-500/50 text-purple-400 border"
+                                  : "bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10"
+                              }`}>
+                              {mode}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="text-[10px] text-slate-500">
+                          {cfgConfluenceMode === "AND" && "Tüm aktif indikatörler onay vermeli — yüksek kalite, az sinyal"}
+                          {cfgConfluenceMode === "OR" && "Tek bir indikatör yeterli — çok sinyal üretir"}
+                          {cfgConfluenceMode === "THRESHOLD" && `En az ${cfgMinConfluence} indikatör onay vermeli`}
+                        </p>
+                        {cfgConfluenceMode === "THRESHOLD" && (
+                          <div>
+                            <label className="block text-[10px] text-slate-500 mb-1">Min. Onay Sayısı</label>
+                            <div className="flex items-center gap-2">
+                              <input type="range" min="1" max={cfgEnabledIndicators.length || 5} step="1"
+                                value={cfgMinConfluence}
+                                onChange={(e) => setCfgMinConfluence(e.target.value)}
+                                className="flex-1 accent-purple-500" />
+                              <span className="text-sm font-bold text-purple-400 w-8 text-center">{cfgMinConfluence}</span>
+                              <span className="text-[10px] text-slate-600">/ {cfgEnabledIndicators.length}</span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
                       {mode === "live" && (
                         <div className={`border rounded-lg p-3 ${balance?.testnet ? "bg-amber-500/10 border-amber-500/20" : "bg-red-500/10 border-red-500/20"}`}>
                           <p className={`text-xs font-medium ${balance?.testnet ? "text-amber-400" : "text-red-400"}`}>
@@ -1405,6 +1449,42 @@ export default function BotDashboard() {
                                 </button>
                               ))}
                             </div>
+                          </div>
+
+                          {/* Confluence Mode — how setups & indicators combine */}
+                          <div className="rounded-xl border border-purple-500/10 bg-purple-500/5 p-4 space-y-3">
+                            <label className="block text-xs font-semibold text-purple-300">Confluence Mode</label>
+                            <div className="grid grid-cols-3 gap-2">
+                              {(["AND", "OR", "THRESHOLD"] as const).map((mode) => (
+                                <button key={mode} type="button"
+                                  onClick={() => setCfgConfluenceMode(mode)}
+                                  className={`px-2.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                                    cfgConfluenceMode === mode
+                                      ? "bg-purple-500/20 border-purple-500/50 text-purple-400 border"
+                                      : "bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10"
+                                  }`}>
+                                  {mode}
+                                </button>
+                              ))}
+                            </div>
+                            <p className="text-[10px] text-slate-500">
+                              {cfgConfluenceMode === "AND" && "Tüm aktif indikatörler aynı yöne onay vermeli — en katı filtre, çok az sinyal üretir ama yüksek kalite."}
+                              {cfgConfluenceMode === "OR" && "Herhangi bir indikatör sinyal üretirse yeterli — en geniş filtre, çok sinyal üretir."}
+                              {cfgConfluenceMode === "THRESHOLD" && `En az ${cfgMinConfluence} indikatör aynı yönde onay vermeli — dengeli filtre.`}
+                            </p>
+                            {cfgConfluenceMode === "THRESHOLD" && (
+                              <div>
+                                <label className="block text-[10px] text-slate-500 mb-1">Min. Onay Sayısı</label>
+                                <div className="flex items-center gap-2">
+                                  <input type="range" min="1" max={cfgEnabledIndicators.length || 5} step="1"
+                                    value={cfgMinConfluence}
+                                    onChange={(e) => setCfgMinConfluence(e.target.value)}
+                                    className="flex-1 accent-purple-500" />
+                                  <span className="text-sm font-bold text-purple-400 w-8 text-center">{cfgMinConfluence}</span>
+                                  <span className="text-[10px] text-slate-600">/ {cfgEnabledIndicators.length}</span>
+                                </div>
+                              </div>
+                            )}
                           </div>
 
                           <button onClick={handleSaveConfig} disabled={savingConfig} className="px-6 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 text-white font-medium rounded-lg transition-colors text-sm">
