@@ -557,6 +557,126 @@ class EWSMCBot:
             "pending_count": len(self.state.pending_orders),
         }
 
+    # ── Orchestrator Signal Integration ────────────────────────────────
+
+    async def _execute_approved_signals(self) -> int:
+        """Fetch approved signals from orchestrator and execute them as trades.
+
+        Returns number of signals executed.
+        """
+        try:
+            from src.services.db import db_pool
+
+            # Fetch recent approved signals not yet executed (last 10 minutes)
+            rows = await db_pool.fetch(
+                """SELECT id, symbol, direction, confidence, entry_price, stop_loss,
+                          take_profit, risk_reward, timeframe, reasoning, created_at
+                   FROM ualgo_signal
+                   WHERE status = 'approved'
+                     AND created_at > NOW() - INTERVAL '10 minutes'
+                   ORDER BY confidence DESC, created_at DESC
+                   LIMIT 10""",
+            )
+
+            if not rows:
+                return 0
+
+            executed = 0
+            active_symbols = {t.symbol for t in self.state.active_trades}
+            pending_symbols = {p.symbol for p in self.state.pending_orders}
+
+            for row in rows:
+                symbol = row["symbol"]
+                direction = row["direction"]
+
+                # Skip if already have position or pending order for this symbol
+                if symbol in active_symbols or symbol in pending_symbols:
+                    continue
+
+                # Check position limits
+                active_count = len(self.state.active_trades) + len(self.state.pending_orders)
+                if active_count >= self.config.max_open_positions:
+                    break
+                if self.state.daily_trades >= self.config.max_daily_trades:
+                    break
+
+                entry_price = float(row["entry_price"]) if row.get("entry_price") else None
+                stop_loss = float(row["stop_loss"]) if row.get("stop_loss") else None
+                take_profit = float(row["take_profit"]) if row.get("take_profit") else None
+                confidence = float(row["confidence"]) if row.get("confidence") else 0
+                risk_reward = float(row["risk_reward"]) if row.get("risk_reward") else 0
+
+                # Validate required fields
+                if not entry_price or not stop_loss or not take_profit:
+                    logger.warning("[orchestrator] Signal %d missing entry/sl/tp — skipping", row["id"])
+                    continue
+
+                # Check confidence threshold
+                if confidence < self.config.min_confidence:
+                    continue
+
+                # Check risk/reward threshold
+                if risk_reward > 0 and risk_reward < self.config.min_risk_reward:
+                    continue
+
+                # Normalize direction
+                if direction in ("BUY", "LONG"):
+                    direction = "LONG"
+                elif direction in ("SELL", "SHORT"):
+                    direction = "SHORT"
+                else:
+                    continue
+
+                # Calculate TP levels from single take_profit
+                sl_distance = abs(entry_price - stop_loss)
+                tp1 = take_profit
+                tp2 = entry_price + (2.0 * sl_distance if direction == "LONG" else -2.0 * sl_distance)
+                tp3 = entry_price + (3.0 * sl_distance if direction == "LONG" else -3.0 * sl_distance)
+
+                setup = {
+                    "setup_type": "orchestrator_signal",
+                    "direction": direction,
+                    "entry_price": entry_price,
+                    "stop_loss": stop_loss,
+                    "take_profit_1": tp1,
+                    "take_profit_2": tp2,
+                    "take_profit_3": tp3,
+                    "confidence": confidence,
+                    "risk_reward": risk_reward if risk_reward > 0 else abs(tp1 - entry_price) / max(0.0001, sl_distance),
+                    "score": confidence * 100,
+                    "reasoning": [f"Orchestrator approved signal #{row['id']}"],
+                }
+
+                timeframe = row.get("timeframe", "1h") or "1h"
+
+                logger.info(
+                    "[orchestrator] Executing approved signal #%d: %s %s conf=%.2f rr=%.1f entry=%.4f",
+                    row["id"], symbol, direction, confidence, setup["risk_reward"], entry_price,
+                )
+
+                await self._execute_trade(setup, symbol, timeframe)
+
+                # Mark signal as executed in DB
+                try:
+                    await db_pool.execute(
+                        "UPDATE ualgo_signal SET status = 'executed', processed_at = NOW() WHERE id = $1",
+                        row["id"],
+                    )
+                except Exception as e:
+                    logger.warning("[orchestrator] Failed to mark signal %d as executed: %s", row["id"], e)
+
+                executed += 1
+                active_symbols.add(symbol)
+
+            if executed > 0:
+                logger.info("[orchestrator] Executed %d approved signals as trades", executed)
+
+            return executed
+
+        except Exception as e:
+            logger.error("[orchestrator] Failed to fetch/execute approved signals: %s", e)
+            return 0
+
     # ── Core Scan Loop ────────────────────────────────────────────────
 
     async def _sync_binance_positions(self, positions: list[dict]):
@@ -674,7 +794,11 @@ class EWSMCBot:
                 active_count = len(self.state.active_trades) + len(self.state.pending_orders)
                 if self.state.daily_trades < self.config.max_daily_trades:
                     if active_count < self.config.max_open_positions:
-                        await self._scan_for_setups()
+                        # PRIMARY: Execute approved signals from orchestrator (AI Swarm)
+                        executed = await self._execute_approved_signals()
+                        # SECONDARY: If no approved signals found, run own EW+SMC scan
+                        if executed == 0:
+                            await self._scan_for_setups()
                     else:
                         logger.info("[scan] Skipped — max positions reached (%d/%d)",
                                     active_count, self.config.max_open_positions)
@@ -1679,6 +1803,13 @@ async def start_bot(
     market_type: str = "futures",
     hedge_mode: bool = False,
     auto_quote_select: bool = True,
+    min_confidence: float = 0.50,
+    min_risk_reward: float = 1.3,
+    max_open_positions: int = 10,
+    max_daily_trades: int = 12,
+    scan_interval_seconds: int = 120,
+    confluence_mode: str = "THRESHOLD",
+    min_confluence: int = 2,
 ) -> dict:
     """Start the trading bot."""
     global _bot_instance
@@ -1688,8 +1819,15 @@ async def start_bot(
         timeframes=timeframes or settings.default_timeframes,
         leverage=max(1, min(125, leverage)),
         market_type=market_type if market_type in ("spot", "futures") else "futures",
-        hedge_mode=hedge_mode and market_type == "futures",  # Only enable for futures
+        hedge_mode=hedge_mode and market_type == "futures",
         auto_quote_select=auto_quote_select,
+        min_confidence=min_confidence,
+        min_risk_reward=min_risk_reward,
+        max_open_positions=max_open_positions,
+        max_daily_trades=max_daily_trades,
+        scan_interval_seconds=scan_interval_seconds,
+        confluence_mode=confluence_mode if confluence_mode in ("AND", "OR", "THRESHOLD") else "THRESHOLD",
+        min_confluence=max(1, min(10, min_confluence)),
     )
     _bot_instance = EWSMCBot(config)
     await _bot_instance.start(portfolio_usdt)

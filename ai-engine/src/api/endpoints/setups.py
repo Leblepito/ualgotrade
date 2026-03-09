@@ -273,6 +273,13 @@ class StartBotRequest(BaseModel):
     market_type: str = Field(default="futures", pattern="^(spot|futures)$")
     hedge_mode: bool = Field(default=False)
     auto_quote_select: bool = True
+    min_confidence: float = Field(default=0.50, ge=0.0, le=1.0)
+    min_risk_reward: float = Field(default=1.3, ge=0.5)
+    max_open_positions: int = Field(default=10, ge=1, le=20)
+    max_daily_trades: int = Field(default=12, ge=1, le=50)
+    scan_interval_seconds: int = Field(default=120, ge=10)
+    confluence_mode: str = Field(default="THRESHOLD", pattern="^(AND|OR|THRESHOLD)$")
+    min_confluence: int = Field(default=2, ge=1, le=10)
 
 
 @router.post("/bot/start")
@@ -293,6 +300,13 @@ async def start_trading_bot(request: StartBotRequest):
             market_type=request.market_type,
             hedge_mode=request.hedge_mode,
             auto_quote_select=request.auto_quote_select,
+            min_confidence=request.min_confidence,
+            min_risk_reward=request.min_risk_reward,
+            max_open_positions=request.max_open_positions,
+            max_daily_trades=request.max_daily_trades,
+            scan_interval_seconds=request.scan_interval_seconds,
+            confluence_mode=request.confluence_mode,
+            min_confluence=request.min_confluence,
         )
         return {"started": True, "status": status}
     except Exception as e:
