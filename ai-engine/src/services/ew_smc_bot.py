@@ -609,7 +609,7 @@ class EWSMCBot:
                 stop_loss = float(row["stop_loss"]) if row.get("stop_loss") else None
                 take_profit = float(row["take_profit"]) if row.get("take_profit") else None
                 confidence = float(row["confidence"]) if row.get("confidence") else 0
-                risk_reward = float(row["risk_reward"]) if row.get("risk_reward") else 0
+                risk_reward = float(row["risk_reward"]) if row.get("risk_reward") is not None else 0
 
                 # Validate required fields
                 if not entry_price or not stop_loss or not take_profit:
@@ -621,7 +621,7 @@ class EWSMCBot:
                     continue
 
                 # Check risk/reward threshold
-                if risk_reward > 0 and risk_reward < self.config.min_risk_reward:
+                if risk_reward and risk_reward > 0 and risk_reward < self.config.min_risk_reward:
                     continue
 
                 # Normalize direction
