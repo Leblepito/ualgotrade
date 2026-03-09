@@ -231,18 +231,27 @@ async function stopBot(): Promise<Record<string, unknown> | null> {
 }
 
 async function scanSetups(
-  symbol: string,
-  timeframe: string,
-): Promise<ScanResult | null> {
-  try {
-    const res = await fetch(
-      `/api/bot?action=scan&symbol=${symbol}&timeframe=${timeframe}`,
+  symbols: string[],
+  timeframes: string[],
+): Promise<ScanResult[]> {
+  const results: ScanResult[] = [];
+  const pairs = symbols.flatMap((s) => timeframes.map((tf) => ({ symbol: s, timeframe: tf })));
+  // Scan in parallel (max 4 concurrent)
+  const chunks: { symbol: string; timeframe: string }[][] = [];
+  for (let i = 0; i < pairs.length; i += 4) chunks.push(pairs.slice(i, i + 4));
+  for (const chunk of chunks) {
+    const batch = await Promise.allSettled(
+      chunk.map(async ({ symbol, timeframe }) => {
+        const res = await fetch(`/api/bot?action=scan&symbol=${symbol}&timeframe=${timeframe}`);
+        if (!res.ok) return null;
+        return await res.json() as ScanResult;
+      }),
     );
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
+    for (const r of batch) {
+      if (r.status === "fulfilled" && r.value) results.push(r.value);
+    }
   }
+  return results;
 }
 
 async function fetchConfig(): Promise<BotConfig | null> {
@@ -485,7 +494,7 @@ export default function BotDashboard() {
   const [trades, setTrades] = useState<Trade[]>([]);
   const [balance, setBalance] = useState<BinanceBalance | null>(null);
   const [wallet, setWallet] = useState<WalletData | null>(null);
-  const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+  const [scanResult, setScanResult] = useState<ScanResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -501,9 +510,11 @@ export default function BotDashboard() {
   const [marketType, setMarketType] = useState("futures");
   const [autoQuoteSelect, setAutoQuoteSelect] = useState(true);
 
-  // Scan form
-  const [scanSymbol, setScanSymbol] = useState("BTCUSDT");
-  const [scanTimeframe, setScanTimeframe] = useState("4h");
+  // Scan form — multi-select (synced with Dashboard symbols/timeframes)
+  const [scanSymbols, setScanSymbols] = useState<string[]>(["BTC", "ETH"]);
+  const [scanTimeframes, setScanTimeframes] = useState<string[]>(["4h", "1h"]);
+  // Trades filter
+  const [tradeFilter, setTradeFilter] = useState("");
 
   // Settings panel (runtime config)
   const [showSettings, setShowSettings] = useState(false);
@@ -595,8 +606,10 @@ export default function BotDashboard() {
 
   const handleScan = async () => {
     setScanning(true);
-    const result = await scanSetups(scanSymbol, scanTimeframe);
-    setScanResult(result);
+    setScanResult([]);
+    const fullSymbols = scanSymbols.map((s) => s.endsWith("USDT") ? s : `${s}USDT`);
+    const results = await scanSetups(fullSymbols, scanTimeframes);
+    setScanResult(results);
     setScanning(false);
   };
 
@@ -1345,7 +1358,24 @@ export default function BotDashboard() {
             {/* ── Trades Tab ────────────────────────────────────── */}
             {tab === "trades" && (
               <div className="space-y-4">
-                <h2 className="text-lg font-bold">Trade History</h2>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-bold">Trade History</h2>
+                  {trades.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-slate-500">Filter:</span>
+                      <input
+                        type="text"
+                        placeholder="Symbol..."
+                        value={tradeFilter}
+                        onChange={(e) => setTradeFilter(e.target.value.toUpperCase())}
+                        className="bg-slate-700 border border-white/10 rounded-lg px-3 py-1.5 text-xs w-28"
+                      />
+                      {tradeFilter && (
+                        <button onClick={() => setTradeFilter("")} className="text-xs text-slate-500 hover:text-white">✕</button>
+                      )}
+                    </div>
+                  )}
+                </div>
 
                 {trades.length === 0 ? (
                   <div className="bg-slate-800/50 rounded-xl border border-white/10 p-12 text-center">
@@ -1370,7 +1400,7 @@ export default function BotDashboard() {
                         </tr>
                       </thead>
                       <tbody>
-                        {trades.map((t) => (
+                        {trades.filter((t) => !tradeFilter || t.symbol.includes(tradeFilter)).map((t) => (
                           <TradeRow key={t.trade_id} trade={t} />
                         ))}
                       </tbody>
@@ -1389,106 +1419,86 @@ export default function BotDashboard() {
                   </h2>
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-xs text-slate-400 mb-2">Symbol</label>
-                      <select
-                        value={scanSymbol}
-                        onChange={(e) => setScanSymbol(e.target.value)}
-                        className="bg-slate-700 border border-white/10 rounded-lg px-3 py-2 text-sm"
-                      >
+                      <label className="block text-xs text-slate-400 mb-2">Symbols ({scanSymbols.length} selected)</label>
+                      <div className="flex flex-wrap gap-2">
                         {AVAILABLE_SYMBOLS.map((s) => (
-                          <option key={s} value={`${s}USDT`}>{s}/USDT</option>
+                          <button key={s} type="button" onClick={() => setScanSymbols(toggleItem(scanSymbols, s))}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${scanSymbols.includes(s) ? "bg-cyan-500/20 border-cyan-500/50 text-cyan-300" : "bg-slate-700/50 border-white/10 text-slate-400 hover:border-white/20"}`}
+                          >{s}</button>
                         ))}
-                      </select>
+                      </div>
+                      <div className="flex gap-2 mt-2">
+                        <button type="button" onClick={() => setScanSymbols([...AVAILABLE_SYMBOLS])} className="text-[10px] text-cyan-500 hover:text-cyan-400">Select All</button>
+                        <button type="button" onClick={() => setScanSymbols(["BTC", "ETH"])} className="text-[10px] text-slate-500 hover:text-slate-400">Reset</button>
+                      </div>
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-400 mb-2">Timeframe</label>
+                      <label className="block text-xs text-slate-400 mb-2">Timeframes ({scanTimeframes.length} selected)</label>
                       <div className="flex flex-wrap gap-2">
                         {AVAILABLE_TIMEFRAMES.map((tf) => (
-                          <button key={tf.value} type="button" onClick={() => setScanTimeframe(tf.value)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${scanTimeframe === tf.value ? "bg-cyan-500/20 border-cyan-500/50 text-cyan-300" : "bg-slate-700/50 border-white/10 text-slate-400 hover:border-white/20"}`}
+                          <button key={tf.value} type="button" onClick={() => setScanTimeframes(toggleItem(scanTimeframes, tf.value))}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${scanTimeframes.includes(tf.value) ? "bg-cyan-500/20 border-cyan-500/50 text-cyan-300" : "bg-slate-700/50 border-white/10 text-slate-400 hover:border-white/20"}`}
                           >{tf.label}</button>
                         ))}
                       </div>
                     </div>
-                    <button
-                      onClick={handleScan}
-                      disabled={scanning}
-                      className="px-6 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 text-white font-medium rounded-lg transition-colors"
-                    >
-                      {scanning ? "Scanning..." : "Scan Now"}
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={handleScan}
+                        disabled={scanning || scanSymbols.length === 0 || scanTimeframes.length === 0}
+                        className="px-6 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 text-white font-medium rounded-lg transition-colors"
+                      >
+                        {scanning ? `Scanning ${scanSymbols.length}×${scanTimeframes.length} pairs...` : `Scan Now (${scanSymbols.length * scanTimeframes.length} pairs)`}
+                      </button>
+                      {scanResult.length > 0 && (
+                        <span className="text-xs text-slate-400">{scanResult.reduce((sum, r) => sum + r.setup_count, 0)} setups found across {scanResult.length} scans</span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                {scanResult && (
+                {scanResult.length > 0 && (
                   <div className="space-y-4">
-                    {/* Monthly estimate */}
-                    {scanResult.monthly_estimate && (
-                      <div
-                        className={`rounded-xl border p-4 ${
-                          scanResult.monthly_estimate.meets_target
-                            ? "bg-emerald-500/5 border-emerald-500/20"
-                            : "bg-slate-800/50 border-white/10"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <p className="text-sm text-slate-400">
-                              Est. Monthly Return
-                            </p>
-                            <p
-                              className={`text-2xl font-bold ${
-                                scanResult.monthly_estimate.meets_target
-                                  ? "text-emerald-400"
-                                  : "text-slate-200"
-                              }`}
-                            >
-                              {scanResult.monthly_estimate.estimated_monthly_return_pct.toFixed(
-                                2,
-                              )}
-                              %
-                            </p>
-                          </div>
-                          <div className="text-right text-xs text-slate-400">
-                            <p>
-                              Avg R:R:{" "}
-                              {scanResult.monthly_estimate.avg_risk_reward?.toFixed(
-                                1,
-                              ) ?? "-"}
-                              x
-                            </p>
-                            <p>
-                              Avg Confidence:{" "}
-                              {(
-                                (scanResult.monthly_estimate.avg_confidence ??
-                                  0) * 100
-                              ).toFixed(0)}
-                              %
-                            </p>
-                            <p>
-                              Setups found: {scanResult.setup_count}
-                            </p>
-                          </div>
+                    {/* Summary stats */}
+                    <div className="rounded-xl border bg-slate-800/50 border-white/10 p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-slate-400">Total Setups Found</p>
+                          <p className="text-2xl font-bold text-cyan-400">
+                            {scanResult.reduce((sum, r) => sum + r.setup_count, 0)}
+                          </p>
+                        </div>
+                        <div className="text-right text-xs text-slate-400">
+                          <p>Scanned: {scanResult.length} pairs</p>
+                          <p>With setups: {scanResult.filter((r) => r.setup_count > 0).length}</p>
                         </div>
                       </div>
-                    )}
+                    </div>
 
-                    {/* Setup cards */}
-                    {scanResult.setups.length > 0 ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {scanResult.setups.map((s, i) => (
-                          <SetupCard key={i} setup={s} />
+                    {/* Setup cards grouped by scan result */}
+                    {scanResult.filter((r) => r.setups.length > 0).length > 0 ? (
+                      <div className="space-y-4">
+                        {scanResult.filter((r) => r.setups.length > 0).map((result, ri) => (
+                          <div key={ri}>
+                            <h3 className="text-sm font-semibold text-slate-300 mb-2">
+                              {result.symbol} · {result.timeframe}
+                              <span className="text-xs text-slate-500 ml-2">({result.setup_count} setups)</span>
+                            </h3>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              {result.setups.map((s, i) => (
+                                <SetupCard key={`${ri}-${i}`} setup={s} />
+                              ))}
+                            </div>
+                          </div>
                         ))}
                       </div>
                     ) : (
                       <div className="bg-slate-800/50 rounded-xl border border-white/10 p-12 text-center">
                         <p className="text-slate-400">
-                          No setups found for {scanResult.symbol}{" "}
-                          {scanResult.timeframe}
+                          No setups found across {scanResult.length} scanned pairs
                         </p>
                         <p className="text-xs text-slate-500 mt-1">
-                          Try a different timeframe or wait for market
-                          conditions to change
+                          Try different timeframes or wait for market conditions to change
                         </p>
                       </div>
                     )}
