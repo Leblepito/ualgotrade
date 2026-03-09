@@ -757,6 +757,34 @@ class EWSMCBot:
                 symbol, side, amt, entry, notional,
             )
 
+            # Place SL/TP for synced position
+            if self._trading_client:
+                try:
+                    info = await self._trading_client.get_exchange_info(symbol)
+                    sl_side = "SELL" if side == "LONG" else "BUY"
+                    pos_s = pos.get("position_side", "") or None
+
+                    sl_o = await self._trading_client.create_stop_loss_order(
+                        symbol=symbol, side=sl_side, quantity=amt,
+                        stop_price=self._trading_client.round_price(stop_loss, info),
+                        position_side=pos_s,
+                    )
+                    trade.sl_order_id = sl_o.get("orderId", 0)
+
+                    tp_qty = self._trading_client.round_quantity(amt * 0.5, info)
+                    if tp_qty > 0:
+                        tp_o = await self._trading_client.create_take_profit_order(
+                            symbol=symbol, side=sl_side, quantity=tp_qty,
+                            stop_price=self._trading_client.round_price(tp1, info),
+                            position_side=pos_s,
+                        )
+                        trade.tp1_order_id = tp_o.get("orderId", 0)
+
+                    logger.info("SL/TP placed for synced %s: SL=%s TP1=%s", symbol, trade.sl_order_id, trade.tp1_order_id)
+                except Exception as e:
+                    logger.error("Failed to place SL/TP for synced %s: %s", symbol, e)
+                    await send_alert(f"⚠️ SL/TP failed for synced {symbol}: {str(e)[:200]}")
+
         if len(self.state.active_trades) > len(tracked_symbols):
             synced = len(self.state.active_trades) - len(tracked_symbols)
             logger.info("Total %d existing positions synced from Binance", synced)
@@ -1168,26 +1196,40 @@ class EWSMCBot:
                         sl_side = "SELL" if setup["direction"] == "LONG" else "BUY"
                         for attempt in range(3):
                             try:
+                                logger.info("Placing SL for %s: side=%s qty=%.6f stop=%.4f",
+                                            symbol, sl_side, trade.quantity, actual_sl)
                                 sl_order = await self._trading_client.create_stop_loss_order(
                                     symbol=symbol, side=sl_side, quantity=trade.quantity,
                                     stop_price=self._trading_client.round_price(actual_sl, info),
                                     position_side=pos_side or None,
                                 )
                                 trade.sl_order_id = sl_order.get("orderId", 0)
+                                logger.info("SL placed: %s orderId=%s", symbol, trade.sl_order_id)
 
                                 tp1_qty = self._trading_client.round_quantity(trade.quantity * 0.5, info)
                                 if tp1_qty > 0:
+                                    logger.info("Placing TP1 for %s: side=%s qty=%.6f stop=%.4f",
+                                                symbol, sl_side, tp1_qty, actual_tp1)
                                     tp1_order = await self._trading_client.create_take_profit_order(
                                         symbol=symbol, side=sl_side, quantity=tp1_qty,
                                         stop_price=self._trading_client.round_price(actual_tp1, info),
                                         position_side=pos_side or None,
                                     )
                                     trade.tp1_order_id = tp1_order.get("orderId", 0)
+                                    logger.info("TP1 placed: %s orderId=%s", symbol, trade.tp1_order_id)
 
                                 sl_tp_ok = True
                                 break
                             except Exception as sl_e:
-                                logger.error("SL/TP for %s attempt %d/3: %s", symbol, attempt + 1, sl_e)
+                                err_msg = str(sl_e)
+                                logger.error("SL/TP for %s attempt %d/3: %s", symbol, attempt + 1, err_msg)
+                                # Send error to Telegram immediately
+                                await send_alert(
+                                    f"🔧 <b>SL/TP Error: {symbol}</b>\n"
+                                    f"Attempt {attempt+1}/3\n"
+                                    f"SL: {sl_side} qty={trade.quantity} stop=${actual_sl:,.4f}\n"
+                                    f"Error: {err_msg[:300]}"
+                                )
                                 if attempt < 2: await asyncio.sleep(2)
 
                     except Exception as calc_err:
@@ -1286,9 +1328,11 @@ class EWSMCBot:
                                     break
                                 except Exception as e:
                                     logger.error("SL/TP for %s att %d: %s", symbol, att+1, e)
+                                    await send_alert(f"🔧 SL/TP Error (poll): {symbol}\nAtt {att+1}/3: {str(e)[:300]}")
                                     if att < 2: await asyncio.sleep(2)
                         except Exception as e:
                             logger.error("SL/TP calc failed for %s: %s", symbol, e)
+                            await send_alert(f"🔧 SL/TP Calc Error: {symbol}\n{str(e)[:300]}")
 
                         # Telegram
                         try:
