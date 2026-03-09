@@ -361,6 +361,24 @@ class EWSMCBot:
             except Exception as e:
                 logger.warning("Failed to set hedge mode: %s", e)
 
+        # Sync portfolio from Binance wallet (live mode)
+        if self.config.mode == BotMode.LIVE and self._trading_client:
+            try:
+                wallet = await self._trading_client.get_wallet_summary()
+                self._wallet_cache = wallet
+                self._wallet_last_fetch = time.time()
+                real_balance = wallet.get("total_wallet_balance", 0)
+                if real_balance > 0:
+                    self.state.portfolio_usdt = real_balance
+                    self.state.initial_portfolio = max(self.state.initial_portfolio, real_balance)
+                    self.state.max_portfolio = max(self.state.max_portfolio, real_balance)
+                    logger.info("Portfolio synced from Binance wallet: $%.2f", real_balance)
+
+                # Sync existing Binance positions into active_trades
+                await self._sync_binance_positions(wallet.get("positions", []))
+            except Exception as e:
+                logger.warning("Failed to sync wallet on start: %s", e)
+
         logger.info(
             "EW+SMC Bot started: mode=%s portfolio=$%.2f symbols=%s timeframes=%s hedge=%s",
             self.config.mode.value, self.state.portfolio_usdt,
@@ -532,6 +550,69 @@ class EWSMCBot:
 
     # ── Core Scan Loop ────────────────────────────────────────────────
 
+    async def _sync_binance_positions(self, positions: list[dict]):
+        """Sync existing Binance positions into active_trades on startup.
+
+        Any Binance position not already tracked in active_trades is added as
+        an 'external' trade so the bot can monitor and manage it (SL/TP checks).
+        """
+        tracked_symbols = {t.symbol for t in self.state.active_trades}
+
+        for pos in positions:
+            symbol = pos.get("symbol", "")
+            if symbol in tracked_symbols:
+                continue  # Already tracked
+
+            entry = pos.get("entry_price", 0)
+            amt = pos.get("position_amt", 0)
+            side = pos.get("side", "LONG")
+            notional = pos.get("notional", 0)
+            leverage = pos.get("leverage", 1)
+
+            if entry <= 0 or amt <= 0:
+                continue
+
+            # Estimate SL/TP based on entry price (conservative defaults)
+            if side == "LONG":
+                stop_loss = entry * 0.97   # 3% below entry
+                tp1 = entry * 1.02         # 2% above
+                tp2 = entry * 1.04         # 4% above
+                tp3 = entry * 1.06         # 6% above
+            else:
+                stop_loss = entry * 1.03
+                tp1 = entry * 0.98
+                tp2 = entry * 0.96
+                tp3 = entry * 0.94
+
+            self._trade_counter += 1
+            trade = ActiveTrade(
+                trade_id=f"SYNC_{self._trade_counter}_{symbol}_{int(time.time())}",
+                symbol=symbol,
+                direction=side,
+                entry_price=entry,
+                stop_loss=stop_loss,
+                take_profit_1=tp1,
+                take_profit_2=tp2,
+                take_profit_3=tp3,
+                position_size_usdt=round(notional / max(1, leverage), 2),
+                setup_type="external_sync",
+                confidence=0.5,
+                score=50.0,
+                entry_time=time.time(),
+                quantity=amt,
+                position_side=pos.get("position_side", ""),
+                reasoning=["Synced from existing Binance position on bot startup"],
+            )
+            self.state.active_trades.append(trade)
+            logger.info(
+                "Synced Binance position: %s %s amt=%.4f entry=%.4f notional=%.2f",
+                symbol, side, amt, entry, notional,
+            )
+
+        if len(self.state.active_trades) > len(tracked_symbols):
+            synced = len(self.state.active_trades) - len(tracked_symbols)
+            logger.info("Total %d existing positions synced from Binance", synced)
+
     async def _fetch_wallet(self):
         """Fetch wallet data from Binance (throttled to every 30s)."""
         if not self._trading_client:
@@ -605,22 +686,28 @@ class EWSMCBot:
     async def _resolve_best_pair(self, symbol: str) -> str:
         """Pick USDT or USDC pair based on 24h volume.
 
-        If auto_quote_select is off, return the symbol as-is.
+        If auto_quote_select is off, appends USDT if needed and returns.
         Extracts base asset (e.g. BTC from BTCUSDT), checks volume for
         both USDT and USDC pairs, and returns the higher-volume one.
-        """
-        if not self.config.auto_quote_select:
-            return symbol
 
+        Accepts both formats:
+          - "BTC" (base only) → resolves to "BTCUSDT" or "BTCUSDC"
+          - "BTCUSDT" (full pair) → re-evaluates best quote
+        """
         # Extract base asset from symbol (strip known quote currencies)
         base = symbol
         for quote in ("USDT", "USDC", "BUSD", "FDUSD"):
-            if symbol.endswith(quote):
+            if symbol.upper().endswith(quote):
                 base = symbol[:-len(quote)]
                 break
 
+        # If base == symbol, the input was a bare asset name (e.g. "BTC")
+        # Default to USDT pair
         if base == symbol:
-            # Unknown quote currency, return as-is
+            base = symbol  # Already just the base asset
+            if not self.config.auto_quote_select:
+                return f"{base}USDT"
+        elif not self.config.auto_quote_select:
             return symbol
 
         usdt_sym = f"{base}USDT"
@@ -639,8 +726,8 @@ class EWSMCBot:
                 )
             return chosen
         except Exception as e:
-            logger.warning("Auto-quote resolve failed for %s: %s", symbol, e)
-            return symbol
+            logger.warning("Auto-quote resolve failed for %s: %s — defaulting to USDT", symbol, e)
+            return usdt_sym
 
     async def _scan_for_setups(self):
         """Scan all configured symbol/timeframe pairs for setups."""
