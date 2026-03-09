@@ -769,7 +769,7 @@ class EWSMCBot:
                         stop_price=self._trading_client.round_price(stop_loss, info),
                         position_side=pos_s,
                     )
-                    trade.sl_order_id = sl_o.get("orderId", 0)
+                    trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
 
                     tp_qty = self._trading_client.round_quantity(amt * 0.5, info)
                     if tp_qty > 0:
@@ -778,7 +778,7 @@ class EWSMCBot:
                             stop_price=self._trading_client.round_price(tp1, info),
                             position_side=pos_s,
                         )
-                        trade.tp1_order_id = tp_o.get("orderId", 0)
+                        trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
 
                     logger.info("SL/TP placed for synced %s: SL=%s TP1=%s", symbol, trade.sl_order_id, trade.tp1_order_id)
                 except Exception as e:
@@ -1203,7 +1203,7 @@ class EWSMCBot:
                                     stop_price=self._trading_client.round_price(actual_sl, info),
                                     position_side=pos_side or None,
                                 )
-                                trade.sl_order_id = sl_order.get("orderId", 0)
+                                trade.sl_order_id = sl_order.get("algoId", sl_order.get("orderId", 0))
                                 logger.info("SL placed: %s orderId=%s", symbol, trade.sl_order_id)
 
                                 tp1_qty = self._trading_client.round_quantity(trade.quantity * 0.5, info)
@@ -1215,7 +1215,7 @@ class EWSMCBot:
                                         stop_price=self._trading_client.round_price(actual_tp1, info),
                                         position_side=pos_side or None,
                                     )
-                                    trade.tp1_order_id = tp1_order.get("orderId", 0)
+                                    trade.tp1_order_id = tp1_order.get("algoId", tp1_order.get("orderId", 0))
                                     logger.info("TP1 placed: %s orderId=%s", symbol, trade.tp1_order_id)
 
                                 sl_tp_ok = True
@@ -1316,7 +1316,7 @@ class EWSMCBot:
                                         stop_price=self._trading_client.round_price(actual_sl, info),
                                         position_side=pos_side or None,
                                     )
-                                    trade.sl_order_id = sl_o.get("orderId", 0)
+                                    trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
                                     tp1_qty = self._trading_client.round_quantity(trade.quantity * 0.5, info)
                                     if tp1_qty > 0:
                                         tp1_o = await self._trading_client.create_take_profit_order(
@@ -1324,7 +1324,7 @@ class EWSMCBot:
                                             stop_price=self._trading_client.round_price(actual_tp1, info),
                                             position_side=pos_side or None,
                                         )
-                                        trade.tp1_order_id = tp1_o.get("orderId", 0)
+                                        trade.tp1_order_id = tp1_o.get("algoId", tp1_o.get("orderId", 0))
                                     break
                                 except Exception as e:
                                     logger.error("SL/TP for %s att %d: %s", symbol, att+1, e)
@@ -1522,17 +1522,16 @@ class EWSMCBot:
                     stop_price=self._trading_client.round_price(pending.stop_loss, info),
                     position_side=pos_side,
                 )
-                trade.sl_order_id = sl_order.get("orderId", 0)
+                trade.sl_order_id = sl_order.get("algoId", sl_order.get("orderId", 0))
 
                 tp1_qty = self._trading_client.round_quantity(pending.quantity * 0.5, info)
                 if tp1_qty > 0:
-                    tp1_order = await self._trading_client.create_limit_order(
+                    tp1_order = await self._trading_client.create_take_profit_order(
                         symbol=pending.symbol, side=sl_side, quantity=tp1_qty,
-                        price=self._trading_client.round_price(pending.take_profit_1, info),
+                        stop_price=self._trading_client.round_price(pending.take_profit_1, info),
                         position_side=pos_side,
-                        reduce_only=True,
                     )
-                    trade.tp1_order_id = tp1_order.get("orderId", 0)
+                    trade.tp1_order_id = tp1_order.get("orderId", tp1_order.get("algoId", 0))
 
                 sl_tp_ok = True
                 logger.info("Promoted pending → active: %s SL=%s TP1=%s",
@@ -1738,20 +1737,19 @@ class EWSMCBot:
                     stop_price=self._trading_client.round_price(trade.entry_price, info),
                     position_side=pos_side,
                 )
-                trade.sl_order_id = new_sl.get("orderId", 0)
+                trade.sl_order_id = new_sl.get("algoId", new_sl.get("orderId", 0))
                 trade.stop_loss = trade.entry_price
 
                 # Place TP2 order (30% of original = 60% of remaining)
                 tp2_qty = self._trading_client.round_quantity(trade.quantity * 0.3, info)
                 if tp2_qty > 0:
-                    tp2_order = await self._trading_client.create_limit_order(
+                    tp2_order = await self._trading_client.create_take_profit_order(
                         symbol=trade.symbol, side=sl_side,
                         quantity=tp2_qty,
-                        price=self._trading_client.round_price(trade.take_profit_2, info),
+                        stop_price=self._trading_client.round_price(trade.take_profit_2, info),
                         position_side=pos_side,
-                        reduce_only=True,
                     )
-                    trade.tp2_order_id = tp2_order.get("orderId", 0)
+                    trade.tp2_order_id = tp2_order.get("orderId", tp2_order.get("algoId", 0))
 
                 logger.info("LIVE TP1 filled: %s partial=$%.2f SL→BE", trade.trade_id, partial_pnl)
                 await send_alert(
@@ -1789,19 +1787,18 @@ class EWSMCBot:
                     stop_price=self._trading_client.round_price(trade.take_profit_1, info),
                     position_side=pos_side,
                 )
-                trade.sl_order_id = new_sl.get("orderId", 0)
+                trade.sl_order_id = new_sl.get("algoId", new_sl.get("orderId", 0))
                 trade.stop_loss = trade.take_profit_1
 
                 # Place TP3 order (remaining 20%)
                 if remaining_qty > 0:
-                    tp3_order = await self._trading_client.create_limit_order(
+                    tp3_order = await self._trading_client.create_take_profit_order(
                         symbol=trade.symbol, side=sl_side,
                         quantity=remaining_qty,
-                        price=self._trading_client.round_price(trade.take_profit_3, info),
+                        stop_price=self._trading_client.round_price(trade.take_profit_3, info),
                         position_side=pos_side,
-                        reduce_only=True,
                     )
-                    trade.tp3_order_id = tp3_order.get("orderId", 0)
+                    trade.tp3_order_id = tp3_order.get("orderId", tp3_order.get("algoId", 0))
 
                 logger.info("LIVE TP2 filled: %s partial=$%.2f SL→TP1", trade.trade_id, partial_pnl)
                 await send_alert(
