@@ -12,10 +12,17 @@ export const dynamic = "force-dynamic";
  * GET  /api/bot?action=scan&symbol=BTCUSDT&timeframe=4h → GET /setups/scan?symbol=...
  */
 
+const isRailway = !!(
+  process.env.RAILWAY_ENVIRONMENT ||
+  process.env.RAILWAY_ENVIRONMENT_NAME ||
+  process.env.RAILWAY_SERVICE_NAME ||
+  process.env.RAILWAY_PROJECT_ID
+);
+
 const AI_ENGINE_URL =
   process.env.AI_ENGINE_URL ||
   process.env.NEXT_PUBLIC_ENGINE_API_BASE_URL ||
-  (process.env.RAILWAY_ENVIRONMENT
+  (isRailway
     ? "http://ai-engine.railway.internal:8000"
     : "http://localhost:8000");
 
@@ -52,6 +59,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    console.log(`[api/bot] GET → ${AI_ENGINE_URL}${path}`);
     const res = await fetch(`${AI_ENGINE_URL}${path}`, {
       headers: { "Content-Type": "application/json" },
       signal: AbortSignal.timeout(10_000),
@@ -67,8 +75,9 @@ export async function GET(request: NextRequest) {
     const data = await res.json();
     return NextResponse.json(data);
   } catch (e) {
+    console.error(`[api/bot] GET ${AI_ENGINE_URL}${path} failed:`, e);
     return NextResponse.json(
-      { error: "AI Engine unreachable", details: String(e) },
+      { error: "AI Engine unreachable", target: `${AI_ENGINE_URL}${path}`, details: String(e) },
       { status: 503 },
     );
   }
@@ -97,6 +106,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
     const method = action === "config" ? "PATCH" : "POST";
+    console.log(`[api/bot] ${method} → ${AI_ENGINE_URL}${path}`);
     const res = await fetch(`${AI_ENGINE_URL}${path}`, {
       method,
       headers: { "Content-Type": "application/json" },
@@ -114,8 +124,9 @@ export async function POST(request: NextRequest) {
     const data = await res.json();
     return NextResponse.json(data);
   } catch (e) {
+    console.error(`[api/bot] POST ${AI_ENGINE_URL}${path} failed:`, e);
     return NextResponse.json(
-      { error: "AI Engine unreachable", details: String(e) },
+      { error: "AI Engine unreachable", target: `${AI_ENGINE_URL}${path}`, details: String(e) },
       { status: 503 },
     );
   }
