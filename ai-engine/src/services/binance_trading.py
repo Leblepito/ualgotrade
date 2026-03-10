@@ -491,17 +491,50 @@ class BinanceTradingClient:
             return r.json()
 
     async def get_order(self, symbol: str, order_id: int) -> dict:
-        """Query an order's status."""
+        """Query an order's status — tries regular order first, then algo order."""
         await self._ensure_connectivity()
-        params = self._sign({"symbol": symbol, "orderId": order_id})
-        async with httpx.AsyncClient(timeout=10) as c:
-            r = await c.get(
-                f"{self.base_url}{self._api_prefix}/order",
-                params=params,
-                headers=self._headers(),
-            )
-            r.raise_for_status()
-            return r.json()
+        # Try regular order
+        try:
+            params = self._sign({"symbol": symbol, "orderId": order_id})
+            async with httpx.AsyncClient(timeout=10) as c:
+                r = await c.get(
+                    f"{self.base_url}{self._api_prefix}/order",
+                    params=params,
+                    headers=self._headers(),
+                )
+                if r.is_success:
+                    return r.json()
+        except Exception:
+            pass
+
+        # Try algo order
+        try:
+            params = self._sign({"algoId": order_id})
+            async with httpx.AsyncClient(timeout=10) as c:
+                r = await c.get(
+                    f"{self.base_url}/fapi/v1/algoOrder",
+                    params=params,
+                    headers=self._headers(),
+                )
+                if r.is_success:
+                    data = r.json()
+                    # Normalize algo order status to match regular order format
+                    algo_status = data.get("algoStatus", data.get("status", ""))
+                    # Algo statuses: NEW, TRIGGERED, FILLED, CANCELED, EXPIRED, ERROR
+                    status_map = {
+                        "TRIGGERED": "FILLED",
+                        "FILLED": "FILLED",
+                        "CANCELED": "CANCELED",
+                        "CANCELLED": "CANCELED",
+                        "EXPIRED": "EXPIRED",
+                        "ERROR": "EXPIRED",
+                    }
+                    data["status"] = status_map.get(algo_status, algo_status)
+                    return data
+        except Exception:
+            pass
+
+        return {"status": "UNKNOWN", "orderId": order_id}
 
     async def get_open_orders(self, symbol: str | None = None) -> list[dict]:
         """Get all open orders, optionally filtered by symbol."""

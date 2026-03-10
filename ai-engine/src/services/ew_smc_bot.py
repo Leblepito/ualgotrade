@@ -1797,23 +1797,28 @@ class EWSMCBot:
             self._update_portfolio(trade)
 
     async def _check_live_orders(self, trade: ActiveTrade, trades_to_close: list):
-        """Check Binance order statuses for a live trade."""
+        """Check Binance order statuses for a live trade. Re-create missing SL/TP."""
         info = await self._trading_client.get_exchange_info(trade.symbol)
         sl_side = "SELL" if trade.direction == "LONG" else "BUY"
         pos_side = trade.position_side or None
 
-        # Check SL order
+        # ── Check SL order ────────────────────────────────────────────
+        sl_status = "UNKNOWN"
         if trade.sl_order_id:
-            sl = await self._trading_client.get_order(trade.symbol, trade.sl_order_id)
-            if sl.get("status") == "FILLED":
-                trade.exit_price = float(sl.get("price", 0))
+            try:
+                sl = await self._trading_client.get_order(trade.symbol, trade.sl_order_id)
+                sl_status = sl.get("status", "UNKNOWN")
+            except Exception:
+                sl_status = "UNKNOWN"
+
+            if sl_status == "FILLED":
+                trade.exit_price = float(sl.get("avgPrice", sl.get("price", 0))) or trade.stop_loss
                 trade.exit_time = time.time()
                 trade.status = "stopped"
                 self._calculate_pnl(trade)
                 trades_to_close.append(trade)
                 self.state.loss_count += 1
                 self.state.last_loss_time = time.time()
-                # Cancel remaining TP orders
                 for oid in (trade.tp1_order_id, trade.tp2_order_id, trade.tp3_order_id):
                     if oid:
                         try:
@@ -1822,15 +1827,42 @@ class EWSMCBot:
                             pass
                 logger.info("LIVE SL filled: %s PnL=$%.2f", trade.trade_id, trade.pnl_usdt)
                 await send_alert(
-                    f"🔴 <b>SL Filled (LIVE): {trade.symbol}</b>\n"
+                    f"🔴 <b>SL Hit: {trade.symbol}</b>\n"
                     f"PnL: ${trade.pnl_usdt:,.2f} ({trade.pnl_pct:+.2f}%)"
                 )
                 return
 
-        # Check TP1
+        # ── Re-create missing/expired SL ──────────────────────────────
+        if not trade.sl_order_id or sl_status in ("CANCELED", "CANCELLED", "EXPIRED", "ERROR", "UNKNOWN"):
+            try:
+                mark = await self._trading_client.get_mark_price(trade.symbol)
+                sl_price = trade.stop_loss
+                # Validate SL direction
+                if trade.direction == "LONG" and sl_price >= mark:
+                    sl_price = mark * 0.97
+                elif trade.direction == "SHORT" and sl_price <= mark:
+                    sl_price = mark * 1.03
+
+                sl_o = await self._trading_client.create_stop_loss_order(
+                    symbol=trade.symbol, side=sl_side, quantity=trade.quantity,
+                    stop_price=self._trading_client.round_price(sl_price, info),
+                    position_side=pos_side,
+                )
+                trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
+                trade.stop_loss = sl_price
+                logger.info("Re-created SL for %s: id=%s price=%.4f", trade.symbol, trade.sl_order_id, sl_price)
+            except Exception as e:
+                logger.error("Failed to re-create SL for %s: %s", trade.symbol, e)
+
+        # ── Check TP1 ─────────────────────────────────────────────────
         if trade.status == "open" and trade.tp1_order_id:
-            tp1 = await self._trading_client.get_order(trade.symbol, trade.tp1_order_id)
-            if tp1.get("status") == "FILLED":
+            try:
+                tp1 = await self._trading_client.get_order(trade.symbol, trade.tp1_order_id)
+                tp1_status = tp1.get("status", "UNKNOWN")
+            except Exception:
+                tp1_status = "UNKNOWN"
+
+            if tp1_status == "FILLED":
                 trade.status = "tp1_hit"
                 fill_price = float(tp1.get("price", trade.take_profit_1))
                 is_long = trade.direction == "LONG"
