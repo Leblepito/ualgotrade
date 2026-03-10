@@ -1307,7 +1307,30 @@ class EWSMCBot:
                         if actual_tp3: trade.take_profit_3 = actual_tp3
 
                         sl_side = "SELL" if setup["direction"] == "LONG" else "BUY"
-                        for attempt in range(3):
+
+                        # Check if SL/TP orders already exist for this symbol (prevent duplicates)
+                        skip_sl_tp = False
+                        try:
+                            eo = await self._trading_client.get_open_orders(symbol)
+                            try:
+                                ap = self._trading_client._sign({"symbol": symbol})
+                                async with httpx.AsyncClient(timeout=5) as hc:
+                                    ar = await hc.get(
+                                        f"{self._trading_client.base_url}/fapi/v1/openAlgoOrders",
+                                        params=ap, headers=self._trading_client._headers(),
+                                    )
+                                    if ar.is_success:
+                                        eo.extend(ar.json().get("orders", []))
+                            except Exception:
+                                pass
+                            if eo:
+                                skip_sl_tp = True
+                                logger.info("SL/TP skipped for %s — %d orders already exist", symbol, len(eo))
+                        except Exception:
+                            pass
+
+                        if not skip_sl_tp:
+                          for attempt in range(3):
                             try:
                                 logger.info("Placing SL for %s: side=%s qty=%.6f stop=%.4f",
                                             symbol, sl_side, trade.quantity, actual_sl)
@@ -1317,35 +1340,25 @@ class EWSMCBot:
                                     position_side=pos_side or None,
                                 )
                                 trade.sl_order_id = sl_order.get("algoId", sl_order.get("orderId", 0))
-                                logger.info("SL placed: %s orderId=%s", symbol, trade.sl_order_id)
 
-                                # TP1: Use full quantity to avoid min notional issues
-                                # (Binance requires notional >= $100 for algo orders)
-                                tp1_qty = trade.quantity  # Full position TP
+                                tp1_qty = trade.quantity
                                 tp1_notional = tp1_qty * actual_tp1
                                 if tp1_notional >= 100 and tp1_qty > 0:
-                                    logger.info("Placing TP1 for %s: side=%s qty=%.6f trigger=%.4f",
-                                                symbol, sl_side, tp1_qty, actual_tp1)
                                     tp1_order = await self._trading_client.create_take_profit_order(
                                         symbol=symbol, side=sl_side, quantity=tp1_qty,
                                         stop_price=self._trading_client.round_price(actual_tp1, info),
                                         position_side=pos_side or None,
                                     )
                                     trade.tp1_order_id = tp1_order.get("algoId", tp1_order.get("orderId", 0))
-                                    logger.info("TP1 placed: %s id=%s", symbol, trade.tp1_order_id)
-                                else:
-                                    logger.warning("TP1 notional %.2f < 100 for %s, skipping", tp1_notional, symbol)
 
                                 sl_tp_ok = True
                                 break
                             except Exception as sl_e:
                                 err_msg = str(sl_e)
                                 logger.error("SL/TP for %s attempt %d/3: %s", symbol, attempt + 1, err_msg)
-                                # Send error to Telegram immediately
                                 await send_alert(
                                     f"🔧 <b>SL/TP Error: {symbol}</b>\n"
                                     f"Attempt {attempt+1}/3\n"
-                                    f"SL: {sl_side} qty={trade.quantity} stop=${actual_sl:,.4f}\n"
                                     f"Error: {err_msg[:300]}"
                                 )
                                 if attempt < 2: await asyncio.sleep(2)
@@ -1427,7 +1440,18 @@ class EWSMCBot:
                             trade.take_profit_1 = actual_tp1
 
                             sl_side = "SELL" if setup["direction"] == "LONG" else "BUY"
-                            for att in range(3):
+
+                            # Check existing orders to prevent duplicates
+                            has_orders = False
+                            try:
+                                eo2 = await self._trading_client.get_open_orders(symbol)
+                                if eo2:
+                                    has_orders = True
+                            except Exception:
+                                pass
+
+                            if not has_orders:
+                              for att in range(3):
                                 try:
                                     sl_o = await self._trading_client.create_stop_loss_order(
                                         symbol=symbol, side=sl_side, quantity=trade.quantity,
