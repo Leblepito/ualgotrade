@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
+// v2 — added close-all action support
+
 /**
  * Proxy /api/bot requests to the AI Engine's /setups/bot/* endpoints.
  *
