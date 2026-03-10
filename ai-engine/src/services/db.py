@@ -279,6 +279,35 @@ class DatabasePool:
                 ALTER TABLE ualgo_signal ADD COLUMN source_agent VARCHAR(50) NOT NULL DEFAULT 'orchestrator';
             END IF;
         END $$;
+
+        -- Bot trade state — persists across deploys
+        CREATE TABLE IF NOT EXISTS bot_trade (
+            id SERIAL PRIMARY KEY,
+            trade_id VARCHAR(100) UNIQUE NOT NULL,
+            symbol VARCHAR(20) NOT NULL,
+            direction VARCHAR(10) NOT NULL,
+            setup_type VARCHAR(50),
+            entry_price FLOAT,
+            stop_loss FLOAT,
+            take_profit_1 FLOAT,
+            take_profit_2 FLOAT DEFAULT 0,
+            take_profit_3 FLOAT DEFAULT 0,
+            quantity FLOAT DEFAULT 0,
+            position_size_usdt FLOAT DEFAULT 0,
+            confidence FLOAT DEFAULT 0,
+            score FLOAT DEFAULT 0,
+            status VARCHAR(20) DEFAULT 'open',
+            reasoning JSONB DEFAULT '[]',
+            entries JSONB DEFAULT '[]',
+            sl_order_id BIGINT DEFAULT 0,
+            tp1_order_id BIGINT DEFAULT 0,
+            position_side VARCHAR(10) DEFAULT '',
+            pnl_usdt FLOAT DEFAULT 0,
+            pnl_pct FLOAT DEFAULT 0,
+            exit_price FLOAT DEFAULT 0,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            closed_at TIMESTAMPTZ
+        );
         """
         async with self.pool.acquire() as conn:
             await conn.execute(ddl)

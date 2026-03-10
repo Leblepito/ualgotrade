@@ -225,6 +225,77 @@ class EWSMCBot:
                 logger.warning("Live mode requested but no trading API keys configured — falling back to paper")
                 self.config.mode = BotMode.PAPER
 
+    # ── DB Persistence (survives Railway deploys) ─────────────────────
+
+    async def _save_trade_to_db(self, trade: ActiveTrade):
+        """Persist trade to PostgreSQL."""
+        from src.services.db import db_pool
+        entries_json = json.dumps([
+            {"timeframe": e.timeframe, "entry_price": e.entry_price, "quantity": e.quantity,
+             "stop_loss": e.stop_loss, "take_profit": e.take_profit,
+             "sl_order_id": e.sl_order_id, "tp_order_id": e.tp_order_id}
+            for e in (trade.entries or [])
+        ])
+        reasoning_json = json.dumps(trade.reasoning or [])
+
+        await db_pool.execute("""
+            INSERT INTO bot_trade (trade_id, symbol, direction, setup_type, entry_price,
+                stop_loss, take_profit_1, take_profit_2, take_profit_3, quantity,
+                position_size_usdt, confidence, score, status, reasoning, entries,
+                sl_order_id, tp1_order_id, position_side)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+            ON CONFLICT (trade_id) DO UPDATE SET
+                status = $14, quantity = $10, entries = $16,
+                sl_order_id = $17, tp1_order_id = $18,
+                stop_loss = $6, take_profit_1 = $7
+        """, trade.trade_id, trade.symbol, trade.direction, trade.setup_type,
+            trade.entry_price, trade.stop_loss, trade.take_profit_1,
+            trade.take_profit_2, trade.take_profit_3, trade.quantity,
+            trade.position_size_usdt, trade.confidence, trade.score,
+            trade.status, reasoning_json, entries_json,
+            trade.sl_order_id, trade.tp1_order_id, trade.position_side)
+
+    async def _load_trades_from_db(self) -> list[ActiveTrade]:
+        """Load active trades from PostgreSQL (survives deploys)."""
+        from src.services.db import db_pool
+        rows = await db_pool.fetch(
+            "SELECT * FROM bot_trade WHERE status IN ('open', 'tp1_hit', 'tp2_hit') ORDER BY created_at"
+        )
+        trades = []
+        for r in rows:
+            entries_data = json.loads(r["entries"]) if r.get("entries") else []
+            reasoning_data = json.loads(r["reasoning"]) if r.get("reasoning") else []
+            trade = ActiveTrade(
+                trade_id=r["trade_id"], symbol=r["symbol"], direction=r["direction"],
+                setup_type=r.get("setup_type", ""), entry_price=r.get("entry_price", 0),
+                stop_loss=r.get("stop_loss", 0), take_profit_1=r.get("take_profit_1", 0),
+                take_profit_2=r.get("take_profit_2", 0), take_profit_3=r.get("take_profit_3", 0),
+                position_size_usdt=r.get("position_size_usdt", 0),
+                confidence=r.get("confidence", 0), score=r.get("score", 0),
+                entry_time=r.get("created_at", datetime.utcnow()).timestamp() if r.get("created_at") else 0,
+                status=r.get("status", "open"),
+                quantity=r.get("quantity", 0),
+                position_side=r.get("position_side", ""),
+                sl_order_id=r.get("sl_order_id", 0),
+                tp1_order_id=r.get("tp1_order_id", 0),
+                reasoning=reasoning_data,
+                entries=[
+                    TradeEntry(
+                        timeframe=e.get("timeframe", ""),
+                        entry_price=e.get("entry_price", 0),
+                        quantity=e.get("quantity", 0),
+                        stop_loss=e.get("stop_loss", 0),
+                        take_profit=e.get("take_profit", 0),
+                        sl_order_id=e.get("sl_order_id", 0),
+                        tp_order_id=e.get("tp_order_id", 0),
+                    )
+                    for e in entries_data
+                ],
+            )
+            trades.append(trade)
+        logger.info("Loaded %d active trades from PostgreSQL", len(trades))
+        return trades
+
     # ── State Persistence ──────────────────────────────────────────────
 
     def save_state(self):
@@ -432,6 +503,16 @@ class EWSMCBot:
                     self.state.initial_portfolio = max(self.state.initial_portfolio, real_balance)
                     self.state.max_portfolio = max(self.state.max_portfolio, real_balance)
                     logger.info("Portfolio synced from Binance wallet: $%.2f", real_balance)
+
+                # Load trades from PostgreSQL first (survives deploys)
+                if not self.state.active_trades:
+                    try:
+                        db_trades = await self._load_trades_from_db()
+                        if db_trades:
+                            self.state.active_trades = db_trades
+                            logger.info("Restored %d trades from PostgreSQL", len(db_trades))
+                    except Exception as e:
+                        logger.warning("DB trade load failed: %s", e)
 
                 # Sync existing Binance positions into active_trades
                 await self._sync_binance_positions(wallet.get("positions", []))
@@ -1595,6 +1676,13 @@ class EWSMCBot:
                         pass  # Don't let Telegram failure affect anything
 
                     self.save_state()
+
+                    # Persist trade to PostgreSQL (survives Railway deploys)
+                    try:
+                        await self._save_trade_to_db(trade)
+                    except Exception as db_err:
+                        logger.warning("DB persist failed for %s: %s", symbol, db_err)
+
                     return
                 else:
                     # Market order returned NEW — Binance testnet sometimes does this
