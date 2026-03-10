@@ -567,6 +567,46 @@ class BinanceTradingClient:
             r.raise_for_status()
             return r.json()
 
+    async def cancel_all_symbol_orders(self, symbol: str) -> int:
+        """Cancel ALL orders for a symbol — both regular AND algo orders. Returns count cancelled."""
+        cancelled = 0
+
+        # 1. Cancel all regular orders
+        try:
+            await self.cancel_all_orders(symbol)
+            cancelled += 1
+        except Exception:
+            pass
+
+        # 2. Cancel all algo orders for this symbol
+        try:
+            params = self._sign({"symbol": symbol})
+            async with httpx.AsyncClient(timeout=10) as c:
+                r = await c.get(
+                    f"{self.base_url}/fapi/v1/openAlgoOrders",
+                    params=params,
+                    headers=self._headers(),
+                )
+                if r.is_success:
+                    algo_orders = r.json().get("orders", [])
+                    for ao in algo_orders:
+                        algo_id = ao.get("algoId")
+                        if algo_id:
+                            try:
+                                cancel_params = self._sign({"algoId": int(algo_id)})
+                                await c.delete(
+                                    f"{self.base_url}/fapi/v1/algoOrder",
+                                    params=cancel_params,
+                                    headers=self._headers(),
+                                )
+                                cancelled += 1
+                            except Exception:
+                                pass
+        except Exception:
+            pass
+
+        return cancelled
+
     # ── Positions (Futures) ────────────────────────────────────────────
 
     async def get_positions(self) -> list[dict]:
