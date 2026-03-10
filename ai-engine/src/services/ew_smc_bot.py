@@ -763,6 +763,26 @@ class EWSMCBot:
                     info = await self._trading_client.get_exchange_info(symbol)
                     sl_side = "SELL" if side == "LONG" else "BUY"
                     pos_s = pos.get("position_side", "") or None
+                    mark = pos.get("mark_price", entry)
+
+                    # Validate SL won't immediately trigger
+                    # LONG+SELL SL: triggerPrice must be BELOW mark
+                    # SHORT+BUY SL: triggerPrice must be ABOVE mark
+                    sl_valid = True
+                    if side == "LONG" and stop_loss >= mark:
+                        stop_loss = mark * 0.97  # Force 3% below current
+                        logger.info("Adjusted SL for %s: was above mark, now %.4f", symbol, stop_loss)
+                    elif side == "SHORT" and stop_loss <= mark:
+                        stop_loss = mark * 1.03  # Force 3% above current
+                        logger.info("Adjusted SL for %s: was below mark, now %.4f", symbol, stop_loss)
+                    trade.stop_loss = stop_loss
+
+                    # Validate TP won't immediately trigger
+                    if side == "LONG" and tp1 <= mark:
+                        tp1 = mark * 1.02
+                    elif side == "SHORT" and tp1 >= mark:
+                        tp1 = mark * 0.98
+                    trade.take_profit_1 = tp1
 
                     sl_o = await self._trading_client.create_stop_loss_order(
                         symbol=symbol, side=sl_side, quantity=amt,
@@ -771,8 +791,13 @@ class EWSMCBot:
                     )
                     trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
 
-                    tp_qty = self._trading_client.round_quantity(amt * 0.5, info)
-                    if tp_qty > 0:
+                    # TP: use full quantity (not 50%) to avoid min notional issues
+                    tp_qty = amt  # Full position for TP
+                    min_notional = info.get("min_notional", 100)
+                    tp_notional = tp_qty * tp1
+                    if tp_notional < min_notional:
+                        logger.warning("TP notional %.2f < min %.2f for %s, skipping TP", tp_notional, min_notional, symbol)
+                    else:
                         tp_o = await self._trading_client.create_take_profit_order(
                             symbol=symbol, side=sl_side, quantity=tp_qty,
                             stop_price=self._trading_client.round_price(tp1, info),
@@ -1188,6 +1213,20 @@ class EWSMCBot:
                         if actual_tp2: actual_tp2 *= ratio
                         if actual_tp3: actual_tp3 *= ratio
 
+                        # Validate SL/TP won't immediately trigger
+                        # LONG: SL must be below entry, TP above entry
+                        # SHORT: SL must be above entry, TP below entry
+                        if setup["direction"] == "LONG":
+                            if actual_sl >= actual_entry:
+                                actual_sl = actual_entry * 0.97
+                            if actual_tp1 <= actual_entry:
+                                actual_tp1 = actual_entry * 1.02
+                        else:
+                            if actual_sl <= actual_entry:
+                                actual_sl = actual_entry * 1.03
+                            if actual_tp1 >= actual_entry:
+                                actual_tp1 = actual_entry * 0.98
+
                         trade.stop_loss = actual_sl
                         trade.take_profit_1 = actual_tp1
                         if actual_tp2: trade.take_profit_2 = actual_tp2
@@ -1206,9 +1245,12 @@ class EWSMCBot:
                                 trade.sl_order_id = sl_order.get("algoId", sl_order.get("orderId", 0))
                                 logger.info("SL placed: %s orderId=%s", symbol, trade.sl_order_id)
 
-                                tp1_qty = self._trading_client.round_quantity(trade.quantity * 0.5, info)
-                                if tp1_qty > 0:
-                                    logger.info("Placing TP1 for %s: side=%s qty=%.6f stop=%.4f",
+                                # TP1: Use full quantity to avoid min notional issues
+                                # (Binance requires notional >= $100 for algo orders)
+                                tp1_qty = trade.quantity  # Full position TP
+                                tp1_notional = tp1_qty * actual_tp1
+                                if tp1_notional >= 100 and tp1_qty > 0:
+                                    logger.info("Placing TP1 for %s: side=%s qty=%.6f trigger=%.4f",
                                                 symbol, sl_side, tp1_qty, actual_tp1)
                                     tp1_order = await self._trading_client.create_take_profit_order(
                                         symbol=symbol, side=sl_side, quantity=tp1_qty,
@@ -1216,7 +1258,9 @@ class EWSMCBot:
                                         position_side=pos_side or None,
                                     )
                                     trade.tp1_order_id = tp1_order.get("algoId", tp1_order.get("orderId", 0))
-                                    logger.info("TP1 placed: %s orderId=%s", symbol, trade.tp1_order_id)
+                                    logger.info("TP1 placed: %s id=%s", symbol, trade.tp1_order_id)
+                                else:
+                                    logger.warning("TP1 notional %.2f < 100 for %s, skipping", tp1_notional, symbol)
 
                                 sl_tp_ok = True
                                 break
