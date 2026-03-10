@@ -48,7 +48,16 @@ class BotMode(str, Enum):
 class BotConfig:
     """Configuration for the EW+SMC trading bot."""
     mode: BotMode = BotMode.PAPER
-    symbols: list[str] = field(default_factory=lambda: ["BTCUSDT", "ETHUSDT"])
+    symbols: list[str] = field(default_factory=lambda: [
+        "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT",
+        "ADAUSDT", "AVAXUSDT", "DOTUSDT", "MATICUSDT", "LINKUSDT", "UNIUSDT",
+        "ATOMUSDT", "LTCUSDT", "FILUSDT", "APTUSDT", "ARBUSDT", "OPUSDT",
+        "SUIUSDT", "NEARUSDT", "PEPEUSDT", "WIFUSDT", "FETUSDT", "RENDERUSDT",
+        "INJUSDT", "SEIUSDT", "TIAUSDT", "JUPUSDT", "STXUSDT", "IMXUSDT",
+        "AAVEUSDT", "MKRUSDT", "GRTUSDT", "SANDUSDT", "MANAUSDT", "AXSUSDT",
+        "GALAUSDT", "CRVUSDT", "DYDXUSDT", "1INCHUSDT", "COMPUSDT", "SNXUSDT",
+        "SUSHIUSDT", "YFIUSDT", "ALGOUSDT", "ENSUSDT", "FLOKIUSDT", "BONKUSDT",
+    ])
     timeframes: list[str] = field(default_factory=lambda: ["4h", "1h", "15m"])
     scan_interval_seconds: int = 60        # 1 minute
     min_confidence: float = 0.50
@@ -958,13 +967,14 @@ class EWSMCBot:
     async def _verify_sl_tp_loop(self):
         """Every 15s: for each REAL Binance position, ensure exactly 1 SL + 1 TP.
 
-        Strategy:
-        1. Fetch live positions from Binance
-        2. For each position, count close-side algo orders
-        3. If correct (1 SL + 1 TP with right price/qty) → skip
-        4. If wrong → cancel ALL orders for that symbol, place fresh SL + TP
-        5. If no position → skip (don't touch orders for symbols with no position)
-        6. Reconcile: remove bot state trades that have no Binance position
+        Flow:
+        1. Fetch LIVE positions from Binance (fresh, not cache)
+        2. If no positions → do nothing
+        3. For each position → get ALL open orders for that symbol
+        4. Count close-side orders: should be exactly 2 (1 SL + 1 TP)
+        5. If count != 2 or price/qty wrong → cancel_all_symbol_orders → place fresh
+        6. If correct → do nothing
+        7. Reconcile: remove bot trades with no Binance position
         """
         await asyncio.sleep(30)
 
@@ -974,35 +984,23 @@ class EWSMCBot:
                     await asyncio.sleep(15)
                     continue
 
-                # 1. FRESH positions from Binance
+                # FRESH positions from Binance
                 try:
                     live_positions = await self._trading_client.get_positions()
                 except Exception:
                     await asyncio.sleep(15)
                     continue
 
-                # No positions → reconcile stale trades and skip
-                if not live_positions:
-                    stale = list(self.state.active_trades)
-                    if stale:
-                        self.state.active_trades.clear()
-                        self.save_state()
-                        logger.info("[verify] Cleared %d stale trades (no Binance positions)", len(stale))
-                    await asyncio.sleep(15)
-                    continue
-
+                live_symbols = {p["symbol"] for p in live_positions}
                 fixes = 0
-                position_symbols = set()
 
                 for pos in live_positions:
                     symbol = pos["symbol"]
-                    position_symbols.add(symbol)
                     actual_qty = pos["position_amt"]
                     mark_price = pos.get("mark_price", 0)
                     if mark_price <= 0 or actual_qty <= 0:
                         continue
 
-                    # Find matching trade in bot state
                     trade = next((t for t in self.state.active_trades
                                   if t.symbol == symbol and t.status in ("open", "tp1_hit", "tp2_hit")), None)
                     if not trade:
@@ -1013,16 +1011,23 @@ class EWSMCBot:
                     expected_sl = trade.stop_loss
                     expected_tp = trade.take_profit_1
 
-                    # Validate prices against mark
                     if is_long:
-                        if expected_sl >= mark_price: expected_sl = mark_price * 0.97
-                        if expected_tp <= mark_price: expected_tp = mark_price * 1.02
+                        if expected_sl >= mark_price:
+                            expected_sl = mark_price * 0.97
+                        if expected_tp <= mark_price:
+                            expected_tp = mark_price * 1.02
                     else:
-                        if expected_sl <= mark_price: expected_sl = mark_price * 1.03
-                        if expected_tp >= mark_price: expected_tp = mark_price * 0.98
+                        if expected_sl <= mark_price:
+                            expected_sl = mark_price * 1.03
+                        if expected_tp >= mark_price:
+                            expected_tp = mark_price * 0.98
 
-                    # 2. Get algo orders for this symbol
-                    algo_orders: list[dict] = []
+                    # Get ALL open orders for this symbol
+                    symbol_orders: list[dict] = []
+                    try:
+                        symbol_orders = await self._trading_client.get_open_orders(symbol)
+                    except Exception:
+                        pass
                     try:
                         ap = self._trading_client._sign({"symbol": symbol})
                         async with httpx.AsyncClient(timeout=10) as hc:
@@ -1031,96 +1036,75 @@ class EWSMCBot:
                                 params=ap, headers=self._trading_client._headers(),
                             )
                             if r.is_success:
-                                algo_orders = r.json().get("orders", [])
+                                symbol_orders.extend(r.json().get("orders", []))
                     except Exception:
                         pass
 
-                    # Classify: SL vs TP by trigger price
-                    sl_ok = False
-                    tp_ok = False
+                    close_orders = [o for o in symbol_orders
+                                    if o.get("side", "").upper() == close_side.upper()]
 
-                    for ao in algo_orders:
-                        trigger = float(ao.get("triggerPrice", 0))
-                        qty = float(ao.get("quantity", 0))
-                        if trigger <= 0 or qty <= 0:
-                            continue
+                    # Check if orders are correct
+                    orders_ok = False
+                    if len(close_orders) == 2:
+                        orders_ok = True
+                        for o in close_orders:
+                            trigger = float(o.get("triggerPrice", o.get("stopPrice", o.get("price", 0))))
+                            qty = float(o.get("quantity", o.get("origQty", 0)))
 
-                        # SL: losing side / TP: winning side
-                        is_sl = (is_long and trigger < mark_price) or (not is_long and trigger > mark_price)
-                        is_tp = (is_long and trigger > mark_price) or (not is_long and trigger < mark_price)
+                            if abs(qty - actual_qty) / max(0.001, actual_qty) > 0.05:
+                                orders_ok = False
+                                break
 
-                        if is_sl and not sl_ok:
-                            price_ok = abs(trigger - expected_sl) / max(0.001, expected_sl) <= 0.01
-                            qty_ok = abs(qty - actual_qty) / max(0.001, actual_qty) <= 0.05
-                            sl_ok = price_ok and qty_ok
+                            sl_diff = abs(trigger - expected_sl) / max(0.001, expected_sl)
+                            tp_diff = abs(trigger - expected_tp) / max(0.001, expected_tp)
+                            if sl_diff > 0.01 and tp_diff > 0.01:
+                                orders_ok = False
+                                break
 
-                        if is_tp and not tp_ok:
-                            price_ok = abs(trigger - expected_tp) / max(0.001, expected_tp) <= 0.01
-                            qty_ok = abs(qty - actual_qty) / max(0.001, actual_qty) <= 0.05
-                            tp_ok = price_ok and qty_ok
-
-                    # 3. If both correct → skip entirely
-                    if sl_ok and tp_ok and len(algo_orders) == 2:
+                    if orders_ok:
                         continue
 
-                    # 4. Something wrong → CANCEL ALL for this symbol, then place fresh
-                    logger.info("[verify] %s: sl_ok=%s tp_ok=%s orders=%d → fixing",
-                                symbol, sl_ok, tp_ok, len(algo_orders))
-
-                    # Cancel ALL orders (regular + algo) for this symbol
+                    # FIX: cancel ALL orders for symbol, then place fresh SL + TP
                     try:
                         cancelled = await self._trading_client.cancel_all_symbol_orders(symbol)
                         logger.info("[verify] Cancelled %d orders for %s", cancelled, symbol)
-                    except Exception as e:
-                        logger.error("[verify] Cancel failed for %s: %s", symbol, e)
 
-                    await asyncio.sleep(0.5)  # Brief pause after cancel
-
-                    # Place fresh SL + TP
-                    try:
                         info = await self._trading_client.get_exchange_info(symbol)
                         pos_side = trade.position_side or None
-                        rounded_qty = self._trading_client.round_quantity(actual_qty, info)
-                        rounded_sl = self._trading_client.round_price(expected_sl, info)
-                        rounded_tp = self._trading_client.round_price(expected_tp, info)
+                        rqty = self._trading_client.round_quantity(actual_qty, info)
 
-                        # SL
+                        rsl = self._trading_client.round_price(expected_sl, info)
                         sl_o = await self._trading_client.create_stop_loss_order(
-                            symbol=symbol, side=close_side, quantity=rounded_qty,
-                            stop_price=rounded_sl, position_side=pos_side,
+                            symbol=symbol, side=close_side, quantity=rqty,
+                            stop_price=rsl, position_side=pos_side,
                         )
                         trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
                         trade.stop_loss = expected_sl
 
-                        # TP (only if notional >= $100)
-                        if rounded_qty * expected_tp >= 100:
+                        rtp = self._trading_client.round_price(expected_tp, info)
+                        if rqty * expected_tp >= 100:
                             tp_o = await self._trading_client.create_take_profit_order(
-                                symbol=symbol, side=close_side, quantity=rounded_qty,
-                                stop_price=rounded_tp, position_side=pos_side,
+                                symbol=symbol, side=close_side, quantity=rqty,
+                                stop_price=rtp, position_side=pos_side,
                             )
                             trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
                             trade.take_profit_1 = expected_tp
 
                         fixes += 1
-                        logger.info("[verify] Fixed %s: SL=%.4f TP=%.4f qty=%.4f",
-                                    symbol, expected_sl, expected_tp, actual_qty)
+                        logger.info("[verify] Fixed %s: SL=%.4f TP=%.4f qty=%.4f", symbol, expected_sl, expected_tp, actual_qty)
                     except Exception as e:
-                        logger.error("[verify] Fix failed for %s: %s", symbol, e)
+                        logger.error("[verify] Fix failed %s: %s", symbol, e)
 
-                if fixes > 0:
-                    self.save_state()
-                    await send_alert(
-                        f"🔧 <b>SL/TP Verified</b>\n"
-                        f"Fixed {fixes} position(s)"
-                    )
-
-                # 5. Reconcile: remove stale trades
-                stale = [t for t in self.state.active_trades if t.symbol not in position_symbols]
+                # Reconcile: remove bot trades not on Binance
+                stale = [t for t in self.state.active_trades if t.symbol not in live_symbols]
                 for s in stale:
                     self.state.active_trades.remove(s)
                     logger.info("[verify] Removed stale trade %s", s.symbol)
-                if stale:
+
+                if fixes > 0 or stale:
                     self.save_state()
+                if fixes > 0:
+                    await send_alert(f"\U0001f527 <b>SL/TP Verified</b>\nFixed {fixes} position(s)")
 
             except asyncio.CancelledError:
                 break

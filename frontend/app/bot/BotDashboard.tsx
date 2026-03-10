@@ -552,7 +552,10 @@ export default function BotDashboard() {
   // Bot config form (pre-start)
   const [mode, setMode] = useState("live");
   const [portfolio, setPortfolio] = useState("0"); // Will be auto-filled from wallet
-  const [symbols, setSymbols] = useState<string[]>(["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE"]);
+  const [symbols, setSymbols] = useState<string[]>([
+    "BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX", "DOT", "MATIC",
+    "LINK", "UNI", "ATOM", "LTC", "FIL", "APT", "ARB", "OP", "SUI", "NEAR",
+  ]);
   const [timeframes, setTimeframes] = useState<string[]>(["4h", "1h", "15m"]);
   const [leverage, setLeverage] = useState("5");
   const [marketType, setMarketType] = useState("futures");
