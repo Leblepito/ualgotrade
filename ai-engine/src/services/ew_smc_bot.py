@@ -1092,6 +1092,15 @@ class EWSMCBot:
                         entries = trade.entries if trade.entries else []
 
                         if entries:
+                            # Validate: entries toplam qty = actual position qty
+                            entries_total = sum(e.quantity for e in entries)
+                            if abs(entries_total - actual_qty) / max(0.001, actual_qty) > 0.15:
+                                # Entries out of sync — adjust last entry
+                                diff = actual_qty - sum(e.quantity for e in entries[:-1])
+                                if diff > 0:
+                                    entries[-1].quantity = diff
+                                    logger.info("[verify] Adjusted last entry qty for %s: %.6f", symbol, diff)
+
                             for entry in entries:
                                 eq = self._trading_client.round_quantity(entry.quantity, info)
                                 if eq <= 0:
