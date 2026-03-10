@@ -641,3 +641,66 @@ class BinanceTradingClient:
         precision = info.get("price_precision", 2)
         rounded = price - (price % tick)
         return round(rounded, precision)
+
+    async def close_position(self, symbol: str, side: str, quantity: float,
+                              position_side: str | None = None) -> dict:
+        """Close a position by placing a MARKET order in opposite direction."""
+        close_side = "SELL" if side.upper() in ("LONG", "BUY") else "BUY"
+        return await self.create_market_order(
+            symbol=symbol, side=close_side, quantity=quantity,
+            position_side=position_side,
+        )
+
+    async def close_all_positions(self) -> list[dict]:
+        """Close ALL open positions and cancel ALL open orders."""
+        results = []
+        # Cancel all open orders first
+        positions = await self.get_positions()
+        symbols_with_positions = {p["symbol"] for p in positions}
+        for sym in symbols_with_positions:
+            try:
+                await self.cancel_all_orders(sym)
+                logger.info("Cancelled all orders for %s", sym)
+            except Exception as e:
+                logger.warning("Cancel orders for %s failed: %s", sym, e)
+
+        # Cancel algo orders too
+        try:
+            async with httpx.AsyncClient(timeout=10) as c:
+                params = self._sign({})
+                r = await c.delete(
+                    f"{self.base_url}/fapi/v1/allOpenAlgoOrders",
+                    params=params,
+                    headers=self._headers(),
+                )
+                if r.is_success:
+                    logger.info("Cancelled all algo orders")
+        except Exception as e:
+            logger.warning("Cancel algo orders failed: %s", e)
+
+        # Close each position with market order
+        for pos in positions:
+            try:
+                info = await self.get_exchange_info(pos["symbol"])
+                qty = self.round_quantity(pos["position_amt"], info)
+                if qty <= 0:
+                    continue
+                result = await self.close_position(
+                    symbol=pos["symbol"], side=pos["side"], quantity=qty,
+                    position_side=pos.get("position_side") or None,
+                )
+                results.append({"symbol": pos["symbol"], "side": pos["side"], "status": "closed", "order": result})
+                logger.info("Closed position: %s %s qty=%s", pos["symbol"], pos["side"], qty)
+            except Exception as e:
+                results.append({"symbol": pos["symbol"], "side": pos["side"], "status": "error", "error": str(e)})
+                logger.error("Failed to close %s: %s", pos["symbol"], e)
+        return results
+
+    async def get_mark_price(self, symbol: str) -> float:
+        """Get current mark price for a symbol."""
+        await self._ensure_connectivity()
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(f"{self.base_url}/fapi/v1/premiumIndex", params={"symbol": symbol})
+            if r.is_success:
+                return float(r.json().get("markPrice", 0))
+        return 0.0

@@ -91,6 +91,9 @@ export async function POST(request: NextRequest) {
     case "stop":
       path = "/setups/bot/stop";
       break;
+    case "close-all":
+      path = "/setups/bot/close-all";
+      break;
     case "scan":
       path = "/setups/scan";
       break;

@@ -16,7 +16,7 @@ from src.indicators.elliott_smc_setup import (
     estimate_monthly_return,
     scan_elliott_smc_setups,
 )
-from src.services.ew_smc_bot import bot_config, bot_status, bot_trades, start_bot, stop_bot, update_bot_config
+from src.services.ew_smc_bot import bot_close_all, bot_config, bot_status, bot_trades, start_bot, stop_bot, update_bot_config
 from src.services.setup_manager import (
     activate_bot,
     deactivate_bot,
@@ -336,6 +336,17 @@ async def get_bot_status():
     """Get current status of the EW+SMC trading bot."""
     status = await bot_status()
     return status
+
+
+@router.post("/bot/close-all")
+async def close_all_positions():
+    """Close ALL open positions and cancel all orders. Emergency stop."""
+    try:
+        result = await bot_close_all()
+        return result
+    except Exception as e:
+        logger.error("Failed to close all: %s", e)
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/bot/trades")

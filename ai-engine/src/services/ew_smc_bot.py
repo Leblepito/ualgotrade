@@ -177,6 +177,7 @@ class EWSMCBot:
         self._trading_client = None
         self._wallet_cache: dict | None = None
         self._last_funding_rate: dict | None = None
+        self._funding_rates: dict[str, dict] = {}  # Per-symbol FR cache
         self._wallet_last_fetch: float = 0
 
         # Initialize Binance trading client for live mode
@@ -542,6 +543,7 @@ class EWSMCBot:
             "config": self.get_config(),
             "wallet": self._wallet_cache,
             "funding_rate": self._last_funding_rate,
+            "funding_rates": self._funding_rates,
             "pending_orders": [
                 {
                     "order_id": p.order_id,
@@ -995,8 +997,13 @@ class EWSMCBot:
                     fr_info = await get_funding_rate(symbol)
                     funding_rate_pct = fr_info["rate_pct"]
                     self._last_funding_rate = fr_info
+                    self._funding_rates[symbol] = fr_info
                 except Exception as e:
                     logger.warning("Funding rate fetch failed for %s: %s", symbol, e)
+                    # Use cached value if available
+                    cached = self._funding_rates.get(symbol)
+                    if cached:
+                        funding_rate_pct = cached["rate_pct"]
 
             for timeframe in self.config.timeframes:
                 try:
@@ -1109,8 +1116,9 @@ class EWSMCBot:
     async def _execute_trade(self, setup: dict, symbol: str, timeframe: str):
         """Execute a trade from a validated setup."""
         # Funding rate guard — reject trade if funding is extremely against direction
-        if self._last_funding_rate and "funding_rate" in self.config.enabled_indicators:
-            fr = self._last_funding_rate.get("rate_pct", 0)
+        fr_data = self._funding_rates.get(symbol, self._last_funding_rate or {})
+        if fr_data and "funding_rate" in self.config.enabled_indicators:
+            fr = fr_data.get("rate_pct", 0)
             direction = setup["direction"]
             if direction == "LONG" and fr > 0.08:
                 logger.warning("REJECTED %s LONG: funding rate %.4f%% too high (>0.08%%)", symbol, fr)
@@ -1224,19 +1232,30 @@ class EWSMCBot:
                         if actual_tp2: actual_tp2 *= ratio
                         if actual_tp3: actual_tp3 *= ratio
 
-                        # Validate SL/TP won't immediately trigger
-                        # LONG: SL must be below entry, TP above entry
-                        # SHORT: SL must be above entry, TP below entry
+                        # Validate SL/TP against MARK PRICE (not entry)
+                        # Binance checks triggerPrice against current mark price
+                        # LONG+SELL SL: triggerPrice must be BELOW mark price
+                        # SHORT+BUY SL: triggerPrice must be ABOVE mark price
+                        mark_price = actual_entry  # default to entry
+                        try:
+                            mp = await self._trading_client.get_mark_price(symbol)
+                            if mp > 0:
+                                mark_price = mp
+                        except Exception:
+                            pass
+
                         if setup["direction"] == "LONG":
-                            if actual_sl >= actual_entry:
-                                actual_sl = actual_entry * 0.97
-                            if actual_tp1 <= actual_entry:
-                                actual_tp1 = actual_entry * 1.02
+                            if actual_sl >= mark_price:
+                                actual_sl = mark_price * 0.97
+                                logger.info("Adjusted SL below mark: %s → %.4f", symbol, actual_sl)
+                            if actual_tp1 <= mark_price:
+                                actual_tp1 = mark_price * 1.02
                         else:
-                            if actual_sl <= actual_entry:
-                                actual_sl = actual_entry * 1.03
-                            if actual_tp1 >= actual_entry:
-                                actual_tp1 = actual_entry * 0.98
+                            if actual_sl <= mark_price:
+                                actual_sl = mark_price * 1.03
+                                logger.info("Adjusted SL above mark: %s → %.4f", symbol, actual_sl)
+                            if actual_tp1 >= mark_price:
+                                actual_tp1 = mark_price * 0.98
 
                         trade.stop_loss = actual_sl
                         trade.take_profit_1 = actual_tp1
@@ -2137,3 +2156,27 @@ def update_bot_config(updates: dict) -> dict:
     """Update bot configuration at runtime."""
     bot = get_bot()
     return bot.update_config(updates)
+
+
+async def bot_close_all() -> dict:
+    """Close ALL positions and cancel all orders. Emergency stop."""
+    global _bot_instance
+    results = []
+    # Stop bot first
+    if _bot_instance and _bot_instance.state.is_running:
+        await _bot_instance.stop()
+
+    # Close positions via trading client
+    if _bot_instance and _bot_instance._trading_client:
+        results = await _bot_instance._trading_client.close_all_positions()
+        # Clear bot state
+        _bot_instance.state.active_trades.clear()
+        _bot_instance.state.pending_orders.clear()
+        _bot_instance.save_state()
+
+    await send_alert(
+        "🔴 <b>EMERGENCY: All Positions Closed</b>\n"
+        f"Closed: {len([r for r in results if r.get('status') == 'closed'])}\n"
+        f"Errors: {len([r for r in results if r.get('status') == 'error'])}"
+    )
+    return {"closed": results, "bot_stopped": True}
