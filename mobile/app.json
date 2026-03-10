@@ -41,8 +41,8 @@
     ],
     "extra": {
       "apiBaseUrl": "https://u2algo.com",
-      "eas": {
-        "projectId": "u2algo-mobile"
+      "router": {
+        "origin": "https://u2algo.com"
       }
     }
   }
