@@ -1833,24 +1833,51 @@ class EWSMCBot:
                 return
 
         # ── Re-create missing/expired SL ──────────────────────────────
-        if not trade.sl_order_id or sl_status in ("CANCELED", "CANCELLED", "EXPIRED", "ERROR", "UNKNOWN"):
-            try:
-                mark = await self._trading_client.get_mark_price(trade.symbol)
-                sl_price = trade.stop_loss
-                # Validate SL direction
-                if trade.direction == "LONG" and sl_price >= mark:
-                    sl_price = mark * 0.97
-                elif trade.direction == "SHORT" and sl_price <= mark:
-                    sl_price = mark * 1.03
+        # Only re-create if we KNOW the order is gone (not just query failed)
+        needs_recreate = False
+        if not trade.sl_order_id:
+            needs_recreate = True
+        elif sl_status in ("CANCELED", "CANCELLED", "EXPIRED"):
+            needs_recreate = True
+        # UNKNOWN = query failed, order might still exist → do NOT re-create
 
-                sl_o = await self._trading_client.create_stop_loss_order(
-                    symbol=trade.symbol, side=sl_side, quantity=trade.quantity,
-                    stop_price=self._trading_client.round_price(sl_price, info),
-                    position_side=pos_side,
-                )
-                trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
-                trade.stop_loss = sl_price
-                logger.info("Re-created SL for %s: id=%s price=%.4f", trade.symbol, trade.sl_order_id, sl_price)
+        if needs_recreate:
+            try:
+                # First check if there are already open orders for this symbol
+                existing = await self._trading_client.get_open_orders(trade.symbol)
+                try:
+                    params = self._trading_client._sign({"symbol": trade.symbol})
+                    async with httpx.AsyncClient(timeout=10) as hc:
+                        r = await hc.get(
+                            f"{self._trading_client.base_url}/fapi/v1/openAlgoOrders",
+                            params=params,
+                            headers=self._trading_client._headers(),
+                        )
+                        if r.is_success:
+                            algo_data = r.json()
+                            existing.extend(algo_data.get("orders", []))
+                except Exception:
+                    pass
+
+                # If orders already exist for this symbol, skip re-create
+                if existing:
+                    logger.info("SL re-create skipped for %s — %d existing orders", trade.symbol, len(existing))
+                else:
+                    mark = await self._trading_client.get_mark_price(trade.symbol)
+                    sl_price = trade.stop_loss
+                    if trade.direction == "LONG" and sl_price >= mark:
+                        sl_price = mark * 0.97
+                    elif trade.direction == "SHORT" and sl_price <= mark:
+                        sl_price = mark * 1.03
+
+                    sl_o = await self._trading_client.create_stop_loss_order(
+                        symbol=trade.symbol, side=sl_side, quantity=trade.quantity,
+                        stop_price=self._trading_client.round_price(sl_price, info),
+                        position_side=pos_side,
+                    )
+                    trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
+                    trade.stop_loss = sl_price
+                    logger.info("Re-created SL for %s: id=%s price=%.4f", trade.symbol, trade.sl_order_id, sl_price)
             except Exception as e:
                 logger.error("Failed to re-create SL for %s: %s", trade.symbol, e)
 
