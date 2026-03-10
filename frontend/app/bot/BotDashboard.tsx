@@ -547,11 +547,11 @@ export default function BotDashboard() {
   const { tickers, status: binanceStatus } = useBinanceStream(activeSymbols);
 
   // Bot config form (pre-start)
-  const [mode, setMode] = useState("paper");
-  const [portfolio, setPortfolio] = useState("10000");
-  const [symbols, setSymbols] = useState<string[]>(["BTC", "ETH"]);
+  const [mode, setMode] = useState("live");
+  const [portfolio, setPortfolio] = useState("0"); // Will be auto-filled from wallet
+  const [symbols, setSymbols] = useState<string[]>(["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE"]);
   const [timeframes, setTimeframes] = useState<string[]>(["4h", "1h", "15m"]);
-  const [leverage, setLeverage] = useState("1");
+  const [leverage, setLeverage] = useState("5");
   const [marketType, setMarketType] = useState("futures");
   const [autoQuoteSelect, setAutoQuoteSelect] = useState(true);
 
@@ -618,13 +618,22 @@ export default function BotDashboard() {
     setTrades(t);
     setBalance(b);
     setWallet(w);
+    // Auto-fill portfolio from wallet balance (Binance demo)
+    if (w?.total_wallet_balance && (portfolio === "0" || portfolio === "")) {
+      setPortfolio(String(Math.floor(w.total_wallet_balance)));
+    }
+    // Auto-fill leverage from wallet positions
+    if (w?.positions?.length > 0 && leverage === "1") {
+      const pos = w.positions[0];
+      if (pos.leverage > 1) setLeverage(String(pos.leverage));
+    }
     // Sync config from status if bot is running and we don't have it yet
     if (s?.is_running && s.config && !liveConfig) {
       setLiveConfig(s.config as unknown as BotConfig);
       syncConfigToForm(s.config as unknown as BotConfig);
     }
     setLoading(false);
-  }, [liveConfig, syncConfigToForm]);
+  }, [liveConfig, syncConfigToForm, portfolio, leverage]);
 
   useEffect(() => {
     refresh();
@@ -634,14 +643,26 @@ export default function BotDashboard() {
 
   const handleStart = async () => {
     setStarting(true);
+    // Use wallet balance if available, fallback to form value
+    const walletBalance = wallet?.total_wallet_balance || parseFloat(portfolio) || 5000;
     const ok = await startBot({
-      portfolio_usdt: parseFloat(portfolio) || 10000,
+      portfolio_usdt: walletBalance,
       mode,
       symbols,
       timeframes,
-      leverage: parseInt(leverage) || 1,
+      leverage: parseInt(leverage) || 5,
       market_type: marketType,
       auto_quote_select: autoQuoteSelect,
+      min_confidence: 0.45,
+      min_risk_reward: 1.0,
+      max_open_positions: 20,
+      max_daily_trades: 999,
+      scan_interval_seconds: 60,
+      confluence_mode: "OR",
+      min_confluence: 1,
+      max_drawdown_pct: 100,
+      cooldown_after_loss_seconds: 0,
+      monthly_target_pct: 0,
     });
     if (ok) await refresh();
     setStarting(false);
@@ -1131,8 +1152,21 @@ export default function BotDashboard() {
                           </select>
                         </div>
                         <div>
-                          <label className="block text-xs text-slate-400 mb-1">Portfolio (USDT)</label>
-                          <input type="number" value={portfolio} onChange={(e) => setPortfolio(e.target.value)} className="w-full bg-slate-700 border border-white/10 rounded-lg px-3 py-2 text-sm" />
+                          <label className="block text-xs text-slate-400 mb-1">
+                            Portfolio (USDT) 
+                            <span className="text-emerald-400 ml-1 text-[9px]">● Binance {wallet ? "Live" : "..."}</span>
+                          </label>
+                          <div className="relative">
+                            <input 
+                              type="number" 
+                              value={portfolio} 
+                              readOnly
+                              className="w-full bg-slate-700/50 border border-emerald-500/20 rounded-lg px-3 py-2 text-sm text-emerald-300 cursor-not-allowed" 
+                            />
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[9px] text-slate-500">
+                              auto
+                            </span>
+                          </div>
                         </div>
                         <div className="sm:col-span-2">
                           <label className="block text-xs text-slate-400 mb-2">Symbols</label>
