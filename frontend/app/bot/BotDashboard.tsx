@@ -549,14 +549,14 @@ export default function BotDashboard() {
   const [mode, setMode] = useState("paper");
   const [portfolio, setPortfolio] = useState("10000");
   const [symbols, setSymbols] = useState<string[]>(["BTC", "ETH"]);
-  const [timeframes, setTimeframes] = useState<string[]>(["4h", "1h"]);
+  const [timeframes, setTimeframes] = useState<string[]>(["4h", "1h", "15m"]);
   const [leverage, setLeverage] = useState("1");
   const [marketType, setMarketType] = useState("futures");
   const [autoQuoteSelect, setAutoQuoteSelect] = useState(true);
 
   // Scan form — multi-select (synced with Dashboard symbols/timeframes)
   const [scanSymbols, setScanSymbols] = useState<string[]>(["BTC", "ETH"]);
-  const [scanTimeframes, setScanTimeframes] = useState<string[]>(["4h", "1h"]);
+  const [scanTimeframes, setScanTimeframes] = useState<string[]>(["4h", "1h", "15m"]);
   // Trades + signals filter
   const [tradeFilter, setTradeFilter] = useState("");
   const [signalFilter, setSignalFilter] = useState<string>("all");

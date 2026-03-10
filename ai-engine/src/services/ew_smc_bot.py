@@ -47,7 +47,7 @@ class BotConfig:
     """Configuration for the EW+SMC trading bot."""
     mode: BotMode = BotMode.PAPER
     symbols: list[str] = field(default_factory=lambda: ["BTCUSDT", "ETHUSDT"])
-    timeframes: list[str] = field(default_factory=lambda: ["4h", "1h"])
+    timeframes: list[str] = field(default_factory=lambda: ["4h", "1h", "15m"])
     scan_interval_seconds: int = 60        # 1 minute
     min_confidence: float = 0.50
     min_risk_reward: float = 1.0

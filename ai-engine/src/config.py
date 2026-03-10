@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     # Agent defaults
     default_symbols: list[str] = ["BTCUSDT", "ETHUSDT"]
-    default_timeframes: list[str] = ["1h", "4h"]
+    default_timeframes: list[str] = ["4h", "1h", "15m"]
     scan_interval_seconds: int = 60
     risk_check_interval_seconds: int = 5
 
