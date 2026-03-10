@@ -54,6 +54,22 @@ export async function GET(request: NextRequest) {
     case "config":
       path = "/setups/bot/config";
       break;
+    case "close-all": {
+      // Proxy close-all as POST to backend (even though this is a GET handler)
+      try {
+        console.log(`[api/bot] GET close-all → POST ${AI_ENGINE_URL}/setups/bot/close-all`);
+        const closeRes = await fetch(`${AI_ENGINE_URL}/setups/bot/close-all`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+          signal: AbortSignal.timeout(30_000),
+        });
+        const closeData = await closeRes.json();
+        return NextResponse.json(closeData);
+      } catch (e) {
+        return NextResponse.json({ error: "close-all failed", details: String(e) }, { status: 503 });
+      }
+    }
     case "status":
     default:
       path = "/setups/bot/status";
