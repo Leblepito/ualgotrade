@@ -654,9 +654,13 @@ class EWSMCBot:
                 symbol = row["symbol"]
                 direction = row["direction"]
 
-                # Skip if already have position or pending order for this symbol
-                if symbol in active_symbols or symbol in pending_symbols:
+                # Skip if pending order exists for this symbol
+                if symbol in pending_symbols:
                     continue
+
+                # NOTE: We do NOT skip if symbol is in active_symbols
+                # _execute_trade handles DCA logic — if same direction, it adds to position
+                # If same timeframe already entered, _execute_trade will skip
 
                 # Check position limits
                 active_count = len(self.state.active_trades) + len(self.state.pending_orders)
@@ -1266,18 +1270,10 @@ class EWSMCBot:
                             base = symbol[:-len(q)]
                             break
 
-                    # Skip if already have an active position in this symbol
-                    # In hedge mode, allow opposite direction on same symbol
-                    if self.config.hedge_mode and self.config.market_type == "futures":
-                        # We need to check per-direction after we know the setup direction
-                        pass  # Defer check to after setup scan
-                    else:
-                        has_active = any(
-                            t.status == "open" and (t.symbol == symbol or t.symbol.startswith(base))
-                            for t in self.state.active_trades
-                        )
-                        if has_active:
-                            continue
+                    # DCA logic is handled inside _execute_trade:
+                    # - Same symbol + same direction + different timeframe → adds to position
+                    # - Same symbol + same direction + same timeframe → skips
+                    # - Same symbol + opposite direction → skips
 
                     candles = await get_recent_candles(symbol, timeframe, limit=200)
                     if not candles or len(candles) < 60:
