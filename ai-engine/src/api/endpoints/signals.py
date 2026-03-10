@@ -19,18 +19,31 @@ class ScanRequest(BaseModel):
 
 @router.post("/scan")
 async def scan_signals(body: ScanRequest | None = None):
-    """Trigger a full agent scan cycle for given symbols."""
+    """Trigger a full agent scan cycle for given symbols (parallel, max 4 concurrent)."""
+    import asyncio
     from src.agents.orchestrator import orchestrator
 
     target_symbols = (body.symbols if body else None) or ["BTCUSDT", "ETHUSDT"]
     strategy_id = body.strategy_id if body else "default"
     results = []
+    semaphore = asyncio.Semaphore(4)  # Max 4 concurrent scans
 
-    for symbol in target_symbols:
-        result = await orchestrator.run_scan_cycle(symbol, strategy_id)
-        results.append(result)
+    async def scan_one(symbol: str):
+        async with semaphore:
+            try:
+                return await asyncio.wait_for(
+                    orchestrator.run_scan_cycle(symbol, strategy_id),
+                    timeout=20.0,  # 20s per symbol max
+                )
+            except asyncio.TimeoutError:
+                return {"symbol": symbol, "status": "timeout"}
+            except Exception as e:
+                return {"symbol": symbol, "status": "error", "error": str(e)[:200]}
 
-    return {"scanned": len(results), "results": results}
+    tasks = [scan_one(s) for s in target_symbols]
+    results = await asyncio.gather(*tasks)
+
+    return {"scanned": len(results), "results": list(results)}
 
 
 @router.get("/recent")
