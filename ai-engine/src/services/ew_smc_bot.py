@@ -1057,120 +1057,97 @@ class EWSMCBot:
                     if orders_ok:
                         continue
 
-                    logger.info("[verify] %s needs fix: orders=%d (exp %d) sl_qty=%.6f tp_qty=%.6f pos_qty=%.6f",
-                                symbol, len(symbol_orders), expected_orders,
-                                sl_total_qty, tp_total_qty, actual_qty)
+                    # TOO MANY orders → log and skip, never add more
+                    if len(symbol_orders) >= expected_orders:
+                        logger.info("[verify] %s: %d orders >= expected %d — not adding more",
+                                    symbol, len(symbol_orders), expected_orders)
+                        continue
 
-                    # FIX: cancel ALL orders for symbol, then verify empty, then place fresh
+                    # ZERO orders → place fresh SL/TP
+                    if len(symbol_orders) > 0:
+                        # Some orders exist but not enough — skip, don't create partial
+                        logger.info("[verify] %s: %d orders (expected %d) — partial state, skipping",
+                                    symbol, len(symbol_orders), expected_orders)
+                        continue
+
+                    logger.info("[verify] %s: 0 orders, placing SL/TP (entries=%d, pos_qty=%.6f)",
+                                symbol, num_entries, actual_qty)
+
                     try:
-                        cancelled = await self._trading_client.cancel_all_symbol_orders(symbol)
-                        logger.info("[verify] Cancelled %d orders for %s", cancelled, symbol)
-
-                        # Wait for cancel to propagate
-                        await asyncio.sleep(1)
-
-                        # VERIFY: actually empty now?
-                        remaining_algo: list[dict] = []
-                        try:
-                            vp = self._trading_client._sign({"symbol": symbol})
-                            async with httpx.AsyncClient(timeout=10) as hc:
-                                vr = await hc.get(
-                                    f"{self._trading_client.base_url}/fapi/v1/openAlgoOrders",
-                                    params=vp, headers=self._trading_client._headers(),
-                                )
-                                if vr.is_success:
-                                    remaining_algo = vr.json().get("orders", [])
-                        except Exception:
-                            pass
-
-                        if remaining_algo:
-                            logger.warning("[verify] %s still has %d algo orders after cancel — skipping new placement",
-                                           symbol, len(remaining_algo))
-                            continue  # Don't add more — try cancel again next cycle
-
                         info = await self._trading_client.get_exchange_info(symbol)
                         pos_side = trade.position_side or None
-
-                        # If trade has entries → place per-entry SL/TP
-                        # If no entries → place single SL/TP for full position (legacy)
                         entries = trade.entries if trade.entries else []
 
                         if entries:
-                            # Validate: entries toplam qty = actual position qty
                             entries_total = sum(e.quantity for e in entries)
                             if abs(entries_total - actual_qty) / max(0.001, actual_qty) > 0.15:
-                                # Entries out of sync — adjust last entry
                                 diff = actual_qty - sum(e.quantity for e in entries[:-1])
                                 if diff > 0:
                                     entries[-1].quantity = diff
-                                    logger.info("[verify] Adjusted last entry qty for %s: %.6f", symbol, diff)
 
                             for entry in entries:
                                 eq = self._trading_client.round_quantity(entry.quantity, info)
                                 if eq <= 0:
                                     continue
 
-                                # Entry-specific SL
                                 esl = entry.stop_loss
-                                if is_long and esl >= mark_price:
-                                    esl = mark_price * 0.97
-                                elif not is_long and esl <= mark_price:
-                                    esl = mark_price * 1.03
+                                if is_long and esl >= mark_price: esl = mark_price * 0.97
+                                elif not is_long and esl <= mark_price: esl = mark_price * 1.03
 
-                                rsl = self._trading_client.round_price(esl, info)
                                 try:
                                     sl_o = await self._trading_client.create_stop_loss_order(
                                         symbol=symbol, side=close_side, quantity=eq,
-                                        stop_price=rsl, position_side=pos_side,
+                                        stop_price=self._trading_client.round_price(esl, info),
+                                        position_side=pos_side,
                                     )
                                     entry.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
                                 except Exception as e:
-                                    logger.error("[verify] SL failed for %s %s: %s", symbol, entry.timeframe, e)
+                                    logger.error("[verify] SL failed %s %s: %s", symbol, entry.timeframe, e)
 
-                                # Entry-specific TP
                                 etp = entry.take_profit
-                                if is_long and etp <= mark_price:
-                                    etp = mark_price * 1.02
-                                elif not is_long and etp >= mark_price:
-                                    etp = mark_price * 0.98
+                                if is_long and etp <= mark_price: etp = mark_price * 1.02
+                                elif not is_long and etp >= mark_price: etp = mark_price * 0.98
 
                                 if eq * etp >= 100:
-                                    rtp = self._trading_client.round_price(etp, info)
                                     try:
                                         tp_o = await self._trading_client.create_take_profit_order(
                                             symbol=symbol, side=close_side, quantity=eq,
-                                            stop_price=rtp, position_side=pos_side,
+                                            stop_price=self._trading_client.round_price(etp, info),
+                                            position_side=pos_side,
                                         )
                                         entry.tp_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
                                     except Exception as e:
-                                        logger.error("[verify] TP failed for %s %s: %s", symbol, entry.timeframe, e)
+                                        logger.error("[verify] TP failed %s %s: %s", symbol, entry.timeframe, e)
 
                             fixes += 1
-                            logger.info("[verify] Fixed %s: %d entries, total qty=%.4f",
-                                        symbol, len(entries), actual_qty)
                         else:
-                            # Legacy: single SL + TP for full position
                             rqty = self._trading_client.round_quantity(actual_qty, info)
-                            rsl = self._trading_client.round_price(expected_sl, info)
+
+                            esl = expected_sl
+                            if is_long and esl >= mark_price: esl = mark_price * 0.97
+                            elif not is_long and esl <= mark_price: esl = mark_price * 1.03
+
                             sl_o = await self._trading_client.create_stop_loss_order(
                                 symbol=symbol, side=close_side, quantity=rqty,
-                                stop_price=rsl, position_side=pos_side,
+                                stop_price=self._trading_client.round_price(esl, info),
+                                position_side=pos_side,
                             )
                             trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
-                            trade.stop_loss = expected_sl
 
-                            rtp = self._trading_client.round_price(expected_tp, info)
-                            if rqty * expected_tp >= 100:
+                            etp = expected_tp
+                            if is_long and etp <= mark_price: etp = mark_price * 1.02
+                            elif not is_long and etp >= mark_price: etp = mark_price * 0.98
+
+                            if rqty * etp >= 100:
                                 tp_o = await self._trading_client.create_take_profit_order(
                                     symbol=symbol, side=close_side, quantity=rqty,
-                                    stop_price=rtp, position_side=pos_side,
+                                    stop_price=self._trading_client.round_price(etp, info),
+                                    position_side=pos_side,
                                 )
                                 trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
-                                trade.take_profit_1 = expected_tp
 
                             fixes += 1
-                            logger.info("[verify] Fixed %s (legacy): SL=%.4f TP=%.4f qty=%.4f",
-                                        symbol, expected_sl, expected_tp, actual_qty)
+
                     except Exception as e:
                         logger.error("[verify] Fix failed %s: %s", symbol, e)
 
