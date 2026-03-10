@@ -96,6 +96,19 @@ DEFAULT_CONFIG = BotConfig()
 # ── Trade Tracking ───────────────────────────────────────────────────────
 
 @dataclass
+class TradeEntry:
+    """A single entry (sub-position) within a trade. Supports DCA/pyramid."""
+    timeframe: str
+    entry_price: float
+    quantity: float
+    stop_loss: float
+    take_profit: float
+    sl_order_id: int = 0
+    tp_order_id: int = 0
+    entry_time: float = 0.0
+
+
+@dataclass
 class ActiveTrade:
     """An active or completed trade."""
     trade_id: str
@@ -123,8 +136,10 @@ class ActiveTrade:
     tp1_order_id: int = 0
     tp2_order_id: int = 0
     tp3_order_id: int = 0
-    quantity: float = 0.0  # Actual asset quantity for live orders
+    quantity: float = 0.0  # Total asset quantity across all entries
     position_side: str = ""  # "LONG", "SHORT" (hedge mode) or "" (one-way)
+    # DCA/Pyramid entries — each timeframe adds its own entry with own SL/TP
+    entries: list = field(default_factory=list)  # list[TradeEntry]
 
 
 @dataclass
@@ -979,17 +994,20 @@ class EWSMCBot:
                     close_orders = [o for o in symbol_orders
                                     if o.get("side", "").upper() == close_side.upper()]
 
-                    # Check: do we have EXACTLY 2 close-side algo orders with correct qty?
+                    # Expected order count: entries × 2 (SL + TP per entry) or 2 (legacy)
+                    num_entries = len(trade.entries) if trade.entries else 1
+                    expected_orders = num_entries * 2
+
+                    # Check: correct number of close-side orders + qty adds up?
                     orders_ok = False
-                    if len(close_orders) == 2:
-                        orders_ok = True
-                        for o in close_orders:
-                            qty = float(o.get("quantity", o.get("origQty", 0)))
-                            # Qty tolerance: 10% (Binance rounding can cause small diffs)
-                            if abs(qty - actual_qty) / max(0.001, actual_qty) > 0.10:
-                                orders_ok = False
-                                logger.info("[verify] %s qty mismatch: order=%.6f pos=%.6f", symbol, qty, actual_qty)
-                                break
+                    if len(close_orders) == expected_orders:
+                        total_order_qty = sum(
+                            float(o.get("quantity", o.get("origQty", 0))) for o in close_orders
+                        )
+                        # Total order qty should cover position: each SL + TP = 2× position
+                        expected_total = actual_qty * 2  # SL full + TP full
+                        if abs(total_order_qty - expected_total) / max(0.001, expected_total) <= 0.10:
+                            orders_ok = True
 
                     if orders_ok:
                         continue
@@ -1023,27 +1041,78 @@ class EWSMCBot:
 
                         info = await self._trading_client.get_exchange_info(symbol)
                         pos_side = trade.position_side or None
-                        rqty = self._trading_client.round_quantity(actual_qty, info)
 
-                        rsl = self._trading_client.round_price(expected_sl, info)
-                        sl_o = await self._trading_client.create_stop_loss_order(
-                            symbol=symbol, side=close_side, quantity=rqty,
-                            stop_price=rsl, position_side=pos_side,
-                        )
-                        trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
-                        trade.stop_loss = expected_sl
+                        # If trade has entries → place per-entry SL/TP
+                        # If no entries → place single SL/TP for full position (legacy)
+                        entries = trade.entries if trade.entries else []
 
-                        rtp = self._trading_client.round_price(expected_tp, info)
-                        if rqty * expected_tp >= 100:
-                            tp_o = await self._trading_client.create_take_profit_order(
+                        if entries:
+                            for entry in entries:
+                                eq = self._trading_client.round_quantity(entry.quantity, info)
+                                if eq <= 0:
+                                    continue
+
+                                # Entry-specific SL
+                                esl = entry.stop_loss
+                                if is_long and esl >= mark_price:
+                                    esl = mark_price * 0.97
+                                elif not is_long and esl <= mark_price:
+                                    esl = mark_price * 1.03
+
+                                rsl = self._trading_client.round_price(esl, info)
+                                try:
+                                    sl_o = await self._trading_client.create_stop_loss_order(
+                                        symbol=symbol, side=close_side, quantity=eq,
+                                        stop_price=rsl, position_side=pos_side,
+                                    )
+                                    entry.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
+                                except Exception as e:
+                                    logger.error("[verify] SL failed for %s %s: %s", symbol, entry.timeframe, e)
+
+                                # Entry-specific TP
+                                etp = entry.take_profit
+                                if is_long and etp <= mark_price:
+                                    etp = mark_price * 1.02
+                                elif not is_long and etp >= mark_price:
+                                    etp = mark_price * 0.98
+
+                                if eq * etp >= 100:
+                                    rtp = self._trading_client.round_price(etp, info)
+                                    try:
+                                        tp_o = await self._trading_client.create_take_profit_order(
+                                            symbol=symbol, side=close_side, quantity=eq,
+                                            stop_price=rtp, position_side=pos_side,
+                                        )
+                                        entry.tp_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
+                                    except Exception as e:
+                                        logger.error("[verify] TP failed for %s %s: %s", symbol, entry.timeframe, e)
+
+                            fixes += 1
+                            logger.info("[verify] Fixed %s: %d entries, total qty=%.4f",
+                                        symbol, len(entries), actual_qty)
+                        else:
+                            # Legacy: single SL + TP for full position
+                            rqty = self._trading_client.round_quantity(actual_qty, info)
+                            rsl = self._trading_client.round_price(expected_sl, info)
+                            sl_o = await self._trading_client.create_stop_loss_order(
                                 symbol=symbol, side=close_side, quantity=rqty,
-                                stop_price=rtp, position_side=pos_side,
+                                stop_price=rsl, position_side=pos_side,
                             )
-                            trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
-                            trade.take_profit_1 = expected_tp
+                            trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
+                            trade.stop_loss = expected_sl
 
-                        fixes += 1
-                        logger.info("[verify] Fixed %s: SL=%.4f TP=%.4f qty=%.4f", symbol, expected_sl, expected_tp, actual_qty)
+                            rtp = self._trading_client.round_price(expected_tp, info)
+                            if rqty * expected_tp >= 100:
+                                tp_o = await self._trading_client.create_take_profit_order(
+                                    symbol=symbol, side=close_side, quantity=rqty,
+                                    stop_price=rtp, position_side=pos_side,
+                                )
+                                trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
+                                trade.take_profit_1 = expected_tp
+
+                            fixes += 1
+                            logger.info("[verify] Fixed %s (legacy): SL=%.4f TP=%.4f qty=%.4f",
+                                        symbol, expected_sl, expected_tp, actual_qty)
                     except Exception as e:
                         logger.error("[verify] Fix failed %s: %s", symbol, e)
 
@@ -1240,26 +1309,137 @@ class EWSMCBot:
                 except Exception as e:
                     logger.error("Scan error for %s %s: %s", symbol, timeframe, e)
 
+    # ── DCA / Pyramid Entry ─────────────────────────────────────────
+
+    async def _add_to_position(self, trade: ActiveTrade, setup: dict, symbol: str, timeframe: str):
+        """Add to an existing position (DCA/pyramid) from a different timeframe signal."""
+        if self.config.mode != BotMode.LIVE or not self._trading_client:
+            return
+
+        try:
+            info = await self._trading_client.get_exchange_info(symbol)
+
+            # Position sizing: same as initial — 10% of available balance
+            available_balance = self.state.portfolio_usdt
+            if self._wallet_cache and self._wallet_cache.get("available_balance"):
+                available_balance = self._wallet_cache["available_balance"]
+
+            entry_price = setup["entry_price"]
+            max_position_usdt = available_balance * 0.10
+            sl_distance = abs(entry_price - setup["stop_loss"])
+            sl_pct = sl_distance / entry_price if entry_price > 0 else 0.05
+            max_risk_pct = self.config.max_risk_per_trade_pct / 100.0
+
+            if sl_pct > max_risk_pct and sl_pct > 0:
+                position_size_usdt = max_position_usdt * (max_risk_pct / sl_pct)
+            else:
+                position_size_usdt = max_position_usdt
+            position_size_usdt = min(position_size_usdt, max_position_usdt)
+
+            if position_size_usdt < 50:
+                logger.info("DCA size too small ($%.2f) for %s", position_size_usdt, symbol)
+                return
+
+            effective_usdt = position_size_usdt * max(1, self.config.leverage)
+            add_qty = self._trading_client.round_quantity(effective_usdt / entry_price, info)
+            if add_qty <= 0:
+                return
+
+            # Place MARKET order to add to position
+            side = "BUY" if trade.direction == "LONG" else "SELL"
+            pos_side = trade.position_side or None
+            order = await self._trading_client.create_market_order(
+                symbol=symbol, side=side, quantity=add_qty, position_side=pos_side,
+            )
+
+            order_status = order.get("status", "")
+            if order_status not in ("FILLED", "PARTIALLY_FILLED"):
+                logger.warning("DCA order not filled for %s: status=%s", symbol, order_status)
+                return
+
+            # Get actual fill
+            fills = order.get("fills", [])
+            if fills:
+                fill_qty = sum(float(f["qty"]) for f in fills)
+                fill_cost = sum(float(f["price"]) * float(f["qty"]) for f in fills)
+                fill_price = fill_cost / fill_qty if fill_qty else entry_price
+            else:
+                fill_qty = float(order.get("executedQty", add_qty))
+                fill_price = float(order.get("avgPrice", entry_price)) or entry_price
+
+            # Record new entry
+            new_entry = TradeEntry(
+                timeframe=timeframe,
+                entry_price=fill_price,
+                quantity=fill_qty,
+                stop_loss=setup["stop_loss"],
+                take_profit=setup["take_profit_1"],
+                entry_time=time.time(),
+            )
+            if not trade.entries:
+                trade.entries = []
+            trade.entries.append(new_entry)
+
+            # Update trade totals
+            old_qty = trade.quantity
+            trade.quantity = old_qty + fill_qty
+            # Weighted average entry price
+            trade.entry_price = (trade.entry_price * old_qty + fill_price * fill_qty) / trade.quantity
+            trade.position_size_usdt += position_size_usdt
+
+            self.save_state()
+
+            # Cancel existing SL/TP — verify loop will place new ones with correct qty per entry
+            try:
+                await self._trading_client.cancel_all_symbol_orders(symbol)
+            except Exception:
+                pass
+
+            logger.info("DCA FILLED: %s +%.6f @ %.4f (total qty=%.6f, entries=%d)",
+                        symbol, fill_qty, fill_price, trade.quantity, len(trade.entries))
+
+            # Telegram alert
+            coin = symbol.replace("USDT", "")
+            de = "🟢" if trade.direction == "LONG" else "🔴"
+            await send_alert(
+                f"{de} <b>DCA: {symbol} ({timeframe})</b>\n\n"
+                f"Added: {fill_qty} {coin} @ ${fill_price:,.4f}\n"
+                f"Total: {trade.quantity} {coin}\n"
+                f"Avg Entry: ${trade.entry_price:,.4f}\n"
+                f"Entries: {len(trade.entries)} ({', '.join(e.timeframe for e in trade.entries)})\n"
+                f"SL/TP will be set by verify loop"
+            )
+
+        except Exception as e:
+            logger.error("DCA failed for %s: %s", symbol, e)
+
     # ── Trade Execution ───────────────────────────────────────────────
 
     async def _execute_trade(self, setup: dict, symbol: str, timeframe: str):
-        """Execute a trade from a validated setup."""
-        # ── DUPLICATE POSITION GUARD ──────────────────────────────────
-        # If we already have an active trade for this symbol → skip entirely
-        has_active = any(
-            t.symbol == symbol and t.status in ("open", "tp1_hit", "tp2_hit")
-            for t in self.state.active_trades
+        """Execute a trade from a validated setup. If position already exists in same direction, add to it (DCA)."""
+        # ── CHECK EXISTING POSITION ───────────────────────────────────
+        existing_trade = next(
+            (t for t in self.state.active_trades
+             if t.symbol == symbol and t.status in ("open", "tp1_hit", "tp2_hit")),
+            None
         )
-        if has_active:
-            logger.info("SKIP %s %s — already have active position", symbol, timeframe)
-            return
-
-        # Also check Binance wallet positions (in case state is out of sync)
-        if self._wallet_cache and self._wallet_cache.get("positions"):
-            for wp in self._wallet_cache["positions"]:
-                if wp.get("symbol") == symbol:
-                    logger.info("SKIP %s %s — Binance position already exists", symbol, timeframe)
+        if existing_trade:
+            # Same direction → DCA (add to position)
+            if existing_trade.direction == setup["direction"]:
+                # Check if this timeframe already has an entry
+                existing_tfs = [e.timeframe for e in existing_trade.entries] if existing_trade.entries else []
+                if timeframe in existing_tfs:
+                    logger.info("SKIP %s %s — already have entry from this timeframe", symbol, timeframe)
                     return
+                # Proceed to add to position (DCA)
+                logger.info("DCA: adding to %s %s from %s timeframe", symbol, existing_trade.direction, timeframe)
+                await self._add_to_position(existing_trade, setup, symbol, timeframe)
+                return
+            else:
+                # Opposite direction → skip (can't hedge in one-way mode)
+                logger.info("SKIP %s — opposite direction (have %s, signal %s)",
+                            symbol, existing_trade.direction, setup["direction"])
+                return
 
         # Funding rate guard — reject trade if funding is extremely against direction
         fr_data = self._funding_rates.get(symbol, self._last_funding_rate or {})
@@ -1386,6 +1566,18 @@ class EWSMCBot:
                     # IMMEDIATELY add to state (before anything else can fail)
                     self.state.active_trades.append(trade)
                     self.state.daily_trades += 1
+
+                    # Record first entry
+                    first_entry = TradeEntry(
+                        timeframe=timeframe,
+                        entry_price=trade.entry_price,
+                        quantity=trade.quantity,
+                        stop_loss=setup["stop_loss"],
+                        take_profit=setup["take_profit_1"],
+                        entry_time=time.time(),
+                    )
+                    trade.entries = [first_entry]
+
                     self.save_state()
                     logger.info("MARKET FILLED: %s %s %s qty=%.6f entry=%.4f",
                                 trade.trade_id, setup["direction"], symbol, trade.quantity, trade.entry_price)
