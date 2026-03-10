@@ -1021,22 +1021,41 @@ class EWSMCBot:
                     num_entries = len(trade.entries) if trade.entries else 1
                     expected_orders = num_entries * 2
 
-                    # Check: correct number of orders + total qty adds up to 2× position?
-                    orders_ok = False
-                    if len(symbol_orders) == expected_orders:
-                        total_order_qty = sum(
-                            float(o.get("quantity", o.get("origQty", 0))) for o in symbol_orders
-                        )
-                        # SL qty sum = position_qty, TP qty sum = position_qty → total = 2× position
-                        expected_total = actual_qty * 2
-                        if abs(total_order_qty - expected_total) / max(0.001, expected_total) <= 0.15:
-                            orders_ok = True
+                    # Classify orders as SL or TP by trigger price vs mark
+                    sl_total_qty = 0.0
+                    tp_total_qty = 0.0
+                    for o in symbol_orders:
+                        trigger = float(o.get("triggerPrice", o.get("stopPrice", o.get("price", 0))))
+                        qty = float(o.get("quantity", o.get("origQty", 0)))
+                        if trigger <= 0 or qty <= 0:
+                            continue
+                        if is_long:
+                            if trigger < mark_price:
+                                sl_total_qty += qty  # SL below mark for LONG
+                            else:
+                                tp_total_qty += qty  # TP above mark for LONG
+                        else:
+                            if trigger > mark_price:
+                                sl_total_qty += qty  # SL above mark for SHORT
+                            else:
+                                tp_total_qty += qty  # TP below mark for SHORT
+
+                    # Correct when:
+                    # 1. Order count matches (entries × 2)
+                    # 2. SL total qty ≈ position qty
+                    # 3. TP total qty ≈ position qty
+                    orders_ok = (
+                        len(symbol_orders) == expected_orders
+                        and abs(sl_total_qty - actual_qty) / max(0.001, actual_qty) <= 0.15
+                        and abs(tp_total_qty - actual_qty) / max(0.001, actual_qty) <= 0.15
+                    )
 
                     if orders_ok:
                         continue
 
-                    logger.info("[verify] %s needs fix: have %d orders (expected %d), entries=%d",
-                                symbol, len(symbol_orders), expected_orders, num_entries)
+                    logger.info("[verify] %s needs fix: orders=%d (exp %d) sl_qty=%.6f tp_qty=%.6f pos_qty=%.6f",
+                                symbol, len(symbol_orders), expected_orders,
+                                sl_total_qty, tp_total_qty, actual_qty)
 
                     # FIX: cancel ALL orders for symbol, then verify empty, then place fresh
                     try:
