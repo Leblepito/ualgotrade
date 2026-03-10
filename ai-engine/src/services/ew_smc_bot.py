@@ -956,15 +956,19 @@ class EWSMCBot:
                 await asyncio.sleep(60)
 
     async def _verify_sl_tp_loop(self):
-        """Every 15s, verify all open positions have correct SL/TP orders on Binance.
+        """Every 15s, verify each open position has exactly 1 SL + 1 TP order.
 
-        Checks:
-        1. Does each position have an SL order? If not → create one
-        2. Does each position have a TP order? If not → create one
-        3. Is the SL/TP quantity matching the position size? If not → cancel + recreate
-        4. Is the SL/TP price on the correct side of mark price? If not → cancel + recreate
+        Logic per position:
+        1. Get ALL open orders (regular + algo) for this symbol on Binance
+        2. Classify each order as SL or TP based on trigger price vs mark price
+        3. Compare with trade's expected SL/TP from setup algorithm
+        4. If SL order missing → create SL
+        5. If SL order exists but price or qty wrong → cancel old, create new
+        6. If SL order correct → do nothing
+        7. Same logic for TP
+        8. If extra/orphan orders → cancel them
         """
-        await asyncio.sleep(30)  # Wait for initial scan to complete
+        await asyncio.sleep(30)
 
         while self.state.is_running:
             try:
@@ -972,39 +976,10 @@ class EWSMCBot:
                     await asyncio.sleep(15)
                     continue
 
-                # Get all open algo orders from Binance
-                all_algo_orders: list[dict] = []
-                all_regular_orders: list[dict] = []
-                try:
-                    all_regular_orders = await self._trading_client.get_open_orders()
-                except Exception:
-                    pass
-                try:
-                    params = self._trading_client._sign({})
-                    async with httpx.AsyncClient(timeout=10) as hc:
-                        r = await hc.get(
-                            f"{self._trading_client.base_url}/fapi/v1/openAlgoOrders",
-                            params=params,
-                            headers=self._trading_client._headers(),
-                        )
-                        if r.is_success:
-                            all_algo_orders = r.json().get("orders", [])
-                except Exception:
-                    pass
-
-                # Build map: symbol → list of orders
-                orders_by_symbol: dict[str, list[dict]] = {}
-                for o in all_regular_orders + all_algo_orders:
-                    sym = o.get("symbol", "")
-                    if sym not in orders_by_symbol:
-                        orders_by_symbol[sym] = []
-                    orders_by_symbol[sym].append(o)
-
-                # Get current positions from wallet cache
                 positions = self._wallet_cache.get("positions", []) if self._wallet_cache else []
                 pos_by_symbol = {p["symbol"]: p for p in positions}
-
                 fixes = 0
+
                 for trade in self.state.active_trades:
                     if trade.status not in ("open", "tp1_hit", "tp2_hit"):
                         continue
@@ -1012,140 +987,227 @@ class EWSMCBot:
                     symbol = trade.symbol
                     binance_pos = pos_by_symbol.get(symbol)
                     if not binance_pos:
-                        continue  # Position closed on Binance, reconciliation will handle
+                        continue
 
                     actual_qty = binance_pos["position_amt"]
                     mark_price = binance_pos.get("mark_price", 0)
-                    existing = orders_by_symbol.get(symbol, [])
-                    is_long = trade.direction == "LONG"
-                    sl_side = "SELL" if is_long else "BUY"
+                    if mark_price <= 0 or actual_qty <= 0:
+                        continue
 
-                    # Determine expected SL/TP
+                    is_long = trade.direction == "LONG"
+                    close_side = "SELL" if is_long else "BUY"
+
+                    # ── Expected SL/TP from trade setup ───────────────
                     expected_sl = trade.stop_loss
                     expected_tp = trade.take_profit_1
 
-                    # Validate SL price is on correct side of mark
-                    sl_wrong_side = False
-                    if mark_price > 0:
-                        if is_long and expected_sl >= mark_price:
+                    # Validate expected prices against mark
+                    if is_long:
+                        if expected_sl >= mark_price:
                             expected_sl = mark_price * 0.97
-                            sl_wrong_side = True
-                        elif not is_long and expected_sl <= mark_price:
-                            expected_sl = mark_price * 1.03
-                            sl_wrong_side = True
-
-                    tp_wrong_side = False
-                    if mark_price > 0:
-                        if is_long and expected_tp <= mark_price:
+                        if expected_tp <= mark_price:
                             expected_tp = mark_price * 1.02
-                            tp_wrong_side = True
-                        elif not is_long and expected_tp >= mark_price:
+                    else:
+                        if expected_sl <= mark_price:
+                            expected_sl = mark_price * 1.03
+                        if expected_tp >= mark_price:
                             expected_tp = mark_price * 0.98
-                            tp_wrong_side = True
 
-                    # Count SL and TP orders for this symbol
-                    sl_orders = [o for o in existing if o.get("side", "").upper() == sl_side.upper()
-                                 and (o.get("type", "").upper() in ("STOP_MARKET", "STOP", "LIMIT")
-                                      or o.get("algoType", "") == "CONDITIONAL")]
-                    # Orders on same side as position are TP (reduce position)
-                    # Actually for SL: side is opposite to position. For TP: also opposite side.
-                    # Both SL and TP are on sl_side. Differentiate by price:
-                    # SL price is WORSE (below mark for LONG, above for SHORT)
-                    # TP price is BETTER (above mark for LONG, below for SHORT)
+                    # ── Fetch existing orders for this symbol ─────────
+                    symbol_orders: list[dict] = []
+                    try:
+                        regular = await self._trading_client.get_open_orders(symbol)
+                        symbol_orders.extend(regular)
+                    except Exception:
+                        pass
+                    try:
+                        ap = self._trading_client._sign({"symbol": symbol})
+                        async with httpx.AsyncClient(timeout=10) as hc:
+                            r = await hc.get(
+                                f"{self._trading_client.base_url}/fapi/v1/openAlgoOrders",
+                                params=ap, headers=self._trading_client._headers(),
+                            )
+                            if r.is_success:
+                                symbol_orders.extend(r.json().get("orders", []))
+                    except Exception:
+                        pass
 
-                    has_sl = len(sl_orders) >= 1  # At least 1 order on close side
-                    has_tp = len(sl_orders) >= 2  # 2nd order is TP
-                    total_order_qty = sum(float(o.get("quantity", o.get("origQty", 0))) for o in sl_orders)
+                    # ── Classify orders as SL or TP ───────────────────
+                    # Close-side orders only (opposite side of position)
+                    close_orders = [o for o in symbol_orders
+                                    if o.get("side", "").upper() == close_side.upper()]
 
-                    needs_fix = False
-                    fix_reason = ""
+                    sl_order = None
+                    tp_order = None
+                    extra_orders = []
 
-                    # Check 1: No orders at all
-                    if len(sl_orders) == 0:
-                        needs_fix = True
-                        fix_reason = "no SL/TP orders"
+                    for o in close_orders:
+                        # Get trigger/stop price
+                        trigger = float(o.get("triggerPrice", o.get("stopPrice", o.get("price", 0))))
+                        if trigger <= 0:
+                            trigger = float(o.get("price", 0))
 
-                    # Check 2: Only 1 order (missing TP or SL)
-                    elif len(sl_orders) == 1:
-                        needs_fix = True
-                        fix_reason = "only 1 order (need SL + TP)"
+                        # Classify: SL is on losing side, TP is on winning side
+                        if is_long:
+                            if trigger < mark_price:
+                                if sl_order is None:
+                                    sl_order = o
+                                else:
+                                    extra_orders.append(o)
+                            else:
+                                if tp_order is None:
+                                    tp_order = o
+                                else:
+                                    extra_orders.append(o)
+                        else:
+                            if trigger > mark_price:
+                                if sl_order is None:
+                                    sl_order = o
+                                else:
+                                    extra_orders.append(o)
+                            else:
+                                if tp_order is None:
+                                    tp_order = o
+                                else:
+                                    extra_orders.append(o)
 
-                    # Check 3: Quantity mismatch (>5% difference)
-                    elif abs(total_order_qty - actual_qty * 2) / max(0.001, actual_qty * 2) > 0.05:
-                        needs_fix = True
-                        fix_reason = f"qty mismatch: orders={total_order_qty:.4f} vs pos={actual_qty:.4f}"
+                    # ── Cancel extra/orphan orders ────────────────────
+                    for o in extra_orders:
+                        oid = o.get("algoId") or o.get("orderId")
+                        if oid:
+                            try:
+                                if o.get("algoId"):
+                                    ap2 = self._trading_client._sign({"algoId": oid})
+                                    async with httpx.AsyncClient(timeout=10) as hc:
+                                        await hc.delete(
+                                            f"{self._trading_client.base_url}/fapi/v1/algoOrder",
+                                            params=ap2, headers=self._trading_client._headers(),
+                                        )
+                                else:
+                                    await self._trading_client.cancel_order(symbol, oid)
+                                logger.info("[verify] Cancelled extra order %s for %s", oid, symbol)
+                            except Exception:
+                                pass
 
-                    # Check 4: SL/TP on wrong side of mark
-                    elif sl_wrong_side or tp_wrong_side:
-                        needs_fix = True
-                        fix_reason = f"price wrong side: sl_wrong={sl_wrong_side} tp_wrong={tp_wrong_side}"
+                    info = await self._trading_client.get_exchange_info(symbol)
+                    pos_side = trade.position_side or None
+                    rounded_qty = self._trading_client.round_quantity(actual_qty, info)
 
-                    if needs_fix:
-                        logger.info("[SL/TP verify] %s needs fix: %s", symbol, fix_reason)
+                    # ── Check SL ──────────────────────────────────────
+                    sl_needs_fix = False
+                    sl_reason = ""
 
-                        try:
-                            info = await self._trading_client.get_exchange_info(symbol)
-                            pos_side = trade.position_side or None
+                    if sl_order is None:
+                        sl_needs_fix = True
+                        sl_reason = "missing"
+                    else:
+                        sl_trigger = float(sl_order.get("triggerPrice", sl_order.get("stopPrice", sl_order.get("price", 0))))
+                        sl_qty = float(sl_order.get("quantity", sl_order.get("origQty", 0)))
 
-                            # Cancel ALL existing orders for this symbol
-                            for o in existing:
+                        # Price tolerance: 1%
+                        if expected_sl > 0 and abs(sl_trigger - expected_sl) / expected_sl > 0.01:
+                            sl_needs_fix = True
+                            sl_reason = f"price wrong ({sl_trigger:.4f} vs {expected_sl:.4f})"
+                        # Qty tolerance: 5%
+                        elif abs(sl_qty - actual_qty) / max(0.001, actual_qty) > 0.05:
+                            sl_needs_fix = True
+                            sl_reason = f"qty wrong ({sl_qty} vs {actual_qty})"
+
+                    if sl_needs_fix:
+                        # Cancel existing SL if any
+                        if sl_order:
+                            oid = sl_order.get("algoId") or sl_order.get("orderId")
+                            if oid:
                                 try:
-                                    oid = o.get("orderId") or o.get("algoId")
-                                    if oid:
-                                        if o.get("algoId"):
-                                            # Cancel algo order
-                                            params = self._trading_client._sign({"algoId": oid})
-                                            async with httpx.AsyncClient(timeout=10) as hc:
-                                                await hc.delete(
-                                                    f"{self._trading_client.base_url}/fapi/v1/algoOrder",
-                                                    params=params,
-                                                    headers=self._trading_client._headers(),
-                                                )
-                                        else:
-                                            await self._trading_client.cancel_order(symbol, oid)
+                                    if sl_order.get("algoId"):
+                                        ap3 = self._trading_client._sign({"algoId": oid})
+                                        async with httpx.AsyncClient(timeout=10) as hc:
+                                            await hc.delete(
+                                                f"{self._trading_client.base_url}/fapi/v1/algoOrder",
+                                                params=ap3, headers=self._trading_client._headers(),
+                                            )
+                                    else:
+                                        await self._trading_client.cancel_order(symbol, oid)
                                 except Exception:
                                     pass
 
-                            # Place correct SL
+                        # Place new SL
+                        try:
                             rounded_sl = self._trading_client.round_price(expected_sl, info)
-                            sl_qty = self._trading_client.round_quantity(actual_qty, info)
                             sl_o = await self._trading_client.create_stop_loss_order(
-                                symbol=symbol, side=sl_side, quantity=sl_qty,
+                                symbol=symbol, side=close_side, quantity=rounded_qty,
                                 stop_price=rounded_sl, position_side=pos_side,
                             )
                             trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
                             trade.stop_loss = expected_sl
+                            fixes += 1
+                            logger.info("[verify] SL fixed for %s (%s): price=%.4f qty=%.4f",
+                                        symbol, sl_reason, expected_sl, actual_qty)
+                        except Exception as e:
+                            logger.error("[verify] SL fix failed for %s: %s", symbol, e)
 
-                            # Place correct TP (full qty)
-                            rounded_tp = self._trading_client.round_price(expected_tp, info)
-                            tp_qty = self._trading_client.round_quantity(actual_qty, info)
-                            tp_notional = tp_qty * expected_tp
-                            if tp_notional >= 100:
+                    # ── Check TP ──────────────────────────────────────
+                    tp_needs_fix = False
+                    tp_reason = ""
+
+                    if tp_order is None:
+                        tp_needs_fix = True
+                        tp_reason = "missing"
+                    else:
+                        tp_trigger = float(tp_order.get("triggerPrice", tp_order.get("stopPrice", tp_order.get("price", 0))))
+                        tp_qty = float(tp_order.get("quantity", tp_order.get("origQty", 0)))
+
+                        if expected_tp > 0 and abs(tp_trigger - expected_tp) / expected_tp > 0.01:
+                            tp_needs_fix = True
+                            tp_reason = f"price wrong ({tp_trigger:.4f} vs {expected_tp:.4f})"
+                        elif abs(tp_qty - actual_qty) / max(0.001, actual_qty) > 0.05:
+                            tp_needs_fix = True
+                            tp_reason = f"qty wrong ({tp_qty} vs {actual_qty})"
+
+                    if tp_needs_fix:
+                        if tp_order:
+                            oid = tp_order.get("algoId") or tp_order.get("orderId")
+                            if oid:
+                                try:
+                                    if tp_order.get("algoId"):
+                                        ap4 = self._trading_client._sign({"algoId": oid})
+                                        async with httpx.AsyncClient(timeout=10) as hc:
+                                            await hc.delete(
+                                                f"{self._trading_client.base_url}/fapi/v1/algoOrder",
+                                                params=ap4, headers=self._trading_client._headers(),
+                                            )
+                                    else:
+                                        await self._trading_client.cancel_order(symbol, oid)
+                                except Exception:
+                                    pass
+
+                        tp_notional = rounded_qty * expected_tp
+                        if tp_notional >= 100:
+                            try:
+                                rounded_tp = self._trading_client.round_price(expected_tp, info)
                                 tp_o = await self._trading_client.create_take_profit_order(
-                                    symbol=symbol, side=sl_side, quantity=tp_qty,
+                                    symbol=symbol, side=close_side, quantity=rounded_qty,
                                     stop_price=rounded_tp, position_side=pos_side,
                                 )
                                 trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
                                 trade.take_profit_1 = expected_tp
-
-                            fixes += 1
-                            logger.info("[SL/TP verify] Fixed %s: SL=%.4f TP=%.4f qty=%.4f",
-                                        symbol, expected_sl, expected_tp, actual_qty)
-
-                        except Exception as e:
-                            logger.error("[SL/TP verify] Fix failed for %s: %s", symbol, e)
+                                fixes += 1
+                                logger.info("[verify] TP fixed for %s (%s): price=%.4f qty=%.4f",
+                                            symbol, tp_reason, expected_tp, actual_qty)
+                            except Exception as e:
+                                logger.error("[verify] TP fix failed for %s: %s", symbol, e)
 
                 if fixes > 0:
                     self.save_state()
                     await send_alert(
-                        f"🔧 <b>SL/TP Verified & Fixed</b>\n"
-                        f"Fixed {fixes} position(s) with incorrect orders"
+                        f"🔧 <b>SL/TP Verified</b>\n"
+                        f"Fixed {fixes} order(s)"
                     )
 
             except asyncio.CancelledError:
                 break
             except Exception as e:
-                logger.error("SL/TP verify loop error: %s", e)
+                logger.error("SL/TP verify error: %s", e)
 
             await asyncio.sleep(15)
 
