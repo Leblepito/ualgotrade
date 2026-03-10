@@ -1089,14 +1089,13 @@ class EWSMCBot:
                 await self._check_open_positions()
 
                 # Hedge agent: analyze positions for protection signals
-                if self.state.active_trades:
+                if self.state.active_trades and self._trading_client:
                     try:
                         hedge_signals = await self._hedge_agent.analyze_positions(
                             self.state.active_trades,
                             self._wallet_cache,
                             self._funding_rates,
                         )
-                        # Log high urgency signals
                         for hs in hedge_signals:
                             if hs.urgency == "high":
                                 await send_alert(
@@ -1104,6 +1103,16 @@ class EWSMCBot:
                                     f"Action: {hs.action}\n"
                                     f"{hs.reason}"
                                 )
+
+                                # AUTO-EXECUTE high urgency hedge actions
+                                if hs.action == "reduce" and hs.suggested_size_pct > 0:
+                                    await self._execute_hedge_reduce(hs)
+                                elif hs.action == "reduce_all":
+                                    await self._execute_hedge_reduce_all(hs)
+
+                            elif hs.urgency == "medium":
+                                logger.info("[hedge] %s: %s — %s", hs.symbol, hs.action, hs.reason)
+
                     except Exception as e:
                         logger.warning("Hedge analysis failed: %s", e)
 
@@ -1341,6 +1350,90 @@ class EWSMCBot:
 
                 except Exception as e:
                     logger.error("Scan error for %s %s: %s", symbol, timeframe, e)
+
+    # ── Hedge Execution ─────────────────────────────────────────────
+
+    async def _execute_hedge_reduce(self, hs):
+        """Reduce a position by suggested percentage."""
+        from src.agents.hedge_agent import HedgeSignal
+        try:
+            trade = next((t for t in self.state.active_trades
+                          if t.symbol == hs.symbol and t.status == "open"), None)
+            if not trade or not self._trading_client:
+                return
+
+            info = await self._trading_client.get_exchange_info(hs.symbol)
+            reduce_qty = self._trading_client.round_quantity(
+                trade.quantity * (hs.suggested_size_pct / 100), info
+            )
+            if reduce_qty <= 0:
+                return
+
+            # Close partial — opposite side market order
+            close_side = "SELL" if trade.direction == "LONG" else "BUY"
+            pos_side = trade.position_side or None
+
+            order = await self._trading_client.create_market_order(
+                symbol=hs.symbol, side=close_side,
+                quantity=reduce_qty, position_side=pos_side,
+            )
+
+            if order.get("status") in ("FILLED", "PARTIALLY_FILLED"):
+                fill_qty = float(order.get("executedQty", reduce_qty))
+                trade.quantity -= fill_qty
+                self.save_state()
+
+                await send_alert(
+                    f"🛡️ <b>HEDGE EXECUTED: {hs.symbol}</b>\n"
+                    f"Reduced {fill_qty} ({hs.suggested_size_pct:.0f}%)\n"
+                    f"Remaining: {trade.quantity}\n"
+                    f"Reason: {hs.reason}"
+                )
+                logger.info("[hedge] Reduced %s by %.6f — %s", hs.symbol, fill_qty, hs.reason)
+
+        except Exception as e:
+            logger.error("[hedge] Reduce failed %s: %s", hs.symbol, e)
+
+    async def _execute_hedge_reduce_all(self, hs):
+        """Reduce all positions by suggested percentage (portfolio-level hedge)."""
+        if not self._trading_client:
+            return
+
+        reduced = 0
+        for trade in self.state.active_trades:
+            if trade.status != "open":
+                continue
+            try:
+                info = await self._trading_client.get_exchange_info(trade.symbol)
+                reduce_qty = self._trading_client.round_quantity(
+                    trade.quantity * (hs.suggested_size_pct / 100), info
+                )
+                if reduce_qty <= 0:
+                    continue
+
+                close_side = "SELL" if trade.direction == "LONG" else "BUY"
+                pos_side = trade.position_side or None
+
+                order = await self._trading_client.create_market_order(
+                    symbol=trade.symbol, side=close_side,
+                    quantity=reduce_qty, position_side=pos_side,
+                )
+
+                if order.get("status") in ("FILLED", "PARTIALLY_FILLED"):
+                    fill_qty = float(order.get("executedQty", reduce_qty))
+                    trade.quantity -= fill_qty
+                    reduced += 1
+
+            except Exception as e:
+                logger.error("[hedge] Reduce-all failed %s: %s", trade.symbol, e)
+
+        if reduced > 0:
+            self.save_state()
+            await send_alert(
+                f"🛡️ <b>PORTFOLIO HEDGE</b>\n"
+                f"Reduced {reduced} positions by {hs.suggested_size_pct:.0f}%\n"
+                f"Reason: {hs.reason}"
+            )
 
     # ── DCA / Pyramid Entry ─────────────────────────────────────────
 
