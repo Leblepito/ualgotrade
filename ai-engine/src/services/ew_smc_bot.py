@@ -1127,15 +1127,42 @@ class EWSMCBot:
                 logger.warning("REJECTED %s SHORT: funding rate %.4f%% too negative (<-0.05%%)", symbol, fr)
                 return
 
-        risk_usdt = self.state.portfolio_usdt * (self.config.max_risk_per_trade_pct / 100.0)
+        # Position sizing:
+        # 1. Position size = available_balance × 10% (max 10% of free margin per trade)
+        # 2. Risk cap = position_size × 5% (max loss per trade = 5% of position notional)
+        # If SL distance implies more than 5% risk, reduce position size accordingly
+
+        # Get available balance from wallet cache (real-time)
+        available_balance = self.state.portfolio_usdt
+        if self._wallet_cache and self._wallet_cache.get("available_balance"):
+            available_balance = self._wallet_cache["available_balance"]
+
         entry_price = setup["entry_price"]
         sl_distance = abs(entry_price - setup["stop_loss"])
 
         if sl_distance == 0 or entry_price == 0:
             return
 
-        position_size_usdt = risk_usdt / (sl_distance / entry_price)
-        position_size_usdt = min(position_size_usdt, self.state.portfolio_usdt * 0.25)
+        sl_pct = sl_distance / entry_price  # SL as fraction of entry (e.g. 0.03 = 3%)
+
+        # Step 1: Base position size = 10% of available balance
+        max_position_usdt = available_balance * 0.10
+
+        # Step 2: Max risk = 5% of position notional → if SL% > 5%, shrink position
+        max_risk_pct = self.config.max_risk_per_trade_pct / 100.0  # 0.05
+        if sl_pct > max_risk_pct:
+            # SL is wider than 5% → reduce position so loss stays within 5% of position
+            position_size_usdt = max_position_usdt * (max_risk_pct / sl_pct)
+        else:
+            position_size_usdt = max_position_usdt
+
+        # Hard cap: never exceed 10% of available balance
+        position_size_usdt = min(position_size_usdt, max_position_usdt)
+
+        # Floor: minimum $50 notional to be worth trading
+        if position_size_usdt < 50:
+            logger.info("Position size too small ($%.2f) for %s, skipping", position_size_usdt, symbol)
+            return
 
         self._trade_counter += 1
         trade_id = f"EW_{self._trade_counter}_{symbol}_{int(time.time())}"
