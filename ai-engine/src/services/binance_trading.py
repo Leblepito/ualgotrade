@@ -580,30 +580,57 @@ class BinanceTradingClient:
 
         # 2. Cancel all algo orders for this symbol
         try:
-            params = self._sign({"symbol": symbol})
-            async with httpx.AsyncClient(timeout=10) as c:
+            # First get open algo orders
+            list_params = self._sign({"symbol": symbol})
+            async with httpx.AsyncClient(timeout=15) as c:
                 r = await c.get(
                     f"{self.base_url}/fapi/v1/openAlgoOrders",
-                    params=params,
+                    params=list_params,
                     headers=self._headers(),
                 )
-                if r.is_success:
-                    algo_orders = r.json().get("orders", [])
-                    for ao in algo_orders:
-                        algo_id = ao.get("algoId")
-                        if algo_id:
-                            try:
-                                cancel_params = self._sign({"algoId": int(algo_id)})
-                                await c.delete(
+                if not r.is_success:
+                    logger.warning("Failed to list algo orders for %s: %s", symbol, r.text[:200])
+                    return cancelled
+
+                algo_orders = r.json().get("orders", [])
+                logger.info("Found %d algo orders for %s to cancel", len(algo_orders), symbol)
+
+                for ao in algo_orders:
+                    algo_id = ao.get("algoId")
+                    if not algo_id:
+                        continue
+                    try:
+                        # Binance DELETE /fapi/v1/algoOrder requires algoId in signed query
+                        cancel_params = self._sign({"algoId": int(algo_id)})
+                        r2 = await c.delete(
+                            f"{self.base_url}/fapi/v1/algoOrder",
+                            params=cancel_params,
+                            headers=self._headers(),
+                        )
+                        if r2.is_success:
+                            cancelled += 1
+                            logger.info("Cancelled algo order %s for %s", algo_id, symbol)
+                        else:
+                            body = r2.text[:200]
+                            logger.warning("Algo cancel failed %s: %s %s", algo_id, r2.status_code, body)
+                            # Fallback: try closePosition approach
+                            if r2.status_code == 400:
+                                # Try with symbol param too
+                                cancel_params2 = self._sign({"symbol": symbol, "algoId": int(algo_id)})
+                                r3 = await c.delete(
                                     f"{self.base_url}/fapi/v1/algoOrder",
-                                    params=cancel_params,
+                                    params=cancel_params2,
                                     headers=self._headers(),
                                 )
-                                cancelled += 1
-                            except Exception:
-                                pass
-        except Exception:
-            pass
+                                if r3.is_success:
+                                    cancelled += 1
+                                    logger.info("Cancelled algo order %s (with symbol) for %s", algo_id, symbol)
+                                else:
+                                    logger.error("Algo cancel final fail %s: %s", algo_id, r3.text[:200])
+                    except Exception as e:
+                        logger.error("Algo cancel exception %s: %s", algo_id, e)
+        except Exception as e:
+            logger.error("cancel_all_symbol_orders algo phase failed for %s: %s", symbol, e)
 
         return cancelled
 

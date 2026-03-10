@@ -1000,10 +1000,32 @@ class EWSMCBot:
                     if orders_ok:
                         continue
 
-                    # FIX: cancel ALL orders for symbol, then place fresh SL + TP
+                    # FIX: cancel ALL orders for symbol, then verify empty, then place fresh
                     try:
                         cancelled = await self._trading_client.cancel_all_symbol_orders(symbol)
                         logger.info("[verify] Cancelled %d orders for %s", cancelled, symbol)
+
+                        # Wait for cancel to propagate
+                        await asyncio.sleep(1)
+
+                        # VERIFY: actually empty now?
+                        remaining_algo: list[dict] = []
+                        try:
+                            vp = self._trading_client._sign({"symbol": symbol})
+                            async with httpx.AsyncClient(timeout=10) as hc:
+                                vr = await hc.get(
+                                    f"{self._trading_client.base_url}/fapi/v1/openAlgoOrders",
+                                    params=vp, headers=self._trading_client._headers(),
+                                )
+                                if vr.is_success:
+                                    remaining_algo = vr.json().get("orders", [])
+                        except Exception:
+                            pass
+
+                        if remaining_algo:
+                            logger.warning("[verify] %s still has %d algo orders after cancel — skipping new placement",
+                                           symbol, len(remaining_algo))
+                            continue  # Don't add more — try cancel again next cycle
 
                         info = await self._trading_client.get_exchange_info(symbol)
                         pos_side = trade.position_side or None
