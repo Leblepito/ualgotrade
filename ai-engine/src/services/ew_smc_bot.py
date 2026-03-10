@@ -804,8 +804,66 @@ class EWSMCBot:
                 tp2 = entry_price + (2.0 * sl_distance if direction == "LONG" else -2.0 * sl_distance)
                 tp3 = entry_price + (3.0 * sl_distance if direction == "LONG" else -3.0 * sl_distance)
 
+                # Parse reasoning from DB signal (orchestrator saves detailed analysis)
+                db_reasoning = row.get("reasoning")
+                reasoning_list = []
+                setup_type_label = "orchestrator_signal"
+
+                if db_reasoning:
+                    if isinstance(db_reasoning, str):
+                        try:
+                            db_reasoning = json.loads(db_reasoning)
+                        except Exception:
+                            db_reasoning = {}
+
+                    if isinstance(db_reasoning, dict):
+                        # Extract technical reasoning
+                        tech = db_reasoning.get("technical", [])
+                        if isinstance(tech, list):
+                            reasoning_list.extend(tech[:5])
+
+                        # Extract setup type from technical reasoning
+                        for t in tech:
+                            if isinstance(t, str):
+                                for st in ("wave3_ob_entry", "wave5_reversal", "corrective_fvg", "breaker_wave"):
+                                    if st.replace("_", " ").lower() in t.lower() or st in t.lower():
+                                        setup_type_label = st
+                                        break
+
+                        # Sentiment info
+                        sentiment = db_reasoning.get("sentiment", {})
+                        if isinstance(sentiment, dict):
+                            regime = sentiment.get("regime", "")
+                            sent_dir = sentiment.get("direction", "")
+                            if regime:
+                                reasoning_list.append(f"Market regime: {regime}")
+                            if sent_dir:
+                                reasoning_list.append(f"Sentiment: {sent_dir}")
+
+                        # Confidence blend
+                        blend = db_reasoning.get("confidence_blend", {})
+                        if isinstance(blend, dict):
+                            tech_conf = blend.get("technical", 0)
+                            sent_conf = blend.get("sentiment", 0)
+                            if tech_conf:
+                                reasoning_list.append(f"Technical conf: {tech_conf:.0%}")
+
+                        # Consensus votes
+                        votes = db_reasoning.get("consensus_votes", [])
+                        if isinstance(votes, list):
+                            for v in votes[:3]:
+                                if isinstance(v, dict):
+                                    agent = v.get("agent", "")
+                                    vote = v.get("vote", "")
+                                    reason = v.get("reason", "")
+                                    if agent and vote:
+                                        reasoning_list.append(f"{agent}: {vote} — {reason[:60]}")
+
+                if not reasoning_list:
+                    reasoning_list = [f"Orchestrator approved signal #{row['id']}"]
+
                 setup = {
-                    "setup_type": "orchestrator_signal",
+                    "setup_type": setup_type_label,
                     "direction": direction,
                     "entry_price": entry_price,
                     "stop_loss": stop_loss,
@@ -815,7 +873,7 @@ class EWSMCBot:
                     "confidence": confidence,
                     "risk_reward": risk_reward if risk_reward > 0 else abs(tp1 - entry_price) / max(0.0001, sl_distance),
                     "score": confidence * 100,
-                    "reasoning": [f"Orchestrator approved signal #{row['id']}"],
+                    "reasoning": reasoning_list,
                 }
 
                 timeframe = row.get("timeframe", "1h") or "1h"
