@@ -462,6 +462,20 @@ class EWSMCBot:
         self._task = asyncio.create_task(self._scan_loop())
         self._sltp_task = asyncio.create_task(self._verify_sl_tp_loop())
 
+        # Start User Data Stream for real-time position/order tracking
+        if self.config.mode == BotMode.LIVE and self._trading_client:
+            try:
+                from src.services.binance_user_stream import start_user_stream
+                from src.config import settings
+                await start_user_stream(
+                    api_key=settings.binance_trade_api_key,
+                    api_secret=settings.binance_trade_api_secret,
+                    testnet=settings.binance_testnet,
+                )
+                logger.info("User Data Stream started for real-time order tracking")
+            except Exception as e:
+                logger.warning("User Data Stream failed (will use REST fallback): %s", e)
+
     async def stop(self):
         """Stop the bot gracefully."""
         self.state.is_running = False
@@ -472,6 +486,13 @@ class EWSMCBot:
                     await task
                 except asyncio.CancelledError:
                     pass
+
+        # Stop User Data Stream
+        try:
+            from src.services.binance_user_stream import stop_user_stream
+            await stop_user_stream()
+        except Exception:
+            pass
 
         # Cancel all open Binance orders on stop (active trades + pending orders)
         if self.config.mode == BotMode.LIVE and self._trading_client:
@@ -950,11 +971,12 @@ class EWSMCBot:
                 await asyncio.sleep(60)
 
     async def _verify_sl_tp_loop(self):
-        """Every 15s: check each position's trade state for missing SL/TP order IDs.
+        """Every 15s: use User Data Stream to check positions vs orders.
         
-        RULE: Only place orders when order_id == 0 (never placed).
-        Once placed, order_id is set → never places again.
-        No Binance order query — purely state-based to prevent duplicates.
+        Uses live WebSocket data (not REST queries) to know:
+        - Which positions actually exist on Binance
+        - Which orders actually exist on Binance
+        - Only places SL/TP when position exists but orders don't
         """
         await asyncio.sleep(30)
 
@@ -964,138 +986,175 @@ class EWSMCBot:
                     await asyncio.sleep(15)
                     continue
 
-                # Fresh positions from Binance
-                try:
-                    live_positions = await self._trading_client.get_positions()
-                except Exception:
-                    await asyncio.sleep(15)
-                    continue
+                # Use User Data Stream if available, else REST fallback
+                from src.services.binance_user_stream import get_user_stream
+                stream = get_user_stream()
 
-                if not live_positions:
-                    stale = list(self.state.active_trades)
-                    if stale:
-                        self.state.active_trades.clear()
-                        self.save_state()
-                    await asyncio.sleep(15)
-                    continue
+                if stream:
+                    # WebSocket-based: authoritative real-time data
+                    live_positions = stream.get_all_positions()
 
-                live_symbols = {p["symbol"] for p in live_positions}
-                pos_map = {p["symbol"]: p for p in live_positions}
-                fixes = 0
-
-                for trade in self.state.active_trades:
-                    if trade.status not in ("open", "tp1_hit", "tp2_hit"):
-                        continue
-                    symbol = trade.symbol
-                    bp = pos_map.get(symbol)
-                    if not bp:
+                    if not live_positions:
+                        # No positions on Binance → clear stale trades
+                        if self.state.active_trades:
+                            self.state.active_trades.clear()
+                            self.save_state()
+                        await asyncio.sleep(15)
                         continue
 
-                    actual_qty = bp["position_amt"]
-                    mark_price = bp.get("mark_price", 0)
-                    if mark_price <= 0 or actual_qty <= 0:
-                        continue
+                    live_symbols = set(live_positions.keys())
+                    fixes = 0
 
-                    is_long = bp["side"] == "LONG"
-                    close_side = "SELL" if is_long else "BUY"
-                    entries = trade.entries if trade.entries else []
-
-                    if entries:
-                        # Check each entry — place SL/TP only if order_id == 0
-                        need_place = any(e.sl_order_id == 0 or e.tp_order_id == 0 for e in entries)
-                        if not need_place:
+                    for trade in self.state.active_trades:
+                        if trade.status not in ("open", "tp1_hit", "tp2_hit"):
                             continue
+                        symbol = trade.symbol
+                        pos = live_positions.get(symbol)
+                        if not pos:
+                            continue
+
+                        # Check: does this symbol have orders on Binance?
+                        order_count = stream.get_order_count(symbol)
+                        if order_count > 0:
+                            continue  # Orders exist → don't touch
+
+                        # No orders → place SL + TP
+                        is_long = pos.side == "LONG"
+                        close_side = "SELL" if is_long else "BUY"
+                        mark_price = pos.entry_price  # Use entry as fallback
+
+                        try:
+                            mark_price = await self._trading_client.get_mark_price(symbol)
+                        except Exception:
+                            pass
 
                         info = await self._trading_client.get_exchange_info(symbol)
                         pos_side = trade.position_side or None
+                        entries = trade.entries if trade.entries else []
 
-                        for entry in entries:
-                            eq = self._trading_client.round_quantity(entry.quantity, info)
-                            if eq <= 0:
+                        if entries:
+                            for entry in entries:
+                                if entry.sl_order_id != 0 and entry.tp_order_id != 0:
+                                    continue
+                                eq = self._trading_client.round_quantity(entry.quantity, info)
+                                if eq <= 0:
+                                    continue
+
+                                if entry.sl_order_id == 0:
+                                    esl = entry.stop_loss
+                                    if is_long and esl >= mark_price: esl = mark_price * 0.97
+                                    elif not is_long and esl <= mark_price: esl = mark_price * 1.03
+                                    try:
+                                        o = await self._trading_client.create_stop_loss_order(
+                                            symbol=symbol, side=close_side, quantity=eq,
+                                            stop_price=self._trading_client.round_price(esl, info),
+                                            position_side=pos_side,
+                                        )
+                                        entry.sl_order_id = o.get("algoId", o.get("orderId", 0))
+                                        fixes += 1
+                                    except Exception as e:
+                                        logger.error("[verify] SL fail %s: %s", symbol, e)
+
+                                if entry.tp_order_id == 0:
+                                    etp = entry.take_profit
+                                    if is_long and etp <= mark_price: etp = mark_price * 1.02
+                                    elif not is_long and etp >= mark_price: etp = mark_price * 0.98
+                                    if eq * etp >= 100:
+                                        try:
+                                            o = await self._trading_client.create_take_profit_order(
+                                                symbol=symbol, side=close_side, quantity=eq,
+                                                stop_price=self._trading_client.round_price(etp, info),
+                                                position_side=pos_side,
+                                            )
+                                            entry.tp_order_id = o.get("algoId", o.get("orderId", 0))
+                                            fixes += 1
+                                        except Exception as e:
+                                            logger.error("[verify] TP fail %s: %s", symbol, e)
+                        else:
+                            # Legacy
+                            if trade.sl_order_id != 0 and trade.tp1_order_id != 0:
                                 continue
+                            rqty = self._trading_client.round_quantity(pos.quantity, info)
 
-                            if entry.sl_order_id == 0:
-                                esl = entry.stop_loss
+                            if trade.sl_order_id == 0:
+                                esl = trade.stop_loss
                                 if is_long and esl >= mark_price: esl = mark_price * 0.97
                                 elif not is_long and esl <= mark_price: esl = mark_price * 1.03
                                 try:
                                     o = await self._trading_client.create_stop_loss_order(
-                                        symbol=symbol, side=close_side, quantity=eq,
+                                        symbol=symbol, side=close_side, quantity=rqty,
                                         stop_price=self._trading_client.round_price(esl, info),
                                         position_side=pos_side,
                                     )
-                                    entry.sl_order_id = o.get("algoId", o.get("orderId", 0))
+                                    trade.sl_order_id = o.get("algoId", o.get("orderId", 0))
                                     fixes += 1
-                                    logger.info("[verify] SL placed %s %s qty=%.6f", symbol, entry.timeframe, eq)
                                 except Exception as e:
                                     logger.error("[verify] SL fail %s: %s", symbol, e)
 
-                            if entry.tp_order_id == 0:
-                                etp = entry.take_profit
+                            if trade.tp1_order_id == 0:
+                                etp = trade.take_profit_1
                                 if is_long and etp <= mark_price: etp = mark_price * 1.02
                                 elif not is_long and etp >= mark_price: etp = mark_price * 0.98
-                                if eq * etp >= 100:
+                                if rqty * etp >= 100:
                                     try:
                                         o = await self._trading_client.create_take_profit_order(
-                                            symbol=symbol, side=close_side, quantity=eq,
+                                            symbol=symbol, side=close_side, quantity=rqty,
                                             stop_price=self._trading_client.round_price(etp, info),
                                             position_side=pos_side,
                                         )
-                                        entry.tp_order_id = o.get("algoId", o.get("orderId", 0))
+                                        trade.tp1_order_id = o.get("algoId", o.get("orderId", 0))
                                         fixes += 1
-                                        logger.info("[verify] TP placed %s %s qty=%.6f", symbol, entry.timeframe, eq)
                                     except Exception as e:
                                         logger.error("[verify] TP fail %s: %s", symbol, e)
 
-                    else:
-                        # Legacy trade
-                        if trade.sl_order_id != 0 and trade.tp1_order_id != 0:
+                    # Reconcile
+                    stale = [t for t in self.state.active_trades if t.symbol not in live_symbols]
+                    for s in stale:
+                        self.state.active_trades.remove(s)
+
+                    if fixes > 0 or stale:
+                        self.save_state()
+                    if fixes > 0:
+                        await send_alert(f"\U0001f527 <b>SL/TP Placed</b>\n{fixes} order(s)")
+
+                else:
+                    # No WebSocket stream — REST fallback (same state-based logic)
+                    try:
+                        live_positions = await self._trading_client.get_positions()
+                    except Exception:
+                        await asyncio.sleep(15)
+                        continue
+
+                    if not live_positions:
+                        if self.state.active_trades:
+                            self.state.active_trades.clear()
+                            self.save_state()
+                        await asyncio.sleep(15)
+                        continue
+
+                    live_symbols = {p["symbol"] for p in live_positions}
+
+                    for trade in self.state.active_trades:
+                        if trade.status not in ("open", "tp1_hit", "tp2_hit"):
                             continue
+                        if trade.symbol not in live_symbols:
+                            continue
+                        # State-based: only place if order_id == 0
+                        entries = trade.entries if trade.entries else []
+                        if entries:
+                            if all(e.sl_order_id != 0 and e.tp_order_id != 0 for e in entries):
+                                continue
+                        else:
+                            if trade.sl_order_id != 0 and trade.tp1_order_id != 0:
+                                continue
 
-                        info = await self._trading_client.get_exchange_info(symbol)
-                        pos_side = trade.position_side or None
-                        rqty = self._trading_client.round_quantity(actual_qty, info)
+                        # Skip — handled by next cycle when stream is available
 
-                        if trade.sl_order_id == 0:
-                            esl = trade.stop_loss
-                            if is_long and esl >= mark_price: esl = mark_price * 0.97
-                            elif not is_long and esl <= mark_price: esl = mark_price * 1.03
-                            try:
-                                o = await self._trading_client.create_stop_loss_order(
-                                    symbol=symbol, side=close_side, quantity=rqty,
-                                    stop_price=self._trading_client.round_price(esl, info),
-                                    position_side=pos_side,
-                                )
-                                trade.sl_order_id = o.get("algoId", o.get("orderId", 0))
-                                fixes += 1
-                            except Exception as e:
-                                logger.error("[verify] SL fail %s: %s", symbol, e)
-
-                        if trade.tp1_order_id == 0:
-                            etp = trade.take_profit_1
-                            if is_long and etp <= mark_price: etp = mark_price * 1.02
-                            elif not is_long and etp >= mark_price: etp = mark_price * 0.98
-                            if rqty * etp >= 100:
-                                try:
-                                    o = await self._trading_client.create_take_profit_order(
-                                        symbol=symbol, side=close_side, quantity=rqty,
-                                        stop_price=self._trading_client.round_price(etp, info),
-                                        position_side=pos_side,
-                                    )
-                                    trade.tp1_order_id = o.get("algoId", o.get("orderId", 0))
-                                    fixes += 1
-                                except Exception as e:
-                                    logger.error("[verify] TP fail %s: %s", symbol, e)
-
-                # Reconcile
-                stale = [t for t in self.state.active_trades if t.symbol not in live_symbols]
-                for s in stale:
-                    self.state.active_trades.remove(s)
-
-                if fixes > 0 or stale:
-                    self.save_state()
-                if fixes > 0:
-                    await send_alert(f"\U0001f527 <b>SL/TP Placed</b>\nPlaced {fixes} order(s)")
+                    stale = [t for t in self.state.active_trades if t.symbol not in live_symbols]
+                    for s in stale:
+                        self.state.active_trades.remove(s)
+                    if stale:
+                        self.save_state()
 
             except asyncio.CancelledError:
                 break

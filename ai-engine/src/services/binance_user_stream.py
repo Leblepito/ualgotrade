@@ -1,0 +1,334 @@
+"""Binance User Data Stream — real-time position & order tracking via WebSocket.
+
+Listens to ACCOUNT_UPDATE and ORDER_TRADE_UPDATE events.
+Maintains a live snapshot of positions and orders in memory.
+No file-based state needed — truth comes from Binance.
+"""
+
+import asyncio
+import json
+import logging
+import time
+from dataclasses import dataclass, field
+
+import httpx
+
+logger = logging.getLogger(__name__)
+
+TESTNET_WS = "wss://stream.binancefuture.com/ws/"
+LIVE_WS = "wss://fstream.binance.com/ws/"
+
+
+@dataclass
+class LivePosition:
+    symbol: str
+    side: str  # LONG or SHORT
+    quantity: float
+    entry_price: float
+    unrealized_pnl: float = 0.0
+
+
+@dataclass
+class LiveOrder:
+    order_id: int
+    algo_id: int
+    symbol: str
+    side: str
+    order_type: str  # STOP_MARKET, TAKE_PROFIT_MARKET, etc.
+    quantity: float
+    price: float
+    trigger_price: float
+    status: str  # NEW, FILLED, CANCELED, EXPIRED
+    timestamp: float = 0.0
+
+
+class BinanceUserDataStream:
+    """Manages Binance User Data Stream for real-time account updates."""
+
+    def __init__(self, api_key: str, api_secret: str, testnet: bool = True):
+        self.api_key = api_key
+        self.api_secret = api_secret
+        self.testnet = testnet
+        self.base_url = "https://testnet.binancefuture.com" if testnet else "https://fapi.binance.com"
+        self.ws_url = TESTNET_WS if testnet else LIVE_WS
+
+        # Live state
+        self.positions: dict[str, LivePosition] = {}  # symbol → position
+        self.orders: dict[str, list[LiveOrder]] = {}   # symbol → list of orders
+        self._listen_key: str = ""
+        self._ws_task: asyncio.Task | None = None
+        self._keepalive_task: asyncio.Task | None = None
+        self._running = False
+
+        # Callbacks
+        self._on_position_update: list = []
+        self._on_order_update: list = []
+
+    def _headers(self):
+        return {"X-MBX-APIKEY": self.api_key}
+
+    # ── Listen Key Management ─────────────────────────────────────
+
+    async def _create_listen_key(self) -> str:
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.post(
+                f"{self.base_url}/fapi/v1/listenKey",
+                headers=self._headers(),
+            )
+            r.raise_for_status()
+            key = r.json().get("listenKey", "")
+            logger.info("Created listen key: %s...", key[:8])
+            return key
+
+    async def _keepalive_listen_key(self):
+        """Ping listen key every 30 minutes to keep it alive."""
+        while self._running:
+            try:
+                await asyncio.sleep(1800)  # 30 min
+                async with httpx.AsyncClient(timeout=10) as c:
+                    await c.put(
+                        f"{self.base_url}/fapi/v1/listenKey",
+                        headers=self._headers(),
+                    )
+                    logger.debug("Listen key keepalive sent")
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.warning("Listen key keepalive failed: %s", e)
+
+    # ── Initial State Load (REST) ─────────────────────────────────
+
+    async def load_initial_state(self):
+        """Load current positions and open orders from REST API."""
+        # Positions
+        try:
+            async with httpx.AsyncClient(timeout=10) as c:
+                params = self._sign({})
+                r = await c.get(
+                    f"{self.base_url}/fapi/v2/positionRisk",
+                    params=params, headers=self._headers(),
+                )
+                if r.is_success:
+                    for p in r.json():
+                        amt = abs(float(p.get("positionAmt", 0)))
+                        if amt == 0:
+                            continue
+                        sym = p["symbol"]
+                        self.positions[sym] = LivePosition(
+                            symbol=sym,
+                            side="LONG" if float(p["positionAmt"]) > 0 else "SHORT",
+                            quantity=amt,
+                            entry_price=float(p.get("entryPrice", 0)),
+                            unrealized_pnl=float(p.get("unRealizedProfit", 0)),
+                        )
+                    logger.info("Loaded %d positions from REST", len(self.positions))
+        except Exception as e:
+            logger.error("Failed to load positions: %s", e)
+
+        # Open algo orders
+        try:
+            async with httpx.AsyncClient(timeout=10) as c:
+                params = self._sign({})
+                r = await c.get(
+                    f"{self.base_url}/fapi/v1/openAlgoOrders",
+                    params=params, headers=self._headers(),
+                )
+                if r.is_success:
+                    for o in r.json().get("orders", []):
+                        sym = o.get("symbol", "")
+                        order = LiveOrder(
+                            order_id=o.get("orderId", 0),
+                            algo_id=o.get("algoId", 0),
+                            symbol=sym,
+                            side=o.get("side", ""),
+                            order_type=o.get("type", o.get("algoType", "")),
+                            quantity=float(o.get("quantity", 0)),
+                            price=float(o.get("price", 0)),
+                            trigger_price=float(o.get("triggerPrice", 0)),
+                            status="NEW",
+                        )
+                        if sym not in self.orders:
+                            self.orders[sym] = []
+                        self.orders[sym].append(order)
+
+                    total = sum(len(v) for v in self.orders.values())
+                    logger.info("Loaded %d algo orders from REST", total)
+        except Exception as e:
+            logger.error("Failed to load algo orders: %s", e)
+
+    def _sign(self, params: dict) -> dict:
+        params["timestamp"] = int(time.time() * 1000)
+        query = urlencode(params)
+        sig = hmac.new(
+            self.api_secret.encode(), query.encode(), hashlib.sha256
+        ).hexdigest()
+        params["signature"] = sig
+        return params
+
+    # ── WebSocket Connection ──────────────────────────────────────
+
+    async def start(self):
+        """Start the User Data Stream."""
+        self._running = True
+        self._listen_key = await self._create_listen_key()
+        await self.load_initial_state()
+        self._ws_task = asyncio.create_task(self._ws_loop())
+        self._keepalive_task = asyncio.create_task(self._keepalive_listen_key())
+        logger.info("User Data Stream started")
+
+    async def stop(self):
+        self._running = False
+        for task in (self._ws_task, self._keepalive_task):
+            if task:
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+
+    async def _ws_loop(self):
+        """WebSocket event loop with auto-reconnect."""
+        import websockets
+
+        while self._running:
+            try:
+                url = f"{self.ws_url}{self._listen_key}"
+                async with websockets.connect(url) as ws:
+                    logger.info("User Data Stream connected")
+                    async for msg in ws:
+                        try:
+                            data = json.loads(msg)
+                            event = data.get("e", "")
+
+                            if event == "ACCOUNT_UPDATE":
+                                await self._handle_account_update(data)
+                            elif event in ("ORDER_TRADE_UPDATE", "CONDITIONAL_ORDER_TRADE_UPDATE"):
+                                await self._handle_order_update(data)
+
+                        except Exception as e:
+                            logger.error("WS message parse error: %s", e)
+
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.warning("WS disconnected: %s — reconnecting in 5s", e)
+                await asyncio.sleep(5)
+                # Refresh listen key
+                try:
+                    self._listen_key = await self._create_listen_key()
+                except Exception:
+                    pass
+
+    # ── Event Handlers ────────────────────────────────────────────
+
+    async def _handle_account_update(self, data: dict):
+        """Handle ACCOUNT_UPDATE — position changes."""
+        account = data.get("a", {})
+        for p in account.get("P", []):
+            sym = p.get("s", "")
+            amt = abs(float(p.get("pa", 0)))
+            entry = float(p.get("ep", 0))
+            pnl = float(p.get("up", 0))
+
+            if amt == 0:
+                # Position closed
+                if sym in self.positions:
+                    del self.positions[sym]
+                    logger.info("[WS] Position closed: %s", sym)
+                    for cb in self._on_position_update:
+                        await cb(sym, None)
+            else:
+                side = "LONG" if float(p.get("pa", 0)) > 0 else "SHORT"
+                pos = LivePosition(symbol=sym, side=side, quantity=amt,
+                                   entry_price=entry, unrealized_pnl=pnl)
+                self.positions[sym] = pos
+                logger.info("[WS] Position update: %s %s qty=%.6f", sym, side, amt)
+                for cb in self._on_position_update:
+                    await cb(sym, pos)
+
+    async def _handle_order_update(self, data: dict):
+        """Handle ORDER_TRADE_UPDATE / CONDITIONAL_ORDER_TRADE_UPDATE."""
+        o = data.get("o", {})
+        sym = o.get("s", "")
+        status = o.get("X", o.get("os", ""))
+        oid = o.get("i", o.get("algoId", 0))
+        side = o.get("S", "")
+        otype = o.get("o", o.get("ot", ""))
+        qty = float(o.get("q", 0))
+        price = float(o.get("p", 0))
+        trigger = float(o.get("sp", o.get("tp", 0)))
+
+        order = LiveOrder(
+            order_id=oid, algo_id=o.get("algoId", 0),
+            symbol=sym, side=side, order_type=otype,
+            quantity=qty, price=price, trigger_price=trigger,
+            status=status, timestamp=time.time(),
+        )
+
+        if status in ("NEW", "PARTIALLY_FILLED"):
+            if sym not in self.orders:
+                self.orders[sym] = []
+            # Avoid duplicates
+            self.orders[sym] = [x for x in self.orders[sym] if x.order_id != oid]
+            self.orders[sym].append(order)
+        elif status in ("FILLED", "CANCELED", "CANCELLED", "EXPIRED"):
+            if sym in self.orders:
+                self.orders[sym] = [x for x in self.orders[sym] if x.order_id != oid]
+
+        logger.info("[WS] Order %s: %s %s %s qty=%.6f status=%s",
+                     oid, sym, side, otype, qty, status)
+
+        for cb in self._on_order_update:
+            await cb(sym, order)
+
+    # ── Query Methods ─────────────────────────────────────────────
+
+    def get_position(self, symbol: str) -> LivePosition | None:
+        return self.positions.get(symbol)
+
+    def get_orders(self, symbol: str) -> list[LiveOrder]:
+        return self.orders.get(symbol, [])
+
+    def get_order_count(self, symbol: str) -> int:
+        return len(self.orders.get(symbol, []))
+
+    def has_sl_tp(self, symbol: str) -> bool:
+        """Check if symbol has at least 1 SL + 1 TP order."""
+        orders = self.get_orders(symbol)
+        has_sl = any(o.order_type in ("STOP_MARKET", "STOP") for o in orders)
+        has_tp = any(o.order_type in ("TAKE_PROFIT_MARKET", "TAKE_PROFIT") for o in orders)
+        return has_sl and has_tp
+
+    def get_all_positions(self) -> dict[str, LivePosition]:
+        return dict(self.positions)
+
+    def get_total_order_count(self) -> int:
+        return sum(len(v) for v in self.orders.values())
+
+
+# Singleton
+import hashlib
+import hmac
+from urllib.parse import urlencode
+
+_user_stream: BinanceUserDataStream | None = None
+
+
+def get_user_stream() -> BinanceUserDataStream | None:
+    return _user_stream
+
+
+async def start_user_stream(api_key: str, api_secret: str, testnet: bool = True) -> BinanceUserDataStream:
+    global _user_stream
+    if _user_stream:
+        await _user_stream.stop()
+    _user_stream = BinanceUserDataStream(api_key, api_secret, testnet)
+    await _user_stream.start()
+    return _user_stream
+
+
+async def stop_user_stream():
+    global _user_stream
+    if _user_stream:
+        await _user_stream.stop()
+        _user_stream = None
