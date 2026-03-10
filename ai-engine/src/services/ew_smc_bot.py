@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 
+import httpx
+
 from src.config import settings
 from src.indicators.elliott_smc_setup import scan_elliott_smc_setups, estimate_monthly_return
 from src.services.binance_ws import get_recent_candles, get_current_price, get_24h_volume
@@ -759,24 +761,40 @@ class EWSMCBot:
                 symbol, side, amt, entry, notional,
             )
 
-            # Place SL/TP for synced position
+            # Place SL/TP for synced position — ONLY if no existing orders for this symbol
             if self._trading_client:
                 try:
+                    # Check if there are already open/algo orders for this symbol
+                    existing_orders = await self._trading_client.get_open_orders(symbol)
+                    # Also check algo orders
+                    try:
+                        async with httpx.AsyncClient(timeout=10) as c:
+                            params = self._trading_client._sign({"symbol": symbol})
+                            r = await c.get(
+                                f"{self._trading_client.base_url}/fapi/v1/openAlgoOrders",
+                                params=params,
+                                headers=self._trading_client._headers(),
+                            )
+                            if r.is_success:
+                                algo_orders = r.json().get("orders", [])
+                                existing_orders.extend(algo_orders)
+                    except Exception:
+                        pass
+
+                    if existing_orders:
+                        logger.info("Skipping SL/TP for %s — %d existing orders found", symbol, len(existing_orders))
+                        continue
+
                     info = await self._trading_client.get_exchange_info(symbol)
                     sl_side = "SELL" if side == "LONG" else "BUY"
                     pos_s = pos.get("position_side", "") or None
                     mark = pos.get("mark_price", entry)
 
                     # Validate SL won't immediately trigger
-                    # LONG+SELL SL: triggerPrice must be BELOW mark
-                    # SHORT+BUY SL: triggerPrice must be ABOVE mark
-                    sl_valid = True
                     if side == "LONG" and stop_loss >= mark:
-                        stop_loss = mark * 0.97  # Force 3% below current
-                        logger.info("Adjusted SL for %s: was above mark, now %.4f", symbol, stop_loss)
+                        stop_loss = mark * 0.97
                     elif side == "SHORT" and stop_loss <= mark:
-                        stop_loss = mark * 1.03  # Force 3% above current
-                        logger.info("Adjusted SL for %s: was below mark, now %.4f", symbol, stop_loss)
+                        stop_loss = mark * 1.03
                     trade.stop_loss = stop_loss
 
                     # Validate TP won't immediately trigger
@@ -793,8 +811,7 @@ class EWSMCBot:
                     )
                     trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
 
-                    # TP: use full quantity (not 50%) to avoid min notional issues
-                    tp_qty = amt  # Full position for TP
+                    tp_qty = amt
                     min_notional = info.get("min_notional", 100)
                     tp_notional = tp_qty * tp1
                     if tp_notional < min_notional:
