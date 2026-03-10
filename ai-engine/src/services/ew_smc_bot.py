@@ -979,22 +979,16 @@ class EWSMCBot:
                     close_orders = [o for o in symbol_orders
                                     if o.get("side", "").upper() == close_side.upper()]
 
-                    # Check if orders are correct
+                    # Check: do we have EXACTLY 2 close-side algo orders with correct qty?
                     orders_ok = False
                     if len(close_orders) == 2:
                         orders_ok = True
                         for o in close_orders:
-                            trigger = float(o.get("triggerPrice", o.get("stopPrice", o.get("price", 0))))
                             qty = float(o.get("quantity", o.get("origQty", 0)))
-
-                            if abs(qty - actual_qty) / max(0.001, actual_qty) > 0.05:
+                            # Qty tolerance: 10% (Binance rounding can cause small diffs)
+                            if abs(qty - actual_qty) / max(0.001, actual_qty) > 0.10:
                                 orders_ok = False
-                                break
-
-                            sl_diff = abs(trigger - expected_sl) / max(0.001, expected_sl)
-                            tp_diff = abs(trigger - expected_tp) / max(0.001, expected_tp)
-                            if sl_diff > 0.01 and tp_diff > 0.01:
-                                orders_ok = False
+                                logger.info("[verify] %s qty mismatch: order=%.6f pos=%.6f", symbol, qty, actual_qty)
                                 break
 
                     if orders_ok:
@@ -1250,6 +1244,23 @@ class EWSMCBot:
 
     async def _execute_trade(self, setup: dict, symbol: str, timeframe: str):
         """Execute a trade from a validated setup."""
+        # ── DUPLICATE POSITION GUARD ──────────────────────────────────
+        # If we already have an active trade for this symbol → skip entirely
+        has_active = any(
+            t.symbol == symbol and t.status in ("open", "tp1_hit", "tp2_hit")
+            for t in self.state.active_trades
+        )
+        if has_active:
+            logger.info("SKIP %s %s — already have active position", symbol, timeframe)
+            return
+
+        # Also check Binance wallet positions (in case state is out of sync)
+        if self._wallet_cache and self._wallet_cache.get("positions"):
+            for wp in self._wallet_cache["positions"]:
+                if wp.get("symbol") == symbol:
+                    logger.info("SKIP %s %s — Binance position already exists", symbol, timeframe)
+                    return
+
         # Funding rate guard — reject trade if funding is extremely against direction
         fr_data = self._funding_rates.get(symbol, self._last_funding_rate or {})
         if fr_data and "funding_rate" in self.config.enabled_indicators:
