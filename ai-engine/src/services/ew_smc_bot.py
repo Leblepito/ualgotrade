@@ -2309,7 +2309,8 @@ class EWSMCBot:
         }
 
     def get_trades_history(self) -> list[dict]:
-        """Get all closed trades as dicts."""
+        """Get all trades (active + closed) as dicts with algorithm details."""
+        all_trades = list(self.state.active_trades) + list(self.state.closed_trades)
         return [
             {
                 "trade_id": t.trade_id,
@@ -2320,6 +2321,8 @@ class EWSMCBot:
                 "exit_price": t.exit_price,
                 "stop_loss": t.stop_loss,
                 "take_profit_1": t.take_profit_1,
+                "take_profit_2": t.take_profit_2,
+                "take_profit_3": t.take_profit_3,
                 "pnl_usdt": round(t.pnl_usdt, 2),
                 "pnl_pct": round(t.pnl_pct, 2),
                 "confidence": round(t.confidence, 4),
@@ -2327,8 +2330,25 @@ class EWSMCBot:
                 "status": t.status,
                 "entry_time": t.entry_time,
                 "exit_time": t.exit_time,
+                "quantity": t.quantity,
+                "position_size_usdt": t.position_size_usdt,
+                "reasoning": t.reasoning or [],
+                "sl_order_id": t.sl_order_id,
+                "tp1_order_id": t.tp1_order_id,
+                "entries": [
+                    {
+                        "timeframe": e.timeframe,
+                        "entry_price": e.entry_price,
+                        "quantity": e.quantity,
+                        "stop_loss": e.stop_loss,
+                        "take_profit": e.take_profit,
+                        "sl_order_id": e.sl_order_id,
+                        "tp_order_id": e.tp_order_id,
+                    }
+                    for e in (t.entries or [])
+                ],
             }
-            for t in self.state.closed_trades
+            for t in all_trades
         ]
 
 

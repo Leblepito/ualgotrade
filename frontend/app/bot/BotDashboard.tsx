@@ -121,6 +121,8 @@ interface Trade {
   exit_price: number;
   stop_loss: number;
   take_profit_1: number;
+  take_profit_2: number;
+  take_profit_3: number;
   pnl_usdt: number;
   pnl_pct: number;
   confidence: number;
@@ -128,6 +130,20 @@ interface Trade {
   status: string;
   entry_time: number;
   exit_time: number;
+  quantity: number;
+  position_size_usdt: number;
+  reasoning: string[];
+  sl_order_id: number;
+  tp1_order_id: number;
+  entries: {
+    timeframe: string;
+    entry_price: number;
+    quantity: number;
+    stop_loss: number;
+    take_profit: number;
+    sl_order_id: number;
+    tp_order_id: number;
+  }[];
 }
 
 interface ScanResult {
@@ -353,51 +369,130 @@ function StatCard({
 
 function TradeRow({ trade }: { trade: Trade }) {
   const isWin = trade.pnl_usdt >= 0;
+  const [expanded, setExpanded] = useState(false);
+  const setupNames: Record<string, string> = {
+    wave3_ob_entry: "Wave 3 + Order Block",
+    wave5_reversal: "Wave 5 + OB Reversal",
+    corrective_fvg: "Corrective + FVG",
+    breaker_wave: "Breaker Block + Wave",
+    external_sync: "External (Synced)",
+  };
+  const setupLabel = setupNames[trade.setup_type] || trade.setup_type.replace(/_/g, " ");
+  const entryDate = new Date(trade.entry_time * 1000).toLocaleString("en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const slPct = trade.entry_price > 0 ? Math.abs(trade.stop_loss - trade.entry_price) / trade.entry_price * 100 : 0;
+  const tpPct = trade.entry_price > 0 ? Math.abs(trade.take_profit_1 - trade.entry_price) / trade.entry_price * 100 : 0;
+  const rr = slPct > 0 ? (tpPct / slPct) : 0;
+
   return (
-    <tr className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
-      <td className="px-4 py-3 text-sm font-medium">{trade.symbol}</td>
-      <td className="px-4 py-3">
-        <span
-          className={`text-xs font-bold px-2 py-0.5 rounded ${
-            trade.direction === "LONG"
-              ? "bg-emerald-500/10 text-emerald-400"
-              : "bg-red-500/10 text-red-400"
-          }`}
-        >
-          {trade.direction}
-        </span>
-      </td>
-      <td className="px-4 py-3 text-xs text-slate-400">
-        {trade.setup_type.replace(/_/g, " ")}
-      </td>
-      <td className="px-4 py-3 text-sm">${trade.entry_price.toLocaleString()}</td>
-      <td className="px-4 py-3 text-sm">
-        {trade.exit_price > 0
-          ? `$${trade.exit_price.toLocaleString()}`
-          : "-"}
-      </td>
-      <td
-        className={`px-4 py-3 text-sm font-bold ${isWin ? "text-emerald-400" : "text-red-400"}`}
+    <>
+      <tr
+        className="border-b border-white/5 hover:bg-white/[0.02] transition-colors cursor-pointer"
+        onClick={() => setExpanded(!expanded)}
       >
-        {isWin ? "+" : ""}${trade.pnl_usdt.toFixed(2)}
-      </td>
-      <td className="px-4 py-3 text-xs text-slate-400">
-        {(trade.confidence * 100).toFixed(0)}%
-      </td>
-      <td className="px-4 py-3">
-        <span
-          className={`text-xs px-2 py-0.5 rounded ${
-            trade.status === "closed" || trade.status === "tp1_hit" || trade.status === "tp2_hit"
-              ? "bg-emerald-500/10 text-emerald-400"
-              : trade.status === "stopped"
-                ? "bg-red-500/10 text-red-400"
-                : "bg-cyan-500/10 text-cyan-400"
-          }`}
-        >
-          {trade.status}
-        </span>
-      </td>
-    </tr>
+        <td className="px-3 py-3">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-bold">{trade.symbol.replace("USDT", "")}</span>
+            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${trade.direction === "LONG" ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"}`}>
+              {trade.direction}
+            </span>
+          </div>
+          <div className="text-[9px] text-slate-500 mt-0.5">{entryDate}</div>
+        </td>
+        <td className="px-3 py-3">
+          <div className="text-[10px] text-cyan-400 font-medium">{setupLabel}</div>
+          <div className="text-[9px] text-slate-500">{(trade.confidence * 100).toFixed(0)}% conf · {rr.toFixed(1)}x R:R</div>
+        </td>
+        <td className="px-3 py-3 text-right">
+          <div className="text-xs font-mono">${trade.entry_price.toLocaleString()}</div>
+          <div className="text-[9px] text-slate-500">{trade.quantity} · ${trade.position_size_usdt?.toFixed(0) || "—"}</div>
+        </td>
+        <td className="px-3 py-3 text-right">
+          <div className="text-[9px] text-red-400">SL ${trade.stop_loss.toLocaleString()} ({slPct.toFixed(1)}%)</div>
+          <div className="text-[9px] text-emerald-400">TP ${trade.take_profit_1.toLocaleString()} ({tpPct.toFixed(1)}%)</div>
+        </td>
+        <td className={`px-3 py-3 text-right text-sm font-bold ${isWin ? "text-emerald-400" : "text-red-400"}`}>
+          {trade.pnl_usdt !== 0 ? `${isWin ? "+" : ""}$${trade.pnl_usdt.toFixed(2)}` : "—"}
+        </td>
+        <td className="px-3 py-3 text-right">
+          <span className={`text-[10px] px-2 py-0.5 rounded ${
+            trade.status === "open" ? "bg-cyan-500/10 text-cyan-400" :
+            trade.status === "stopped" ? "bg-red-500/10 text-red-400" :
+            "bg-emerald-500/10 text-emerald-400"
+          }`}>
+            {trade.status}
+          </span>
+          <div className="text-[9px] text-slate-600 mt-0.5">{expanded ? "▲" : "▼"}</div>
+        </td>
+      </tr>
+
+      {/* Expanded detail row */}
+      {expanded && (
+        <tr className="border-b border-white/5 bg-slate-900/50">
+          <td colSpan={6} className="px-4 py-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Algorithm Reasoning */}
+              <div>
+                <div className="text-[10px] text-slate-500 uppercase tracking-wider mb-2">Algorithm Analysis</div>
+                <div className="space-y-1">
+                  {trade.reasoning?.length > 0 ? trade.reasoning.map((r, i) => (
+                    <div key={i} className="text-[11px] text-slate-300 flex items-start gap-1.5">
+                      <span className="text-cyan-500 mt-0.5">›</span>
+                      <span>{r}</span>
+                    </div>
+                  )) : (
+                    <div className="text-[11px] text-slate-500">No reasoning data</div>
+                  )}
+                </div>
+                <div className="mt-2 flex gap-2 flex-wrap">
+                  <span className="text-[9px] bg-purple-500/10 text-purple-300 px-2 py-0.5 rounded">Score: {trade.score.toFixed(0)}</span>
+                  <span className="text-[9px] bg-amber-500/10 text-amber-300 px-2 py-0.5 rounded">SL ID: {trade.sl_order_id || "—"}</span>
+                  <span className="text-[9px] bg-amber-500/10 text-amber-300 px-2 py-0.5 rounded">TP ID: {trade.tp1_order_id || "—"}</span>
+                </div>
+              </div>
+
+              {/* DCA Entries */}
+              <div>
+                <div className="text-[10px] text-slate-500 uppercase tracking-wider mb-2">
+                  Entries ({trade.entries?.length || 1})
+                </div>
+                {trade.entries?.length > 0 ? (
+                  <div className="space-y-2">
+                    {trade.entries.map((e, i) => (
+                      <div key={i} className="bg-slate-800/50 rounded-lg p-2.5 border border-white/5">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-[10px] font-bold text-cyan-400">Entry #{i + 1} · {e.timeframe}</span>
+                          <span className="text-[10px] text-slate-400">{e.quantity} coins</span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-[9px]">
+                          <div>
+                            <span className="text-slate-500">Entry:</span>
+                            <span className="ml-1 text-slate-300 font-mono">${e.entry_price.toLocaleString()}</span>
+                          </div>
+                          <div>
+                            <span className="text-red-400">SL:</span>
+                            <span className="ml-1 font-mono">${e.stop_loss.toLocaleString()}</span>
+                          </div>
+                          <div>
+                            <span className="text-emerald-400">TP:</span>
+                            <span className="ml-1 font-mono">${e.take_profit.toLocaleString()}</span>
+                          </div>
+                        </div>
+                        <div className="flex gap-2 mt-1">
+                          {e.sl_order_id ? <span className="text-[8px] text-emerald-500">✓ SL #{e.sl_order_id}</span> : <span className="text-[8px] text-red-500">✗ No SL</span>}
+                          {e.tp_order_id ? <span className="text-[8px] text-emerald-500">✓ TP #{e.tp_order_id}</span> : <span className="text-[8px] text-red-500">✗ No TP</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-slate-500">Single entry (legacy)</div>
+                )}
+              </div>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
 
@@ -1655,14 +1750,12 @@ export default function BotDashboard() {
                     <table className="w-full text-left">
                       <thead>
                         <tr className="border-b border-white/10 text-xs text-slate-500 uppercase tracking-wider">
-                          <th className="px-4 py-3">Symbol</th>
-                          <th className="px-4 py-3">Dir</th>
-                          <th className="px-4 py-3">Setup</th>
-                          <th className="px-4 py-3">Entry</th>
-                          <th className="px-4 py-3">Exit</th>
-                          <th className="px-4 py-3">PnL</th>
-                          <th className="px-4 py-3">Conf</th>
-                          <th className="px-4 py-3">Status</th>
+                          <th className="px-3 py-3">Symbol</th>
+                          <th className="px-3 py-3">Algorithm</th>
+                          <th className="px-3 py-3 text-right">Entry</th>
+                          <th className="px-3 py-3 text-right">SL / TP</th>
+                          <th className="px-3 py-3 text-right">PnL</th>
+                          <th className="px-3 py-3 text-right">Status</th>
                         </tr>
                       </thead>
                       <tbody>
