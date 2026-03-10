@@ -546,6 +546,7 @@ class EWSMCBot:
 
         self._task = asyncio.create_task(self._scan_loop())
         self._sltp_task = asyncio.create_task(self._verify_sl_tp_loop())
+        self._hedge_task = asyncio.create_task(self._hedge_loop())
 
         # Start User Data Stream for real-time position/order tracking
         if self.config.mode == BotMode.LIVE and self._trading_client:
@@ -564,7 +565,7 @@ class EWSMCBot:
     async def stop(self):
         """Stop the bot gracefully."""
         self.state.is_running = False
-        for task in (self._task, getattr(self, '_sltp_task', None)):
+        for task in (self._task, getattr(self, '_sltp_task', None), getattr(self, '_hedge_task', None)):
             if task:
                 task.cancel()
                 try:
@@ -1088,34 +1089,6 @@ class EWSMCBot:
                 # Check open positions for SL/TP hits
                 await self._check_open_positions()
 
-                # Hedge agent: analyze positions for protection signals
-                if self.state.active_trades and self._trading_client:
-                    try:
-                        hedge_signals = await self._hedge_agent.analyze_positions(
-                            self.state.active_trades,
-                            self._wallet_cache,
-                            self._funding_rates,
-                        )
-                        for hs in hedge_signals:
-                            if hs.urgency == "high":
-                                await send_alert(
-                                    f"🛡️ <b>HEDGE: {hs.symbol}</b>\n"
-                                    f"Action: {hs.action}\n"
-                                    f"{hs.reason}"
-                                )
-
-                                # AUTO-EXECUTE high urgency hedge actions
-                                if hs.action == "reduce" and hs.suggested_size_pct > 0:
-                                    await self._execute_hedge_reduce(hs)
-                                elif hs.action == "reduce_all":
-                                    await self._execute_hedge_reduce_all(hs)
-
-                            elif hs.urgency == "medium":
-                                logger.info("[hedge] %s: %s — %s", hs.symbol, hs.action, hs.reason)
-
-                    except Exception as e:
-                        logger.warning("Hedge analysis failed: %s", e)
-
                 # Scan for new setups (pending + active count against max positions)
                 active_count = len(self.state.active_trades) + len(self.state.pending_orders)
                 if self.state.daily_trades < self.config.max_daily_trades:
@@ -1183,6 +1156,45 @@ class EWSMCBot:
                 logger.error("Verify loop error: %s", e)
 
             await asyncio.sleep(15)
+
+    async def _hedge_loop(self):
+        """Every 5s: analyze positions for hedge signals and auto-execute."""
+        await asyncio.sleep(10)  # Wait for first positions
+
+        while self.state.is_running:
+            try:
+                if self.config.mode != BotMode.LIVE or not self._trading_client:
+                    await asyncio.sleep(5)
+                    continue
+
+                if not self.state.active_trades and not (self._wallet_cache and self._wallet_cache.get("positions")):
+                    await asyncio.sleep(5)
+                    continue
+
+                hedge_signals = await self._hedge_agent.analyze_positions(
+                    self.state.active_trades,
+                    self._wallet_cache,
+                    self._funding_rates,
+                )
+
+                for hs in hedge_signals:
+                    if hs.urgency == "high":
+                        await send_alert(
+                            f"🛡️ <b>HEDGE: {hs.symbol}</b>\n"
+                            f"Action: {hs.action}\n"
+                            f"{hs.reason}"
+                        )
+                        if hs.action == "reduce" and hs.suggested_size_pct > 0:
+                            await self._execute_hedge_reduce(hs)
+                        elif hs.action == "reduce_all":
+                            await self._execute_hedge_reduce_all(hs)
+
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.error("Hedge loop error: %s", e)
+
+            await asyncio.sleep(5)
 
     async def _resolve_best_pair(self, symbol: str) -> str:
         """Pick USDT or USDC pair based on 24h volume.

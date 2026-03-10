@@ -41,8 +41,6 @@ class HedgeAgent:
     """Monitors open positions and suggests protective actions."""
 
     def __init__(self):
-        self.last_scan = 0.0
-        self.scan_interval = 60  # Every 60 seconds
         self.signals: list[HedgeSignal] = []
 
     async def analyze_positions(
@@ -51,12 +49,7 @@ class HedgeAgent:
         wallet_cache: dict | None,
         funding_rates: dict,
     ) -> list[HedgeSignal]:
-        """Analyze all open positions for hedge opportunities."""
-        now = time.time()
-        if now - self.last_scan < self.scan_interval:
-            return self.signals
-        self.last_scan = now
-
+        """Analyze all open positions for hedge opportunities. Runs every call — no delay."""
         signals: list[HedgeSignal] = []
         positions = wallet_cache.get("positions", []) if wallet_cache else []
         total_balance = wallet_cache.get("total_wallet_balance", 0) if wallet_cache else 0
