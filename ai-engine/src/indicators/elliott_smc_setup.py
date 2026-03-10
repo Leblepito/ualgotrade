@@ -228,26 +228,51 @@ def scan_elliott_smc_setups(
         if breaker_setup:
             setups.append(breaker_setup)
 
-    # Funding Rate confluence bonus/penalty
+    # Funding Rate confluence bonus/penalty (enhanced scoring)
+    # Funding rate is a powerful contrarian/confirmation indicator:
+    # - Negative funding → shorts pay longs → market is short-biased → LONG is contrarian play
+    # - Very high positive funding → longs overleveraged → SHORT is contrarian play
+    # - Neutral funding (0 to 0.01%) → no edge from funding
     if funding_rate is not None and "funding_rate" in active_indicators:
         for s in setups:
             fr_bonus = 0.0
-            if s.direction == SetupDirection.LONG and funding_rate < -0.01:
-                # Negative funding + LONG = shorts pay longs → bullish confluence
-                fr_bonus = min(8.0, abs(funding_rate) * 400)
-                s.reasoning.append(f"Funding rate negative ({funding_rate:+.4f}%) — bullish confluence +{fr_bonus:.1f}")
-            elif s.direction == SetupDirection.SHORT and funding_rate > 0.03:
-                # High positive funding + SHORT = longs overleveraged → bearish confluence
-                fr_bonus = min(8.0, funding_rate * 200)
-                s.reasoning.append(f"Funding rate elevated ({funding_rate:+.4f}%) — bearish confluence +{fr_bonus:.1f}")
-            elif s.direction == SetupDirection.LONG and funding_rate > 0.05:
-                # Very high positive funding + LONG = risky
-                fr_bonus = -5.0
-                s.reasoning.append(f"Funding rate too high ({funding_rate:+.4f}%) — risk for longs")
-            elif s.direction == SetupDirection.SHORT and funding_rate < -0.03:
-                # Very negative funding + SHORT = risky
-                fr_bonus = -5.0
-                s.reasoning.append(f"Funding rate very negative ({funding_rate:+.4f}%) — risk for shorts")
+            abs_fr = abs(funding_rate)
+
+            if s.direction == SetupDirection.LONG:
+                if funding_rate < -0.005:
+                    # Negative funding + LONG = shorts pay longs → strong bullish confluence
+                    fr_bonus = min(12.0, abs_fr * 600)
+                    s.reasoning.append(f"FR negative ({funding_rate:+.4f}%) — bullish edge +{fr_bonus:.1f}")
+                elif funding_rate > 0.05:
+                    # Very high positive funding + LONG = longs overleveraged, risky
+                    fr_bonus = -8.0
+                    s.reasoning.append(f"FR extreme positive ({funding_rate:+.4f}%) — LONG risky")
+                elif funding_rate > 0.03:
+                    # Elevated funding + LONG = moderate risk
+                    fr_bonus = -3.0
+                    s.reasoning.append(f"FR elevated ({funding_rate:+.4f}%) — LONG caution")
+                elif funding_rate < 0:
+                    # Slightly negative — mild bullish edge
+                    fr_bonus = min(5.0, abs_fr * 300)
+                    s.reasoning.append(f"FR slightly negative ({funding_rate:+.4f}%) — mild bullish +{fr_bonus:.1f}")
+            else:  # SHORT
+                if funding_rate > 0.03:
+                    # High positive funding + SHORT = longs overleveraged → strong bearish confluence
+                    fr_bonus = min(12.0, funding_rate * 300)
+                    s.reasoning.append(f"FR high positive ({funding_rate:+.4f}%) — bearish edge +{fr_bonus:.1f}")
+                elif funding_rate < -0.03:
+                    # Very negative funding + SHORT = shorts overleveraged, risky
+                    fr_bonus = -8.0
+                    s.reasoning.append(f"FR extreme negative ({funding_rate:+.4f}%) — SHORT risky")
+                elif funding_rate < -0.005:
+                    # Moderately negative + SHORT = caution
+                    fr_bonus = -3.0
+                    s.reasoning.append(f"FR negative ({funding_rate:+.4f}%) — SHORT caution")
+                elif funding_rate > 0.01:
+                    # Mildly positive — mild bearish edge
+                    fr_bonus = min(5.0, funding_rate * 200)
+                    s.reasoning.append(f"FR mildly positive ({funding_rate:+.4f}%) — mild bearish +{fr_bonus:.1f}")
+
             s.score = max(0, s.score + fr_bonus)
 
     # Filter by minimum thresholds

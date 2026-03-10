@@ -1108,6 +1108,17 @@ class EWSMCBot:
 
     async def _execute_trade(self, setup: dict, symbol: str, timeframe: str):
         """Execute a trade from a validated setup."""
+        # Funding rate guard — reject trade if funding is extremely against direction
+        if self._last_funding_rate and "funding_rate" in self.config.enabled_indicators:
+            fr = self._last_funding_rate.get("rate_pct", 0)
+            direction = setup["direction"]
+            if direction == "LONG" and fr > 0.08:
+                logger.warning("REJECTED %s LONG: funding rate %.4f%% too high (>0.08%%)", symbol, fr)
+                return
+            elif direction == "SHORT" and fr < -0.05:
+                logger.warning("REJECTED %s SHORT: funding rate %.4f%% too negative (<-0.05%%)", symbol, fr)
+                return
+
         risk_usdt = self.state.portfolio_usdt * (self.config.max_risk_per_trade_pct / 100.0)
         entry_price = setup["entry_price"]
         sl_distance = abs(entry_price - setup["stop_loss"])

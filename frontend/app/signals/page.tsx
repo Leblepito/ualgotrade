@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navbar } from "@/components/Navbar";
 import { SignalFeed } from "@/components/SignalFeed";
 import { LiveTickerBar } from "@/components/LiveTickerBar";
+import { FundingRateBanner } from "@/components/FundingRateBanner";
 import WSStatusIndicator from "@/components/WSStatusIndicator";
 import { useSwarmContext } from "@/contexts/SwarmWebSocketContext";
 import { useBinanceStream } from "@/hooks/useBinanceStream";
@@ -205,6 +206,9 @@ export default function SignalsPage() {
 
         {/* Live Ticker Bar */}
         <LiveTickerBar tickers={tickers} status={binanceStatus} symbols={allSymbols} />
+
+        {/* Funding Rate Banner */}
+        <FundingRateBanner />
 
         {/* Coin multi-select + Scan */}
         <div className="mb-6 rounded-xl border border-white/5 bg-white/[0.02] p-3">

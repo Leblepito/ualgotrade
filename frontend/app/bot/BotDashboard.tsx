@@ -7,6 +7,7 @@ import { useSwarmContext } from "@/contexts/SwarmWebSocketContext";
 import { useBinanceStream } from "@/hooks/useBinanceStream";
 import { SignalFeed } from "@/components/SignalFeed";
 import { LiveTickerBar } from "@/components/LiveTickerBar";
+import { FundingRateBanner } from "@/components/FundingRateBanner";
 import WSStatusIndicator from "@/components/WSStatusIndicator";
 import type { TradingSignal } from "@/types/swarm";
 
@@ -816,6 +817,9 @@ export default function BotDashboard() {
 
           {/* Live Ticker Bar */}
           <LiveTickerBar tickers={tickers} status={binanceStatus} symbols={activeSymbols} />
+
+          {/* Funding Rate Banner */}
+          <FundingRateBanner />
         </div>
 
         {loading ? (
