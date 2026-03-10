@@ -2190,43 +2190,44 @@ async def bot_close_all() -> dict:
     global _bot_instance
     results = []
 
-    # Close positions FIRST (while trading client is still active)
-    if _bot_instance and _bot_instance._trading_client:
-        try:
-            results = await _bot_instance._trading_client.close_all_positions()
-        except Exception as e:
-            logger.error("close_all_positions failed: %s", e)
-            results = [{"error": str(e)}]
+    # Always create a fresh trading client to ensure we can close
+    from src.config import settings
+    from src.services.binance_trading import BinanceTradingClient
 
-        # Clear bot state
+    client = None
+    # Try bot's existing client first
+    if _bot_instance and _bot_instance._trading_client:
+        client = _bot_instance._trading_client
+    elif settings.binance_trade_api_key:
+        client = BinanceTradingClient(
+            api_key=settings.binance_trade_api_key,
+            api_secret=settings.binance_trade_api_secret,
+            testnet=settings.binance_testnet,
+            market_type="futures",
+        )
+
+    if client:
+        try:
+            results = await client.close_all_positions()
+        except Exception as e:
+            logger.error("close_all_positions error: %s", e)
+            results = [{"status": "error", "error": str(e)}]
+    else:
+        logger.error("No trading client available for close-all")
+        results = [{"status": "error", "error": "No API keys configured"}]
+
+    # Clear bot state
+    if _bot_instance:
         _bot_instance.state.active_trades.clear()
         _bot_instance.state.pending_orders.clear()
         _bot_instance.save_state()
-    else:
-        # No bot instance — create temporary trading client
-        from src.config import settings
-        if settings.binance_trade_api_key:
-            from src.services.binance_trading import BinanceTradingClient
-            tmp_client = BinanceTradingClient(
-                api_key=settings.binance_trade_api_key,
-                api_secret=settings.binance_trade_api_secret,
-                testnet=settings.binance_testnet,
-                market_type="futures",
-            )
-            try:
-                results = await tmp_client.close_all_positions()
-            except Exception as e:
-                logger.error("tmp close_all failed: %s", e)
-                results = [{"error": str(e)}]
-
-    # Stop bot AFTER positions closed
-    if _bot_instance and _bot_instance.state.is_running:
-        await _bot_instance.stop()
+        if _bot_instance.state.is_running:
+            await _bot_instance.stop()
 
     closed_count = len([r for r in results if r.get('status') == 'closed'])
     error_count = len([r for r in results if r.get('status') == 'error'])
     await send_alert(
-        f"🔴 <b>EMERGENCY: All Positions Closed</b>\n"
+        f"🔴 <b>EMERGENCY: Close All</b>\n"
         f"Closed: {closed_count} | Errors: {error_count}"
     )
     return {"closed": results, "bot_stopped": True, "closed_count": closed_count}

@@ -654,17 +654,23 @@ class BinanceTradingClient:
     async def close_all_positions(self) -> list[dict]:
         """Close ALL open positions and cancel ALL open orders."""
         results = []
-        # Cancel all open orders first
+        # Get positions
         positions = await self.get_positions()
+        logger.info("close_all_positions: found %d positions", len(positions))
+
+        if not positions:
+            logger.info("No positions to close")
+            return results
+
+        # Cancel all open orders first
         symbols_with_positions = {p["symbol"] for p in positions}
         for sym in symbols_with_positions:
             try:
                 await self.cancel_all_orders(sym)
-                logger.info("Cancelled all orders for %s", sym)
             except Exception as e:
                 logger.warning("Cancel orders for %s failed: %s", sym, e)
 
-        # Cancel algo orders too
+        # Cancel algo orders
         try:
             async with httpx.AsyncClient(timeout=10) as c:
                 params = self._sign({})
@@ -673,24 +679,23 @@ class BinanceTradingClient:
                     params=params,
                     headers=self._headers(),
                 )
-                if r.is_success:
-                    logger.info("Cancelled all algo orders")
-        except Exception as e:
-            logger.warning("Cancel algo orders failed: %s", e)
+        except Exception:
+            pass
 
         # Close each position with market order
         for pos in positions:
             try:
                 info = await self.get_exchange_info(pos["symbol"])
                 qty = self.round_quantity(pos["position_amt"], info)
+                logger.info("Closing %s %s qty=%s", pos["symbol"], pos["side"], qty)
                 if qty <= 0:
                     continue
                 result = await self.close_position(
                     symbol=pos["symbol"], side=pos["side"], quantity=qty,
                     position_side=pos.get("position_side") or None,
                 )
-                results.append({"symbol": pos["symbol"], "side": pos["side"], "status": "closed", "order": result})
-                logger.info("Closed position: %s %s qty=%s", pos["symbol"], pos["side"], qty)
+                results.append({"symbol": pos["symbol"], "side": pos["side"], "status": "closed"})
+                logger.info("Closed: %s %s", pos["symbol"], pos["side"])
             except Exception as e:
                 results.append({"symbol": pos["symbol"], "side": pos["side"], "status": "error", "error": str(e)})
                 logger.error("Failed to close %s: %s", pos["symbol"], e)
