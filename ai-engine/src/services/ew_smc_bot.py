@@ -265,6 +265,19 @@ class EWSMCBot:
                         "tp3_order_id": t.tp3_order_id,
                         "quantity": t.quantity,
                         "position_side": t.position_side,
+                        "entries": [
+                            {
+                                "timeframe": e.timeframe,
+                                "entry_price": e.entry_price,
+                                "quantity": e.quantity,
+                                "stop_loss": e.stop_loss,
+                                "take_profit": e.take_profit,
+                                "sl_order_id": e.sl_order_id,
+                                "tp_order_id": e.tp_order_id,
+                                "entry_time": e.entry_time,
+                            }
+                            for e in (t.entries or [])
+                        ],
                     }
                     for t in self.state.active_trades
                 ],
@@ -340,6 +353,19 @@ class EWSMCBot:
                     tp3_order_id=td.get("tp3_order_id", 0),
                     quantity=td.get("quantity", 0.0),
                     position_side=td.get("position_side", ""),
+                    entries=[
+                        TradeEntry(
+                            timeframe=e.get("timeframe", ""),
+                            entry_price=e.get("entry_price", 0),
+                            quantity=e.get("quantity", 0),
+                            stop_loss=e.get("stop_loss", 0),
+                            take_profit=e.get("take_profit", 0),
+                            sl_order_id=e.get("sl_order_id", 0),
+                            tp_order_id=e.get("tp_order_id", 0),
+                            entry_time=e.get("entry_time", 0),
+                        )
+                        for e in td.get("entries", [])
+                    ],
                 )
                 self.state.active_trades.append(trade)
 
@@ -991,26 +1017,26 @@ class EWSMCBot:
                     except Exception:
                         pass
 
-                    close_orders = [o for o in symbol_orders
-                                    if o.get("side", "").upper() == close_side.upper()]
-
                     # Expected order count: entries × 2 (SL + TP per entry) or 2 (legacy)
                     num_entries = len(trade.entries) if trade.entries else 1
                     expected_orders = num_entries * 2
 
-                    # Check: correct number of close-side orders + qty adds up?
+                    # Check: correct number of orders + total qty adds up to 2× position?
                     orders_ok = False
-                    if len(close_orders) == expected_orders:
+                    if len(symbol_orders) == expected_orders:
                         total_order_qty = sum(
-                            float(o.get("quantity", o.get("origQty", 0))) for o in close_orders
+                            float(o.get("quantity", o.get("origQty", 0))) for o in symbol_orders
                         )
-                        # Total order qty should cover position: each SL + TP = 2× position
-                        expected_total = actual_qty * 2  # SL full + TP full
-                        if abs(total_order_qty - expected_total) / max(0.001, expected_total) <= 0.10:
+                        # SL qty sum = position_qty, TP qty sum = position_qty → total = 2× position
+                        expected_total = actual_qty * 2
+                        if abs(total_order_qty - expected_total) / max(0.001, expected_total) <= 0.15:
                             orders_ok = True
 
                     if orders_ok:
                         continue
+
+                    logger.info("[verify] %s needs fix: have %d orders (expected %d), entries=%d",
+                                symbol, len(symbol_orders), expected_orders, num_entries)
 
                     # FIX: cancel ALL orders for symbol, then verify empty, then place fresh
                     try:
