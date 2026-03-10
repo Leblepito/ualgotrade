@@ -810,6 +810,10 @@ class EWSMCBot:
                 quantity=amt,
                 position_side=pos.get("position_side", ""),
                 reasoning=["Synced from existing Binance position on bot startup"],
+                # Mark as "orders unknown" — prevents verify loop from placing duplicates
+                # -1 means "orders may exist on Binance, don't place new ones"
+                sl_order_id=-1,
+                tp1_order_id=-1,
             )
             self.state.active_trades.append(trade)
             logger.info(
