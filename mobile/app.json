@@ -8,8 +8,6 @@
     "scheme": "u2algo",
     "userInterfaceStyle": "dark",
     "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
       "backgroundColor": "#000000"
     },
     "ios": {
@@ -28,14 +26,7 @@
       "permissions": ["NOTIFICATIONS"]
     },
     "plugins": [
-      "expo-router",
-      [
-        "expo-notifications",
-        {
-          "icon": "./assets/notification-icon.png",
-          "color": "#06b6d4"
-        }
-      ]
+      "expo-router"
     ],
     "extra": {
       "apiBaseUrl": "https://u2algo.com",

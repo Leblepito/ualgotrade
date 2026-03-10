@@ -3,17 +3,11 @@ import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert } from "rea
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/lib/api";
 import { usePolling } from "@/hooks/usePolling";
-import { registerForPushNotifications } from "@/lib/notifications";
 import { colors } from "@/lib/theme";
 
 export default function SettingsTab() {
   const { data: health } = usePolling(api.health, 30000);
   const { data: agents } = usePolling(api.agentStatus, 30000);
-  const [pushToken, setPushToken] = useState<string | null>(null);
-
-  useEffect(() => {
-    registerForPushNotifications().then(setPushToken);
-  }, []);
 
   const aliveCount = agents?.agents?.filter((a) => a.status === "alive").length || 0;
   const totalAgents = agents?.agents?.length || 0;
@@ -40,20 +34,6 @@ export default function SettingsTab() {
             ))}
           </View>
         )}
-
-        {/* Push Notifications */}
-        <View style={s.card}>
-          <Text style={s.cardTitle}>Push Notifications</Text>
-          <Row label="Status" value={pushToken ? "Enabled" : "Disabled"} ok={!!pushToken} />
-          {pushToken && (
-            <TouchableOpacity
-              onPress={() => Alert.alert("Push Token", pushToken)}
-              style={s.tokenBtn}
-            >
-              <Text style={s.tokenBtnText}>Show Token</Text>
-            </TouchableOpacity>
-          )}
-        </View>
 
         {/* About */}
         <View style={s.card}>
