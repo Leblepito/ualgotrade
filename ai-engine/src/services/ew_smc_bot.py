@@ -206,6 +206,10 @@ class EWSMCBot:
         self._funding_rates: dict[str, dict] = {}  # Per-symbol FR cache
         self._wallet_last_fetch: float = 0
 
+        # Hedge agent for position protection
+        from src.agents.hedge_agent import HedgeAgent
+        self._hedge_agent = HedgeAgent()
+
         # Initialize Binance trading client for live mode
         if self.config.mode == BotMode.LIVE:
             from src.services.binance_trading import BinanceTradingClient
@@ -718,6 +722,7 @@ class EWSMCBot:
                 for p in self.state.pending_orders
             ],
             "pending_count": len(self.state.pending_orders),
+            "hedge": self._hedge_agent.get_status() if hasattr(self, '_hedge_agent') else {},
         }
 
     # ── Orchestrator Signal Integration ────────────────────────────────
@@ -1082,6 +1087,25 @@ class EWSMCBot:
 
                 # Check open positions for SL/TP hits
                 await self._check_open_positions()
+
+                # Hedge agent: analyze positions for protection signals
+                if self.state.active_trades:
+                    try:
+                        hedge_signals = await self._hedge_agent.analyze_positions(
+                            self.state.active_trades,
+                            self._wallet_cache,
+                            self._funding_rates,
+                        )
+                        # Log high urgency signals
+                        for hs in hedge_signals:
+                            if hs.urgency == "high":
+                                await send_alert(
+                                    f"🛡️ <b>HEDGE: {hs.symbol}</b>\n"
+                                    f"Action: {hs.action}\n"
+                                    f"{hs.reason}"
+                                )
+                    except Exception as e:
+                        logger.warning("Hedge analysis failed: %s", e)
 
                 # Scan for new setups (pending + active count against max positions)
                 active_count = len(self.state.active_trades) + len(self.state.pending_orders)
