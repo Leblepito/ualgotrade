@@ -976,25 +976,35 @@ class EWSMCBot:
                     await asyncio.sleep(15)
                     continue
 
-                positions = self._wallet_cache.get("positions", []) if self._wallet_cache else []
-                pos_by_symbol = {p["symbol"]: p for p in positions}
+                # FRESH data from Binance — don't use cache
+                try:
+                    live_positions = await self._trading_client.get_positions()
+                except Exception:
+                    await asyncio.sleep(15)
+                    continue
+
+                # Only positions that actually exist on Binance RIGHT NOW
+                if not live_positions:
+                    await asyncio.sleep(15)
+                    continue
+
+                pos_by_symbol = {p["symbol"]: p for p in live_positions}
                 fixes = 0
 
-                for trade in self.state.active_trades:
-                    if trade.status not in ("open", "tp1_hit", "tp2_hit"):
-                        continue
-
-                    symbol = trade.symbol
-                    binance_pos = pos_by_symbol.get(symbol)
-                    if not binance_pos:
-                        continue
-
-                    actual_qty = binance_pos["position_amt"]
-                    mark_price = binance_pos.get("mark_price", 0)
+                for pos in live_positions:
+                    symbol = pos["symbol"]
+                    actual_qty = pos["position_amt"]
+                    mark_price = pos.get("mark_price", 0)
                     if mark_price <= 0 or actual_qty <= 0:
                         continue
 
-                    is_long = trade.direction == "LONG"
+                    # Find matching trade in bot state
+                    trade = next((t for t in self.state.active_trades
+                                  if t.symbol == symbol and t.status in ("open", "tp1_hit", "tp2_hit")), None)
+                    if not trade:
+                        continue  # Position exists but no trade record — sync will handle
+
+                    is_long = pos["side"] == "LONG"
                     close_side = "SELL" if is_long else "BUY"
 
                     # ── Expected SL/TP from trade setup ───────────────
@@ -1203,6 +1213,15 @@ class EWSMCBot:
                         f"🔧 <b>SL/TP Verified</b>\n"
                         f"Fixed {fixes} order(s)"
                     )
+
+                # Reconcile: remove trades not on Binance anymore
+                binance_symbols = {p["symbol"] for p in live_positions}
+                stale = [t for t in self.state.active_trades if t.symbol not in binance_symbols]
+                for s in stale:
+                    self.state.active_trades.remove(s)
+                    logger.info("[verify] Removed stale trade %s (no Binance position)", s.symbol)
+                if stale:
+                    self.save_state()
 
             except asyncio.CancelledError:
                 break
