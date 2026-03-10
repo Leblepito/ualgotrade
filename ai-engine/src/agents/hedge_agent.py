@@ -42,7 +42,7 @@ class HedgeAgent:
 
     def __init__(self):
         self.last_scan = 0.0
-        self.scan_interval = 300  # 5 minutes
+        self.scan_interval = 60  # Every 60 seconds
         self.signals: list[HedgeSignal] = []
 
     async def analyze_positions(
