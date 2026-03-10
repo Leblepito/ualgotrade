@@ -2189,21 +2189,44 @@ async def bot_close_all() -> dict:
     """Close ALL positions and cancel all orders. Emergency stop."""
     global _bot_instance
     results = []
-    # Stop bot first
-    if _bot_instance and _bot_instance.state.is_running:
-        await _bot_instance.stop()
 
-    # Close positions via trading client
+    # Close positions FIRST (while trading client is still active)
     if _bot_instance and _bot_instance._trading_client:
-        results = await _bot_instance._trading_client.close_all_positions()
+        try:
+            results = await _bot_instance._trading_client.close_all_positions()
+        except Exception as e:
+            logger.error("close_all_positions failed: %s", e)
+            results = [{"error": str(e)}]
+
         # Clear bot state
         _bot_instance.state.active_trades.clear()
         _bot_instance.state.pending_orders.clear()
         _bot_instance.save_state()
+    else:
+        # No bot instance — create temporary trading client
+        from src.config import settings
+        if settings.binance_trade_api_key:
+            from src.services.binance_trading import BinanceTradingClient
+            tmp_client = BinanceTradingClient(
+                api_key=settings.binance_trade_api_key,
+                api_secret=settings.binance_trade_api_secret,
+                testnet=settings.binance_testnet,
+                market_type="futures",
+            )
+            try:
+                results = await tmp_client.close_all_positions()
+            except Exception as e:
+                logger.error("tmp close_all failed: %s", e)
+                results = [{"error": str(e)}]
 
+    # Stop bot AFTER positions closed
+    if _bot_instance and _bot_instance.state.is_running:
+        await _bot_instance.stop()
+
+    closed_count = len([r for r in results if r.get('status') == 'closed'])
+    error_count = len([r for r in results if r.get('status') == 'error'])
     await send_alert(
-        "🔴 <b>EMERGENCY: All Positions Closed</b>\n"
-        f"Closed: {len([r for r in results if r.get('status') == 'closed'])}\n"
-        f"Errors: {len([r for r in results if r.get('status') == 'error'])}"
+        f"🔴 <b>EMERGENCY: All Positions Closed</b>\n"
+        f"Closed: {closed_count} | Errors: {error_count}"
     )
-    return {"closed": results, "bot_stopped": True}
+    return {"closed": results, "bot_stopped": True, "closed_count": closed_count}
