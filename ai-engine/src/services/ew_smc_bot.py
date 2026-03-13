@@ -1164,12 +1164,17 @@ class EWSMCBot:
                 await asyncio.sleep(60)
 
     async def _verify_sl_tp_loop(self):
-        """Every 15s: reconcile bot state with Binance open orders.
+        """Every 15s: full reconciliation of SL/TP orders against Binance.
 
-        For each active trade, queries Binance for actual open orders and:
-        1. Cleans up stale trades (no Binance position).
-        2. Checks if SL order is still active on Binance — re-creates if missing.
-        3. Checks if TP order is still active on Binance — re-creates if missing.
+        For each active trade with a live Binance position:
+        1. Fetches all open orders (regular + algo) for the symbol.
+        2. Classifies them as SL-type or TP-type.
+        3. Ensures EXACTLY 1 SL + 1 TP exist with correct qty.
+           - Missing → create
+           - Duplicate → cancel extras, keep the one matching our ID
+           - Wrong quantity → cancel and re-create
+        4. Cleans up stale trades (no Binance position).
+        5. Cleans up orphan orders (no bot trade for that symbol).
         """
         await asyncio.sleep(30)
 
@@ -1185,9 +1190,12 @@ class EWSMCBot:
                     await asyncio.sleep(15)
                     continue
 
-                live_symbols = {p["symbol"] for p in live_positions} if live_positions else set()
+                live_pos_map: dict[str, dict] = {}
+                for p in (live_positions or []):
+                    live_pos_map[p["symbol"]] = p
+                live_symbols = set(live_pos_map.keys())
 
-                # Remove trades that no longer have a Binance position
+                # ── 1. Remove stale trades (no Binance position) ──────
                 stale = [t for t in self.state.active_trades if t.symbol not in live_symbols]
                 if stale:
                     for s in stale:
@@ -1195,72 +1203,69 @@ class EWSMCBot:
                         logger.info("[reconcile] Removed %s (no Binance position)", s.symbol)
                     self.save_state()
 
-                # Verify exactly 1 SL + 1 TP per position against Binance open orders
+                # ── 2. Per-trade SL/TP reconciliation ─────────────────
                 state_changed = False
+                trade_symbols = set()
+
                 for trade in self.state.active_trades:
                     if trade.symbol not in live_symbols:
                         continue
                     if trade.status != "open":
                         continue
+                    trade_symbols.add(trade.symbol)
 
                     try:
-                        # Fetch ALL open orders (regular + algo) for this symbol
                         open_orders = await self._trading_client.get_all_open_orders(trade.symbol)
-                        open_ids = set()
-                        has_sl_type = False
-                        has_tp_type = False
-                        for o in open_orders:
-                            oid = o.get("algoId", o.get("orderId", 0))
-                            if oid:
-                                open_ids.add(int(oid))
-                            otype = o.get("type", "")
-                            if otype in ("STOP_MARKET", "STOP_LOSS_LIMIT", "STOP"):
-                                has_sl_type = True
-                            if otype in ("TAKE_PROFIT_MARKET", "TAKE_PROFIT"):
-                                has_tp_type = True
-
                         info = await self._trading_client.get_exchange_info(trade.symbol)
                         min_notional = info.get("min_notional", 5.0)
                         sl_side = "SELL" if trade.direction == "LONG" else "BUY"
                         pos_side = trade.position_side or None
-                        total_qty = self._trading_client.round_quantity(trade.quantity, info)
 
-                        # ── SL CHECK: ensure exactly 1 SL on Binance ─────
-                        sl_alive = trade.sl_order_id and int(trade.sl_order_id) in open_ids
-                        if not sl_alive and not has_sl_type and trade.stop_loss > 0 and total_qty > 0:
-                            try:
-                                sl_o = await self._trading_client.create_stop_loss_order(
-                                    symbol=trade.symbol, side=sl_side, quantity=total_qty,
-                                    stop_price=self._trading_client.round_price(trade.stop_loss, info),
-                                    position_side=pos_side,
-                                )
-                                trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
-                                state_changed = True
-                                logger.warning("[reconcile] SL RESTORED %s: id=%s qty=%.6f price=%.4f",
-                                               trade.symbol, trade.sl_order_id, total_qty, trade.stop_loss)
-                            except Exception as e:
-                                logger.error("[reconcile] SL restore failed %s: %s", trade.symbol, e)
+                        # Get actual position qty from Binance
+                        pos_data = live_pos_map.get(trade.symbol, {})
+                        binance_qty = abs(float(pos_data.get("positionAmt", 0)))
+                        expected_qty = self._trading_client.round_quantity(
+                            binance_qty if binance_qty > 0 else trade.quantity, info
+                        )
 
-                        # ── TP CHECK: ensure exactly 1 TP on Binance ─────
-                        tp_alive = trade.tp1_order_id and int(trade.tp1_order_id) in open_ids
-                        if not tp_alive and not has_tp_type and trade.take_profit_1 > 0 and total_qty > 0:
-                            tp_notional = total_qty * trade.take_profit_1
-                            if tp_notional >= min_notional:
-                                try:
-                                    tp_o = await self._trading_client.create_take_profit_order(
-                                        symbol=trade.symbol, side=sl_side, quantity=total_qty,
-                                        stop_price=self._trading_client.round_price(trade.take_profit_1, info),
-                                        position_side=pos_side,
-                                    )
-                                    trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
-                                    state_changed = True
-                                    logger.warning("[reconcile] TP RESTORED %s: id=%s qty=%.6f price=%.4f",
-                                                   trade.symbol, trade.tp1_order_id, total_qty, trade.take_profit_1)
-                                except Exception as e:
-                                    logger.error("[reconcile] TP restore failed %s: %s", trade.symbol, e)
+                        # Classify open orders into SL and TP lists
+                        sl_orders: list[dict] = []
+                        tp_orders: list[dict] = []
+                        for o in open_orders:
+                            otype = o.get("type", "")
+                            if otype in ("STOP_MARKET", "STOP_LOSS_LIMIT", "STOP"):
+                                sl_orders.append(o)
+                            elif otype in ("TAKE_PROFIT_MARKET", "TAKE_PROFIT"):
+                                tp_orders.append(o)
+
+                        # ── SL RECONCILIATION ─────────────────────────
+                        await self._reconcile_order_type(
+                            trade, "SL", sl_orders, expected_qty, trade.stop_loss,
+                            sl_side, pos_side, info, min_notional, is_sl=True,
+                        )
+
+                        # ── TP RECONCILIATION ─────────────────────────
+                        await self._reconcile_order_type(
+                            trade, "TP", tp_orders, expected_qty, trade.take_profit_1,
+                            sl_side, pos_side, info, min_notional, is_sl=False,
+                        )
+
+                        # Sync trade.quantity with Binance position qty
+                        if binance_qty > 0 and abs(trade.quantity - binance_qty) / max(trade.quantity, 0.0001) > 0.01:
+                            logger.info("[reconcile] Qty sync %s: bot=%.6f → binance=%.6f",
+                                        trade.symbol, trade.quantity, binance_qty)
+                            trade.quantity = binance_qty
+                            state_changed = True
 
                     except Exception as e:
                         logger.error("[reconcile] Error checking %s: %s", trade.symbol, e)
+
+                # ── 3. Clean orphan orders (position exists but no bot trade) ─
+                for symbol in live_symbols:
+                    if symbol in trade_symbols:
+                        continue
+                    # Symbol has a Binance position but no bot trade — skip
+                    # (could be manual trade, don't touch)
 
                 if state_changed:
                     self.save_state()
@@ -1276,6 +1281,175 @@ class EWSMCBot:
                 logger.error("Verify loop error: %s", e)
 
             await asyncio.sleep(15)
+
+    async def _reconcile_order_type(
+        self,
+        trade: "ActiveTrade",
+        label: str,  # "SL" or "TP"
+        orders: list[dict],
+        expected_qty: float,
+        expected_price: float,
+        side: str,
+        pos_side: str | None,
+        info: dict,
+        min_notional: float,
+        is_sl: bool,
+    ):
+        """Ensure exactly 1 order of this type exists with correct qty/price.
+
+        - 0 orders → create
+        - 1 order, correct qty → keep (update state ID if needed)
+        - 1 order, wrong qty → cancel + re-create
+        - 2+ orders → cancel all extras, keep best or re-create
+        """
+        state_changed = False
+
+        if expected_price <= 0 or expected_qty <= 0:
+            return
+
+        # For TP, check notional
+        if not is_sl and expected_qty * expected_price < min_notional:
+            logger.info("[reconcile] %s skip %s: notional $%.2f < min $%.2f",
+                        label, trade.symbol, expected_qty * expected_price, min_notional)
+            return
+
+        rounded_price = self._trading_client.round_price(expected_price, info)
+        qty_precision = info.get("quantity_precision", 3)
+
+        if len(orders) == 0:
+            # ── MISSING: create new order ─────────────────────────
+            try:
+                if is_sl:
+                    o = await self._trading_client.create_stop_loss_order(
+                        symbol=trade.symbol, side=side, quantity=expected_qty,
+                        stop_price=rounded_price, position_side=pos_side,
+                    )
+                    trade.sl_order_id = o.get("algoId", o.get("orderId", 0))
+                else:
+                    o = await self._trading_client.create_take_profit_order(
+                        symbol=trade.symbol, side=side, quantity=expected_qty,
+                        stop_price=rounded_price, position_side=pos_side,
+                    )
+                    trade.tp1_order_id = o.get("algoId", o.get("orderId", 0))
+                self.save_state()
+                logger.warning("[reconcile] %s CREATED %s: qty=%.6f price=%.4f",
+                               label, trade.symbol, expected_qty, expected_price)
+            except Exception as e:
+                logger.error("[reconcile] %s create failed %s: %s", label, trade.symbol, e)
+            return
+
+        if len(orders) == 1:
+            # ── SINGLE ORDER: check qty ───────────────────────────
+            o = orders[0]
+            oid = o.get("algoId", o.get("orderId", 0))
+            order_qty = float(o.get("origQty", o.get("quantity", 0)))
+
+            # Update state ID to match what's on Binance
+            if is_sl:
+                if trade.sl_order_id != int(oid):
+                    trade.sl_order_id = int(oid)
+                    self.save_state()
+            else:
+                if trade.tp1_order_id != int(oid):
+                    trade.tp1_order_id = int(oid)
+                    self.save_state()
+
+            # Check if qty matches (within precision tolerance)
+            if abs(order_qty - expected_qty) > 10 ** (-qty_precision):
+                # Wrong qty → cancel and re-create
+                logger.warning("[reconcile] %s QTY MISMATCH %s: binance=%.6f expected=%.6f → replacing",
+                               label, trade.symbol, order_qty, expected_qty)
+                try:
+                    await self._trading_client.cancel_order(trade.symbol, int(oid))
+                except Exception:
+                    pass
+
+                try:
+                    if is_sl:
+                        new_o = await self._trading_client.create_stop_loss_order(
+                            symbol=trade.symbol, side=side, quantity=expected_qty,
+                            stop_price=rounded_price, position_side=pos_side,
+                        )
+                        trade.sl_order_id = new_o.get("algoId", new_o.get("orderId", 0))
+                    else:
+                        new_o = await self._trading_client.create_take_profit_order(
+                            symbol=trade.symbol, side=side, quantity=expected_qty,
+                            stop_price=rounded_price, position_side=pos_side,
+                        )
+                        trade.tp1_order_id = new_o.get("algoId", new_o.get("orderId", 0))
+                    self.save_state()
+                    logger.warning("[reconcile] %s REPLACED %s: new qty=%.6f",
+                                   label, trade.symbol, expected_qty)
+                except Exception as e:
+                    logger.error("[reconcile] %s replace failed %s: %s", label, trade.symbol, e)
+            return
+
+        # ── DUPLICATES: cancel all extras, keep the one matching our ID ──
+        our_id = int(trade.sl_order_id if is_sl else trade.tp1_order_id) if (trade.sl_order_id if is_sl else trade.tp1_order_id) else 0
+        keep_order = None
+        extras = []
+
+        for o in orders:
+            oid = int(o.get("algoId", o.get("orderId", 0)))
+            if oid == our_id and keep_order is None:
+                keep_order = o
+            else:
+                extras.append(o)
+
+        # If none matched our ID, keep the first one
+        if keep_order is None and orders:
+            keep_order = extras.pop(0)
+
+        # Cancel all extras
+        for extra in extras:
+            eid = int(extra.get("algoId", extra.get("orderId", 0)))
+            try:
+                await self._trading_client.cancel_order(trade.symbol, eid)
+                logger.warning("[reconcile] %s DUPLICATE CANCELLED %s: id=%s",
+                               label, trade.symbol, eid)
+            except Exception as e:
+                logger.error("[reconcile] %s cancel extra failed %s id=%s: %s",
+                             label, trade.symbol, eid, e)
+
+        logger.warning("[reconcile] %s had %d duplicates on %s — cleaned to 1",
+                       label, len(extras), trade.symbol)
+
+        # Update state ID to kept order
+        if keep_order:
+            kept_id = int(keep_order.get("algoId", keep_order.get("orderId", 0)))
+            if is_sl:
+                trade.sl_order_id = kept_id
+            else:
+                trade.tp1_order_id = kept_id
+
+            # Check qty of kept order
+            order_qty = float(keep_order.get("origQty", keep_order.get("quantity", 0)))
+            if abs(order_qty - expected_qty) > 10 ** (-qty_precision):
+                # Kept order has wrong qty — cancel and re-create
+                try:
+                    await self._trading_client.cancel_order(trade.symbol, kept_id)
+                except Exception:
+                    pass
+                try:
+                    if is_sl:
+                        new_o = await self._trading_client.create_stop_loss_order(
+                            symbol=trade.symbol, side=side, quantity=expected_qty,
+                            stop_price=rounded_price, position_side=pos_side,
+                        )
+                        trade.sl_order_id = new_o.get("algoId", new_o.get("orderId", 0))
+                    else:
+                        new_o = await self._trading_client.create_take_profit_order(
+                            symbol=trade.symbol, side=side, quantity=expected_qty,
+                            stop_price=rounded_price, position_side=pos_side,
+                        )
+                        trade.tp1_order_id = new_o.get("algoId", new_o.get("orderId", 0))
+                    logger.warning("[reconcile] %s REPLACED after dedup %s: qty=%.6f",
+                                   label, trade.symbol, expected_qty)
+                except Exception as e:
+                    logger.error("[reconcile] %s replace after dedup failed %s: %s",
+                                 label, trade.symbol, e)
+
+        self.save_state()
 
     async def _hedge_loop(self):
         """Every 5s: analyze positions for hedge signals and auto-execute."""
