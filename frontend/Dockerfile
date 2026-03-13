@@ -22,8 +22,11 @@ ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 
 # Backend URL for the catch-all API proxy (server-side, runtime)
 # On Railway this uses internal networking; override via Railway Variables if needed.
+# Accepts either BACKEND_INTERNAL_URL or BACKEND_URL (Railway convention).
 ARG BACKEND_INTERNAL_URL
+ARG BACKEND_URL
 ENV BACKEND_INTERNAL_URL=$BACKEND_INTERNAL_URL
+ENV BACKEND_URL=$BACKEND_URL
 
 RUN npm run build
 

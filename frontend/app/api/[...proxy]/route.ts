@@ -6,7 +6,8 @@ import { NextRequest, NextResponse } from "next/server";
  * Specific routes (api/swarm, api/bot, api/chat, api/dr-wave) are handled by
  * their own route.ts files and take precedence over this catch-all.
  *
- * On Railway, uses internal networking (backend.railway.internal:8080).
+ * On Railway, uses internal networking. Set BACKEND_INTERNAL_URL in Railway
+ * Variables to match your backend service name (e.g. http://backend.railway.internal:8080).
  * Locally, forwards to localhost:8080.
  */
 
@@ -19,9 +20,13 @@ const isRailway = !!(
 
 const BACKEND_URL =
   process.env.BACKEND_INTERNAL_URL ||
+  process.env.BACKEND_URL ||
   (isRailway
     ? "http://backend.railway.internal:8080"
     : "http://localhost:8080");
+
+const PROXY_TIMEOUT_MS = 15_000;
+const MAX_RETRIES = 2;
 
 // Headers that should not be forwarded between client ↔ proxy ↔ backend
 const HOP_BY_HOP = new Set([
@@ -71,43 +76,76 @@ async function proxy(
     init.duplex = "half";
   }
 
-  try {
-    const res = await fetch(target, init);
+  let lastError: unknown;
 
-    // Build response — forward body, status, and headers
-    const response = new NextResponse(res.body, {
-      status: res.status,
-      statusText: res.statusText,
-    });
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const res = await fetch(target, {
+        ...init,
+        signal: AbortSignal.timeout(PROXY_TIMEOUT_MS),
+      });
 
-    // Forward response headers (including Set-Cookie for auth tokens)
-    res.headers.forEach((value, key) => {
-      if (!STRIP_RESPONSE.has(key.toLowerCase())) {
-        response.headers.append(key, value);
-      }
-    });
+      // Build response — forward body, status, and headers
+      const response = new NextResponse(res.body, {
+        status: res.status,
+        statusText: res.statusText,
+      });
 
-    // Ensure Set-Cookie headers are properly forwarded (Node.js 18+)
-    const getSetCookie = (res.headers as unknown as { getSetCookie?: () => string[] })
-      .getSetCookie;
-    if (typeof getSetCookie === "function") {
-      const setCookies = getSetCookie.call(res.headers);
-      if (setCookies.length > 0) {
-        response.headers.delete("set-cookie");
-        for (const cookie of setCookies) {
-          response.headers.append("set-cookie", cookie);
+      // Forward response headers (including Set-Cookie for auth tokens)
+      res.headers.forEach((value, key) => {
+        if (!STRIP_RESPONSE.has(key.toLowerCase())) {
+          response.headers.append(key, value);
+        }
+      });
+
+      // Ensure Set-Cookie headers are properly forwarded (Node.js 18+)
+      const getSetCookie = (res.headers as unknown as { getSetCookie?: () => string[] })
+        .getSetCookie;
+      if (typeof getSetCookie === "function") {
+        const setCookies = getSetCookie.call(res.headers);
+        if (setCookies.length > 0) {
+          response.headers.delete("set-cookie");
+          for (const cookie of setCookies) {
+            response.headers.append("set-cookie", cookie);
+          }
         }
       }
-    }
 
-    return response;
-  } catch (error) {
-    console.error(`[api-proxy] ${request.method} ${path} → ${BACKEND_URL} failed:`, error);
-    return NextResponse.json(
-      { error: "Backend service unavailable" },
-      { status: 502 },
+      return response;
+    } catch (error) {
+      lastError = error;
+      if (attempt < MAX_RETRIES) {
+        // Brief pause before retry (500ms, 1000ms)
+        await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+        continue;
+      }
+    }
+  }
+
+  const errMsg = lastError instanceof Error ? lastError.message : String(lastError);
+  console.error(
+    `[api-proxy] ${request.method} ${path} → ${BACKEND_URL} failed after ${MAX_RETRIES + 1} attempts: ${errMsg}`,
+  );
+
+  // Hint for debugging Railway internal networking
+  if (errMsg.includes("fetch failed") || errMsg.includes("ENOTFOUND")) {
+    console.error(
+      `[api-proxy] DNS resolution failed for ${BACKEND_URL}. ` +
+      `Ensure BACKEND_INTERNAL_URL is set correctly in Railway Variables ` +
+      `(e.g. http://<your-backend-service-name>.railway.internal:8080). ` +
+      `Current Railway env detection: ${isRailway ? "YES" : "NO"}.`,
     );
   }
+
+  return NextResponse.json(
+    {
+      error: "Backend service unavailable",
+      hint: isRailway
+        ? "Check that BACKEND_INTERNAL_URL matches your Railway backend service name"
+        : "Ensure backend is running on port 8080",
+    },
+    { status: 502 },
+  );
 }
 
 export const GET = proxy;
