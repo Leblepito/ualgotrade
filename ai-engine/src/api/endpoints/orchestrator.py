@@ -1,12 +1,16 @@
 """Orchestration endpoints — trigger consensus cycles."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+
+from src.api.rate_limit import limiter
 
 router = APIRouter()
 
 
 @router.post("/run")
+@limiter.limit("10/minute")
 async def run_orchestration(
+    request: Request,
     symbol: str = "BTCUSDT",
     strategy_id: str = "default",
 ):

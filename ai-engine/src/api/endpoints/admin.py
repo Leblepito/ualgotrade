@@ -1,9 +1,10 @@
 """Admin endpoints — kill switch + agent weight management."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from src.agents.risk_sentinel import risk_sentinel
+from src.api.rate_limit import limiter
 from src.core.decision_engine import decision_engine
 
 router = APIRouter()
@@ -27,7 +28,8 @@ async def get_agent_weights():
 
 
 @router.post("/agent-weights")
-async def update_agent_weight(body: WeightUpdate):
+@limiter.limit("5/minute")
+async def update_agent_weight(request: Request, body: WeightUpdate):
     """Update a single agent's consensus weight."""
     if body.weight < 0 or body.weight > 1:
         return {"error": "Weight must be between 0 and 1"}
@@ -58,7 +60,8 @@ async def get_feedback_status():
 
 
 @router.post("/apply-recommendations")
-async def apply_recommendations():
+@limiter.limit("3/minute")
+async def apply_recommendations(request: Request):
     """Run Quant Lab optimization and return recommendations."""
     from src.agents.quant_lab import quant_lab
     result = await quant_lab.run_optimization()
@@ -121,7 +124,8 @@ async def get_kill_switch_status():
 
 
 @router.post("/kill-switch/deactivate")
-async def deactivate_kill_switch():
+@limiter.limit("5/minute")
+async def deactivate_kill_switch(request: Request):
     """Deactivate the kill switch."""
     if not risk_sentinel.kill_switch_active:
         return {"status": "already_inactive"}
@@ -130,7 +134,8 @@ async def deactivate_kill_switch():
 
 
 @router.post("/kill-switch/activate")
-async def activate_kill_switch():
+@limiter.limit("5/minute")
+async def activate_kill_switch(request: Request):
     """Manually activate the kill switch."""
     await risk_sentinel._activate_kill_switch(reason="Manual activation via admin API")
     return {"status": "activated"}

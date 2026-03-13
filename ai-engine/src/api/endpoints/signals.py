@@ -3,9 +3,10 @@
 import json
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
+from src.api.rate_limit import limiter
 from src.models.signal import Signal, SignalDirection, SignalStatus
 from src.services.db import db_pool
 
@@ -18,7 +19,8 @@ class ScanRequest(BaseModel):
 
 
 @router.post("/scan")
-async def scan_signals(body: ScanRequest | None = None):
+@limiter.limit("10/minute")
+async def scan_signals(request: Request, body: ScanRequest | None = None):
     """Trigger a full agent scan cycle for given symbols (parallel, max 4 concurrent)."""
     import asyncio
     from src.agents.orchestrator import orchestrator
