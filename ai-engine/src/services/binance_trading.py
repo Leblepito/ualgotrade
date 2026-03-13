@@ -582,6 +582,54 @@ class BinanceTradingClient:
             r.raise_for_status()
             return r.json()
 
+    async def get_open_algo_orders(self, symbol: str | None = None) -> list[dict]:
+        """Get all open algo orders (SL/TP conditional orders).
+
+        Returns list of algo orders with algoId, symbol, side, type, triggerPrice etc.
+        """
+        await self._ensure_connectivity()
+        p: dict = {}
+        if symbol:
+            p["symbol"] = symbol
+        params = self._sign(p)
+        try:
+            async with httpx.AsyncClient(timeout=10) as c:
+                r = await c.get(
+                    f"{self.base_url}/fapi/v1/openAlgoOrders",
+                    params=params,
+                    headers=self._headers(),
+                )
+                if r.is_success:
+                    return r.json().get("orders", [])
+                logger.warning("get_open_algo_orders failed: %s %s", r.status_code, r.text[:100])
+                return []
+        except Exception as e:
+            logger.warning("get_open_algo_orders exception: %s", e)
+            return []
+
+    async def get_all_open_orders(self, symbol: str | None = None) -> list[dict]:
+        """Get ALL open orders (regular + algo) for a symbol.
+
+        Returns unified list with 'order_id' and 'type' fields.
+        Algo orders include algoId as order_id, type = STOP_MARKET / TAKE_PROFIT_MARKET.
+        """
+        regular = []
+        algo = []
+        try:
+            regular = await self.get_open_orders(symbol)
+        except Exception:
+            pass
+        try:
+            algo = await self.get_open_algo_orders(symbol)
+        except Exception:
+            pass
+
+        # Normalize algo orders to have orderId field
+        for ao in algo:
+            if "orderId" not in ao and "algoId" in ao:
+                ao["orderId"] = ao["algoId"]
+        return regular + algo
+
     async def cancel_all_orders(self, symbol: str) -> list[dict]:
         """Cancel all open orders for a symbol."""
         await self._ensure_connectivity()

@@ -1164,11 +1164,12 @@ class EWSMCBot:
                 await asyncio.sleep(60)
 
     async def _verify_sl_tp_loop(self):
-        """Every 15s: reconcile bot state with Binance positions.
+        """Every 15s: reconcile bot state with Binance open orders.
 
-        - Cleans up stale trades (no Binance position).
-        - Restores missing TP orders for open trades.
-        - Restores missing SL orders for open trades.
+        For each active trade, queries Binance for actual open orders and:
+        1. Cleans up stale trades (no Binance position).
+        2. Checks if SL order is still active on Binance — re-creates if missing.
+        3. Checks if TP order is still active on Binance — re-creates if missing.
         """
         await asyncio.sleep(30)
 
@@ -1194,7 +1195,7 @@ class EWSMCBot:
                         logger.info("[reconcile] Removed %s (no Binance position)", s.symbol)
                     self.save_state()
 
-                # Restore missing SL/TP orders for active trades
+                # Verify SL/TP orders against Binance open orders
                 state_changed = False
                 for trade in self.state.active_trades:
                     if trade.symbol not in live_symbols:
@@ -1203,74 +1204,105 @@ class EWSMCBot:
                         continue
 
                     try:
+                        # Fetch ALL open orders (regular + algo) for this symbol
+                        open_orders = await self._trading_client.get_all_open_orders(trade.symbol)
+                        open_ids = set()
+                        has_sl_type = False
+                        has_tp_type = False
+                        for o in open_orders:
+                            oid = o.get("algoId", o.get("orderId", 0))
+                            if oid:
+                                open_ids.add(int(oid))
+                            otype = o.get("type", "")
+                            if otype in ("STOP_MARKET", "STOP_LOSS_LIMIT", "STOP"):
+                                has_sl_type = True
+                            if otype in ("TAKE_PROFIT_MARKET", "TAKE_PROFIT", "LIMIT"):
+                                has_tp_type = True
+
                         info = await self._trading_client.get_exchange_info(trade.symbol)
                         min_notional = info.get("min_notional", 5.0)
                         sl_side = "SELL" if trade.direction == "LONG" else "BUY"
                         pos_side = trade.position_side or None
 
-                        # Check & restore missing SL
-                        if not trade.sl_order_id and trade.stop_loss > 0 and trade.quantity > 0:
-                            try:
-                                sl_o = await self._trading_client.create_stop_loss_order(
-                                    symbol=trade.symbol, side=sl_side,
-                                    quantity=self._trading_client.round_quantity(trade.quantity, info),
-                                    stop_price=self._trading_client.round_price(trade.stop_loss, info),
-                                    position_side=pos_side,
-                                )
-                                trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
-                                state_changed = True
-                                logger.info("[reconcile] Restored SL for %s: id=%s", trade.symbol, trade.sl_order_id)
-                            except Exception as e:
-                                logger.error("[reconcile] Failed to restore SL for %s: %s", trade.symbol, e)
+                        # ── SL CHECK ──────────────────────────────────────
+                        sl_alive = trade.sl_order_id and int(trade.sl_order_id) in open_ids
+                        if not sl_alive and trade.stop_loss > 0 and trade.quantity > 0:
+                            # SL missing on Binance — also check by order type
+                            if not has_sl_type:
+                                # Determine remaining quantity based on status
+                                if trade.status == "open":
+                                    sl_qty = trade.quantity
+                                elif trade.status == "tp1_hit":
+                                    sl_qty = trade.quantity * 0.5
+                                else:  # tp2_hit
+                                    sl_qty = trade.quantity * 0.2
+                                sl_qty = self._trading_client.round_quantity(sl_qty, info)
+                                if sl_qty > 0:
+                                    try:
+                                        sl_o = await self._trading_client.create_stop_loss_order(
+                                            symbol=trade.symbol, side=sl_side, quantity=sl_qty,
+                                            stop_price=self._trading_client.round_price(trade.stop_loss, info),
+                                            position_side=pos_side,
+                                        )
+                                        trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
+                                        state_changed = True
+                                        logger.warning("[reconcile] SL RESTORED %s: id=%s (was missing on Binance)",
+                                                       trade.symbol, trade.sl_order_id)
+                                    except Exception as e:
+                                        logger.error("[reconcile] SL restore failed %s: %s", trade.symbol, e)
+                            elif trade.sl_order_id:
+                                # There IS a SL type order but our ID doesn't match — update ID
+                                logger.info("[reconcile] SL exists on Binance for %s but ID mismatch, keeping", trade.symbol)
 
-                        # Check & restore missing TP based on trade status
-                        if trade.status == "open" and not trade.tp1_order_id and trade.take_profit_1 > 0:
-                            tp_qty = self._trading_client.round_quantity(trade.quantity, info)
-                            if tp_qty * trade.take_profit_1 >= min_notional:
-                                try:
-                                    tp_o = await self._trading_client.create_take_profit_order(
-                                        symbol=trade.symbol, side=sl_side, quantity=tp_qty,
-                                        stop_price=self._trading_client.round_price(trade.take_profit_1, info),
-                                        position_side=pos_side,
-                                    )
-                                    trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
-                                    state_changed = True
-                                    logger.info("[reconcile] Restored TP1 for %s: id=%s", trade.symbol, trade.tp1_order_id)
-                                except Exception as e:
-                                    logger.error("[reconcile] Failed to restore TP1 for %s: %s", trade.symbol, e)
+                        # ── TP CHECK ──────────────────────────────────────
+                        # Determine which TP level should be active
+                        if trade.status == "open":
+                            tp_id = trade.tp1_order_id
+                            tp_price = trade.take_profit_1
+                            tp_qty_ratio = 1.0
+                            tp_label = "TP1"
+                        elif trade.status == "tp1_hit":
+                            tp_id = trade.tp2_order_id
+                            tp_price = trade.take_profit_2
+                            tp_qty_ratio = 0.3
+                            tp_label = "TP2"
+                        else:  # tp2_hit
+                            tp_id = trade.tp3_order_id
+                            tp_price = trade.take_profit_3
+                            tp_qty_ratio = 0.2
+                            tp_label = "TP3"
 
-                        elif trade.status == "tp1_hit" and not trade.tp2_order_id and trade.take_profit_2 > 0:
-                            tp_qty = self._trading_client.round_quantity(trade.quantity * 0.3, info)
-                            if tp_qty * trade.take_profit_2 >= min_notional:
-                                try:
-                                    tp_o = await self._trading_client.create_take_profit_order(
-                                        symbol=trade.symbol, side=sl_side, quantity=tp_qty,
-                                        stop_price=self._trading_client.round_price(trade.take_profit_2, info),
-                                        position_side=pos_side,
-                                    )
-                                    trade.tp2_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
-                                    state_changed = True
-                                    logger.info("[reconcile] Restored TP2 for %s: id=%s", trade.symbol, trade.tp2_order_id)
-                                except Exception as e:
-                                    logger.error("[reconcile] Failed to restore TP2 for %s: %s", trade.symbol, e)
-
-                        elif trade.status == "tp2_hit" and not trade.tp3_order_id and trade.take_profit_3 > 0:
-                            tp_qty = self._trading_client.round_quantity(trade.quantity * 0.2, info)
-                            if tp_qty * trade.take_profit_3 >= min_notional:
-                                try:
-                                    tp_o = await self._trading_client.create_take_profit_order(
-                                        symbol=trade.symbol, side=sl_side, quantity=tp_qty,
-                                        stop_price=self._trading_client.round_price(trade.take_profit_3, info),
-                                        position_side=pos_side,
-                                    )
-                                    trade.tp3_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
-                                    state_changed = True
-                                    logger.info("[reconcile] Restored TP3 for %s: id=%s", trade.symbol, trade.tp3_order_id)
-                                except Exception as e:
-                                    logger.error("[reconcile] Failed to restore TP3 for %s: %s", trade.symbol, e)
+                        tp_alive = tp_id and int(tp_id) in open_ids
+                        if not tp_alive and tp_price > 0:
+                            # TP missing on Binance — also check by order type
+                            if not has_tp_type:
+                                tp_qty = self._trading_client.round_quantity(trade.quantity * tp_qty_ratio, info)
+                                tp_notional = tp_qty * tp_price
+                                if tp_qty > 0 and tp_notional >= min_notional:
+                                    try:
+                                        tp_o = await self._trading_client.create_take_profit_order(
+                                            symbol=trade.symbol, side=sl_side, quantity=tp_qty,
+                                            stop_price=self._trading_client.round_price(tp_price, info),
+                                            position_side=pos_side,
+                                        )
+                                        new_id = tp_o.get("algoId", tp_o.get("orderId", 0))
+                                        if trade.status == "open":
+                                            trade.tp1_order_id = new_id
+                                        elif trade.status == "tp1_hit":
+                                            trade.tp2_order_id = new_id
+                                        else:
+                                            trade.tp3_order_id = new_id
+                                        state_changed = True
+                                        logger.warning("[reconcile] %s RESTORED %s: id=%s (was missing on Binance)",
+                                                       tp_label, trade.symbol, new_id)
+                                    except Exception as e:
+                                        logger.error("[reconcile] %s restore failed %s: %s", tp_label, trade.symbol, e)
+                                else:
+                                    logger.info("[reconcile] %s skip %s: notional $%.2f < min $%.2f",
+                                               tp_label, trade.symbol, tp_qty * tp_price if tp_qty > 0 else 0, min_notional)
 
                     except Exception as e:
-                        logger.error("[reconcile] Error checking SL/TP for %s: %s", trade.symbol, e)
+                        logger.error("[reconcile] Error checking %s: %s", trade.symbol, e)
 
                 if state_changed:
                     self.save_state()
