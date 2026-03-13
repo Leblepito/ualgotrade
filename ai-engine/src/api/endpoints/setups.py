@@ -275,7 +275,7 @@ class StartBotRequest(BaseModel):
     auto_quote_select: bool = True
     min_confidence: float = Field(default=0.50, ge=0.0, le=1.0)
     min_risk_reward: float = Field(default=1.0, ge=0.0)
-    max_open_positions: int = Field(default=20, ge=1, le=100)
+    max_open_positions: int = Field(default=20, ge=1, le=200)
     max_daily_trades: int = Field(default=999, ge=1, le=9999)
     scan_interval_seconds: int = Field(default=60, ge=10)
     confluence_mode: str = Field(default="OR", pattern="^(AND|OR|THRESHOLD)$")
@@ -366,7 +366,7 @@ class UpdateConfigRequest(BaseModel):
     min_risk_reward: float | None = Field(default=None, ge=0.5)
     max_risk_per_trade_pct: float | None = Field(default=None, ge=0.1, le=10.0)
     max_daily_trades: int | None = Field(default=None, ge=1, le=50)
-    max_open_positions: int | None = Field(default=None, ge=1, le=20)
+    max_open_positions: int | None = Field(default=None, ge=1, le=200)
     max_drawdown_pct: float | None = Field(default=None, ge=1.0, le=50.0)
     cooldown_after_loss_seconds: int | None = Field(default=None, ge=0, le=86400)
     monthly_target_pct: float | None = Field(default=None, ge=1.0, le=100.0)
