@@ -478,18 +478,47 @@ class BinanceTradingClient:
         return order
 
     async def cancel_order(self, symbol: str, order_id: int) -> dict:
-        """Cancel an open order."""
+        """Cancel an open order — tries regular endpoint first, then algo order."""
         await self._ensure_connectivity()
-        params = self._sign({"symbol": symbol, "orderId": order_id})
-        async with httpx.AsyncClient(timeout=10) as c:
-            r = await c.delete(
-                f"{self.base_url}{self._api_prefix}/order",
-                params=params,
-                headers=self._headers(),
-            )
-            r.raise_for_status()
-            logger.info("Cancelled order %s on %s", order_id, symbol)
-            return r.json()
+
+        # Try regular order cancel
+        try:
+            params = self._sign({"symbol": symbol, "orderId": order_id})
+            async with httpx.AsyncClient(timeout=10) as c:
+                r = await c.delete(
+                    f"{self.base_url}{self._api_prefix}/order",
+                    params=params,
+                    headers=self._headers(),
+                )
+                if r.is_success:
+                    logger.info("Cancelled order %s on %s", order_id, symbol)
+                    return r.json()
+        except Exception:
+            pass
+
+        # Try algo order cancel (SL/TP created via /fapi/v1/algoOrder)
+        try:
+            params = self._sign({"algoId": order_id})
+            async with httpx.AsyncClient(timeout=10) as c:
+                r = await c.delete(
+                    f"{self.base_url}/fapi/v1/algoOrder",
+                    params=params,
+                    headers=self._headers(),
+                )
+                if r.is_success:
+                    logger.info("Cancelled algo order %s on %s", order_id, symbol)
+                    return r.json()
+                error_body = r.text
+                try:
+                    ej = r.json()
+                    error_body = f"code={ej.get('code')} msg={ej.get('msg')}"
+                except Exception:
+                    pass
+                logger.warning("Algo cancel failed %s %s: %s", symbol, order_id, error_body)
+        except Exception as e:
+            logger.warning("Algo cancel exception %s %s: %s", symbol, order_id, e)
+
+        raise Exception(f"Failed to cancel order {order_id} on {symbol}")
 
     async def get_order(self, symbol: str, order_id: int) -> dict:
         """Query an order's status — tries regular order first, then algo order."""

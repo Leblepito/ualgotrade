@@ -140,6 +140,8 @@ class ActiveTrade:
     position_side: str = ""  # "LONG", "SHORT" (hedge mode) or "" (one-way)
     # DCA/Pyramid entries — each timeframe adds its own entry with own SL/TP
     entries: list = field(default_factory=list)  # list[TradeEntry]
+    # Link back to the originating signal (for feedback loop)
+    signal_id: int | None = None
 
 
 @dataclass
@@ -1600,7 +1602,9 @@ class EWSMCBot:
             if is_long and etp <= mark_price: etp = mark_price * 1.02
             elif not is_long and etp >= mark_price: etp = mark_price * 0.98
 
-            if eq * etp >= 100:
+            min_notional = info.get("min_notional", 5.0)
+            dca_tp_notional = eq * etp
+            if dca_tp_notional >= min_notional:
                 try:
                     tp_o = await self._trading_client.create_take_profit_order(
                         symbol=symbol, side=close_side, quantity=eq,
@@ -1610,6 +1614,8 @@ class EWSMCBot:
                     new_entry.tp_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
                 except Exception as e:
                     logger.error("DCA TP failed %s: %s", symbol, e)
+            else:
+                logger.warning("DCA TP SKIPPED %s: notional $%.2f < min $%.2f", symbol, dca_tp_notional, min_notional)
 
             self.save_state()
 
@@ -1863,7 +1869,9 @@ class EWSMCBot:
 
                         try:
                             tp_qty = trade.quantity
-                            if tp_qty * actual_tp1 >= 100:
+                            min_notional = info.get("min_notional", 5.0)
+                            tp_notional = tp_qty * actual_tp1
+                            if tp_notional >= min_notional:
                                 tp_o = await self._trading_client.create_take_profit_order(
                                     symbol=symbol, side=sl_side, quantity=tp_qty,
                                     stop_price=self._trading_client.round_price(actual_tp1, info),
@@ -1873,7 +1881,10 @@ class EWSMCBot:
                                 trade.tp1_order_id = eid
                                 if trade.entries:
                                     trade.entries[0].tp_order_id = eid
-                                logger.info("TP placed %s: id=%s qty=%.6f", symbol, eid, tp_qty)
+                                logger.info("TP placed %s: id=%s qty=%.6f notional=$%.2f", symbol, eid, tp_qty, tp_notional)
+                            else:
+                                logger.warning("TP SKIPPED %s: notional $%.2f < min $%.2f (qty=%.6f, tp=%.4f)",
+                                               symbol, tp_notional, min_notional, tp_qty, actual_tp1)
                         except Exception as e:
                             logger.error("TP failed %s: %s", symbol, e)
 
@@ -2512,6 +2523,28 @@ class EWSMCBot:
         self.state.monthly_pnl += trade.pnl_usdt
         self.state.portfolio_usdt += trade.pnl_usdt
         self.state.max_portfolio = max(self.state.max_portfolio, self.state.portfolio_usdt)
+
+        # Publish trade.closed event for feedback loop (non-blocking)
+        from src.core.message_bus import message_bus, TOPIC_TRADE_CLOSED
+        asyncio.create_task(message_bus.broadcast(
+            sender="ew_smc_bot",
+            topic=TOPIC_TRADE_CLOSED,
+            payload={
+                "symbol": trade.symbol,
+                "side": trade.direction,
+                "entry_price": trade.entry_price,
+                "exit_price": trade.exit_price,
+                "quantity": trade.quantity,
+                "realized_pnl": trade.pnl_usdt,
+                "realized_pnl_pct": trade.pnl_pct,
+                "fees": 0,
+                "entry_time": datetime.utcfromtimestamp(trade.entry_time),
+                "exit_time": datetime.utcfromtimestamp(trade.exit_time),
+                "duration_seconds": int(trade.exit_time - trade.entry_time),
+                "signal_id": trade.signal_id,
+                "strategy_id": trade.setup_type,
+            },
+        ))
 
     # ── Risk Management ───────────────────────────────────────────────
 
