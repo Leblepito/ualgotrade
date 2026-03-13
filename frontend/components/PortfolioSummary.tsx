@@ -27,7 +27,7 @@ export function PortfolioSummary({ latest, totalSignalsToday }: PortfolioSummary
       />
       <StatCard
         label="Signals Today"
-        value={totalSignalsToday.toString()}
+        value={totalSignalsToday.toLocaleString()}
       />
     </div>
   );

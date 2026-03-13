@@ -1,5 +1,6 @@
 """uKeyTr AI Engine — FastAPI entry point."""
 
+import json
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -15,6 +16,64 @@ from src.services.db import db_pool
 from src.tasks.scheduler import start_scheduler, stop_scheduler
 
 logger = logging.getLogger(__name__)
+
+
+async def _auto_restart_bot():
+    """Auto-restart the EW+SMC bot if it was running before the process restarted.
+
+    Reads bot_state.json to check if the bot had a saved config (meaning it was
+    actively running when the process died). If so, restarts it with the saved
+    configuration so Binance positions stay synced.
+    """
+    from src.services.ew_smc_bot import STATE_FILE
+
+    if not os.path.exists(STATE_FILE):
+        return
+
+    with open(STATE_FILE, "r") as f:
+        data = json.load(f)
+
+    saved_config = data.get("config")
+    if not saved_config:
+        logger.info("Bot state file exists but has no config — skipping auto-restart")
+        return
+
+    # If the kill switch was triggered, do not auto-restart
+    if data.get("kill_switch_triggered"):
+        logger.info("Bot state has kill_switch_triggered=True — skipping auto-restart")
+        return
+
+    mode = saved_config.get("mode", "paper")
+    portfolio = data.get("portfolio_usdt", 10000.0)
+
+    logger.info(
+        "Auto-restarting bot from saved state (mode=%s, portfolio=%.2f, symbols=%s)",
+        mode, portfolio, saved_config.get("symbols"),
+    )
+
+    from src.services.ew_smc_bot import start_bot
+
+    await start_bot(
+        portfolio_usdt=portfolio,
+        mode=mode,
+        symbols=saved_config.get("symbols"),
+        timeframes=saved_config.get("timeframes"),
+        leverage=saved_config.get("leverage", 1),
+        market_type=saved_config.get("market_type", "futures"),
+        hedge_mode=saved_config.get("hedge_mode", False),
+        auto_quote_select=saved_config.get("auto_quote_select", True),
+        min_confidence=saved_config.get("min_confidence", 0.50),
+        min_risk_reward=saved_config.get("min_risk_reward", 1.0),
+        max_open_positions=saved_config.get("max_open_positions", 20),
+        max_daily_trades=saved_config.get("max_daily_trades", 999),
+        scan_interval_seconds=saved_config.get("scan_interval_seconds", 60),
+        confluence_mode=saved_config.get("confluence_mode", "OR"),
+        min_confluence=saved_config.get("min_confluence", 1),
+        max_drawdown_pct=saved_config.get("max_drawdown_pct", 100.0),
+        cooldown_after_loss_seconds=saved_config.get("cooldown_after_loss_seconds", 0),
+        monthly_target_pct=saved_config.get("monthly_target_pct", 0.0),
+    )
+    logger.info("Bot auto-restart completed successfully")
 
 
 @asynccontextmanager
@@ -33,6 +92,13 @@ async def lifespan(app: FastAPI):
     from src.services.trade_feedback import register_trade_feedback_handlers
     register_trade_feedback_handlers()
     start_scheduler()
+
+    # Auto-restart the trading bot if it was running before deploy/restart
+    try:
+        await _auto_restart_bot()
+    except Exception as e:
+        logger.warning("Bot auto-restart failed (non-fatal): %s", e)
+
     yield
     stop_scheduler()
     await db_pool.disconnect()
