@@ -491,28 +491,10 @@ class EWSMCBot:
                 )
                 self.state.pending_orders.append(pending)
 
-            # Restore config if saved (symbols, timeframes, etc.)
-            saved_config = data.get("config")
-            if saved_config:
-                config_fields = {
-                    "symbols", "timeframes", "scan_interval_seconds",
-                    "min_confidence", "min_risk_reward",
-                    "max_risk_per_trade_pct", "max_daily_trades", "max_open_positions",
-                    "max_drawdown_pct", "cooldown_after_loss_seconds", "monthly_target_pct",
-                    "leverage", "market_type", "hedge_mode", "auto_quote_select",
-                    "enabled_setups", "enabled_indicators",
-                    "confluence_mode", "min_confluence",
-                }
-                for key in config_fields:
-                    if key in saved_config:
-                        setattr(self.config, key, saved_config[key])
-                if "mode" in saved_config:
-                    try:
-                        self.config.mode = BotMode(saved_config["mode"])
-                    except ValueError:
-                        pass
-                logger.info("Config restored: symbols=%s, timeframes=%s",
-                            self.config.symbols, self.config.timeframes)
+            # Note: Config is NOT restored from state file.
+            # The caller (start_bot or _auto_restart_bot) provides the config
+            # explicitly. Restoring config from state would override user's
+            # new parameters on every restart.
 
             logger.info("State restored from %s (saved at %s)", STATE_FILE, data.get("saved_at"))
             return True
