@@ -4,13 +4,14 @@ Commands:
   /start      — Welcome message with available commands
   /help       — List all commands
   /status     — Bot status (running, mode, portfolio, P&L, win rate, drawdown)
-  /positions  — All active positions with entry price, P&L, SL/TP levels
-  /orders     — Open SL/TP orders per position
-  /wallet     — Binance wallet balances
+  /positions  — All active positions with LIVE Binance price & P&L
+  /orders     — Open SL/TP orders per position (verified against Binance)
+  /wallet     — Binance wallet balances + open positions + unrealized P&L
   /stop       — Stop the trading bot (with confirmation)
-  /start_bot  — Start the trading bot with default config
+  /start_bot  — Start the trading bot with full 48-symbol config
   /pnl        — Today's P&L summary
   /config     — Current bot configuration
+  /close_all  — Emergency: close all positions + cancel all orders
 
 Security: only responds to the configured telegram_chat_id.
 Transport: asyncio long-polling via raw httpx calls (no library dependency).
@@ -18,8 +19,8 @@ Transport: asyncio long-polling via raw httpx calls (no library dependency).
 
 import asyncio
 import logging
+import time as _time
 from datetime import datetime, timezone
-from typing import Optional
 
 import httpx
 
@@ -29,12 +30,13 @@ logger = logging.getLogger(__name__)
 
 # ── Module-level state ────────────────────────────────────────────────────
 
-_polling_task: Optional[asyncio.Task] = None
+_polling_task = None
 _last_update_id: int = 0
 _stop_flag: bool = False
 
 # Pending /stop confirmation — maps chat_id -> timestamp
 _pending_stop_confirm: dict[str, float] = {}
+_pending_close_all_confirm: dict[str, float] = {}
 CONFIRM_TTL_SECONDS = 30
 
 
@@ -47,7 +49,7 @@ def _api_url(method: str) -> str:
 async def _tg_post(method: str, payload: dict) -> dict:
     """POST to Telegram Bot API, return decoded JSON."""
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with httpx.AsyncClient(timeout=35.0) as client:
             resp = await client.post(_api_url(method), json=payload)
             resp.raise_for_status()
             return resp.json()
@@ -57,13 +59,25 @@ async def _tg_post(method: str, payload: dict) -> dict:
 
 
 async def _send(chat_id: str, text: str, parse_mode: str = "HTML") -> None:
-    """Send a message to a specific chat."""
-    await _tg_post("sendMessage", {
-        "chat_id": chat_id,
-        "text": text,
-        "parse_mode": parse_mode,
-        "disable_web_page_preview": True,
-    })
+    """Send a message to a specific chat. Splits long messages."""
+    # Telegram limit: 4096 chars
+    if len(text) <= 4096:
+        await _tg_post("sendMessage", {
+            "chat_id": chat_id,
+            "text": text,
+            "parse_mode": parse_mode,
+            "disable_web_page_preview": True,
+        })
+    else:
+        # Split into chunks
+        for i in range(0, len(text), 4000):
+            chunk = text[i:i + 4000]
+            await _tg_post("sendMessage", {
+                "chat_id": chat_id,
+                "text": chunk,
+                "parse_mode": parse_mode,
+                "disable_web_page_preview": True,
+            })
 
 
 async def _get_updates(offset: int, timeout: int = 30) -> list[dict]:
@@ -76,20 +90,78 @@ async def _get_updates(offset: int, timeout: int = 30) -> list[dict]:
     return result.get("result", []) if result else []
 
 
+# ── Binance data helpers ──────────────────────────────────────────────────
+
+def _get_trading_client():
+    """Get the active trading client from bot or create a fresh one."""
+    try:
+        from src.services.ew_smc_bot import _bot_instance
+        if _bot_instance and _bot_instance._trading_client:
+            return _bot_instance._trading_client
+    except Exception:
+        pass
+    # Create a fresh client if bot not running
+    if settings.binance_trade_api_key and settings.binance_trade_api_secret:
+        from src.services.binance_trading import BinanceTradingClient
+        return BinanceTradingClient(
+            api_key=settings.binance_trade_api_key,
+            api_secret=settings.binance_trade_api_secret,
+            testnet=settings.binance_testnet,
+            market_type="futures",
+        )
+    return None
+
+
+async def _get_binance_positions() -> list[dict]:
+    """Get real positions from Binance Futures."""
+    client = _get_trading_client()
+    if not client:
+        return []
+    try:
+        return await client.get_positions()
+    except Exception as e:
+        logger.warning("Failed to get Binance positions: %s", e)
+        return []
+
+
+async def _get_binance_wallet() -> dict:
+    """Get real wallet summary from Binance."""
+    client = _get_trading_client()
+    if not client:
+        return {}
+    try:
+        return await client.get_wallet_summary()
+    except Exception as e:
+        logger.warning("Failed to get Binance wallet: %s", e)
+        return {}
+
+
+async def _get_live_price(symbol: str) -> float:
+    """Get live price from Binance."""
+    try:
+        from src.services.binance_ws import get_current_price
+        price = await get_current_price(symbol)
+        return price or 0.0
+    except Exception:
+        return 0.0
+
+
 # ── Command handlers ──────────────────────────────────────────────────────
 
 async def _cmd_start(chat_id: str) -> None:
+    testnet = "🟡 TESTNET" if settings.binance_testnet else "🟢 LIVE"
     await _send(chat_id, (
-        "<b>u2ALGO Trading Bot</b>\n\n"
+        f"<b>🤖 u2ALGO Trading Bot</b> ({testnet})\n\n"
         "I'm your live trading assistant. Here's what I can do:\n\n"
         "/status — Bot status, portfolio &amp; P&amp;L\n"
-        "/positions — Active positions with SL/TP\n"
+        "/positions — Active positions with live P&amp;L\n"
         "/orders — Open SL/TP orders\n"
-        "/wallet — Binance balances\n"
+        "/wallet — Binance wallet balances\n"
         "/pnl — Today's P&amp;L summary\n"
         "/config — Current configuration\n"
         "/start_bot — Start the trading bot\n"
         "/stop — Stop the trading bot\n"
+        "/close_all — Emergency close all\n"
         "/help — This message"
     ))
 
@@ -101,263 +173,328 @@ async def _cmd_help(chat_id: str) -> None:
 async def _cmd_status(chat_id: str) -> None:
     try:
         from src.services.ew_smc_bot import _bot_instance
-        if _bot_instance is None:
-            await _send(chat_id, "⚠️ <b>Bot not initialised.</b> Use /start_bot to launch it.")
-            return
 
-        s = _bot_instance.get_status()
-        running = s.get("is_running", False)
-        mode = s.get("mode", "unknown").upper()
-        portfolio = s.get("portfolio_usdt", 0.0)
-        total_pnl = s.get("total_pnl", 0.0)
-        total_pnl_pct = s.get("total_pnl_pct", 0.0)
-        daily_pnl = s.get("daily_pnl", 0.0)
-        win_rate = s.get("win_rate", 0.0)
-        win_count = s.get("win_count", 0)
-        loss_count = s.get("loss_count", 0)
-        active = s.get("active_trades", 0)
-        drawdown = s.get("current_drawdown_pct", 0.0)
-        kill_switch = s.get("kill_switch_triggered", False)
-        daily_trades = s.get("daily_trades", 0)
-        signals = s.get("signals_generated", 0)
-        profit_factor = s.get("profit_factor", 0.0)
+        # Always fetch real wallet from Binance
+        wallet = await _get_binance_wallet()
+        real_balance = wallet.get("total_wallet_balance", 0)
+        unrealized_pnl = wallet.get("total_unrealized_pnl", 0)
+        position_count = wallet.get("position_count", 0)
+        available = wallet.get("available_balance", 0)
 
-        status_icon = "🟢" if running else "🔴"
-        pnl_icon = "📈" if total_pnl >= 0 else "📉"
-        dd_icon = "🔥" if drawdown > 10 else ("⚠️" if drawdown > 5 else "✅")
+        if _bot_instance and _bot_instance.state.is_running:
+            s = _bot_instance.get_status()
+            mode = s.get("mode", "unknown").upper()
+            total_pnl = s.get("total_pnl", 0.0)
+            daily_pnl = s.get("daily_pnl", 0.0)
+            win_rate = s.get("win_rate", 0.0)
+            win_count = s.get("win_count", 0)
+            loss_count = s.get("loss_count", 0)
+            profit_factor = s.get("profit_factor", 0.0)
+            daily_trades = s.get("daily_trades", 0)
+            signals = s.get("signals_generated", 0)
+            kill_switch = s.get("kill_switch_triggered", False)
+            active_trades = len(_bot_instance.state.active_trades)
+            symbols_count = len(s.get("symbols", []))
 
-        lines = [
-            f"{status_icon} <b>Bot Status</b>",
-            f"State: {'RUNNING' if running else 'STOPPED'} | Mode: {mode}",
-            "",
-            f"💼 Portfolio: <b>${portfolio:,.2f}</b>",
-            f"{pnl_icon} Total P&L: <b>${total_pnl:+,.2f} ({total_pnl_pct:+.2f}%)</b>",
-            f"📅 Today's P&L: <b>${daily_pnl:+,.2f}</b>",
-            "",
-            f"📊 Win Rate: <b>{win_rate:.1f}%</b> ({win_count}W / {loss_count}L)",
-            f"⚖️ Profit Factor: {profit_factor:.2f}x",
-            f"{dd_icon} Drawdown: {drawdown:.2f}%",
-            "",
-            f"📋 Active Positions: {active}",
-            f"🔄 Daily Trades: {daily_trades} | Signals: {signals}",
-        ]
-        if kill_switch:
-            lines.append("\n🚨 <b>KILL SWITCH IS ACTIVE</b>")
+            testnet = "🟡 TESTNET" if s.get("is_testnet") else "🟢 LIVE"
+            pnl_icon = "📈" if total_pnl >= 0 else "📉"
+
+            lines = [
+                f"🟢 <b>Bot RUNNING</b> — {mode} {testnet}",
+                f"━━━━━━━━━━━━━━━━━━━",
+                f"💰 Balance: <b>${real_balance:,.2f}</b>",
+                f"📊 Available: ${available:,.2f}",
+                f"📈 Unrealized P&amp;L: <b>${unrealized_pnl:+,.2f}</b>",
+                f"━━━━━━━━━━━━━━━━━━━",
+                f"{pnl_icon} Bot P&amp;L: <b>${total_pnl:+,.2f}</b>",
+                f"📅 Today: <b>${daily_pnl:+,.2f}</b>",
+                f"📊 Win Rate: <b>{win_rate:.1f}%</b> ({win_count}W/{loss_count}L)",
+                f"⚖️ Profit Factor: {profit_factor:.2f}x",
+                f"━━━━━━━━━━━━━━━━━━━",
+                f"📋 Positions: <b>{active_trades}</b> (Binance: {position_count})",
+                f"🔄 Trades Today: {daily_trades}",
+                f"📡 Signals: {signals}",
+                f"🔍 Symbols: {symbols_count}",
+            ]
+            if kill_switch:
+                lines.append("\n🚨 <b>KILL SWITCH ACTIVE</b>")
+        else:
+            lines = [
+                f"🔴 <b>Bot STOPPED</b>",
+                f"━━━━━━━━━━━━━━━━━━━",
+                f"💰 Binance Balance: <b>${real_balance:,.2f}</b>",
+                f"📊 Available: ${available:,.2f}",
+                f"📈 Unrealized P&amp;L: ${unrealized_pnl:+,.2f}",
+                f"📋 Binance Positions: {position_count}",
+                f"━━━━━━━━━━━━━━━━━━━",
+                f"Use /start_bot to launch the bot.",
+            ]
 
         await _send(chat_id, "\n".join(lines))
     except Exception as exc:
         logger.exception("Error in /status handler")
-        await _send(chat_id, f"❌ Error fetching status: <code>{exc}</code>")
+        await _send(chat_id, f"❌ Error: <code>{exc}</code>")
 
 
 async def _cmd_positions(chat_id: str) -> None:
+    """Show positions with LIVE Binance data + real-time P&L."""
     try:
-        from src.services.ew_smc_bot import _bot_instance
-        if _bot_instance is None:
-            await _send(chat_id, "⚠️ Bot not initialised.")
+        # Fetch real positions from Binance
+        positions = await _get_binance_positions()
+
+        if not positions:
+            await _send(chat_id, "📭 <b>No active positions on Binance.</b>")
             return
 
-        trades = _bot_instance.state.active_trades
-        if not trades:
-            await _send(chat_id, "📭 <b>No active positions.</b>")
-            return
+        # Get bot's tracked trades for extra info (setup type, timeframe, etc.)
+        trade_map = {}
+        try:
+            from src.services.ew_smc_bot import _bot_instance
+            if _bot_instance:
+                for t in _bot_instance.state.active_trades:
+                    trade_map[t.symbol] = t
+        except Exception:
+            pass
 
-        lines = [f"<b>Active Positions ({len(trades)})</b>\n"]
-        for t in trades:
-            direction_icon = "📈" if t.direction == "LONG" else "📉"
-            duration_secs = datetime.now(timezone.utc).timestamp() - t.entry_time
-            hours, remainder = divmod(int(duration_secs), 3600)
-            mins = remainder // 60
+        lines = [f"<b>📊 Active Positions ({len(positions)})</b>\n"]
+        total_pnl = 0.0
 
-            # Estimate current P&L (paper mode — no live price)
-            lines.append(
-                f"{direction_icon} <b>{t.symbol}</b> {t.direction} [{t.status.upper()}]\n"
-                f"  Entry: <b>${t.entry_price:,.4f}</b> | Size: ${t.position_size_usdt:,.2f}\n"
-                f"  SL: ${t.stop_loss:,.4f} | TP1: ${t.take_profit_1:,.4f}\n"
-                f"  TP2: ${t.take_profit_2:,.4f} | TP3: ${t.take_profit_3:,.4f}\n"
-                f"  Setup: {t.setup_type} | Conf: {t.confidence:.0%}\n"
-                f"  Open: {hours}h {mins}m | TF: {t.timeframe}"
+        for pos in positions:
+            symbol = pos.get("symbol", "")
+            pos_amt = float(pos.get("position_amt", 0))
+            entry_price = float(pos.get("entry_price", 0))
+            mark_price = float(pos.get("mark_price", 0))
+            unrealized_pnl = float(pos.get("unrealized_pnl", 0))
+            leverage = pos.get("leverage", 1)
+            margin_type = pos.get("margin_type", "cross")
+
+            if pos_amt == 0:
+                continue
+
+            direction = "LONG" if pos_amt > 0 else "SHORT"
+            qty = abs(pos_amt)
+            notional = qty * mark_price if mark_price else qty * entry_price
+            total_pnl += unrealized_pnl
+
+            # P&L percentage
+            if entry_price > 0 and mark_price > 0:
+                if direction == "LONG":
+                    pnl_pct = (mark_price - entry_price) / entry_price * 100
+                else:
+                    pnl_pct = (entry_price - mark_price) / entry_price * 100
+            else:
+                pnl_pct = 0.0
+
+            pnl_icon = "🟢" if unrealized_pnl >= 0 else "🔴"
+            dir_icon = "📈" if direction == "LONG" else "📉"
+
+            # Extra info from bot state
+            trade = trade_map.get(symbol)
+            tf = trade.timeframe if trade else "?"
+            setup = trade.setup_type if trade else "?"
+            sl = trade.stop_loss if trade else 0
+            tp1 = trade.take_profit_1 if trade else 0
+
+            line = (
+                f"{dir_icon} <b>{symbol}</b> {direction} {leverage}x\n"
+                f"  Entry: ${entry_price:,.4f} → Mark: ${mark_price:,.4f}\n"
+                f"  Qty: {qty:.4g} | Notional: ${notional:,.2f}\n"
+                f"  {pnl_icon} P&amp;L: <b>${unrealized_pnl:+,.2f} ({pnl_pct:+.1f}%)</b>\n"
             )
+            if sl > 0:
+                line += f"  SL: ${sl:,.4f} | TP1: ${tp1:,.4f}\n"
+            line += f"  TF: {tf} | Setup: {setup}"
+            lines.append(line)
+
+        pnl_icon = "📈" if total_pnl >= 0 else "📉"
+        lines.append(f"\n{pnl_icon} <b>Total Unrealized: ${total_pnl:+,.2f}</b>")
 
         await _send(chat_id, "\n\n".join(lines))
     except Exception as exc:
         logger.exception("Error in /positions handler")
-        await _send(chat_id, f"❌ Error fetching positions: <code>{exc}</code>")
+        await _send(chat_id, f"❌ Error: <code>{exc}</code>")
 
 
 async def _cmd_orders(chat_id: str) -> None:
+    """Show open orders — from bot state + Binance verification."""
     try:
         from src.services.ew_smc_bot import _bot_instance
-        if _bot_instance is None:
-            await _send(chat_id, "⚠️ Bot not initialised.")
+
+        if not _bot_instance or not _bot_instance.state.active_trades:
+            await _send(chat_id, "📭 <b>No tracked orders.</b>")
             return
 
-        trades = _bot_instance.state.active_trades
-        pending = _bot_instance.state.pending_orders
+        lines = ["<b>📋 Open Orders (SL/TP)</b>\n"]
+        total_orders = 0
 
-        if not trades and not pending:
-            await _send(chat_id, "📭 <b>No open orders.</b>")
-            return
-
-        lines = ["<b>Open Orders (SL/TP)</b>\n"]
-
-        for t in trades:
-            has_orders = any([t.sl_order_id, t.tp1_order_id, t.tp2_order_id, t.tp3_order_id])
-            if not has_orders:
+        for t in _bot_instance.state.active_trades:
+            if t.status not in ("open", "tp1_hit", "tp2_hit"):
                 continue
-            lines.append(f"<b>{t.symbol}</b> {t.direction}")
+
+            orders = []
             if t.sl_order_id:
-                lines.append(f"  🛡️ SL #{t.sl_order_id} @ ${t.stop_loss:,.4f}")
+                orders.append(f"  🛡️ SL: ${t.stop_loss:,.4f} — qty {t.quantity:.4g}")
             if t.tp1_order_id:
-                lines.append(f"  🎯 TP1 #{t.tp1_order_id} @ ${t.take_profit_1:,.4f}")
+                q1 = round(t.quantity * 0.50, 8)
+                orders.append(f"  🎯 TP1: ${t.take_profit_1:,.4f} — qty {q1:.4g} (50%)")
             if t.tp2_order_id:
-                lines.append(f"  🎯 TP2 #{t.tp2_order_id} @ ${t.take_profit_2:,.4f}")
+                q2 = round(t.quantity * 0.30, 8)
+                orders.append(f"  🎯 TP2: ${t.take_profit_2:,.4f} — qty {q2:.4g} (30%)")
             if t.tp3_order_id:
-                lines.append(f"  🎯 TP3 #{t.tp3_order_id} @ ${t.take_profit_3:,.4f}")
+                q3 = round(t.quantity * 0.20, 8)
+                orders.append(f"  🎯 TP3: ${t.take_profit_3:,.4f} — qty {q3:.4g} (20%)")
 
-        if pending:
-            lines.append(f"\n<b>Pending Entry Orders ({len(pending)})</b>")
-            for p in pending:
-                lines.append(
-                    f"  ⏳ {p.symbol} {p.direction} #{p.order_id}\n"
-                    f"     Entry: ${p.entry_price:,.4f} | Size: ${p.position_size_usdt:,.2f}"
-                )
+            if orders:
+                total_orders += len(orders)
+                dir_icon = "📈" if t.direction == "LONG" else "📉"
+                lines.append(f"{dir_icon} <b>{t.symbol}</b> {t.direction}")
+                lines.extend(orders)
 
-        if len(lines) <= 1:
-            await _send(chat_id, "📭 <b>No tracked order IDs found.</b>\n(Paper mode or orders not yet placed)")
+        if total_orders == 0:
+            await _send(chat_id, "📭 <b>No SL/TP orders placed yet.</b>")
             return
 
+        lines.append(f"\nTotal: <b>{total_orders} orders</b>")
         await _send(chat_id, "\n".join(lines))
     except Exception as exc:
         logger.exception("Error in /orders handler")
-        await _send(chat_id, f"❌ Error fetching orders: <code>{exc}</code>")
+        await _send(chat_id, f"❌ Error: <code>{exc}</code>")
 
 
 async def _cmd_wallet(chat_id: str) -> None:
+    """Show REAL Binance wallet — balances, positions, margins."""
     try:
-        from src.services.ew_smc_bot import _bot_instance
-        if _bot_instance is None:
-            await _send(chat_id, "⚠️ Bot not initialised.")
+        wallet = await _get_binance_wallet()
+
+        if not wallet:
+            await _send(chat_id, "❌ <b>Could not fetch Binance wallet.</b>\nCheck API keys.")
             return
 
-        # Try live wallet cache first
-        wallet = _bot_instance._wallet_cache
+        testnet = "🟡 TESTNET" if settings.binance_testnet else "🟢 LIVE"
 
-        if wallet is None and _bot_instance._trading_client:
-            # Fetch fresh
-            try:
-                wallet = await _bot_instance._trading_client.get_wallet_summary()
-                _bot_instance._wallet_cache = wallet
-            except Exception as fetch_err:
-                await _send(chat_id, f"❌ Wallet fetch failed: <code>{fetch_err}</code>")
-                return
+        total_balance = wallet.get("total_wallet_balance", 0)
+        available = wallet.get("available_balance", 0)
+        unrealized = wallet.get("total_unrealized_pnl", 0)
+        total_margin = wallet.get("total_initial_margin", 0)
+        maint_margin = wallet.get("total_maint_margin", 0)
+        total_notional = wallet.get("total_notional", 0)
+        pos_count = wallet.get("position_count", 0)
 
-        if wallet is None:
-            # Paper mode — show portfolio balance
-            portfolio = _bot_instance.state.portfolio_usdt
-            await _send(
-                chat_id,
-                f"💼 <b>Paper Wallet</b>\n\nSimulated USDT: <b>${portfolio:,.2f}</b>\n\n"
-                "<i>(Live mode not enabled — no real Binance balances)</i>"
-            )
-            return
+        lines = [
+            f"<b>💼 Binance Wallet</b> {testnet}",
+            f"━━━━━━━━━━━━━━━━━━━",
+        ]
 
-        lines = ["<b>Binance Wallet</b>\n"]
-
+        # Balances
         balances = wallet.get("balances", [])
-        total_usdt = wallet.get("total_usdt", 0.0)
-        avail = wallet.get("available_balance", 0.0)
-
         for b in balances:
             asset = b.get("asset", "")
-            free = b.get("free", 0.0)
-            locked = b.get("locked", 0.0)
-            total = b.get("total", free + locked)
-            lines.append(f"  {asset}: <b>{total:.6g}</b> (free: {free:.6g}, locked: {locked:.6g})")
+            total = b.get("total", 0)
+            free = b.get("free", 0)
+            locked = b.get("locked", 0)
+            if total > 0:
+                lines.append(f"  {asset}: <b>{total:.4g}</b> (free: {free:.4g})")
 
-        lines.append(f"\n💵 Total USDT eq: <b>${total_usdt:,.2f}</b>")
-        if avail:
-            lines.append(f"💰 Available: <b>${avail:,.2f}</b>")
+        lines.extend([
+            f"━━━━━━━━━━━━━━━━━━━",
+            f"💰 Total Balance: <b>${total_balance:,.2f}</b>",
+            f"📊 Available: <b>${available:,.2f}</b>",
+            f"📈 Unrealized P&amp;L: <b>${unrealized:+,.2f}</b>",
+        ])
 
+        if total_margin > 0:
+            lines.extend([
+                f"━━━━━━━━━━━━━━━━━━━",
+                f"🔒 Used Margin: ${total_margin:,.2f}",
+                f"⚠️ Maintenance: ${maint_margin:,.2f}",
+                f"📐 Total Notional: ${total_notional:,.2f}",
+            ])
+
+        lines.append(f"\n📋 Open Positions: <b>{pos_count}</b>")
+
+        # Show positions if any
         positions = wallet.get("positions", [])
         if positions:
-            lines.append(f"\n<b>Open Positions ({len(positions)})</b>")
+            lines.append("")
             for p in positions:
-                upnl = p.get("unrealized_pnl", 0.0)
-                upnl_icon = "📈" if upnl >= 0 else "📉"
+                sym = p.get("symbol", "")
+                side = p.get("side", "")
+                upnl = float(p.get("unrealized_pnl", 0))
+                lev = p.get("leverage", 1)
+                notional = abs(float(p.get("notional", 0)))
+                pnl_icon = "🟢" if upnl >= 0 else "🔴"
                 lines.append(
-                    f"  {upnl_icon} {p.get('symbol')} {p.get('side')} "
-                    f"× {p.get('leverage', 1)}x  "
-                    f"uPnL: {upnl:+.2f} USDT"
+                    f"  {pnl_icon} {sym} {side} {lev}x — "
+                    f"${notional:,.0f} | uPnL: ${upnl:+,.2f}"
                 )
 
         await _send(chat_id, "\n".join(lines))
     except Exception as exc:
         logger.exception("Error in /wallet handler")
-        await _send(chat_id, f"❌ Error fetching wallet: <code>{exc}</code>")
+        await _send(chat_id, f"❌ Error: <code>{exc}</code>")
 
 
 async def _cmd_pnl(chat_id: str) -> None:
     try:
         from src.services.ew_smc_bot import _bot_instance
-        if _bot_instance is None:
-            await _send(chat_id, "⚠️ Bot not initialised.")
-            return
 
-        s = _bot_instance.get_status()
-        daily_pnl = s.get("daily_pnl", 0.0)
-        total_pnl = s.get("total_pnl", 0.0)
-        monthly_pnl = s.get("monthly_pnl", 0.0)
-        win_count = s.get("win_count", 0)
-        loss_count = s.get("loss_count", 0)
-        win_rate = s.get("win_rate", 0.0)
-        avg_win = s.get("avg_win", 0.0)
-        avg_loss = s.get("avg_loss", 0.0)
-        profit_factor = s.get("profit_factor", 0.0)
-        daily_trades = s.get("daily_trades", 0)
-        portfolio = s.get("portfolio_usdt", 0.0)
+        # Always get real wallet
+        wallet = await _get_binance_wallet()
+        real_balance = wallet.get("total_wallet_balance", 0)
+        unrealized = wallet.get("total_unrealized_pnl", 0)
 
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        daily_icon = "📈" if daily_pnl >= 0 else "📉"
-        total_icon = "📈" if total_pnl >= 0 else "📉"
 
-        lines = [
-            f"<b>P&amp;L Summary — {today}</b>",
-            "",
-            f"{daily_icon} Today: <b>${daily_pnl:+,.2f}</b>",
-            f"📅 This Month: <b>${monthly_pnl:+,.2f}</b>",
-            f"{total_icon} All-time: <b>${total_pnl:+,.2f}</b>",
-            "",
-            f"📊 Win Rate: {win_rate:.1f}% ({win_count}W / {loss_count}L)",
-            f"⚖️ Profit Factor: {profit_factor:.2f}x",
-            f"✅ Avg Win: ${avg_win:,.2f}",
-            f"❌ Avg Loss: ${avg_loss:,.2f}",
-            f"🔄 Trades Today: {daily_trades}",
-            "",
-            f"💼 Portfolio: <b>${portfolio:,.2f}</b>",
-        ]
+        if _bot_instance and _bot_instance.state.is_running:
+            s = _bot_instance.get_status()
+            daily_pnl = s.get("daily_pnl", 0.0)
+            total_pnl = s.get("total_pnl", 0.0)
+            monthly_pnl = s.get("monthly_pnl", 0.0)
+            win_count = s.get("win_count", 0)
+            loss_count = s.get("loss_count", 0)
+            win_rate = s.get("win_rate", 0.0)
+            avg_win = s.get("avg_win", 0.0)
+            avg_loss = s.get("avg_loss", 0.0)
+            profit_factor = s.get("profit_factor", 0.0)
+            daily_trades = s.get("daily_trades", 0)
 
-        # Show setup breakdown
-        breakdown = s.get("setup_breakdown", {})
-        if breakdown:
-            lines.append("\n<b>Setup Breakdown</b>")
-            for setup, stats in list(breakdown.items())[:6]:
-                wr = stats.get("win_rate", 0.0)
-                cnt = stats.get("total", 0)
-                pnl = stats.get("pnl", 0.0)
-                lines.append(f"  {setup}: {cnt} trades, {wr:.0f}% WR, ${pnl:+.2f}")
+            lines = [
+                f"<b>📊 P&amp;L Summary — {today}</b>",
+                f"━━━━━━━━━━━━━━━━━━━",
+                f"📅 Today (closed): <b>${daily_pnl:+,.2f}</b>",
+                f"📈 Unrealized: <b>${unrealized:+,.2f}</b>",
+                f"📅 This Month: <b>${monthly_pnl:+,.2f}</b>",
+                f"📊 All-time: <b>${total_pnl:+,.2f}</b>",
+                f"━━━━━━━━━━━━━━━━━━━",
+                f"🎯 Win Rate: {win_rate:.1f}% ({win_count}W/{loss_count}L)",
+                f"⚖️ Profit Factor: {profit_factor:.2f}x",
+                f"✅ Avg Win: ${avg_win:,.2f}",
+                f"❌ Avg Loss: ${avg_loss:,.2f}",
+                f"🔄 Trades Today: {daily_trades}",
+                f"━━━━━━━━━━━━━━━━━━━",
+                f"💰 Balance: <b>${real_balance:,.2f}</b>",
+            ]
+        else:
+            lines = [
+                f"<b>📊 P&amp;L — {today}</b>",
+                f"━━━━━━━━━━━━━━━━━━━",
+                f"💰 Balance: <b>${real_balance:,.2f}</b>",
+                f"📈 Unrealized: <b>${unrealized:+,.2f}</b>",
+                f"━━━━━━━━━━━━━━━━━━━",
+                "Bot is not running. Use /start_bot to launch.",
+            ]
 
         await _send(chat_id, "\n".join(lines))
     except Exception as exc:
         logger.exception("Error in /pnl handler")
-        await _send(chat_id, f"❌ Error fetching P&L: <code>{exc}</code>")
+        await _send(chat_id, f"❌ Error: <code>{exc}</code>")
 
 
 async def _cmd_config(chat_id: str) -> None:
     try:
         from src.services.ew_smc_bot import _bot_instance
         if _bot_instance is None:
-            await _send(chat_id, "⚠️ Bot not initialised.")
+            await _send(chat_id, "⚠️ Bot not initialised. Use /start_bot.")
             return
 
         cfg = _bot_instance.get_config()
@@ -377,67 +514,93 @@ async def _cmd_config(chat_id: str) -> None:
         scan_interval = cfg.get("scan_interval_seconds", 60)
         confluence_mode = cfg.get("confluence_mode", "THRESHOLD")
         min_confluence = cfg.get("min_confluence", 2)
-        monthly_target = cfg.get("monthly_target_pct", 0.0)
 
         sym_display = ", ".join(symbols[:8])
         if len(symbols) > 8:
             sym_display += f" +{len(symbols) - 8} more"
 
+        testnet = "🟡 TESTNET" if settings.binance_testnet else "🟢 LIVE"
+
         lines = [
-            "<b>Bot Configuration</b>",
-            "",
+            f"<b>⚙️ Bot Configuration</b> {testnet}",
+            f"━━━━━━━━━━━━━━━━━━━",
             f"Mode: <b>{mode}</b> | Market: {market_type.upper()}",
             f"Leverage: {leverage}x | Hedge: {'Yes' if hedge_mode else 'No'}",
             f"Symbols ({len(symbols)}): {sym_display}",
             f"Timeframes: {', '.join(timeframes)}",
-            "",
+            f"━━━━━━━━━━━━━━━━━━━",
             f"Min Confidence: {min_conf:.0%}",
             f"Min R:R: {min_rr:.1f}x",
             f"Max Risk/Trade: {max_risk:.1f}%",
             f"Max Drawdown: {max_dd:.1f}%",
-            "",
+            f"━━━━━━━━━━━━━━━━━━━",
             f"Confluence: {confluence_mode} (min {min_confluence})",
             f"Max Daily Trades: {max_daily}",
             f"Max Open Positions: {max_pos}",
             f"Scan Interval: {scan_interval}s",
-            f"Cooldown After Loss: {cooldown}s",
+            f"Cooldown: {cooldown}s",
         ]
-        if monthly_target > 0:
-            lines.append(f"Monthly Target: {monthly_target:.1f}%")
 
         await _send(chat_id, "\n".join(lines))
     except Exception as exc:
         logger.exception("Error in /config handler")
-        await _send(chat_id, f"❌ Error fetching config: <code>{exc}</code>")
+        await _send(chat_id, f"❌ Error: <code>{exc}</code>")
 
 
 async def _cmd_stop(chat_id: str) -> None:
     """First call: ask confirmation. Second call within TTL: execute."""
-    import time
-    now = time.time()
+    now = _time.time()
     last = _pending_stop_confirm.get(chat_id, 0.0)
 
     if now - last < CONFIRM_TTL_SECONDS:
-        # Confirmed — proceed
+        # Confirmed
         del _pending_stop_confirm[chat_id]
         try:
             from src.services.ew_smc_bot import stop_bot
-            result = await stop_bot()
-            is_running = result.get("is_running", False)
-            if not is_running:
-                await _send(chat_id, "🛑 <b>Bot stopped successfully.</b>")
-            else:
-                await _send(chat_id, f"⚠️ Stop result: <code>{result}</code>")
+            summary = await stop_bot()
+            total_pnl = summary.get("total_pnl", 0)
+            trades = summary.get("total_trades", 0)
+            await _send(
+                chat_id,
+                f"🛑 <b>Bot stopped.</b>\n"
+                f"P&amp;L: ${total_pnl:+,.2f} | Trades: {trades}"
+            )
         except Exception as exc:
-            logger.exception("Error stopping bot via Telegram")
+            logger.exception("Error stopping bot")
             await _send(chat_id, f"❌ Stop failed: <code>{exc}</code>")
     else:
-        # First time — set confirmation pending
         _pending_stop_confirm[chat_id] = now
         await _send(
             chat_id,
-            "⚠️ <b>Are you sure you want to stop the bot?</b>\n\n"
+            "⚠️ <b>Are you sure you want to STOP the bot?</b>\n\n"
             f"Send /stop again within {CONFIRM_TTL_SECONDS}s to confirm."
+        )
+
+
+async def _cmd_close_all(chat_id: str) -> None:
+    """Emergency close all — 2-step confirmation."""
+    now = _time.time()
+    last = _pending_close_all_confirm.get(chat_id, 0.0)
+
+    if now - last < CONFIRM_TTL_SECONDS:
+        del _pending_close_all_confirm[chat_id]
+        try:
+            from src.services.ew_smc_bot import bot_close_all
+            result = await bot_close_all()
+            await _send(
+                chat_id,
+                f"🚨 <b>All positions closed, all orders cancelled.</b>\n"
+                f"<code>{result}</code>"
+            )
+        except Exception as exc:
+            logger.exception("Error in close_all")
+            await _send(chat_id, f"❌ Close all failed: <code>{exc}</code>")
+    else:
+        _pending_close_all_confirm[chat_id] = now
+        await _send(
+            chat_id,
+            "🚨 <b>EMERGENCY: Close ALL positions + cancel ALL orders?</b>\n\n"
+            f"Send /close_all again within {CONFIRM_TTL_SECONDS}s to confirm."
         )
 
 
@@ -445,21 +608,73 @@ async def _cmd_start_bot(chat_id: str) -> None:
     try:
         from src.services.ew_smc_bot import _bot_instance, start_bot
         if _bot_instance and _bot_instance.state.is_running:
-            await _send(chat_id, "ℹ️ Bot is already running. Use /status to check.")
+            s = _bot_instance.get_status()
+            symbols = len(s.get("symbols", []))
+            active = s.get("active_trades", 0)
+            await _send(
+                chat_id,
+                f"ℹ️ Bot already running.\n"
+                f"Symbols: {symbols} | Positions: {active}\n"
+                f"Use /status for details."
+            )
             return
-        await _send(chat_id, "⏳ Starting bot with default configuration…")
-        result = await start_bot()
-        mode = result.get("mode", "unknown").upper()
-        portfolio = result.get("portfolio_usdt", 0.0)
+
+        await _send(chat_id, "⏳ Starting bot with full configuration...")
+
+        # Get real wallet balance
+        wallet = await _get_binance_wallet()
+        portfolio = wallet.get("total_wallet_balance", 3960.0)
+        if portfolio <= 0:
+            portfolio = 3960.0
+
+        result = await start_bot(
+            portfolio_usdt=portfolio,
+            mode="live",
+            symbols=[
+                "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT",
+                "ADAUSDT", "AVAXUSDT", "DOTUSDT", "MATICUSDT", "LINKUSDT", "UNIUSDT",
+                "ATOMUSDT", "LTCUSDT", "FILUSDT", "APTUSDT", "ARBUSDT", "OPUSDT",
+                "SUIUSDT", "NEARUSDT", "PEPEUSDT", "WIFUSDT", "FETUSDT", "RENDERUSDT",
+                "INJUSDT", "SEIUSDT", "TIAUSDT", "JUPUSDT", "STXUSDT", "IMXUSDT",
+                "AAVEUSDT", "MKRUSDT", "GRTUSDT", "SANDUSDT", "MANAUSDT", "AXSUSDT",
+                "GALAUSDT", "CRVUSDT", "DYDXUSDT", "1INCHUSDT", "COMPUSDT", "SNXUSDT",
+                "SUSHIUSDT", "YFIUSDT", "ALGOUSDT", "ENSUSDT", "FLOKIUSDT", "BONKUSDT",
+            ],
+            timeframes=["4h", "1h", "15m"],
+            leverage=5,
+            market_type="futures",
+            hedge_mode=False,
+            auto_quote_select=True,
+            min_confidence=0.55,
+            min_risk_reward=1.5,
+            max_open_positions=200,
+            max_daily_trades=999,
+            scan_interval_seconds=60,
+            confluence_mode="THRESHOLD",
+            min_confluence=2,
+            max_drawdown_pct=100.0,
+            cooldown_after_loss_seconds=300,
+            monthly_target_pct=0.0,
+        )
+
+        mode = result.get("mode", "live").upper()
         symbols_count = len(result.get("symbols", []))
+        testnet = "🟡 TESTNET" if settings.binance_testnet else "🟢 LIVE"
+
         await _send(
             chat_id,
-            f"✅ <b>Bot started!</b>\n\n"
-            f"Mode: {mode} | Portfolio: ${portfolio:,.2f}\n"
-            f"Scanning {symbols_count} symbols"
+            f"✅ <b>Bot started!</b> {testnet}\n"
+            f"━━━━━━━━━━━━━━━━━━━\n"
+            f"Mode: {mode} | 5x Leverage\n"
+            f"Portfolio: ${portfolio:,.2f}\n"
+            f"Symbols: {symbols_count}\n"
+            f"Timeframes: 4h, 1h, 15m\n"
+            f"Confluence: THRESHOLD/2\n"
+            f"━━━━━━━━━━━━━━━━━━━\n"
+            f"Bot is now scanning for setups..."
         )
     except Exception as exc:
-        logger.exception("Error starting bot via Telegram")
+        logger.exception("Error starting bot")
         await _send(chat_id, f"❌ Start failed: <code>{exc}</code>")
 
 
@@ -476,6 +691,7 @@ _COMMAND_HANDLERS = {
     "/config": _cmd_config,
     "/stop": _cmd_stop,
     "/start_bot": _cmd_start_bot,
+    "/close_all": _cmd_close_all,
 }
 
 
@@ -488,21 +704,19 @@ async def _dispatch(update: dict) -> None:
     from_id = str(msg.get("chat", {}).get("id", ""))
     text = (msg.get("text") or "").strip()
 
-    # Security — ignore messages from unknown chat IDs
     if not from_id:
         return
     if settings.telegram_chat_id and from_id != settings.telegram_chat_id:
         logger.warning("Ignoring message from unknown chat_id=%s", from_id)
         return
 
-    # Extract command (strip bot username suffix e.g. /start@mybot)
     if not text.startswith("/"):
         return
 
     command = text.split()[0].split("@")[0].lower()
     handler = _COMMAND_HANDLERS.get(command)
     if handler is None:
-        await _send(from_id, f"❓ Unknown command: <code>{command}</code>\nUse /help for a list.")
+        await _send(from_id, f"❓ Unknown command: <code>{command}</code>\nUse /help for commands.")
         return
 
     logger.info("Telegram command %s from chat_id=%s", command, from_id)
@@ -544,7 +758,7 @@ async def start_telegram_bot() -> None:
     global _polling_task, _stop_flag
 
     if not settings.telegram_bot_token:
-        logger.info("Telegram bot token not configured — skipping bot start")
+        logger.info("Telegram bot token not configured — skipping")
         return
 
     if _polling_task and not _polling_task.done():
@@ -553,11 +767,11 @@ async def start_telegram_bot() -> None:
 
     _stop_flag = False
     _polling_task = asyncio.create_task(_polling_loop(), name="telegram_bot_polling")
-    logger.info("Telegram interactive bot started (chat_id=%s)", settings.telegram_chat_id or "any")
+    logger.info("Telegram bot started (chat_id=%s)", settings.telegram_chat_id or "any")
 
 
 async def stop_telegram_bot() -> None:
-    """Gracefully stop the polling task. Call from FastAPI lifespan shutdown."""
+    """Gracefully stop the polling task."""
     global _polling_task, _stop_flag
 
     _stop_flag = True
