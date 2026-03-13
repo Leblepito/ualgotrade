@@ -1,10 +1,42 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
 const API_BASE = "https://u2algo.com";
 
+const AUTH_TOKEN_KEY = "u2algo_auth_token";
+
+let _token: string | null = null;
+
+/** Set auth token and persist to storage. */
+export async function setAuthToken(token: string) {
+  _token = token;
+  await AsyncStorage.setItem(AUTH_TOKEN_KEY, token);
+}
+
+/** Load auth token from storage (call on app start). */
+export async function loadAuthToken(): Promise<string | null> {
+  _token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+  return _token;
+}
+
+/** Clear auth token (logout or session expired). */
+export async function clearAuthToken() {
+  _token = null;
+  await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
+}
+
 async function fetchJSON<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  });
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options?.headers as Record<string, string>),
+  };
+  if (_token) headers["Authorization"] = `Bearer ${_token}`;
+
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+
+  if (res.status === 401) {
+    await clearAuthToken();
+    throw new Error("Session expired");
+  }
   if (!res.ok) throw new Error(`API ${res.status}: ${path}`);
   return res.json();
 }

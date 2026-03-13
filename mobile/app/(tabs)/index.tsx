@@ -11,14 +11,23 @@ import { PositionCard } from "@/components/PositionCard";
 import { StatBox } from "@/components/StatBox";
 
 const BOT_CONFIG = {
-  mode: "live", portfolio_usdt: 5000,
+  mode: "paper",
+  portfolio_usdt: 5000,
   symbols: ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE"],
-  timeframes: ["4h", "1h", "15m"], leverage: 5,
-  market_type: "futures", auto_quote_select: true,
-  min_confidence: 0.45, min_risk_reward: 1.0,
-  max_open_positions: 20, max_daily_trades: 999,
-  scan_interval_seconds: 60, confluence_mode: "OR", min_confluence: 1,
-  max_drawdown_pct: 100, cooldown_after_loss_seconds: 0, monthly_target_pct: 0,
+  timeframes: ["4h", "1h", "15m"],
+  leverage: 1,
+  market_type: "futures",
+  auto_quote_select: true,
+  min_confidence: 0.50,
+  min_risk_reward: 1.5,
+  max_open_positions: 10,
+  max_daily_trades: 50,
+  scan_interval_seconds: 120,
+  confluence_mode: "OR",
+  min_confluence: 1,
+  max_drawdown_pct: 15,
+  cooldown_after_loss_seconds: 300,
+  monthly_target_pct: 0,
 };
 
 export default function BotTab() {
@@ -32,15 +41,31 @@ export default function BotTab() {
     setRefreshing(false);
   }, [refresh]);
 
-  const handleStart = async () => {
+  const startBot = async (config: typeof BOT_CONFIG) => {
     setActing(true);
     try {
-      await api.botStart(BOT_CONFIG);
+      await api.botStart(config);
       await refresh();
     } catch (e) {
       Alert.alert("Error", String(e));
     }
     setActing(false);
+  };
+
+  const handleStart = async () => {
+    // If someone changes BOT_CONFIG to live, require explicit confirmation
+    if (BOT_CONFIG.mode === "live") {
+      Alert.alert(
+        "Live Trading",
+        "You are about to start LIVE trading with real funds. Are you sure?",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Start Live", style: "destructive", onPress: () => startBot(BOT_CONFIG) },
+        ],
+      );
+      return;
+    }
+    await startBot(BOT_CONFIG);
   };
 
   const handleStop = async () => {
