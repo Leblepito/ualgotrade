@@ -8,6 +8,11 @@ from typing import Any, Callable, Coroutine
 
 logger = logging.getLogger(__name__)
 
+# ── Well-known topics ─────────────────────────────────────────────
+TOPIC_TRADE_CLOSED = "trade.closed"
+TOPIC_SIGNAL_OUTCOME = "signal.outcome"
+TOPIC_WEIGHT_UPDATED = "agent.weight_updated"
+
 
 @dataclass
 class AgentMessage:
@@ -25,6 +30,7 @@ class MessageBus:
     def __init__(self):
         self._subscribers: dict[str, list[Callable]] = defaultdict(list)
         self._message_log: deque[AgentMessage] = deque(maxlen=1000)
+        self._dead_letters: deque[dict] = deque(maxlen=100)
 
     def subscribe(self, topic: str, handler: Callable[[AgentMessage], Coroutine]):
         """Subscribe a handler to a topic."""
@@ -45,6 +51,13 @@ class MessageBus:
                 await handler(message)
             except Exception as e:
                 logger.error(f"Handler error on topic '{message.topic}': {e}")
+                self._dead_letters.append({
+                    "topic": message.topic,
+                    "payload": message.payload,
+                    "sender": message.sender,
+                    "error": str(e),
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                })
 
     async def broadcast(self, sender: str, topic: str, payload: dict):
         """Convenience method to create and publish a message."""
@@ -65,6 +78,14 @@ class MessageBus:
             }
             for m in msgs[-limit:]
         ]
+
+    def get_dead_letters(self, limit: int = 20) -> list[dict]:
+        """Get recent dead-letter messages (failed handler deliveries)."""
+        return list(self._dead_letters)[-limit:]
+
+    def clear_dead_letters(self):
+        """Clear all dead-letter messages."""
+        self._dead_letters.clear()
 
 
 # Global singleton

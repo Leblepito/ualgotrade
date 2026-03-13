@@ -1,10 +1,80 @@
-"""Admin endpoints — kill switch management."""
+"""Admin endpoints — kill switch + agent weight management."""
 
 from fastapi import APIRouter
+from pydantic import BaseModel
 
 from src.agents.risk_sentinel import risk_sentinel
+from src.core.decision_engine import decision_engine
 
 router = APIRouter()
+
+
+# ── Agent weight management ───────────────────────────────────────
+
+
+class WeightUpdate(BaseModel):
+    agent_name: str
+    weight: float
+
+
+@router.get("/agent-weights")
+async def get_agent_weights():
+    """Return current agent consensus weights."""
+    return {
+        "weights": decision_engine.active_weights,
+        "source": "database" if decision_engine._active_weights else "defaults",
+    }
+
+
+@router.post("/agent-weights")
+async def update_agent_weight(body: WeightUpdate):
+    """Update a single agent's consensus weight."""
+    if body.weight < 0 or body.weight > 1:
+        return {"error": "Weight must be between 0 and 1"}
+    await decision_engine.update_weight(body.agent_name, body.weight)
+    return {"status": "updated", "agent": body.agent_name, "weight": body.weight}
+
+
+@router.get("/feedback-status")
+async def get_feedback_status():
+    """Check feedback loop health — trade history count, signal outcomes."""
+    from src.services.db import db_pool
+    try:
+        trade_count = await db_pool.fetchval(
+            "SELECT COUNT(*) FROM ualgo_trade_history"
+        )
+        outcome_count = await db_pool.fetchval(
+            "SELECT COUNT(*) FROM ualgo_signal WHERE status IN ('won', 'lost')"
+        )
+    except Exception:
+        trade_count = 0
+        outcome_count = 0
+    return {
+        "trade_history_count": trade_count or 0,
+        "signal_outcomes_count": outcome_count or 0,
+        "weights_source": "database" if decision_engine._active_weights else "defaults",
+        "active_weights": decision_engine.active_weights,
+    }
+
+
+@router.post("/apply-recommendations")
+async def apply_recommendations():
+    """Run Quant Lab optimization and return recommendations."""
+    from src.agents.quant_lab import quant_lab
+    result = await quant_lab.run_optimization()
+    return {
+        "status": "completed",
+        "recommendations": result.get("recommendations", []),
+        "agent_accuracy": result.get("agent_accuracy", {}),
+        "performance": result.get("performance", {}),
+    }
+
+
+@router.get("/dead-letters")
+async def get_dead_letters():
+    """Get failed message deliveries from the message bus."""
+    from src.core.message_bus import message_bus
+    return {"dead_letters": message_bus.get_dead_letters()}
 
 
 @router.get("/kill-switch")
