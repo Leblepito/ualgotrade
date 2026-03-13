@@ -100,7 +100,9 @@ async def get_recent_candles(symbol: str, interval: str = "1h", limit: int = 100
 
     try:
         # Try multiple Binance endpoints (some regions block api.binance.com)
+        # data-api.binance.vision has no region restrictions (no 451 blocks)
         endpoints = [
+            "https://data-api.binance.vision/api/v3/klines",
             "https://api1.binance.com/api/v3/klines",
             "https://api2.binance.com/api/v3/klines",
             "https://api3.binance.com/api/v3/klines",
@@ -161,6 +163,7 @@ async def get_recent_candles(symbol: str, interval: str = "1h", limit: int = 100
 async def get_current_price(symbol: str) -> float | None:
     """Get current price from Binance."""
     endpoints = [
+        f"https://data-api.binance.vision/api/v3/ticker/price?symbol={symbol}",
         f"https://api1.binance.com/api/v3/ticker/price?symbol={symbol}",
         f"https://api2.binance.com/api/v3/ticker/price?symbol={symbol}",
         f"https://api3.binance.com/api/v3/ticker/price?symbol={symbol}",
@@ -191,6 +194,7 @@ async def get_24h_volume(symbol: str) -> float:
     Returns 0.0 on failure.
     """
     endpoints = [
+        "https://data-api.binance.vision/api/v3/ticker/24hr",
         "https://api1.binance.com/api/v3/ticker/24hr",
         "https://api2.binance.com/api/v3/ticker/24hr",
         "https://api3.binance.com/api/v3/ticker/24hr",

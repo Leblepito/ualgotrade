@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 TESTNET_SPOT = "https://testnet.binance.vision"
 TESTNET_FUTURES = "https://testnet.binancefuture.com"
 LIVE_BASES = [
+    "https://data-api.binance.vision",
     "https://api1.binance.com",
     "https://api2.binance.com",
     "https://api3.binance.com",
