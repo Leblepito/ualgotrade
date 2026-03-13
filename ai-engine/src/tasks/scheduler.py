@@ -66,11 +66,22 @@ def stop_scheduler():
         logger.info("Scheduler stopped")
 
 
+def _get_bot_symbols() -> list[str]:
+    """Return symbols from the running bot config, falling back to settings."""
+    try:
+        from src.services.ew_smc_bot import _bot_instance
+        if _bot_instance and _bot_instance.config.symbols:
+            return _bot_instance.config.symbols
+    except Exception:
+        pass
+    return settings.default_symbols
+
+
 async def _run_scan_cycle():
     """Run a full scan cycle for all configured symbols."""
     try:
         from src.agents.orchestrator import orchestrator
-        for symbol in settings.default_symbols:
+        for symbol in _get_bot_symbols():
             await orchestrator.run_scan_cycle(symbol)
     except Exception as e:
         logger.error(f"Scan cycle error: {e}")
@@ -80,7 +91,7 @@ async def _run_risk_check():
     """Run risk sentinel check."""
     try:
         from src.agents.risk_sentinel import risk_sentinel
-        for symbol in settings.default_symbols:
+        for symbol in _get_bot_symbols():
             await risk_sentinel.run_with_tracking(symbol)
     except Exception as e:
         logger.error(f"Risk check error: {e}")
