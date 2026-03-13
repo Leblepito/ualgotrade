@@ -1236,7 +1236,7 @@ class EWSMCBot:
 
                         # Get actual position qty from Binance
                         pos_data = live_pos_map.get(trade.symbol, {})
-                        binance_qty = abs(float(pos_data.get("positionAmt", 0)))
+                        binance_qty = abs(float(pos_data.get("position_amt", 0)))
                         expected_qty = self._trading_client.round_quantity(
                             binance_qty if binance_qty > 0 else trade.quantity, info
                         )
@@ -1275,11 +1275,11 @@ class EWSMCBot:
                     # Binance has a position we don't track — adopt it
                     try:
                         pos_data = live_pos_map[symbol]
-                        pos_amt = float(pos_data.get("positionAmt", 0))
+                        pos_amt = float(pos_data.get("position_amt", 0))
                         if pos_amt == 0:
                             continue
                         direction = "LONG" if pos_amt > 0 else "SHORT"
-                        entry_price = float(pos_data.get("entryPrice", 0))
+                        entry_price = float(pos_data.get("entry_price", 0))
                         qty = abs(pos_amt)
                         if entry_price <= 0 or qty <= 0:
                             continue
