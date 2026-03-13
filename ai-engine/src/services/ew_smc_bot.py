@@ -1038,6 +1038,12 @@ class EWSMCBot:
                 symbol, side, amt, entry, notional,
             )
 
+            # Persist synced trade to DB so agents (risk_sentinel, quant_lab) can see it
+            try:
+                await self._save_trade_to_db(trade)
+            except Exception as db_err:
+                logger.warning("DB persist failed for synced %s: %s", symbol, db_err)
+
             # SL/TP placement delegated to _verify_sl_tp_loop
             # It will detect missing SL/TP within 15s and place correct orders
             logger.info("Synced %s — SL/TP will be verified by verify loop", symbol)
@@ -1251,6 +1257,57 @@ class EWSMCBot:
 
                     except Exception as e:
                         logger.error("[verify] Error checking %s: %s", trade.symbol, e)
+
+                # ── 3. Adopt orphan positions (Binance position exists but no bot trade) ──
+                trade_symbols = {t.symbol for t in self.state.active_trades if t.status == "open"}
+                for symbol in live_symbols:
+                    if symbol in trade_symbols:
+                        continue
+                    # Binance has a position we don't track — adopt it
+                    try:
+                        pos_data = live_pos_map[symbol]
+                        pos_amt = float(pos_data.get("positionAmt", 0))
+                        if pos_amt == 0:
+                            continue
+                        direction = "LONG" if pos_amt > 0 else "SHORT"
+                        entry_price = float(pos_data.get("entryPrice", 0))
+                        qty = abs(pos_amt)
+                        if entry_price <= 0 or qty <= 0:
+                            continue
+
+                        # Calculate default SL/TP based on entry price
+                        if direction == "LONG":
+                            sl_price = entry_price * 0.97   # 3% SL
+                            tp_price = entry_price * 1.04   # 4% TP
+                        else:
+                            sl_price = entry_price * 1.03
+                            tp_price = entry_price * 0.96
+
+                        self._trade_counter += 1
+                        trade_id = f"ADOPT_{self._trade_counter}_{symbol}_{int(now)}"
+                        adopted = ActiveTrade(
+                            trade_id=trade_id,
+                            symbol=symbol,
+                            direction=direction,
+                            entry_price=entry_price,
+                            stop_loss=sl_price,
+                            take_profit_1=tp_price,
+                            take_profit_2=0,
+                            take_profit_3=0,
+                            position_size_usdt=entry_price * qty,
+                            setup_type="adopted",
+                            confidence=0.5,
+                            score=0,
+                            entry_time=now,
+                            status="open",
+                            quantity=qty,
+                        )
+                        self.state.active_trades.append(adopted)
+                        state_changed = True
+                        logger.warning("[verify] ADOPTED orphan position %s %s: qty=%.6f entry=%.4f SL=%.4f TP=%.4f",
+                                       direction, symbol, qty, entry_price, sl_price, tp_price)
+                    except Exception as e:
+                        logger.error("[verify] Failed to adopt %s: %s", symbol, e)
 
                 if state_changed:
                     self.save_state()
