@@ -93,21 +93,21 @@ export default function SwarmDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="min-h-screen bg-[#0a0a0f] bot-grid-bg text-white">
       <Navbar />
       <div className="max-w-7xl mx-auto px-3 py-4 sm:px-4 sm:py-6 md:px-6 md:py-8">
 
         {/* Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-5 sm:mb-8">
           <div>
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold">AI Agent Swarm</h1>
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold font-display">AI Agent Swarm</h1>
             <p className="text-xs sm:text-sm text-slate-400 mt-1 flex flex-wrap items-center gap-2 sm:gap-3">
               Real-time multi-agent trading intelligence
               {!isRealtime && (
-                <span className="text-amber-400 text-xs bg-amber-400/10 px-2 py-0.5 rounded-full">
+                <span className="text-[#ffaa00] text-xs bg-[#ffaa00]/10 px-2 py-0.5 rounded-full font-mono-nums">
                   {delayMs >= 3600000 ? "1h delayed" : `${Math.round(delayMs / 60000)}m delayed`}
-                  {" \u00b7 "}
-                  <a href="/pricing" className="underline hover:text-amber-300">
+                  {" · "}
+                  <a href="/pricing" className="underline hover:text-[#ffaa00]">
                     Upgrade for real-time
                   </a>
                 </span>
@@ -117,7 +117,7 @@ export default function SwarmDashboard() {
           <div className="flex items-center gap-2 sm:gap-3">
             <WSStatusIndicator status={wsStatus} />
             {dataSource === "rest" && swarmStatus && (
-              <span className="text-[10px] text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] text-[#ffaa00] bg-[#ffaa00]/10 px-2 py-0.5 rounded-full font-mono-nums">
                 REST polling
               </span>
             )}
@@ -126,7 +126,7 @@ export default function SwarmDashboard() {
               onClick={handleScan}
               disabled={scanning || (!swarmStatus)}
               aria-label="Trigger manual market scan"
-              className="px-3 py-1.5 sm:px-4 sm:py-2 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 text-white text-xs sm:text-sm font-medium rounded-lg transition-colors"
+              className="px-3 py-1.5 sm:px-4 sm:py-2 bg-[#00f0ff] hover:bg-[#00f0ff]/80 disabled:bg-slate-800 text-black text-xs sm:text-sm font-bold font-display rounded-lg transition-colors"
             >
               {scanning ? "Scanning..." : "Scan Now"}
             </button>
@@ -135,11 +135,11 @@ export default function SwarmDashboard() {
 
         {/* Kill switch banner */}
         {killSwitch && (
-          <div className="mb-6 rounded-xl border border-rose-500/50 bg-rose-950/50 px-4 py-3 flex items-center gap-3">
+          <div className="mb-6 rounded-lg border border-[#ff3366]/20 bg-[#ff3366]/[0.03] px-4 py-3 flex items-center gap-3">
             <span className="text-2xl" aria-hidden="true">&#9888;&#65039;</span>
             <div>
-              <div className="text-sm font-bold text-rose-300">Kill Switch Activated</div>
-              <div className="text-xs text-rose-400">All AI trading positions halted pending review.</div>
+              <div className="text-sm font-bold text-[#ff3366] font-display">Kill Switch Activated</div>
+              <div className="text-xs text-[#ff3366]/80">All AI trading positions halted pending review.</div>
             </div>
           </div>
         )}
@@ -157,11 +157,11 @@ export default function SwarmDashboard() {
 
           {/* Left: Agents + Risk */}
           <section aria-label="AI Agents" className="space-y-3 md:space-y-4">
-            <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">
+            <h2 className="text-[10px] font-bold text-slate-600 uppercase tracking-widest font-display">
               Agents
               {swarmStatus?.agents.length ? (
-                <span className="ml-2 text-[10px] text-emerald-400 normal-case font-normal">
-                  <span aria-hidden="true">&#9679;</span> {swarmStatus.agents.filter((a) => a.status === "alive").length} alive
+                <span className="ml-2 text-[10px] text-[#00ff88] normal-case font-normal">
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#00ff88] animate-live-dot mr-1" aria-hidden="true" /> {swarmStatus.agents.filter((a) => a.status === "alive").length} alive
                 </span>
               ) : null}
             </h2>
@@ -170,7 +170,7 @@ export default function SwarmDashboard() {
                 <AgentStatusCard key={agent.name} agent={agent} />
               ))
             ) : (
-              <div className="rounded-xl border border-white/10 bg-white/5 p-4 text-center text-slate-500 text-xs">
+              <div className="rounded-lg border border-white/[0.06] bg-[#0d1117] p-4 text-center text-slate-600 text-xs">
                 {wsStatus === "connecting" ? "Connecting to swarm..." : "Loading agents..."}
               </div>
             )}
@@ -186,15 +186,15 @@ export default function SwarmDashboard() {
 
             <section aria-label="Recent Signals">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">
+                <h2 className="text-[10px] font-bold text-slate-600 uppercase tracking-widest font-display">
                   Recent Signals
                   {signals.length > 0 && (
-                    <span className="ml-2 text-[10px] text-slate-500 normal-case font-normal">
+                    <span className="ml-2 text-[10px] text-slate-600 normal-case font-normal font-mono-nums">
                       ({signals.length})
                     </span>
                   )}
                 </h2>
-                <a href="/signals" className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors">
+                <a href="/signals" className="text-xs text-[#00f0ff] hover:text-[#00f0ff]/80 transition-colors font-display">
                   View all &#8594;
                 </a>
               </div>
@@ -205,15 +205,15 @@ export default function SwarmDashboard() {
 
         {/* Non-premium upgrade nudge */}
         {!isRealtime && (
-          <div className="mt-8 rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-5 text-center">
-            <p className="text-sm text-slate-300 mb-3">
+          <div className="mt-8 rounded-lg border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] p-5 text-center">
+            <p className="text-sm text-slate-400 mb-3">
               {planCode === "pro"
-                ? "You're on Pro \u2014 signals are delayed 5 minutes. Upgrade to Premium for real-time AI signals."
+                ? "You're on Pro — signals are delayed 5 minutes. Upgrade to Premium for real-time AI signals."
                 : "Free plan signals are delayed 1 hour. Unlock live AI trading signals with Pro or Premium."}
             </p>
             <a
               href="/pricing"
-              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-2.5 text-sm font-semibold text-white hover:from-cyan-400 hover:to-blue-500 transition-all"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#00f0ff] px-6 py-2.5 text-sm font-bold text-black font-display hover:bg-[#00f0ff]/80 transition-all"
             >
               Upgrade for Real-Time Access
             </a>

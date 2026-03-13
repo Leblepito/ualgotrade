@@ -103,12 +103,12 @@ export function BacktestSettings({
     );
 
   return (
-    <div className="rounded-xl border border-white/5 bg-slate-900/50 overflow-hidden">
-      <div className="px-4 py-3 border-b border-white/5 bg-white/[0.02]">
+    <div className="rounded-lg border border-white/[0.06] bg-[#0d1117] overflow-hidden">
+      <div className="px-4 py-3 border-b border-white/[0.06] bg-white/[0.02]">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-semibold text-white">Backtest Settings</h2>
+          <h2 className="font-semibold text-white font-display">Backtest Settings</h2>
           {backtestLimitText && (
-            <span className="text-[11px] font-medium text-slate-500">{backtestLimitText}</span>
+            <span className="text-[11px] font-medium text-slate-600 font-mono-nums">{backtestLimitText}</span>
           )}
         </div>
       </div>
@@ -150,19 +150,19 @@ export function BacktestSettings({
           />
         </div>
 
-        <div className="border-t border-white/5" />
+        <div className="border-t border-white/[0.06]" />
 
         {/* Backtest Mode Toggle */}
         <div>
-          <label className="block text-xs font-medium text-slate-400 mb-2">Backtest Mode</label>
+          <label className="block text-xs font-medium text-slate-400 mb-2 font-display">Backtest Mode</label>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => setFormState((prev) => ({ ...prev, backtestMode: "single" }))}
-              className={`px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`px-3 py-2 rounded-lg text-xs font-bold transition-all font-display ${
                 !isMulti
-                  ? "bg-cyan-500/20 border-cyan-500/50 text-cyan-400 border"
-                  : "bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10"
+                  ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff] border"
+                  : "bg-white/[0.02] border border-white/[0.06] text-slate-400 hover:border-[#00f0ff]/20"
               }`}
             >
               Single Indicator
@@ -170,10 +170,10 @@ export function BacktestSettings({
             <button
               type="button"
               onClick={() => setFormState((prev) => ({ ...prev, backtestMode: "multi" }))}
-              className={`px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`px-3 py-2 rounded-lg text-xs font-bold transition-all font-display ${
                 isMulti
-                  ? "bg-purple-500/20 border-purple-500/50 text-purple-400 border"
-                  : "bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10"
+                  ? "bg-purple-500/10 border-purple-500/30 text-purple-400 border"
+                  : "bg-white/[0.02] border border-white/[0.06] text-slate-400 hover:border-purple-500/20"
               }`}
             >
               Multi-Indicator Setup
@@ -185,7 +185,7 @@ export function BacktestSettings({
         {!isMulti && (
           <>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-2">Indicator</label>
+              <label className="block text-xs font-medium text-slate-400 mb-2 font-display">Indicator</label>
               <div className="grid grid-cols-1 gap-2">
                 {strategies.map((indicator) => (
                   <button
@@ -194,8 +194,8 @@ export function BacktestSettings({
                     onClick={() => handleIndicatorChange(indicator.id)}
                     className={`px-3 py-2.5 rounded-lg text-left text-sm font-medium transition-all ${
                       formState.indicatorType === indicator.id
-                        ? "bg-cyan-500/20 border-cyan-500/50 text-cyan-400 border"
-                        : "bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10"
+                        ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff] border"
+                        : "bg-white/[0.02] border border-white/[0.06] text-slate-400 hover:border-[#00f0ff]/20"
                     }`}
                   >
                     {indicator.name}
@@ -206,7 +206,7 @@ export function BacktestSettings({
 
             {availableStrategies.length > 0 && (
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-2">Strategy</label>
+                <label className="block text-xs font-medium text-slate-400 mb-2 font-display">Strategy</label>
                 <div className="space-y-2">
                   {availableStrategies.map((strategy) => (
                     <button
@@ -215,14 +215,14 @@ export function BacktestSettings({
                       onClick={() => updateField("signalType", strategy.id)}
                       className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
                         formState.signalType === strategy.id
-                          ? "bg-cyan-500/10 border-cyan-500/40 border"
-                          : "bg-white/[0.03] border border-white/5 hover:bg-white/5"
+                          ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 border"
+                          : "bg-white/[0.02] border border-white/[0.06] hover:border-[#00f0ff]/20"
                       }`}
                     >
-                      <div className={`text-sm font-medium ${formState.signalType === strategy.id ? "text-cyan-400" : "text-slate-300"}`}>
+                      <div className={`text-sm font-medium ${formState.signalType === strategy.id ? "text-[#00f0ff]" : "text-slate-400"}`}>
                         {strategy.name}
                       </div>
-                      <div className="text-xs text-slate-500 mt-0.5">{strategy.description}</div>
+                      <div className="text-xs text-slate-600 mt-0.5">{strategy.description}</div>
                     </button>
                   ))}
                 </div>
@@ -235,17 +235,17 @@ export function BacktestSettings({
         {isMulti && (
           <>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-2">
+              <label className="block text-xs font-medium text-slate-400 mb-2 font-display">
                 Select Indicators & Algorithms
-                <span className="text-slate-500 font-normal ml-1">
+                <span className="text-slate-600 font-normal ml-1 font-mono-nums">
                   ({formState.multiStrategies.length} selected)
                 </span>
               </label>
               <div className="space-y-3">
                 {strategies.map((indicator) => (
-                  <div key={indicator.id} className="rounded-lg border border-white/5 bg-white/[0.02] overflow-hidden">
-                    <div className="px-3 py-2 bg-white/[0.03] border-b border-white/5">
-                      <span className="text-xs font-semibold text-slate-300">{indicator.name}</span>
+                  <div key={indicator.id} className="rounded-lg border border-white/[0.06] bg-white/[0.02] overflow-hidden">
+                    <div className="px-3 py-2 bg-white/[0.02] border-b border-white/[0.06]">
+                      <span className="text-xs font-semibold text-slate-400 font-display">{indicator.name}</span>
                     </div>
                     <div className="p-2 space-y-1">
                       {indicator.strategies.map((strat) => {
@@ -257,14 +257,14 @@ export function BacktestSettings({
                             onClick={() => toggleMultiStrategy(indicator.id, strat.id)}
                             className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left transition-all ${
                               selected
-                                ? "bg-purple-500/15 border border-purple-500/30"
-                                : "border border-transparent hover:bg-white/5"
+                                ? "bg-purple-500/10 border border-purple-500/30"
+                                : "border border-transparent hover:bg-white/[0.02]"
                             }`}
                           >
                             <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
                               selected
                                 ? "bg-purple-500 border-purple-500"
-                                : "border-white/20 bg-white/5"
+                                : "border-white/[0.08] bg-white/[0.02]"
                             }`}>
                               {selected && (
                                 <svg className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
@@ -289,17 +289,17 @@ export function BacktestSettings({
 
             {/* Confluence Mode */}
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-2">Confluence Mode</label>
+              <label className="block text-xs font-medium text-slate-400 mb-2 font-display">Confluence Mode</label>
               <div className="grid grid-cols-3 gap-2">
                 {(["AND", "OR", "THRESHOLD"] as const).map((mode) => (
                   <button
                     key={mode}
                     type="button"
                     onClick={() => setFormState((prev) => ({ ...prev, confluenceMode: mode }))}
-                    className={`px-2.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                    className={`px-2.5 py-2 rounded-lg text-xs font-bold transition-all font-display ${
                       formState.confluenceMode === mode
-                        ? "bg-purple-500/20 border-purple-500/50 text-purple-400 border"
-                        : "bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10"
+                        ? "bg-purple-500/10 border-purple-500/30 text-purple-400 border"
+                        : "bg-white/[0.02] border border-white/[0.06] text-slate-400 hover:border-purple-500/20"
                     }`}
                   >
                     {mode}
@@ -329,11 +329,11 @@ export function BacktestSettings({
           </>
         )}
 
-        <div className="border-t border-white/5" />
+        <div className="border-t border-white/[0.06]" />
 
         {/* Trading Parameters */}
         <div>
-          <h3 className="text-xs font-medium text-slate-400 mb-3">Trading Parameters</h3>
+          <h3 className="text-xs font-medium text-slate-400 mb-3 font-display">Trading Parameters</h3>
 
           <div className="space-y-3">
             <Input
@@ -408,9 +408,9 @@ export function BacktestSettings({
         {/* Indicator Parameters (single mode only) */}
         {!isMulti && currentIndicator && Object.keys(currentIndicator.defaultParameters).length > 0 && (
           <>
-            <div className="border-t border-white/5" />
+            <div className="border-t border-white/[0.06]" />
             <div>
-              <h3 className="text-xs font-medium text-slate-400 mb-3">Indicator Parameters</h3>
+              <h3 className="text-xs font-medium text-slate-400 mb-3 font-display">Indicator Parameters</h3>
               <div className="space-y-3">
                 {Object.entries(currentIndicator.defaultParameters).map(([key, defaultValue]) => {
                   const isBoolean = typeof defaultValue === "boolean";

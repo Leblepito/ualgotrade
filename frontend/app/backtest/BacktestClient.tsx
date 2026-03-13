@@ -46,13 +46,13 @@ export default function BacktestClient() {
   }, [canRunBacktest, formState]);
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-screen bg-[#0a0a0f] bot-grid-bg">
       <Navbar />
 
       <main className="flex-grow px-2 py-4 sm:px-4 md:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
           <div className="mb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2">
+            <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2 font-display">
               Backtest Engine
             </h1>
             <p className="text-slate-400 text-sm sm:text-base">
@@ -76,7 +76,7 @@ export default function BacktestClient() {
 
             <div className="lg:col-span-8 xl:col-span-9">
               {error && (
-                <div className="mb-4 p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400">
+                <div className="mb-4 p-4 rounded-lg bg-[#ff3366]/10 border border-[#ff3366]/20 text-[#ff3366]">
                   <div className="flex items-center gap-2">
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -87,42 +87,42 @@ export default function BacktestClient() {
               )}
 
               {!canRunBacktest ? (
-                <div className="flex flex-col items-center justify-center h-96 rounded-xl border border-white/5 bg-slate-900/50 px-6 text-center">
-                  <div className="w-14 h-14 rounded-2xl border border-cyan-500/20 bg-cyan-500/10 flex items-center justify-center text-cyan-300">
+                <div className="flex flex-col items-center justify-center h-96 rounded-lg border border-white/[0.06] bg-[#0d1117] px-6 text-center">
+                  <div className="w-14 h-14 rounded-lg border border-[#00f0ff]/20 bg-[#00f0ff]/10 flex items-center justify-center text-[#00f0ff]">
                     <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 11V7a4 4 0 00-8 0v4m0 0h8m-8 0v8a2 2 0 002 2h4a2 2 0 002-2v-8" />
                     </svg>
                   </div>
-                  <h3 className="mt-4 text-lg font-semibold text-slate-200">Backtest is locked</h3>
-                  <p className="mt-2 text-sm text-slate-500 max-w-md">
+                  <h3 className="mt-4 text-lg font-semibold text-slate-300 font-display">Backtest is locked</h3>
+                  <p className="mt-2 text-sm text-slate-600 max-w-md">
                     Backtests are available on Pro/Premium plans. Upgrade to unlock runs and higher daily limits.
                   </p>
                   <button
                     type="button"
                     onClick={() => setUpgradeOpen(true)}
-                    className="mt-5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:from-cyan-400 hover:to-blue-500"
+                    className="mt-5 rounded-lg bg-[#00f0ff] px-4 py-2.5 text-sm font-bold text-black font-display hover:bg-[#00f0ff]/80 transition-colors"
                   >
                     See plans
                   </button>
                 </div>
               ) : isLoading ? (
-                <div className="flex flex-col items-center justify-center h-96 rounded-xl border border-white/5 bg-slate-900/50">
+                <div className="flex flex-col items-center justify-center h-96 rounded-lg border border-white/[0.06] bg-[#0d1117]">
                   <div className="relative">
-                    <div className="w-16 h-16 border-4 border-cyan-500/20 rounded-full"></div>
-                    <div className="absolute top-0 left-0 w-16 h-16 border-4 border-cyan-500 rounded-full border-t-transparent animate-spin"></div>
+                    <div className="w-16 h-16 border-4 border-[#00f0ff]/20 rounded-full"></div>
+                    <div className="absolute top-0 left-0 w-16 h-16 border-4 border-[#00f0ff] rounded-full border-t-transparent animate-spin"></div>
                   </div>
-                  <p className="mt-4 text-slate-400">Running backtest...</p>
-                  <p className="mt-1 text-slate-500 text-sm">This may take a few moments</p>
+                  <p className="mt-4 text-slate-400 font-display">Running backtest...</p>
+                  <p className="mt-1 text-slate-600 text-sm">This may take a few moments</p>
                 </div>
               ) : result ? (
                 <BacktestResults result={result} />
               ) : (
-                <div className="flex flex-col items-center justify-center h-96 rounded-xl border border-white/5 bg-slate-900/50">
-                  <svg className="w-16 h-16 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <div className="flex flex-col items-center justify-center h-96 rounded-lg border border-white/[0.06] bg-[#0d1117]">
+                  <svg className="w-16 h-16 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                   </svg>
-                  <h3 className="mt-4 text-lg font-medium text-slate-300">No Backtest Results</h3>
-                  <p className="mt-2 text-slate-500 text-sm text-center max-w-sm">
+                  <h3 className="mt-4 text-lg font-medium text-slate-400 font-display">No Backtest Results</h3>
+                  <p className="mt-2 text-slate-600 text-sm text-center max-w-sm">
                     Configure your backtest parameters on the left and click &quot;Run Backtest&quot; to see results.
                   </p>
                 </div>
