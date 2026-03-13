@@ -1043,7 +1043,7 @@ class EWSMCBot:
             logger.info("Total %d existing positions synced from Binance", synced)
 
     async def _cancel_all_orphan_orders(self):
-        """Cancel all open orders on Binance that have no matching active trade.
+        """Cancel all open orders (regular + algo) that have no matching active trade.
 
         This frees locked margin from previous bot sessions where orders
         were placed but the bot was restarted/redeployed before they could
@@ -1052,7 +1052,8 @@ class EWSMCBot:
         if not self._trading_client:
             return
         try:
-            open_orders = await self._trading_client.get_open_orders()
+            # Fetch both regular AND algo orders (SL/TP are algo orders)
+            open_orders = await self._trading_client.get_all_open_orders()
             if not open_orders:
                 return
 
@@ -1064,12 +1065,12 @@ class EWSMCBot:
             for order in open_orders:
                 symbol = order.get("symbol", "")
                 if symbol not in all_tracked:
+                    oid = order.get("algoId", order.get("orderId", 0))
                     try:
-                        await self._trading_client.cancel_order(symbol, order["orderId"])
+                        await self._trading_client.cancel_order(symbol, oid)
                         orphan_count += 1
                     except Exception as e:
-                        logger.warning("Failed to cancel orphan order %s on %s: %s",
-                                       order.get("orderId"), symbol, e)
+                        logger.warning("Failed to cancel orphan order %s on %s: %s", oid, symbol, e)
 
             if orphan_count > 0:
                 logger.info("Cancelled %d orphan orders (freed locked margin)", orphan_count)
@@ -1290,15 +1291,13 @@ class EWSMCBot:
                         open_orders = await self._trading_client.get_all_open_orders(trade.symbol)
 
                         # Classify orders into SL and TP buckets
+                        # We don't filter by side — in one-way mode, all SL/TP
+                        # orders for a symbol belong to the single position.
                         sl_orders = []
                         tp_orders = []
                         for o in open_orders:
                             o_type = o.get("type", o.get("algoType", "")).upper()
-                            o_side = o.get("side", "").upper()
-                            # Match side: SL/TP close orders have the opposite side
-                            if o_side != sl_side:
-                                continue
-                            if "STOP" in o_type:
+                            if "STOP" in o_type and "TAKE" not in o_type:
                                 sl_orders.append(o)
                             elif "TAKE_PROFIT" in o_type or "PROFIT" in o_type:
                                 tp_orders.append(o)
@@ -1473,55 +1472,33 @@ class EWSMCBot:
             # Coverage is exact — nothing to do
             return
 
-        if deficit > epsilon:
-            # Under-covered: need more SL/TP orders
-            # Check cooldown
-            last_placed_attr = "_sl_last_placed" if is_sl else "_tp_last_placed"
-            last_placed = getattr(trade, last_placed_attr, 0) or 0
-            if now - last_placed < cooldown:
-                return
+        # Coverage is WRONG (under or over). Clean approach:
+        # Cancel ALL existing orders, then place ONE correct order for full position qty.
+        # This avoids partial cancel/place race conditions.
+        last_placed_attr = "_sl_last_placed" if is_sl else "_tp_last_placed"
+        last_placed = getattr(trade, last_placed_attr, 0) or 0
+        if now - last_placed < cooldown:
+            return
 
-            deficit_qty = self._trading_client.round_quantity(deficit, info)
-            if deficit_qty <= 0:
-                return
+        # Cancel all existing orders of this type
+        for o in unique_orders:
+            oid = o.get("algoId", o.get("orderId", 0))
+            o_qty = float(o.get("origQty", o.get("quantity", 0)))
+            try:
+                await self._trading_client.cancel_order(trade.symbol, oid)
+                logger.warning("[verify] %s MISMATCH cancelled %s: id=%s qty=%.6f (need=%.6f)",
+                               label, trade.symbol, oid, o_qty, position_qty)
+            except Exception as e:
+                logger.error("[verify] %s cancel failed %s: %s", label, trade.symbol, e)
 
-            # Check notional for the deficit portion
-            if deficit_qty * target_price < min_notional:
-                return
-
-            logger.warning("[verify] %s UNDER-COVERED %s: orders=%.6f position=%.6f deficit=%.6f",
-                           label, trade.symbol, total_order_qty, position_qty, deficit_qty)
+        # Place one correct order for the full position quantity
+        if position_qty * target_price >= min_notional:
+            logger.warning("[verify] %s REPLACING %s: was=%.6f need=%.6f price=%.4f",
+                           label, trade.symbol, total_order_qty, position_qty, rounded_price)
             await self._place_sl_tp_order(
-                trade, label, deficit_qty, rounded_price,
+                trade, label, position_qty, rounded_price,
                 side, pos_side, info, is_sl, now,
             )
-
-        elif deficit < -epsilon:
-            # Over-covered: too many orders — cancel smallest/oldest until total <= position_qty
-            excess = abs(deficit)
-            # Sort by qty ascending so we cancel smaller orders first
-            sorted_orders = sorted(unique_orders, key=lambda o: float(o.get("origQty", o.get("quantity", 0))))
-            for o in sorted_orders:
-                if excess < epsilon:
-                    break
-                o_qty = float(o.get("origQty", o.get("quantity", 0)))
-                oid = o.get("algoId", o.get("orderId", 0))
-                try:
-                    await self._trading_client.cancel_order(trade.symbol, oid)
-                    excess -= o_qty
-                    logger.warning("[verify] %s OVER-COVERED cancelled %s: id=%s qty=%.6f",
-                                   label, trade.symbol, oid, o_qty)
-                except Exception as e:
-                    logger.error("[verify] %s cancel excess failed %s: %s", label, trade.symbol, e)
-
-            # If we cancelled too much (excess went negative), place the difference
-            if excess < -epsilon:
-                remaining_deficit = self._trading_client.round_quantity(abs(excess), info)
-                if remaining_deficit > 0 and remaining_deficit * target_price >= min_notional:
-                    await self._place_sl_tp_order(
-                        trade, label, remaining_deficit, rounded_price,
-                        side, pos_side, info, is_sl, now,
-                    )
 
     async def _place_sl_tp_order(
         self,
