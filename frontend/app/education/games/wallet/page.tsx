@@ -8,11 +8,18 @@ import { useCoinBalance } from "@/hooks/useCoinBalance";
 import {
   claimDailyBonus,
   getWalletHistory,
-  getCoinPackages,
   buyCoinStripe,
   buyCoinCrypto,
 } from "@/lib/u2coin-api";
 import type { Transaction, CoinPackage } from "@/lib/u2coin-types";
+
+const COIN_PACKAGES: CoinPackage[] = [
+  { id: "starter", name: "Starter", coinAmount: 1_000, priceCents: 499, priceUsd: 4.99 },
+  { id: "popular", name: "Popular", coinAmount: 5_000, priceCents: 1999, priceUsd: 19.99 },
+  { id: "value", name: "Value", coinAmount: 15_000, priceCents: 4999, priceUsd: 49.99 },
+  { id: "mega", name: "Mega", coinAmount: 50_000, priceCents: 14999, priceUsd: 149.99 },
+];
+const CUSTOM_PRICE_PER_COIN = 0.005;
 
 export default function WalletPage() {
   const { isLoading: authLoading, isLoggedIn } = useUser();
@@ -23,22 +30,13 @@ export default function WalletPage() {
   const [claiming, setClaiming] = useState(false);
 
   // Buy state
-  const [packages, setPackages] = useState<CoinPackage[]>([]);
-  const [customPrice, setCustomPrice] = useState(0.005);
+  const packages = COIN_PACKAGES;
+  const customPrice = CUSTOM_PRICE_PER_COIN;
   const [selectedPkg, setSelectedPkg] = useState<string | null>(null);
   const [customAmount, setCustomAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"stripe" | "crypto">("stripe");
   const [buying, setBuying] = useState(false);
   const [buyError, setBuyError] = useState<string | null>(null);
-
-  useEffect(() => {
-    getCoinPackages()
-      .then((r) => {
-        setPackages(r.packages);
-        setCustomPrice(r.customPricePerCoin);
-      })
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (!isLoggedIn) return;
