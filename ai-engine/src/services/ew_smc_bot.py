@@ -1369,6 +1369,19 @@ class EWSMCBot:
                         # If trailing moved prices, cancel old orders and place new
                         if trailing_changed:
                             await self._replace_orders_for_trade(trade, position_qty, sl_side, pos_side, info, now)
+                            try:
+                                _trail_pnl_usdt = trade.position_size_usdt * pnl_pct / 100
+                                await send_alert(
+                                    f"📊 <b>TRAILING PROFIT {trade.symbol}</b>\n"
+                                    f"━━━━━━━━━━━━━━━━━━━\n"
+                                    f"P&amp;L: <code>{pnl_pct:+.2f}% (${_trail_pnl_usdt:+,.2f})</code>\n"
+                                    f"SL moved to breakeven: <code>${trade.stop_loss:,.4f}</code>\n"
+                                    f"TP raised: <code>${trade.take_profit_1:,.4f}</code>\n"
+                                    f"━━━━━━━━━━━━━━━━━━━\n"
+                                    f"Position protected ✓"
+                                )
+                            except Exception:
+                                pass
                             continue
 
                         # ── Timeframe re-analysis ────────────────────
@@ -1457,6 +1470,20 @@ class EWSMCBot:
                         await self._replace_orders_for_trade(
                             adopted, r_qty, s_side, None, info, now,
                         )
+                        try:
+                            _adp_sl_count = 1 if adopted.stop_loss > 0 else 0
+                            _adp_tp_count = sum(1 for v in (adopted.take_profit_1, adopted.take_profit_2, adopted.take_profit_3) if v > 0)
+                            await send_alert(
+                                f"🔗 <b>ADOPTED POSITION {symbol}</b>\n"
+                                f"━━━━━━━━━━━━━━━━━━━\n"
+                                f"Direction: <code>{direction}</code>\n"
+                                f"Entry: <code>${entry_price:,.4f}</code> | Qty: <code>{qty:.4f}</code>\n"
+                                f"SL: <code>${adopted.stop_loss:,.4f}</code> | TP: <code>${adopted.take_profit_1:,.4f}</code>\n"
+                                f"━━━━━━━━━━━━━━━━━━━\n"
+                                f"Orders placed: <code>{_adp_sl_count} SL + {_adp_tp_count} TP</code>"
+                            )
+                        except Exception:
+                            pass
                     except Exception as e:
                         logger.error("[verify] Failed to adopt %s: %s", symbol, e)
 
@@ -1588,13 +1615,33 @@ class EWSMCBot:
             # Cancel old orders and place new with updated SL/TP
             await self._replace_orders_for_trade(trade, position_qty, sl_side, pos_side, info, now)
 
-            await send_alert(
-                f"🔄 <b>Re-analyzed {trade.symbol} ({tf})</b>\n"
-                f"Direction: {trade.direction}\n"
-                f"SL: {old_sl:.4f} → {new_sl:.4f}\n"
-                f"TP1: {old_tp1:.4f} → {new_tp1:.4f}\n"
-                f"Qty: {position_qty} (SL=full, TP split)"
-            )
+            try:
+                _sl_arr = "⬆" if new_sl > old_sl else "⬇"
+                _tp_arr = "⬆" if new_tp1 > old_tp1 else "⬇"
+                # Current unrealised P&L
+                _mark_for_pnl = mark_price if mark_price > 0 else trade.entry_price
+                if trade.direction == "LONG":
+                    _cur_pnl_pct = (_mark_for_pnl - trade.entry_price) / max(0.0001, trade.entry_price) * 100
+                else:
+                    _cur_pnl_pct = (trade.entry_price - _mark_for_pnl) / max(0.0001, trade.entry_price) * 100
+                _cur_pnl_usdt = trade.position_size_usdt * _cur_pnl_pct / 100
+                # Count updated orders
+                _orders_placed = 1  # SL
+                if new_tp1 > 0: _orders_placed += 1
+                if (new_tp2 if new_tp2 else 0) > 0: _orders_placed += 1
+                if (new_tp3 if new_tp3 else 0) > 0: _orders_placed += 1
+                _tp_count = _orders_placed - 1
+                await send_alert(
+                    f"🔄 <b>RE-ANALYZED {trade.symbol} ({tf})</b>\n"
+                    f"━━━━━━━━━━━━━━━━━━━\n"
+                    f"SL: <code>${old_sl:,.4f}</code> → <code>${new_sl:,.4f}</code> {_sl_arr}\n"
+                    f"TP1: <code>${old_tp1:,.4f}</code> → <code>${new_tp1:,.4f}</code> {_tp_arr}\n"
+                    f"Current P&amp;L: <code>{_cur_pnl_pct:+.2f}% (${_cur_pnl_usdt:+,.2f})</code>\n"
+                    f"━━━━━━━━━━━━━━━━━━━\n"
+                    f"Orders updated: <code>1 SL + {_tp_count} TP</code>"
+                )
+            except Exception:
+                pass
             return True
 
         except Exception as e:
@@ -2506,25 +2553,44 @@ class EWSMCBot:
 
                     # Telegram — always send (even if SL/TP failed)
                     try:
-                        de = "🟢" if setup["direction"] == "LONG" else "🔴"
-                        coin = symbol.replace("USDT", "")
-                        sl_pct = abs(actual_sl - trade.entry_price) / max(0.0001, trade.entry_price) * 100 if actual_sl else 0
-                        tp1_pct = abs(actual_tp1 - trade.entry_price) / max(0.0001, trade.entry_price) * 100 if actual_tp1 else 0
-                        rr = tp1_pct / max(0.01, sl_pct) if sl_pct > 0 else 0
+                        _dir = setup["direction"]
+                        _is_long = _dir == "LONG"
+                        de = "📈" if _is_long else "📉"
+                        coin = symbol.replace("USDT", "").replace("USDC", "")
+                        _ep = trade.entry_price
+                        _sl_pct = abs(actual_sl - _ep) / max(0.0001, _ep) * 100 if actual_sl else 0
+                        _tp1_pct = abs(actual_tp1 - _ep) / max(0.0001, _ep) * 100 if actual_tp1 else 0
+                        _tp2_pct = abs(actual_tp2 - _ep) / max(0.0001, _ep) * 100 if actual_tp2 else 0
+                        _tp3_pct = abs(actual_tp3 - _ep) / max(0.0001, _ep) * 100 if actual_tp3 else 0
+                        _rr = _tp1_pct / max(0.01, _sl_pct) if _sl_pct > 0 else 0
+                        _notional = trade.quantity * _ep
+                        _portfolio = self.state.portfolio_usdt
+                        _active_count = len(self.state.active_trades)
+                        _sl_sign = "-" if _is_long else "+"
+                        _tp_sign = "+" if _is_long else "-"
                         msg = (
-                            f"{de} <b>NEW TRADE: {symbol}</b>\n\n"
-                            f"📊 {setup['direction']} | ⚡ {self.config.leverage}x\n"
-                            f"💰 Entry: ${trade.entry_price:,.4f}\n"
-                            f"🛑 SL: ${actual_sl:,.4f} ({sl_pct:.1f}%)\n"
-                            f"🎯 TP1: ${actual_tp1:,.4f} ({tp1_pct:.1f}%)\n"
+                            f"{de} <b>NEW {_dir} {symbol} ({timeframe})</b>\n"
+                            f"━━━━━━━━━━━━━━━━━━━\n"
+                            f"Entry: <code>${_ep:,.4f}</code>\n"
+                            f"Size: <code>{trade.quantity:.4f} {coin} (${_notional:,.2f})</code>\n"
+                            f"Leverage: <code>{self.config.leverage}x</code>\n"
+                            f"━━━━━━━━━━━━━━━━━━━\n"
+                            f"SL: <code>${actual_sl:,.4f} ({_sl_sign}{_sl_pct:.1f}%)</code>\n"
                         )
-                        if actual_tp2: msg += f"🎯 TP2: ${actual_tp2:,.4f}\n"
-                        if actual_tp3: msg += f"🎯 TP3: ${actual_tp3:,.4f}\n"
+                        if actual_tp1:
+                            msg += f"TP1: <code>${actual_tp1:,.4f} ({_tp_sign}{_tp1_pct:.1f}%)</code> — 50%\n"
+                        if actual_tp2:
+                            msg += f"TP2: <code>${actual_tp2:,.4f} ({_tp_sign}{_tp2_pct:.1f}%)</code> — 30%\n"
+                        if actual_tp3:
+                            msg += f"TP3: <code>${actual_tp3:,.4f} ({_tp_sign}{_tp3_pct:.1f}%)</code> — 20%\n"
                         msg += (
-                            f"\n📐 R:R {rr:.1f}x | Conf {setup['confidence']:.0%}\n"
-                            f"📈 ${position_size_usdt:,.0f} ({trade.quantity} {coin})\n"
-                            f"{'✅ SL+TP OK' if sl_tp_ok else '⚠️ NO SL/TP'}\n"
-                            f"🏦 {'TESTNET' if settings.binance_testnet else 'LIVE'}"
+                            f"R:R: <code>{_rr:.1f}x</code> | Conf: <code>{setup['confidence']:.0%}</code>\n"
+                            f"Setup: <i>{setup['setup_type']}</i>\n"
+                            f"━━━━━━━━━━━━━━━━━━━\n"
+                            f"Portfolio: <code>${_portfolio:,.2f}</code>\n"
+                            f"Active: <code>{_active_count} positions</code>\n"
+                            f"{'✅ SL+TP OK' if sl_tp_ok else '⚠️ NO SL/TP'} | "
+                            f"{'🔬 TESTNET' if settings.binance_testnet else '💹 LIVE'}"
                         )
                         await send_alert(msg)
                     except Exception:
@@ -2588,21 +2654,35 @@ class EWSMCBot:
 
                         # Telegram
                         try:
-                            de = "🟢" if setup["direction"] == "LONG" else "🔴"
-                            coin = symbol.replace("USDT", "")
-                            sl_pct = abs(actual_sl - trade.entry_price) / max(0.0001, trade.entry_price) * 100 if actual_sl else 0
-                            tp1_pct = abs(actual_tp1 - trade.entry_price) / max(0.0001, trade.entry_price) * 100 if actual_tp1 else 0
-                            rr = tp1_pct / max(0.01, sl_pct) if sl_pct > 0 else 0
+                            _dir2 = setup["direction"]
+                            _is_long2 = _dir2 == "LONG"
+                            de2 = "📈" if _is_long2 else "📉"
+                            coin2 = symbol.replace("USDT", "").replace("USDC", "")
+                            _ep2 = trade.entry_price
+                            _asl2 = trade.stop_loss
+                            _atp1_2 = trade.take_profit_1
+                            _sl_pct2 = abs(_asl2 - _ep2) / max(0.0001, _ep2) * 100 if _asl2 else 0
+                            _tp1_pct2 = abs(_atp1_2 - _ep2) / max(0.0001, _ep2) * 100 if _atp1_2 else 0
+                            _rr2 = _tp1_pct2 / max(0.01, _sl_pct2) if _sl_pct2 > 0 else 0
+                            _notional2 = trade.quantity * _ep2
+                            _sl_sign2 = "-" if _is_long2 else "+"
+                            _tp_sign2 = "+" if _is_long2 else "-"
                             await send_alert(
-                                f"{de} <b>NEW TRADE: {symbol}</b>\n\n"
-                                f"📊 {setup['direction']} | ⚡ {self.config.leverage}x\n"
-                                f"💰 Entry: ${trade.entry_price:,.4f}\n"
-                                f"🛑 SL: ${actual_sl:,.4f} ({sl_pct:.1f}%)\n"
-                                f"🎯 TP1: ${actual_tp1:,.4f} ({tp1_pct:.1f}%)\n\n"
-                                f"📐 R:R {rr:.1f}x | Conf {setup['confidence']:.0%}\n"
-                                f"📈 ${position_size_usdt:,.0f} ({trade.quantity} {coin})\n"
-                                f"{'✅ SL+TP OK' if trade.sl_order_id else '⚠️ NO SL/TP'}\n"
-                                f"🏦 {'TESTNET' if settings.binance_testnet else 'LIVE'}"
+                                f"{de2} <b>NEW {_dir2} {symbol} ({timeframe})</b>\n"
+                                f"━━━━━━━━━━━━━━━━━━━\n"
+                                f"Entry: <code>${_ep2:,.4f}</code>\n"
+                                f"Size: <code>{trade.quantity:.4f} {coin2} (${_notional2:,.2f})</code>\n"
+                                f"Leverage: <code>{self.config.leverage}x</code>\n"
+                                f"━━━━━━━━━━━━━━━━━━━\n"
+                                f"SL: <code>${_asl2:,.4f} ({_sl_sign2}{_sl_pct2:.1f}%)</code>\n"
+                                f"TP1: <code>${_atp1_2:,.4f} ({_tp_sign2}{_tp1_pct2:.1f}%)</code> — 50%\n"
+                                f"R:R: <code>{_rr2:.1f}x</code> | Conf: <code>{setup['confidence']:.0%}</code>\n"
+                                f"Setup: <i>{setup['setup_type']}</i>\n"
+                                f"━━━━━━━━━━━━━━━━━━━\n"
+                                f"Portfolio: <code>${self.state.portfolio_usdt:,.2f}</code>\n"
+                                f"Active: <code>{len(self.state.active_trades)} positions</code>\n"
+                                f"{'✅ SL+TP set' if trade.sl_order_id else '⚠️ NO SL/TP'} | "
+                                f"{'🔬 TESTNET' if settings.binance_testnet else '💹 LIVE'}"
                             )
                         except Exception:
                             pass
@@ -2649,19 +2729,51 @@ class EWSMCBot:
         except Exception as e:
             logger.warning("Failed to save setup to DB: %s", e)
 
-        # Send Telegram alert
-        direction_emoji = "🟢" if setup["direction"] == "LONG" else "🔴"
-        await send_alert(
-            f"{direction_emoji} <b>New Trade: {symbol}</b>\n"
-            f"Type: {setup['setup_type']}\n"
-            f"Direction: {setup['direction']}\n"
-            f"Entry: ${entry_price:,.2f}\n"
-            f"Stop Loss: ${setup['stop_loss']:,.2f}\n"
-            f"TP1: ${setup['take_profit_1']:,.2f} | TP2: ${setup['take_profit_2']:,.2f} | TP3: ${setup['take_profit_3']:,.2f}\n"
-            f"R:R: {setup['risk_reward']:.1f}x | Conf: {setup['confidence']:.1%}\n"
-            f"Size: ${position_size_usdt:,.2f}\n"
-            f"Mode: {self.config.mode.value.upper()}"
-        )
+        # Send Telegram alert (paper mode)
+        try:
+            _dir_p = setup["direction"]
+            _is_long_p = _dir_p == "LONG"
+            _de_p = "📈" if _is_long_p else "📉"
+            _coin_p = symbol.replace("USDT", "").replace("USDC", "")
+            _ep_p = entry_price
+            _sl_p = setup["stop_loss"]
+            _tp1_p = setup["take_profit_1"]
+            _tp2_p = setup.get("take_profit_2", 0)
+            _tp3_p = setup.get("take_profit_3", 0)
+            _sl_pct_p = abs(_sl_p - _ep_p) / max(0.0001, _ep_p) * 100
+            _tp1_pct_p = abs(_tp1_p - _ep_p) / max(0.0001, _ep_p) * 100
+            _tp2_pct_p = abs(_tp2_p - _ep_p) / max(0.0001, _ep_p) * 100 if _tp2_p else 0
+            _tp3_pct_p = abs(_tp3_p - _ep_p) / max(0.0001, _ep_p) * 100 if _tp3_p else 0
+            _rr_p = _tp1_pct_p / max(0.01, _sl_pct_p) if _sl_pct_p > 0 else 0
+            _qty_p = trade.quantity if trade.quantity > 0 else position_size_usdt / max(0.0001, _ep_p)
+            _notional_p = _qty_p * _ep_p
+            _sl_sign_p = "-" if _is_long_p else "+"
+            _tp_sign_p = "+" if _is_long_p else "-"
+            _msg_p = (
+                f"{_de_p} <b>NEW {_dir_p} {symbol} ({timeframe})</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━\n"
+                f"Entry: <code>${_ep_p:,.4f}</code>\n"
+                f"Size: <code>{_qty_p:.4f} {_coin_p} (${_notional_p:,.2f})</code>\n"
+                f"Leverage: <code>{self.config.leverage}x</code>\n"
+                f"━━━━━━━━━━━━━━━━━━━\n"
+                f"SL: <code>${_sl_p:,.4f} ({_sl_sign_p}{_sl_pct_p:.1f}%)</code>\n"
+                f"TP1: <code>${_tp1_p:,.4f} ({_tp_sign_p}{_tp1_pct_p:.1f}%)</code> — 50%\n"
+            )
+            if _tp2_p:
+                _msg_p += f"TP2: <code>${_tp2_p:,.4f} ({_tp_sign_p}{_tp2_pct_p:.1f}%)</code> — 30%\n"
+            if _tp3_p:
+                _msg_p += f"TP3: <code>${_tp3_p:,.4f} ({_tp_sign_p}{_tp3_pct_p:.1f}%)</code> — 20%\n"
+            _msg_p += (
+                f"R:R: <code>{_rr_p:.1f}x</code> | Conf: <code>{setup['confidence']:.0%}</code>\n"
+                f"Setup: <i>{setup['setup_type']}</i>\n"
+                f"━━━━━━━━━━━━━━━━━━━\n"
+                f"Portfolio: <code>${self.state.portfolio_usdt:,.2f}</code>\n"
+                f"Active: <code>{len(self.state.active_trades)} positions</code>\n"
+                f"📄 PAPER"
+            )
+            await send_alert(_msg_p)
+        except Exception:
+            pass
 
     # ── Pending Order Management ─────────────────────────────────────
 
@@ -2768,14 +2880,12 @@ class EWSMCBot:
         # Always add to active trades (position exists on Binance)
         self.state.active_trades.append(trade)
 
-        if not sl_tp_ok:
-            # Critical: position exists but no SL/TP — alert immediately
-            await send_alert(
-                f"🚨 <b>WARNING: No SL/TP for {pending.symbol}!</b>\n"
-                f"Position is OPEN but SL/TP orders FAILED.\n"
-                f"Manual intervention required!\n"
-                f"Entry: ${fill_price:,.2f} | Direction: {pending.direction}"
-            )
+        # SL/TP is placed by _verify_sl_tp_loop — always alert that no orders placed yet
+        await send_alert(
+            f"🚨 <b>WARNING: No SL/TP for {pending.symbol}!</b>\n"
+            f"Position is OPEN — SL/TP will be placed by verify loop.\n"
+            f"Entry: ${fill_price:,.2f} | Direction: {pending.direction}"
+        )
 
         # Send Telegram alert
         direction_emoji = "🟢" if pending.direction == "LONG" else "🔴"
@@ -2824,11 +2934,25 @@ class EWSMCBot:
                 self.state.loss_count += 1
                 self.state.last_loss_time = time.time()
                 logger.info("Trade stopped out: %s PnL=$%.2f", trade.trade_id, trade.pnl_usdt)
-                await send_alert(
-                    f"🔴 <b>Stop Loss Hit: {trade.symbol}</b>\n"
-                    f"PnL: ${trade.pnl_usdt:,.2f} ({trade.pnl_pct:+.2f}%)\n"
-                    f"Entry: ${trade.entry_price:,.2f} → Exit: ${current_price:,.2f}"
-                )
+                try:
+                    _dur_sl = int(time.time() - (trade.entry_time or time.time()))
+                    _dur_h_sl = _dur_sl // 3600
+                    _dur_m_sl = (_dur_sl % 3600) // 60
+                    _total_closed = self.state.win_count + self.state.loss_count
+                    _wr_sl = self.state.win_count / max(1, _total_closed) * 100
+                    await send_alert(
+                        f"🔴 <b>CLOSED {trade.direction} {trade.symbol} — SL Hit</b>\n"
+                        f"━━━━━━━━━━━━━━━━━━━\n"
+                        f"Entry: <code>${trade.entry_price:,.4f}</code> → Exit: <code>${current_price:,.4f}</code>\n"
+                        f"P&amp;L: <code>${trade.pnl_usdt:,.2f} ({trade.pnl_pct:+.2f}%)</code>\n"
+                        f"Duration: <code>{_dur_h_sl}h {_dur_m_sl}m</code>\n"
+                        f"━━━━━━━━━━━━━━━━━━━\n"
+                        f"Win Rate: <code>{_wr_sl:.1f}% ({self.state.win_count}W / {self.state.loss_count}L)</code>\n"
+                        f"Daily P&amp;L: <code>${self.state.daily_pnl:,.2f}</code>\n"
+                        f"Portfolio: <code>${self.state.portfolio_usdt:,.2f}</code>"
+                    )
+                except Exception:
+                    pass
                 continue
 
             # Check TP1 (close 50% of position)
@@ -2846,11 +2970,27 @@ class EWSMCBot:
                     self.state.monthly_pnl += partial_pnl
                     self.state.portfolio_usdt += partial_pnl
                     logger.info("TP1 hit: %s partial=$%.2f SL→BE", trade.trade_id, partial_pnl)
-                    await send_alert(
-                        f"✅ <b>TP1 Hit: {trade.symbol}</b>\n"
-                        f"Partial PnL: +${partial_pnl:,.2f}\n"
-                        f"SL moved to breakeven (${trade.entry_price:,.2f})"
-                    )
+                    try:
+                        _dur_tp1 = int(time.time() - (trade.entry_time or time.time()))
+                        _dur_h_tp1 = _dur_tp1 // 3600
+                        _dur_m_tp1 = (_dur_tp1 % 3600) // 60
+                        _pnl_pct_tp1 = partial_pnl / max(0.01, trade.position_size_usdt * 0.5) * 100
+                        _total_tp1 = self.state.win_count + self.state.loss_count
+                        _wr_tp1 = self.state.win_count / max(1, _total_tp1) * 100
+                        await send_alert(
+                            f"✅ <b>CLOSED {trade.direction} {trade.symbol} — TP1 Hit</b>\n"
+                            f"━━━━━━━━━━━━━━━━━━━\n"
+                            f"Entry: <code>${trade.entry_price:,.4f}</code> → Exit: <code>${current_price:,.4f}</code>\n"
+                            f"P&amp;L: <code>+${partial_pnl:,.2f} ({_pnl_pct_tp1:+.2f}%)</code> (50% closed)\n"
+                            f"Duration: <code>{_dur_h_tp1}h {_dur_m_tp1}m</code>\n"
+                            f"━━━━━━━━━━━━━━━━━━━\n"
+                            f"Win Rate: <code>{_wr_tp1:.1f}% ({self.state.win_count}W / {self.state.loss_count}L)</code>\n"
+                            f"Daily P&amp;L: <code>${self.state.daily_pnl:,.2f}</code>\n"
+                            f"Portfolio: <code>${self.state.portfolio_usdt:,.2f}</code>\n"
+                            f"SL moved to breakeven: <code>${trade.entry_price:,.4f}</code>"
+                        )
+                    except Exception:
+                        pass
                     continue
 
             # Check TP2 (close 30% more)
@@ -2868,11 +3008,27 @@ class EWSMCBot:
                     self.state.monthly_pnl += partial_pnl
                     self.state.portfolio_usdt += partial_pnl
                     logger.info("TP2 hit: %s partial=$%.2f SL→TP1", trade.trade_id, partial_pnl)
-                    await send_alert(
-                        f"✅ <b>TP2 Hit: {trade.symbol}</b>\n"
-                        f"Partial PnL: +${partial_pnl:,.2f}\n"
-                        f"SL moved to TP1 (${trade.take_profit_1:,.2f})"
-                    )
+                    try:
+                        _dur_tp2 = int(time.time() - (trade.entry_time or time.time()))
+                        _dur_h_tp2 = _dur_tp2 // 3600
+                        _dur_m_tp2 = (_dur_tp2 % 3600) // 60
+                        _pnl_pct_tp2 = partial_pnl / max(0.01, trade.position_size_usdt * 0.3) * 100
+                        _total_tp2 = self.state.win_count + self.state.loss_count
+                        _wr_tp2 = self.state.win_count / max(1, _total_tp2) * 100
+                        await send_alert(
+                            f"✅ <b>CLOSED {trade.direction} {trade.symbol} — TP2 Hit</b>\n"
+                            f"━━━━━━━━━━━━━━━━━━━\n"
+                            f"Entry: <code>${trade.entry_price:,.4f}</code> → Exit: <code>${current_price:,.4f}</code>\n"
+                            f"P&amp;L: <code>+${partial_pnl:,.2f} ({_pnl_pct_tp2:+.2f}%)</code> (30% closed)\n"
+                            f"Duration: <code>{_dur_h_tp2}h {_dur_m_tp2}m</code>\n"
+                            f"━━━━━━━━━━━━━━━━━━━\n"
+                            f"Win Rate: <code>{_wr_tp2:.1f}% ({self.state.win_count}W / {self.state.loss_count}L)</code>\n"
+                            f"Daily P&amp;L: <code>${self.state.daily_pnl:,.2f}</code>\n"
+                            f"Portfolio: <code>${self.state.portfolio_usdt:,.2f}</code>\n"
+                            f"SL moved to TP1: <code>${trade.take_profit_1:,.4f}</code>"
+                        )
+                    except Exception:
+                        pass
                     continue
 
             # Check TP3 (close remaining 20%)
@@ -2886,11 +3042,25 @@ class EWSMCBot:
                     trades_to_close.append(trade)
                     self.state.win_count += 1
                     logger.info("TP3 hit (full close): %s PnL=$%.2f", trade.trade_id, trade.pnl_usdt)
-                    await send_alert(
-                        f"🎯 <b>TP3 Hit (Full Close): {trade.symbol}</b>\n"
-                        f"Total PnL: +${trade.pnl_usdt:,.2f} ({trade.pnl_pct:+.2f}%)\n"
-                        f"Entry: ${trade.entry_price:,.2f} → Exit: ${current_price:,.2f}"
-                    )
+                    try:
+                        _dur_tp3 = int(time.time() - (trade.entry_time or time.time()))
+                        _dur_h_tp3 = _dur_tp3 // 3600
+                        _dur_m_tp3 = (_dur_tp3 % 3600) // 60
+                        _total_tp3 = self.state.win_count + self.state.loss_count
+                        _wr_tp3 = self.state.win_count / max(1, _total_tp3) * 100
+                        await send_alert(
+                            f"🎯 <b>CLOSED {trade.direction} {trade.symbol} — TP3 Hit (Full Close)</b>\n"
+                            f"━━━━━━━━━━━━━━━━━━━\n"
+                            f"Entry: <code>${trade.entry_price:,.4f}</code> → Exit: <code>${current_price:,.4f}</code>\n"
+                            f"P&amp;L: <code>+${trade.pnl_usdt:,.2f} ({trade.pnl_pct:+.2f}%)</code>\n"
+                            f"Duration: <code>{_dur_h_tp3}h {_dur_m_tp3}m</code>\n"
+                            f"━━━━━━━━━━━━━━━━━━━\n"
+                            f"Win Rate: <code>{_wr_tp3:.1f}% ({self.state.win_count}W / {self.state.loss_count}L)</code>\n"
+                            f"Daily P&amp;L: <code>${self.state.daily_pnl:,.2f}</code>\n"
+                            f"Portfolio: <code>${self.state.portfolio_usdt:,.2f}</code>"
+                        )
+                    except Exception:
+                        pass
                     continue
 
         # Move closed trades
@@ -2929,10 +3099,25 @@ class EWSMCBot:
                         except Exception:
                             pass
                 logger.info("LIVE SL filled: %s PnL=$%.2f", trade.trade_id, trade.pnl_usdt)
-                await send_alert(
-                    f"🔴 <b>SL Hit: {trade.symbol}</b>\n"
-                    f"PnL: ${trade.pnl_usdt:,.2f} ({trade.pnl_pct:+.2f}%)"
-                )
+                try:
+                    _dur_lsl = int(trade.exit_time - (trade.entry_time or trade.exit_time))
+                    _dur_h_lsl = _dur_lsl // 3600
+                    _dur_m_lsl = (_dur_lsl % 3600) // 60
+                    _total_lsl = self.state.win_count + self.state.loss_count
+                    _wr_lsl = self.state.win_count / max(1, _total_lsl) * 100
+                    await send_alert(
+                        f"🔴 <b>CLOSED {trade.direction} {trade.symbol} — SL Hit</b>\n"
+                        f"━━━━━━━━━━━━━━━━━━━\n"
+                        f"Entry: <code>${trade.entry_price:,.4f}</code> → Exit: <code>${trade.exit_price:,.4f}</code>\n"
+                        f"P&amp;L: <code>${trade.pnl_usdt:,.2f} ({trade.pnl_pct:+.2f}%)</code>\n"
+                        f"Duration: <code>{_dur_h_lsl}h {_dur_m_lsl}m</code>\n"
+                        f"━━━━━━━━━━━━━━━━━━━\n"
+                        f"Win Rate: <code>{_wr_lsl:.1f}% ({self.state.win_count}W / {self.state.loss_count}L)</code>\n"
+                        f"Daily P&amp;L: <code>${self.state.daily_pnl:,.2f}</code>\n"
+                        f"Portfolio: <code>${self.state.portfolio_usdt:,.2f}</code>"
+                    )
+                except Exception:
+                    pass
                 return
 
         # ── Re-create missing/expired SL ──────────────────────────────
@@ -3010,11 +3195,25 @@ class EWSMCBot:
 
                 logger.info("LIVE TP filled (full close): %s PnL=$%.2f (%.2f%%)",
                             trade.trade_id, trade.pnl_usdt, trade.pnl_pct)
-                await send_alert(
-                    f"🎯 <b>TP Filled (LIVE): {trade.symbol}</b>\n"
-                    f"Entry: ${trade.entry_price:,.4f} → Exit: ${fill_price:,.4f}\n"
-                    f"Total PnL: {'+' if trade.pnl_usdt >= 0 else ''}${trade.pnl_usdt:,.2f} ({trade.pnl_pct:+.2f}%)"
-                )
+                try:
+                    _dur_ltp = int(trade.exit_time - (trade.entry_time or trade.exit_time))
+                    _dur_h_ltp = _dur_ltp // 3600
+                    _dur_m_ltp = (_dur_ltp % 3600) // 60
+                    _total_ltp = self.state.win_count + self.state.loss_count
+                    _wr_ltp = self.state.win_count / max(1, _total_ltp) * 100
+                    await send_alert(
+                        f"✅ <b>CLOSED {trade.direction} {trade.symbol} — TP Hit</b>\n"
+                        f"━━━━━━━━━━━━━━━━━━━\n"
+                        f"Entry: <code>${trade.entry_price:,.4f}</code> → Exit: <code>${fill_price:,.4f}</code>\n"
+                        f"P&amp;L: <code>+${trade.pnl_usdt:,.2f} ({trade.pnl_pct:+.2f}%)</code>\n"
+                        f"Duration: <code>{_dur_h_ltp}h {_dur_m_ltp}m</code>\n"
+                        f"━━━━━━━━━━━━━━━━━━━\n"
+                        f"Win Rate: <code>{_wr_ltp:.1f}% ({self.state.win_count}W / {self.state.loss_count}L)</code>\n"
+                        f"Daily P&amp;L: <code>${self.state.daily_pnl:,.2f}</code>\n"
+                        f"Portfolio: <code>${self.state.portfolio_usdt:,.2f}</code>"
+                    )
+                except Exception:
+                    pass
 
     def _calculate_pnl(self, trade: ActiveTrade):
         """Calculate final PnL for a trade (full position close)."""

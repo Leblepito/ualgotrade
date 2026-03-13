@@ -442,6 +442,141 @@ async def get_bot_balance():
         }
 
 
+@router.get("/bot/positions")
+async def get_bot_positions():
+    """Get detailed active positions with live P&L."""
+    from src.services.ew_smc_bot import _bot_instance
+
+    if not _bot_instance or not _bot_instance.state.is_running:
+        return {"positions": [], "count": 0, "bot_running": False}
+
+    positions = []
+    for trade in _bot_instance.state.active_trades:
+        if trade.status not in ("open", "tp1_hit", "tp2_hit"):
+            continue
+
+        # Get current price for P&L calculation
+        current_price = 0
+        try:
+            from src.services.binance_ws import get_current_price
+            current_price = await get_current_price(trade.symbol) or 0
+        except Exception:
+            pass
+
+        # Calculate P&L
+        if current_price > 0 and trade.entry_price > 0:
+            if trade.direction == "LONG":
+                pnl_pct = (current_price - trade.entry_price) / trade.entry_price * 100
+            else:
+                pnl_pct = (trade.entry_price - current_price) / trade.entry_price * 100
+            pnl_usdt = pnl_pct / 100 * trade.position_size_usdt
+        else:
+            pnl_pct = 0
+            pnl_usdt = 0
+
+        # Duration
+        import time
+        duration_seconds = time.time() - trade.entry_time if trade.entry_time else 0
+        hours = int(duration_seconds // 3600)
+        minutes = int((duration_seconds % 3600) // 60)
+        duration_str = f"{hours}h {minutes}m"
+
+        positions.append({
+            "trade_id": trade.trade_id,
+            "symbol": trade.symbol,
+            "direction": trade.direction,
+            "timeframe": trade.timeframe,
+            "entry_price": trade.entry_price,
+            "current_price": current_price,
+            "stop_loss": trade.stop_loss,
+            "take_profit_1": trade.take_profit_1,
+            "take_profit_2": trade.take_profit_2,
+            "take_profit_3": trade.take_profit_3,
+            "quantity": trade.quantity,
+            "position_size_usdt": trade.position_size_usdt,
+            "pnl_pct": round(pnl_pct, 2),
+            "pnl_usdt": round(pnl_usdt, 2),
+            "duration": duration_str,
+            "setup_type": trade.setup_type,
+            "confidence": trade.confidence,
+            "status": trade.status,
+            "sl_order_id": trade.sl_order_id,
+            "tp1_order_id": trade.tp1_order_id,
+            "tp2_order_id": trade.tp2_order_id,
+            "tp3_order_id": trade.tp3_order_id,
+            "has_sl": trade.sl_order_id > 0,
+            "has_tp": trade.tp1_order_id > 0,
+        })
+
+    # Sort by P&L (best first)
+    positions.sort(key=lambda p: p["pnl_pct"], reverse=True)
+
+    total_pnl = sum(p["pnl_usdt"] for p in positions)
+
+    return {
+        "positions": positions,
+        "count": len(positions),
+        "total_unrealized_pnl": round(total_pnl, 2),
+        "bot_running": True,
+    }
+
+
+@router.get("/bot/open-orders")
+async def get_bot_open_orders():
+    """Get all open SL/TP orders organized by position."""
+    from src.services.ew_smc_bot import _bot_instance
+
+    if not _bot_instance or not _bot_instance.state.is_running:
+        return {"orders": [], "count": 0}
+
+    orders = []
+    for trade in _bot_instance.state.active_trades:
+        if trade.status not in ("open", "tp1_hit", "tp2_hit"):
+            continue
+
+        trade_orders = []
+        if trade.sl_order_id:
+            trade_orders.append({
+                "type": "SL",
+                "order_id": trade.sl_order_id,
+                "price": trade.stop_loss,
+                "quantity": trade.quantity,
+            })
+        if trade.tp1_order_id:
+            trade_orders.append({
+                "type": "TP1",
+                "order_id": trade.tp1_order_id,
+                "price": trade.take_profit_1,
+                "quantity": round(trade.quantity * 0.50, 8),
+            })
+        if trade.tp2_order_id:
+            trade_orders.append({
+                "type": "TP2",
+                "order_id": trade.tp2_order_id,
+                "price": trade.take_profit_2,
+                "quantity": round(trade.quantity * 0.30, 8),
+            })
+        if trade.tp3_order_id:
+            trade_orders.append({
+                "type": "TP3",
+                "order_id": trade.tp3_order_id,
+                "price": trade.take_profit_3,
+                "quantity": round(trade.quantity * 0.20, 8),
+            })
+
+        if trade_orders:
+            orders.append({
+                "symbol": trade.symbol,
+                "direction": trade.direction,
+                "entry_price": trade.entry_price,
+                "quantity": trade.quantity,
+                "orders": trade_orders,
+            })
+
+    total_orders = sum(len(o["orders"]) for o in orders)
+    return {"orders": orders, "count": total_orders, "position_count": len(orders)}
+
+
 @router.get("/bot/wallet")
 async def get_bot_wallet():
     """Get comprehensive wallet: balances, open positions, unrealized PnL, margins."""

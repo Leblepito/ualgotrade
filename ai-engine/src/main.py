@@ -110,6 +110,14 @@ async def lifespan(app: FastAPI):
     register_trade_feedback_handlers()
     start_scheduler()
 
+    # Start interactive Telegram bot (long-polling, background task)
+    if settings.telegram_bot_token:
+        try:
+            from src.services.telegram_bot import start_telegram_bot
+            await start_telegram_bot()
+        except Exception as e:
+            logger.warning("Telegram bot start failed (non-fatal): %s", e)
+
     # Auto-restart the trading bot if it was running before deploy/restart
     try:
         await _auto_restart_bot()
@@ -118,6 +126,14 @@ async def lifespan(app: FastAPI):
 
     yield
     stop_scheduler()
+
+    # Stop Telegram bot gracefully
+    try:
+        from src.services.telegram_bot import stop_telegram_bot
+        await stop_telegram_bot()
+    except Exception as e:
+        logger.warning("Telegram bot stop failed (non-fatal): %s", e)
+
     await db_pool.disconnect()
 
 

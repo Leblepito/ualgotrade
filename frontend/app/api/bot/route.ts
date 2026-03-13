@@ -69,6 +69,12 @@ export async function GET(request: NextRequest) {
     case "config":
       path = "/setups/bot/config";
       break;
+    case "positions":
+      path = "/setups/bot/positions";
+      break;
+    case "open-orders":
+      path = "/setups/bot/open-orders";
+      break;
     case "close-all": {
       // Proxy close-all as POST to backend (even though this is a GET handler)
       try {
