@@ -1108,6 +1108,15 @@ class EWSMCBot:
                 for s in stale:
                     self.state.active_trades.remove(s)
                     logger.info("Reconciled: removed closed trade %s", s.symbol)
+                    # Mark as closed in DB
+                    try:
+                        from src.services.db import db_pool
+                        await db_pool.execute(
+                            "UPDATE bot_trade SET status = 'closed', closed_at = NOW() WHERE trade_id = $1",
+                            s.trade_id,
+                        )
+                    except Exception:
+                        pass
         except Exception as e:
             logger.warning("Wallet fetch failed: %s", e)
 
@@ -2712,6 +2721,14 @@ class EWSMCBot:
         self.state.monthly_pnl += trade.pnl_usdt
         self.state.portfolio_usdt += trade.pnl_usdt
         self.state.max_portfolio = max(self.state.max_portfolio, self.state.portfolio_usdt)
+
+        # Persist closed status to DB so agents see accurate position data
+        from src.services.db import db_pool
+        asyncio.create_task(db_pool.execute(
+            """UPDATE bot_trade SET status = 'closed', pnl_usdt = $1, pnl_pct = $2,
+               exit_price = $3, closed_at = NOW() WHERE trade_id = $4""",
+            trade.pnl_usdt, trade.pnl_pct, trade.exit_price, trade.trade_id,
+        ))
 
         # Publish trade.closed event for feedback loop (non-blocking)
         from src.core.message_bus import message_bus, TOPIC_TRADE_CLOSED
