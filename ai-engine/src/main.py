@@ -19,59 +19,76 @@ logger = logging.getLogger(__name__)
 
 
 async def _auto_restart_bot():
-    """Auto-restart the EW+SMC bot if it was running before the process restarted.
+    """Auto-restart the EW+SMC bot on deploy.
 
-    Reads bot_state.json to check if the bot had a saved config (meaning it was
-    actively running when the process died). If so, restarts it with the saved
-    configuration so Binance positions stay synced.
+    Priority:
+    1. State file (if /tmp survived) — use saved config
+    2. DB has open trades — start with default config to manage existing positions
+    3. Neither — skip (no bot was running)
     """
-    from src.services.ew_smc_bot import STATE_FILE
+    from src.services.ew_smc_bot import STATE_FILE, start_bot
 
-    if not os.path.exists(STATE_FILE):
-        return
+    saved_config = None
+    portfolio = 10000.0
 
-    with open(STATE_FILE, "r") as f:
-        data = json.load(f)
+    # Try state file first
+    if os.path.exists(STATE_FILE):
+        try:
+            with open(STATE_FILE, "r") as f:
+                data = json.load(f)
+            if data.get("kill_switch_triggered"):
+                logger.info("Bot state has kill_switch_triggered=True — skipping auto-restart")
+                return
+            saved_config = data.get("config")
+            portfolio = data.get("portfolio_usdt", 10000.0)
+        except Exception as e:
+            logger.warning("Failed to read state file: %s", e)
 
-    saved_config = data.get("config")
+    # If no state file, check DB for open trades
     if not saved_config:
-        logger.info("Bot state file exists but has no config — skipping auto-restart")
-        return
+        try:
+            from src.services.db import db_pool
+            rows = await db_pool.fetch(
+                "SELECT COUNT(*) as cnt FROM bot_trade WHERE status IN ('open', 'tp1_hit', 'tp2_hit')"
+            )
+            open_count = rows[0]["cnt"] if rows else 0
+            if open_count == 0:
+                logger.info("No state file and no open DB trades — skipping auto-restart")
+                return
+            logger.info("No state file but %d open trades in DB — auto-restarting with defaults", open_count)
+        except Exception as e:
+            logger.warning("DB check for open trades failed: %s — skipping auto-restart", e)
+            return
 
-    # If the kill switch was triggered, do not auto-restart
-    if data.get("kill_switch_triggered"):
-        logger.info("Bot state has kill_switch_triggered=True — skipping auto-restart")
-        return
-
-    mode = saved_config.get("mode", "paper")
-    portfolio = data.get("portfolio_usdt", 10000.0)
+    # Build config from saved or defaults
+    cfg = saved_config or {}
+    mode = cfg.get("mode", "live")
 
     logger.info(
-        "Auto-restarting bot from saved state (mode=%s, portfolio=%.2f, symbols=%s)",
-        mode, portfolio, saved_config.get("symbols"),
+        "Auto-restarting bot (mode=%s, portfolio=%.2f, symbols=%s, source=%s)",
+        mode, portfolio, cfg.get("symbols", "defaults"),
+        "state_file" if saved_config else "db_trades",
     )
-
-    from src.services.ew_smc_bot import start_bot
 
     await start_bot(
         portfolio_usdt=portfolio,
         mode=mode,
-        symbols=saved_config.get("symbols"),
-        timeframes=saved_config.get("timeframes"),
-        leverage=saved_config.get("leverage", 1),
-        market_type=saved_config.get("market_type", "futures"),
-        hedge_mode=saved_config.get("hedge_mode", False),
-        auto_quote_select=saved_config.get("auto_quote_select", True),
-        min_confidence=saved_config.get("min_confidence", 0.50),
-        min_risk_reward=saved_config.get("min_risk_reward", 1.0),
-        max_open_positions=saved_config.get("max_open_positions", 20),
-        max_daily_trades=saved_config.get("max_daily_trades", 999),
-        scan_interval_seconds=saved_config.get("scan_interval_seconds", 60),
-        confluence_mode=saved_config.get("confluence_mode", "OR"),
-        min_confluence=saved_config.get("min_confluence", 1),
-        max_drawdown_pct=saved_config.get("max_drawdown_pct", 100.0),
-        cooldown_after_loss_seconds=saved_config.get("cooldown_after_loss_seconds", 0),
-        monthly_target_pct=saved_config.get("monthly_target_pct", 0.0),
+        symbols=cfg.get("symbols"),
+        timeframes=cfg.get("timeframes"),
+        leverage=cfg.get("leverage", 5),
+        market_type=cfg.get("market_type", "futures"),
+        hedge_mode=cfg.get("hedge_mode", False),
+        auto_quote_select=cfg.get("auto_quote_select", True),
+        min_confidence=cfg.get("min_confidence", 0.55),
+        min_risk_reward=cfg.get("min_risk_reward", 1.5),
+        max_open_positions=cfg.get("max_open_positions", 200),
+        max_daily_trades=cfg.get("max_daily_trades", 999),
+        scan_interval_seconds=cfg.get("scan_interval_seconds", 60),
+        confluence_mode=cfg.get("confluence_mode", "THRESHOLD"),
+        min_confluence=cfg.get("min_confluence", 2),
+        max_drawdown_pct=cfg.get("max_drawdown_pct", 100.0),
+        cooldown_after_loss_seconds=cfg.get("cooldown_after_loss_seconds", 300),
+        monthly_target_pct=cfg.get("monthly_target_pct", 0.0),
     )
     logger.info("Bot auto-restart completed successfully")
 
