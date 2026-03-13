@@ -13,16 +13,54 @@ logger = logging.getLogger(__name__)
 class DecisionEngine:
     """Manages consensus voting among agents for signal approval."""
 
-    # Weight each agent's vote
-    AGENT_WEIGHTS = {
+    # Default (fallback) weights — used when DB has no overrides
+    DEFAULT_WEIGHTS = {
         "alpha_scout": 0.20,
         "technical_analyst": 0.35,
         "risk_sentinel": 0.30,
         "orchestrator": 0.15,
     }
 
+    # Kept for backward compat — alias to DEFAULT_WEIGHTS
+    AGENT_WEIGHTS = DEFAULT_WEIGHTS
+
     def __init__(self, min_confidence: float = 0.50):
         self.min_confidence = min_confidence
+        self._active_weights: dict[str, float] | None = None
+
+    @property
+    def active_weights(self) -> dict[str, float]:
+        """Return DB-loaded weights if available, otherwise defaults."""
+        return self._active_weights or self.DEFAULT_WEIGHTS
+
+    async def load_weights_from_db(self):
+        """Load agent weights from ualgo_agent_weights table."""
+        try:
+            rows = await db_pool.fetch(
+                "SELECT agent_name, weight FROM ualgo_agent_weights"
+            )
+            if rows:
+                self._active_weights = {r["agent_name"]: float(r["weight"]) for r in rows}
+                logger.info("Loaded agent weights from DB: %s", self._active_weights)
+            else:
+                self._active_weights = None
+                logger.info("No agent weights in DB, using defaults")
+        except Exception as e:
+            logger.warning("Failed to load agent weights from DB: %s", e)
+            self._active_weights = None
+
+    async def update_weight(self, agent_name: str, weight: float):
+        """Update a single agent's weight in the DB and local cache."""
+        await db_pool.execute(
+            """INSERT INTO ualgo_agent_weights (agent_name, weight)
+               VALUES ($1, $2)
+               ON CONFLICT (agent_name) DO UPDATE SET weight = $2, updated_at = NOW()""",
+            agent_name, weight,
+        )
+        if self._active_weights is None:
+            self._active_weights = dict(self.DEFAULT_WEIGHTS)
+        self._active_weights[agent_name] = weight
+        logger.info("Updated weight for %s to %.4f", agent_name, weight)
 
     async def collect_votes(self, signal: Signal, votes: list[ConsensusVote]) -> ConsensusResult:
         """Process votes and determine if a signal is approved."""
@@ -38,7 +76,7 @@ class DecisionEngine:
         for vote in votes:
             if vote.vote != VoteType.APPROVE:
                 continue
-            w = self.AGENT_WEIGHTS.get(vote.agent_name, 0.1)
+            w = self.active_weights.get(vote.agent_name, 0.1)
             weighted_sum += vote.confidence * w
             weight_total += w
 

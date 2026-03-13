@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 from src.agents.base_agent import BaseAgent
+from src.core.message_bus import AgentMessage, TOPIC_SIGNAL_OUTCOME, message_bus
 from src.services.db import db_pool
 
 logger = logging.getLogger(__name__)
@@ -42,6 +43,27 @@ class QuantLabAgent(BaseAgent):
             version="1.2.0",
         )
         self._optimization_count: int = 0
+        self._recent_outcomes: list[dict] = []  # rolling buffer of trade outcomes
+        # Subscribe to signal outcomes for real-time learning
+        message_bus.subscribe(TOPIC_SIGNAL_OUTCOME, self._on_signal_outcome)
+
+    async def _on_signal_outcome(self, msg: AgentMessage):
+        """React to a realized trade outcome — store for next optimization cycle."""
+        p = msg.payload
+        self._recent_outcomes.append({
+            "signal_id": p.get("signal_id"),
+            "symbol": p.get("symbol"),
+            "outcome": p.get("outcome"),
+            "realized_pnl": p.get("realized_pnl", 0),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+        # Keep only last 200 outcomes in memory
+        if len(self._recent_outcomes) > 200:
+            self._recent_outcomes = self._recent_outcomes[-200:]
+        logger.info(
+            "[%s] Recorded signal outcome: %s %s (PnL=$%.2f)",
+            self.name, p.get("symbol"), p.get("outcome"), p.get("realized_pnl", 0),
+        )
 
     async def analyze(self, symbol: str, **kwargs) -> dict:
         """Run optimization analysis (lightweight entry point).
@@ -207,19 +229,22 @@ class QuantLabAgent(BaseAgent):
         }
 
     async def _analyze_agent_accuracy(self, lookback_days: int = 7) -> dict:
-        """Analyze how well each agent's consensus votes predicted signal outcomes.
+        """Analyze how well each agent's votes predicted *realized* trade outcomes.
 
-        Uses a single query instead of per-agent queries to reduce DB round-trips.
+        Accuracy is measured against actual PnL (won/lost), not the orchestrator's
+        approve/reject decision. This gives a true signal of each agent's predictive value.
         """
         agents = ["alpha_scout", "technical_analyst", "risk_sentinel"]
         accuracy: dict = {a: {"total_votes": 0, "accuracy": None, "avg_confidence": None} for a in agents}
 
         try:
+            # Only consider signals that have a realized outcome (won/lost)
             rows = await db_pool.fetch(
                 """SELECT cv.agent_name, cv.vote, cv.confidence, s.status
                    FROM ualgo_consensus_vote cv
                    JOIN ualgo_signal s ON s.id = cv.signal_id
                    WHERE cv.agent_name = ANY($1)
+                   AND s.status IN ('won', 'lost')
                    AND s.created_at >= NOW() - INTERVAL '1 day' * $2
                    ORDER BY s.created_at DESC""",
                 agents,
@@ -241,10 +266,11 @@ class QuantLabAgent(BaseAgent):
                 continue
 
             total = len(agent_data)
+            # Correct = approved a winner OR rejected a loser
             correct = sum(
                 1 for r in agent_data
-                if (r["vote"] == "approve" and r["status"] in ("approved", "executed"))
-                or (r["vote"] == "reject" and r["status"] == "rejected")
+                if (r["vote"] == "approve" and r["status"] == "won")
+                or (r["vote"] == "reject" and r["status"] == "lost")
             )
             confidences = [float(r["confidence"]) for r in agent_data if r["confidence"] is not None]
 
