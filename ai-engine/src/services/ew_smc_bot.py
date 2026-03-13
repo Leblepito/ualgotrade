@@ -1059,9 +1059,17 @@ class EWSMCBot:
         if not self._trading_client:
             return
 
-        # Step 1: Cancel ALL orders for ALL tracked symbols
-        symbols_to_clean = {t.symbol for t in self.state.active_trades}
+        # Step 1: Cancel ALL orders — stored IDs first, then bulk
         total_cancelled = 0
+        for trade in self.state.active_trades:
+            for oid in [trade.sl_order_id, trade.tp1_order_id, trade.tp2_order_id, trade.tp3_order_id]:
+                if oid and oid > 0:
+                    try:
+                        await self._trading_client.cancel_order(trade.symbol, oid)
+                        total_cancelled += 1
+                    except Exception:
+                        pass
+        symbols_to_clean = {t.symbol for t in self.state.active_trades}
         for symbol in symbols_to_clean:
             try:
                 c = await self._trading_client.cancel_all_symbol_orders(symbol)
@@ -1712,6 +1720,14 @@ class EWSMCBot:
     ):
         """Cancel all orders for a symbol, then place correct SL/TP."""
         min_notional = info.get("min_notional", 5.0)
+        # Cancel by stored IDs first (testnet algo listing often returns empty)
+        for oid in [trade.sl_order_id, trade.tp1_order_id, trade.tp2_order_id, trade.tp3_order_id]:
+            if oid and oid > 0:
+                try:
+                    await self._trading_client.cancel_order(trade.symbol, oid)
+                except Exception:
+                    pass
+        # Also try bulk cancel (catches any orders not tracked in state)
         try:
             await self._trading_client.cancel_all_symbol_orders(trade.symbol)
         except Exception:
