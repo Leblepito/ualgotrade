@@ -290,6 +290,9 @@ public sealed class StripeService
         var service = new CustomerService();
         var customer = await service.CreateAsync(options, cancellationToken: ct);
 
+        // Persist the Stripe customer ID so we don't create duplicates
+        await _repo.SaveStripeCustomerIdAsync(userId, customer.Id, ct);
+
         return customer.Id;
     }
 

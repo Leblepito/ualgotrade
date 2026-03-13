@@ -521,6 +521,27 @@ public sealed class PostgresAuthRepository
         return result as string;
     }
 
+    public async Task SaveStripeCustomerIdAsync(Guid userId, string customerId, CancellationToken ct)
+    {
+        const string sql = """
+                           INSERT INTO user_subscription
+                             (user_id, plan_code, status, provider, provider_customer_id, provider_subscription_id)
+                           VALUES
+                             (@userId, 'free', 'pending', 'stripe', @custId, '')
+                           ON CONFLICT (user_id) WHERE status IN ('active','trialing','past_due')
+                           DO UPDATE SET
+                             provider_customer_id = @custId,
+                             updated_at = now();
+                           """;
+
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("userId", userId);
+        cmd.Parameters.AddWithValue("custId", customerId);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
     public async Task<Guid> FindUserIdByStripeCustomerIdAsync(string stripeCustomerId, CancellationToken ct)
     {
         const string sql = """
@@ -544,8 +565,8 @@ public sealed class PostgresAuthRepository
         string planCode,
         string status,
         string provider,
-        string providerCustomerId,
-        string providerSubscriptionId,
+        string? providerCustomerId,
+        string? providerSubscriptionId,
         CancellationToken ct,
         DateTime? periodStart = null,
         DateTime? periodEnd = null,
@@ -578,8 +599,8 @@ public sealed class PostgresAuthRepository
         cmd.Parameters.AddWithValue("planCode", planCode);
         cmd.Parameters.AddWithValue("status", status);
         cmd.Parameters.AddWithValue("provider", provider);
-        cmd.Parameters.AddWithValue("custId", providerCustomerId);
-        cmd.Parameters.AddWithValue("subId", providerSubscriptionId);
+        cmd.Parameters.AddWithValue("custId", (object?)providerCustomerId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("subId", (object?)providerSubscriptionId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("periodStart", (object?)periodStart ?? DBNull.Value);
         cmd.Parameters.AddWithValue("periodEnd", (object?)periodEnd ?? DBNull.Value);
         cmd.Parameters.AddWithValue("cancelAt", (object?)cancelAt ?? DBNull.Value);

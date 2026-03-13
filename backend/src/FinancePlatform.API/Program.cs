@@ -239,6 +239,14 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Ensure wallet + purchase tables exist on startup
+using (var scope = app.Services.CreateScope())
+{
+    var wallet = scope.ServiceProvider.GetRequiredService<FinancePlatform.API.Services.WalletService>();
+    await wallet.EnsureTablesAsync();
+    await wallet.EnsurePurchaseTableAsync();
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

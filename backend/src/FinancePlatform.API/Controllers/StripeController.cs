@@ -52,12 +52,20 @@ public sealed class StripeController : ControllerBase
         if (validationError is not null)
             return validationError;
 
-        var userId = AuthService.GetUserId(User);
-        var email = User.Claims.FirstOrDefault(c => c.Type == System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Email)?.Value ?? "";
+        try
+        {
+            var userId = AuthService.GetUserId(User);
+            var email = User.Claims.FirstOrDefault(c => c.Type == System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Email)?.Value ?? "";
 
-        var session = await _stripe.CreateCheckoutSessionAsync(userId, email, planCode!, ct);
+            var session = await _stripe.CreateCheckoutSessionAsync(userId, email, planCode!, ct);
 
-        return Ok(new { sessionId = session.Id, url = session.Url });
+            return Ok(new { sessionId = session.Id, url = session.Url });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to create Stripe checkout");
+            return StatusCode(500, new { error = "Failed to create payment. Please try again." });
+        }
     }
 
     /// <summary>
@@ -73,12 +81,20 @@ public sealed class StripeController : ControllerBase
         if (validationError is not null)
             return validationError;
 
-        var userId = AuthService.GetUserId(User);
-        var email = User.Claims.FirstOrDefault(c => c.Type == System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Email)?.Value ?? "";
+        try
+        {
+            var userId = AuthService.GetUserId(User);
+            var email = User.Claims.FirstOrDefault(c => c.Type == System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Email)?.Value ?? "";
 
-        var session = await _stripe.CreateOnetimeCheckoutSessionAsync(userId, email, planCode!, ct);
+            var session = await _stripe.CreateOnetimeCheckoutSessionAsync(userId, email, planCode!, ct);
 
-        return Ok(new { sessionId = session.Id, url = session.Url });
+            return Ok(new { sessionId = session.Id, url = session.Url });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to create one-time Stripe checkout");
+            return StatusCode(500, new { error = "Failed to create payment. Please try again." });
+        }
     }
 
     /// <summary>
