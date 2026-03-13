@@ -529,8 +529,12 @@ class EWSMCBot:
             logger.info("Resuming from saved state (portfolio=$%.2f, pnl=$%.2f)",
                         self.state.portfolio_usdt, self.state.total_pnl)
             if self.state.kill_switch_triggered:
-                logger.warning("Kill switch was triggered. Resetting...")
+                logger.warning("Kill switch was triggered. Resetting drawdown baseline...")
                 self.state.kill_switch_triggered = False
+                # Reset drawdown baseline so the bot doesn't immediately re-trigger.
+                # The real wallet balance will be synced below for live mode.
+                self.state.initial_portfolio = portfolio_usdt
+                self.state.max_portfolio = portfolio_usdt
         else:
             self.state.portfolio_usdt = portfolio_usdt
             self.state.initial_portfolio = portfolio_usdt
@@ -555,8 +559,12 @@ class EWSMCBot:
                 real_balance = wallet.get("total_wallet_balance", 0)
                 if real_balance > 0:
                     self.state.portfolio_usdt = real_balance
-                    self.state.initial_portfolio = max(self.state.initial_portfolio, real_balance)
-                    self.state.max_portfolio = max(self.state.max_portfolio, real_balance)
+                    # Use real wallet balance as baseline — avoids phantom drawdown
+                    # from stale initial_portfolio values saved in state file.
+                    if real_balance > self.state.initial_portfolio:
+                        self.state.initial_portfolio = real_balance
+                    if real_balance > self.state.max_portfolio:
+                        self.state.max_portfolio = real_balance
                     logger.info("Portfolio synced from Binance wallet: $%.2f", real_balance)
 
                 # Load trades from PostgreSQL first (survives deploys)
