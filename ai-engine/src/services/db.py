@@ -132,6 +132,7 @@ class DatabasePool:
     def __init__(self):
         self.pool = None
         self._in_memory = False
+        self._dsn: str = ""
 
     @property
     def is_in_memory(self) -> bool:
@@ -157,6 +158,7 @@ class DatabasePool:
             logger.warning("No database URL or asyncpg not installed — using in-memory store")
             self._in_memory = True
             return
+        self._dsn = dsn
         try:
             self.pool = await asyncpg.create_pool(dsn, min_size=min_size, max_size=max_size)
             logger.info("Database pool connected")
@@ -369,29 +371,45 @@ class DatabasePool:
             self.pool = None
 
     async def fetch(self, query: str, *args) -> list:
-        if self._should_use_memory:
-            return self._mem_fetch(query, *args)
-        async with self.pool.acquire() as conn:
-            return await conn.fetch(query, *args)
+        return await self._with_retry("fetch", self._mem_fetch, query, *args)
 
     async def fetchrow(self, query: str, *args):
         if self._should_use_memory:
             rows = self._mem_fetch(query, *args)
             return rows[0] if rows else None
-        async with self.pool.acquire() as conn:
-            return await conn.fetchrow(query, *args)
+        return await self._with_retry("fetchrow", lambda q, *a: None, query, *args)
 
     async def fetchval(self, query: str, *args):
-        if self._should_use_memory:
-            return self._mem_fetchval(query, *args)
-        async with self.pool.acquire() as conn:
-            return await conn.fetchval(query, *args)
+        return await self._with_retry("fetchval", self._mem_fetchval, query, *args)
 
     async def execute(self, query: str, *args) -> str:
+        return await self._with_retry("execute", self._mem_execute, query, *args)
+
+    async def _with_retry(self, method_name: str, mem_fallback, query: str, *args):
+        """Execute a pool query with single retry on connection failure."""
         if self._should_use_memory:
-            return self._mem_execute(query, *args)
-        async with self.pool.acquire() as conn:
-            return await conn.execute(query, *args)
+            return mem_fallback(query, *args)
+        try:
+            async with self.pool.acquire() as conn:
+                return await getattr(conn, method_name)(query, *args)
+        except Exception as e:
+            if not self._dsn or asyncpg is None:
+                self._in_memory = True
+                return mem_fallback(query, *args)
+            err_name = type(e).__name__
+            if "Connection" not in err_name and "OS" not in err_name and "Interface" not in err_name:
+                raise  # not a connection error — re-raise
+            logger.warning("DB connection lost (%s), attempting reconnect...", e)
+            try:
+                if self.pool:
+                    await self.pool.close()
+                self.pool = await asyncpg.create_pool(self._dsn, min_size=2, max_size=10)
+                async with self.pool.acquire() as conn:
+                    return await getattr(conn, method_name)(query, *args)
+            except Exception as e2:
+                logger.error("DB reconnect failed, falling back to in-memory: %s", e2)
+                self._in_memory = True
+                return mem_fallback(query, *args)
 
     # -- Kill switch persistence --
 
