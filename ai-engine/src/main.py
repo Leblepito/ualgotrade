@@ -73,8 +73,8 @@ async def _auto_restart_bot():
     await start_bot(
         portfolio_usdt=portfolio,
         mode=mode,
-        symbols=cfg.get("symbols"),
-        timeframes=cfg.get("timeframes"),
+        symbols=None,       # Always use default 48 symbols, ignore stale state file
+        timeframes=None,    # Always use default timeframes
         leverage=cfg.get("leverage", 5),
         market_type=cfg.get("market_type", "futures"),
         hedge_mode=cfg.get("hedge_mode", False),
