@@ -87,14 +87,14 @@ function CandleQuiz({ onClose, plan }: { onClose: () => void; plan: PlanCode }) 
 
   return (
     <Modal onClose={onClose} title="🕯️ Candle Quiz" score={`${score}/${total}`} xp={xpGained}>
-      <div className="bg-slate-800 rounded-2xl p-6 mb-5 text-center">
+      <div className="bg-[#161b22] rounded-2xl p-6 mb-5 text-center">
         <div className="text-7xl mb-3">{candle.emoji}</div>
         <div className="inline-block px-3 py-1 rounded-full text-xs font-bold mb-3" style={{ backgroundColor: candle.color + "30", color: candle.color }}>
           Pattern hint
         </div>
         <p className="text-slate-300 text-sm italic">&ldquo;{candle.hint}&rdquo;</p>
         {streak >= 3 && (
-          <p className="text-amber-400 text-xs font-bold mt-2">🔥 {streak} streak!</p>
+          <p className="text-[#ffaa00] text-xs font-bold mt-2">🔥 {streak} streak!</p>
         )}
       </div>
 
@@ -103,10 +103,10 @@ function CandleQuiz({ onClose, plan }: { onClose: () => void; plan: PlanCode }) 
       <div className="grid grid-cols-2 gap-2 mb-4">
         {options.map((opt) => {
           let cls = "border rounded-xl py-3 px-4 text-sm font-medium transition-all ";
-          if (!answered) cls += "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10 hover:border-violet-500/40 cursor-pointer";
+          if (!answered) cls += "border-white/[0.06] bg-white/[0.02] text-slate-200 hover:bg-white/[0.04] hover:border-violet-500/40 cursor-pointer";
           else if (opt === candle.name) cls += "border-emerald-500 bg-emerald-500/20 text-emerald-300";
           else if (opt === chosen) cls += "border-rose-500 bg-rose-500/20 text-rose-300";
-          else cls += "border-white/5 bg-white/5 text-slate-500";
+          else cls += "border-white/[0.06] bg-white/[0.02] text-slate-600";
           return (
             <button key={opt} onClick={() => pick(opt)} className={cls}>{opt}</button>
           );
@@ -115,7 +115,7 @@ function CandleQuiz({ onClose, plan }: { onClose: () => void; plan: PlanCode }) 
 
       {answered && (
         <div className="text-center">
-          <p className={`text-sm font-bold mb-3 ${chosen === candle.name ? "text-emerald-400" : "text-rose-400"}`}>
+          <p className={`text-sm font-bold mb-3 ${chosen === candle.name ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
             {chosen === candle.name ? `✅ Correct! +${XP_TABLE.candle_quiz_correct} XP` : `❌ It was: ${candle.name}`}
           </p>
           <button onClick={next} className="bg-violet-500 hover:bg-violet-400 text-white text-sm font-bold px-8 py-2.5 rounded-xl transition-colors">
@@ -217,7 +217,7 @@ function MiniChart({ bars, onBarClick, revealed }: {
       ref={canvasRef}
       width={500}
       height={200}
-      className="w-full rounded-xl bg-slate-800 cursor-crosshair"
+      className="w-full rounded-xl bg-[#161b22] cursor-crosshair"
       onClick={(e) => {
         const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
         const x = e.clientX - rect.left;
@@ -277,13 +277,13 @@ function EntrySniper({ onClose, plan }: { onClose: () => void; plan: PlanCode })
   const signalIdx = bars.findIndex((b) => b.isSignal);
   const diff = clickedBar !== null ? Math.abs(clickedBar - signalIdx) : null;
   const grade = diff === null ? null : diff <= 1 ? "Perfect! +20 XP" : diff <= 3 ? "Close! +10 XP" : "Missed — 0 XP";
-  const gradeColor = diff === null ? "" : diff <= 1 ? "text-emerald-400" : diff <= 3 ? "text-amber-400" : "text-rose-400";
+  const gradeColor = diff === null ? "" : diff <= 1 ? "text-[#00ff88]" : diff <= 3 ? "text-[#ffaa00]" : "text-[#ff3366]";
 
   return (
     <Modal onClose={onClose} title="🎯 Entry Sniper" score={`${score} pts`} xp={xpGained}>
       <div className="mb-3 flex items-center justify-between text-sm">
         <span className="text-slate-400">Click where you&apos;d enter a trade</span>
-        <div className={`font-bold tabular-nums ${timeLeft <= 10 ? "text-rose-400" : "text-cyan-400"}`}>
+        <div className={`font-bold tabular-nums ${timeLeft <= 10 ? "text-[#ff3366]" : "text-[#00f0ff]"}`}>
           ⏱ {timeLeft}s
         </div>
       </div>
@@ -298,16 +298,16 @@ function EntrySniper({ onClose, plan }: { onClose: () => void; plan: PlanCode })
             {clickedBar !== null && ` — you clicked bar ${clickedBar + 1}`}
           </p>
           {remaining > 1 ? (
-            <button onClick={nextRound} className="bg-cyan-500 hover:bg-cyan-400 text-white text-sm font-bold px-8 py-2.5 rounded-xl transition-colors">
+            <button onClick={nextRound} className="bg-cyan-500 hover:bg-[#00f0ff] text-white text-sm font-bold px-8 py-2.5 rounded-xl transition-colors">
               Next Round ({remaining - 1} left today) →
             </button>
           ) : (
-            <p className="text-amber-400 text-xs font-semibold">Daily limit reached — upgrade for unlimited!</p>
+            <p className="text-[#ffaa00] text-xs font-semibold">Daily limit reached — upgrade for unlimited!</p>
           )}
         </div>
       )}
 
-      <p className="text-xs text-slate-500 mt-3 text-center">
+      <p className="text-xs text-slate-600 mt-3 text-center">
         {plan === "free" ? `${remaining} rounds remaining today (Free plan)` : "Unlimited rounds"}
       </p>
     </Modal>
@@ -448,7 +448,7 @@ function OrderBlockHunt({ onClose, plan }: { onClose: () => void; plan: PlanCode
         ref={canvasRef}
         width={500}
         height={220}
-        className="w-full rounded-xl bg-slate-800 cursor-crosshair select-none"
+        className="w-full rounded-xl bg-[#161b22] cursor-crosshair select-none"
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
@@ -464,8 +464,8 @@ function OrderBlockHunt({ onClose, plan }: { onClose: () => void; plan: PlanCode
           Submit Selection
         </button>
       ) : (
-        <div className={`mt-4 p-4 rounded-xl text-center border ${score! >= 70 ? "border-emerald-500/30 bg-emerald-500/10" : "border-rose-500/30 bg-rose-500/10"}`}>
-          <p className={`font-bold text-lg ${score! >= 70 ? "text-emerald-400" : "text-rose-400"}`}>
+        <div className={`mt-4 p-4 rounded-xl text-center border ${score! >= 70 ? "border-emerald-500/30 bg-[#00ff88]/10" : "border-rose-500/30 bg-[#ff3366]/10"}`}>
+          <p className={`font-bold text-lg ${score! >= 70 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
             {score! >= 70 ? `✅ ${score}% overlap — +${XP_TABLE.order_block_hunt_correct} XP!` : `❌ ${score}% overlap — need 70%+`}
           </p>
           <p className="text-xs text-slate-400 mt-1">Green outline = actual Order Block zone</p>
@@ -576,7 +576,7 @@ function WaveCounter({ onClose, plan }: { onClose: () => void; plan: PlanCode })
           </div>
         </div>
 
-        <div className="bg-slate-800 rounded-xl p-4 mb-4 text-center">
+        <div className="bg-[#161b22] rounded-xl p-4 mb-4 text-center">
           <div className="text-3xl mb-2">{q.chart}</div>
           <p className="text-slate-300 text-sm leading-relaxed">{q.context}</p>
         </div>
@@ -586,10 +586,10 @@ function WaveCounter({ onClose, plan }: { onClose: () => void; plan: PlanCode })
         <div className="space-y-2">
           {q.options.map((opt, i) => {
             let cls = "w-full text-left px-4 py-3 rounded-xl border text-sm font-medium transition-all ";
-            if (chosen === null) cls += "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:border-teal-500/40";
+            if (chosen === null) cls += "border-white/[0.06] bg-white/[0.02] text-slate-300 hover:bg-white/[0.04] hover:border-teal-500/40";
             else if (i === q.correct) cls += "border-emerald-500 bg-emerald-500/20 text-emerald-300";
             else if (i === chosen) cls += "border-rose-500 bg-rose-500/20 text-rose-300";
-            else cls += "border-white/5 bg-white/5 text-slate-500";
+            else cls += "border-white/[0.06] bg-white/[0.02] text-slate-600";
             return (
               <button key={i} onClick={() => pick(i)} disabled={chosen !== null} className={cls}>
                 {String.fromCharCode(65 + i)}. {opt}
@@ -599,7 +599,7 @@ function WaveCounter({ onClose, plan }: { onClose: () => void; plan: PlanCode })
         </div>
 
         {chosen !== null && (
-          <div className={`mt-4 p-3 rounded-xl text-sm ${chosen === q.correct ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300" : "bg-rose-500/10 border border-rose-500/30 text-rose-300"}`}>
+          <div className={`mt-4 p-3 rounded-xl text-sm ${chosen === q.correct ? "bg-[#00ff88]/10 border border-emerald-500/30 text-emerald-300" : "bg-[#ff3366]/10 border border-rose-500/30 text-rose-300"}`}>
             <p className="font-semibold mb-1">{chosen === q.correct ? "✅ Correct!" : "❌ Incorrect"}</p>
             <p className="text-xs opacity-80">{q.explanation}</p>
           </div>
@@ -662,8 +662,8 @@ function RiskRoulette({ onClose, plan }: { onClose: () => void; plan: PlanCode }
 
   return (
     <Modal onClose={onClose} title="⚖️ Risk Roulette" score={`${score}/${rounds}`} xp={xpGained}>
-      <div className="bg-slate-800 rounded-2xl p-5 mb-5">
-        <p className="text-xs text-amber-400 font-bold uppercase tracking-wider mb-3">📊 Trade Scenario</p>
+      <div className="bg-[#161b22] rounded-2xl p-5 mb-5">
+        <p className="text-xs text-[#ffaa00] font-bold uppercase tracking-wider mb-3">📊 Trade Scenario</p>
         <div className="grid grid-cols-2 gap-3 text-sm">
           {[
             ["Account Balance", `$${scenario.account.toLocaleString()}`],
@@ -682,9 +682,9 @@ function RiskRoulette({ onClose, plan }: { onClose: () => void; plan: PlanCode }
       </div>
 
       <p className="text-slate-200 text-sm font-semibold mb-3">
-        What is the correct <span className="text-amber-400">position size</span> (in units/coins)?
+        What is the correct <span className="text-[#ffaa00]">position size</span> (in units/coins)?
       </p>
-      <p className="text-xs text-slate-500 mb-4">
+      <p className="text-xs text-slate-600 mb-4">
         Formula: Position Size = Risk Amount ÷ Stop Distance
       </p>
 
@@ -696,10 +696,10 @@ function RiskRoulette({ onClose, plan }: { onClose: () => void; plan: PlanCode }
           disabled={submitted}
           placeholder="e.g. 0.0250"
           step="0.0001"
-          className="flex-1 px-4 py-3 rounded-xl bg-slate-800 border border-white/10 text-white placeholder:text-slate-600 outline-none focus:border-amber-500/50 transition-all text-sm"
+          className="flex-1 px-4 py-3 rounded-xl bg-[#161b22] border border-white/[0.06] text-white placeholder:text-slate-600 outline-none focus:border-amber-500/50 transition-all text-sm"
         />
         {!submitted ? (
-          <button onClick={submit} disabled={!input} className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-white font-bold text-sm transition-colors disabled:opacity-40">
+          <button onClick={submit} disabled={!input} className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-[#ffaa00] text-white font-bold text-sm transition-colors disabled:opacity-40">
             Check
           </button>
         ) : (
@@ -710,8 +710,8 @@ function RiskRoulette({ onClose, plan }: { onClose: () => void; plan: PlanCode }
       </div>
 
       {submitted && (
-        <div className={`p-4 rounded-xl border ${isCorrect ? "border-emerald-500/30 bg-emerald-500/10" : "border-rose-500/30 bg-rose-500/10"}`}>
-          <p className={`font-bold text-sm ${isCorrect ? "text-emerald-400" : "text-rose-400"}`}>
+        <div className={`p-4 rounded-xl border ${isCorrect ? "border-emerald-500/30 bg-[#00ff88]/10" : "border-rose-500/30 bg-[#ff3366]/10"}`}>
+          <p className={`font-bold text-sm ${isCorrect ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
             {isCorrect ? `✅ Correct! +${XP_TABLE.risk_roulette_correct} XP` : "❌ Incorrect"}
           </p>
           <p className="text-xs text-slate-400 mt-1">
@@ -737,17 +737,17 @@ function Modal({ children, onClose, title, score, xp }: {
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-      <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div className="bg-[#0d1117] border border-white/[0.06] rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 sticky top-0 bg-slate-900 z-10">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.06] sticky top-0 bg-[#0d1117] z-10">
           <div>
             <h3 className="text-base font-bold text-white">{title}</h3>
             <div className="flex items-center gap-3 mt-0.5">
-              <span className="text-xs text-slate-400">Score: <span className="text-cyan-400 font-bold">{score}</span></span>
-              {xp > 0 && <span className="text-xs text-amber-400 font-bold">+{xp} XP</span>}
+              <span className="text-xs text-slate-400">Score: <span className="text-[#00f0ff] font-bold">{score}</span></span>
+              {xp > 0 && <span className="text-xs text-[#ffaa00] font-bold">+{xp} XP</span>}
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-white/5">
+          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-white/[0.02]">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -769,7 +769,7 @@ function LockedOverlay({ requiredPlan }: { requiredPlan: string }) {
     <div className="absolute inset-0 bg-black/70 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center gap-3 z-10">
       <div className="text-3xl">🔒</div>
       <p className="text-sm font-bold text-white">{requiredPlan} Plan Required</p>
-      <Link href="/pricing" className="text-xs px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-white font-semibold transition-colors">
+      <Link href="/pricing" className="text-xs px-4 py-2 rounded-xl bg-cyan-500 hover:bg-[#00f0ff] text-white font-semibold transition-colors">
         Upgrade →
       </Link>
     </div>
@@ -798,7 +798,7 @@ const GAME_META = [
     title: "Entry Sniper",
     description: "A live-looking chart scrolls past. Click the exact bar where you'd enter a long. Graded on precision. Free: 5 rounds/day.",
     difficulty: "Intermediate",
-    diffColor: "text-amber-400 bg-amber-500/10 border-amber-500/30",
+    diffColor: "text-[#ffaa00] bg-[#ffaa00]/10 border-amber-500/30",
     xpReward: 20,
     duration: "~5 min",
     requiredPlan: null,
@@ -809,7 +809,7 @@ const GAME_META = [
     title: "Order Block Hunt",
     description: "Drag to highlight where you think the institutional order block is. Score based on % overlap with the real zone.",
     difficulty: "Intermediate",
-    diffColor: "text-amber-400 bg-amber-500/10 border-amber-500/30",
+    diffColor: "text-[#ffaa00] bg-[#ffaa00]/10 border-amber-500/30",
     xpReward: 30,
     duration: "~5 min",
     requiredPlan: "Pro",
@@ -831,7 +831,7 @@ const GAME_META = [
     title: "Risk Roulette",
     description: "Random trade scenario with account size, entry and stop-loss. Calculate the correct position size to pass.",
     difficulty: "Intermediate",
-    diffColor: "text-amber-400 bg-amber-500/10 border-amber-500/30",
+    diffColor: "text-[#ffaa00] bg-[#ffaa00]/10 border-amber-500/30",
     xpReward: 25,
     duration: "~6 min",
     requiredPlan: "Premium",
@@ -865,7 +865,7 @@ export default function GamesPage() {
       {activeGame === "risk_roulette" && <RiskRoulette onClose={() => { setActiveGame(null); refreshXP(); }} plan={plan} />}
 
       {/* Header */}
-      <section className="relative overflow-hidden border-b border-white/5">
+      <section className="relative overflow-hidden border-b border-white/[0.06]">
         <div className="absolute inset-0 bg-gradient-to-br from-violet-900/20 via-slate-950 to-purple-900/20 pointer-events-none" />
         <div className="relative max-w-5xl mx-auto px-6 py-12">
           <Link href="/education" className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white mb-6 transition-colors">
@@ -884,14 +884,14 @@ export default function GamesPage() {
           </div>
 
           {/* XP Bar */}
-          <div className="mt-6 flex items-center gap-4 bg-white/5 border border-white/10 rounded-2xl px-5 py-4 max-w-sm">
+          <div className="mt-6 flex items-center gap-4 bg-white/[0.02] border border-white/[0.06] rounded-2xl px-5 py-4 max-w-sm">
             <div className="text-2xl">⚡</div>
             <div className="flex-1">
               <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
                 <span className="font-semibold text-white">Level {lvl.level} — {lvl.title}</span>
                 <span>{xp.toLocaleString()} XP</span>
               </div>
-              <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div className="h-2 bg-[#161b22] rounded-full overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-violet-500 to-cyan-400 rounded-full transition-all duration-500"
                   style={{ width: `${progress}%` }}
@@ -913,7 +913,7 @@ export default function GamesPage() {
             return (
               <div
                 key={game.id}
-                className="relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-violet-500/40 transition-colors"
+                className="relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-violet-500/40 transition-colors"
               >
                 {locked && (
                   <LockedOverlay requiredPlan={game.requiredPlan || "Pro"} />
@@ -926,7 +926,7 @@ export default function GamesPage() {
                       {game.difficulty}
                     </span>
                     {game.requiredPlan && (
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30 font-semibold">
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-[#ffaa00]/10 text-[#ffaa00] border border-amber-500/30 font-semibold">
                         {game.requiredPlan}+
                       </span>
                     )}
@@ -936,13 +936,13 @@ export default function GamesPage() {
                 <h3 className="text-base font-bold text-white mb-2">{game.title}</h3>
                 <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">{game.description}</p>
 
-                <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+                <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
                   <span>🕐 {game.duration}</span>
                   <span>⚡ +{game.xpReward} XP/correct</span>
                 </div>
 
                 {limitedFree && (
-                  <p className="text-xs text-amber-400 mb-2 text-center">
+                  <p className="text-xs text-[#ffaa00] mb-2 text-center">
                     {remaining > 0 ? `${remaining} rounds left today` : "Daily limit reached"}
                   </p>
                 )}
@@ -952,9 +952,9 @@ export default function GamesPage() {
                   disabled={locked || (limitedFree && remaining <= 0)}
                   className={`w-full py-2.5 rounded-xl text-sm font-semibold transition-colors ${
                     locked
-                      ? "bg-slate-800 text-slate-500 cursor-default"
+                      ? "bg-[#161b22] text-slate-600 cursor-default"
                       : limitedFree && remaining <= 0
-                      ? "bg-slate-800 text-amber-500 cursor-not-allowed"
+                      ? "bg-[#161b22] text-[#ffaa00] cursor-not-allowed"
                       : "bg-violet-500 hover:bg-violet-400 text-white"
                   }`}
                 >
@@ -969,7 +969,7 @@ export default function GamesPage() {
         <h2 className="text-xl font-bold text-white mt-12 mb-5 flex items-center gap-3">
           <span className="text-3xl">🕹️</span>
           Arcade Games
-          <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 font-bold uppercase tracking-wider">
+          <span className="text-xs px-2 py-0.5 rounded-full bg-[#00f0ff]/10 text-[#00f0ff] border border-cyan-500/30 font-bold uppercase tracking-wider">
             Free
           </span>
         </h2>
@@ -978,7 +978,7 @@ export default function GamesPage() {
           {/* Market Pac-Man */}
           <Link
             href="/education/games/market-pacman"
-            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-indigo-500/40 transition-all hover:shadow-[0_0_30px_rgba(99,102,241,0.1)]"
+            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-indigo-500/40 transition-all hover:shadow-[0_0_30px_rgba(99,102,241,0.1)]"
           >
             <div className="flex items-start justify-between mb-3">
               <span className="text-4xl">🤑</span>
@@ -986,7 +986,7 @@ export default function GamesPage() {
                 <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-blue-400 bg-blue-500/10 border-blue-500/30">
                   Arcade
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-[#00ff88]/10 text-[#00ff88] border border-emerald-500/30 font-semibold">
                   Free
                 </span>
               </div>
@@ -995,7 +995,7 @@ export default function GamesPage() {
             <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
               Classic Pac-Man with a trading twist! Collect Pips, grab Order Blocks to trigger Bull Mode, and hunt the Whales before they liquidate you.
             </p>
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
               <span>🕐 ~10 min</span>
               <span>🎮 Keyboard / Touch</span>
             </div>
@@ -1007,15 +1007,15 @@ export default function GamesPage() {
           {/* Lumi's Storm Valley (Bollinger Bands) */}
           <Link
             href="/education/games/bollinger-storm"
-            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-cyan-500/40 transition-all hover:shadow-[0_0_30px_rgba(6,182,212,0.1)]"
+            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-cyan-500/40 transition-all hover:shadow-[0_0_30px_rgba(6,182,212,0.1)]"
           >
             <div className="flex items-start justify-between mb-3">
               <span className="text-4xl">🌊</span>
               <div className="flex flex-col items-end gap-1">
-                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-cyan-400 bg-cyan-500/10 border-cyan-500/30">
+                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-[#00f0ff] bg-[#00f0ff]/10 border-cyan-500/30">
                   Simulation
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-[#00ff88]/10 text-[#00ff88] border border-emerald-500/30 font-semibold">
                   Free
                 </span>
               </div>
@@ -1024,11 +1024,11 @@ export default function GamesPage() {
             <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
               Surf the Bollinger Bands! Watch real-time price simulation, spot the squeeze pattern, and predict the breakout direction before the storm hits.
             </p>
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
               <span>🕐 ~5 min</span>
               <span>📊 Bollinger Bands</span>
             </div>
-            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cyan-500 group-hover:bg-cyan-400 text-white text-center transition-colors">
+            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cyan-500 group-hover:bg-[#00f0ff] text-white text-center transition-colors">
               Play Now →
             </div>
           </Link>
@@ -1036,7 +1036,7 @@ export default function GamesPage() {
           {/* Lumi: Block Master (SMC) */}
           <Link
             href="/education/games/block-master"
-            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-purple-500/40 transition-all hover:shadow-[0_0_30px_rgba(168,85,247,0.1)]"
+            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-purple-500/40 transition-all hover:shadow-[0_0_30px_rgba(168,85,247,0.1)]"
           >
             <div className="flex items-start justify-between mb-3">
               <span className="text-4xl">🧱</span>
@@ -1044,7 +1044,7 @@ export default function GamesPage() {
                 <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-purple-400 bg-purple-500/10 border-purple-500/30">
                   SMC
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-[#00ff88]/10 text-[#00ff88] border border-emerald-500/30 font-semibold">
                   Free
                 </span>
               </div>
@@ -1053,7 +1053,7 @@ export default function GamesPage() {
             <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
               Master Smart Money Concepts! Watch animated price action and identify Order Blocks, Breaker Blocks, and Mitigation Blocks at the retest point.
             </p>
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
               <span>🕐 ~8 min</span>
               <span>🏗️ SMC Blocks</span>
             </div>
@@ -1064,7 +1064,7 @@ export default function GamesPage() {
           {/* Jigoku no Shinobi: Fibonacci Temple */}
           <Link
             href="/education/games/shinobi-temple"
-            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-orange-500/40 transition-all hover:shadow-[0_0_30px_rgba(249,115,22,0.1)] sm:col-span-2 lg:col-span-3"
+            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-orange-500/40 transition-all hover:shadow-[0_0_30px_rgba(249,115,22,0.1)] sm:col-span-2 lg:col-span-3"
           >
             <div className="flex items-start justify-between mb-3">
               <span className="text-4xl">{"\u26E9\uFE0F"}</span>
@@ -1072,7 +1072,7 @@ export default function GamesPage() {
                 <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-orange-400 bg-orange-500/10 border-orange-500/30">
                   Co-Op 3D
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-[#00ff88]/10 text-[#00ff88] border border-emerald-500/30 font-semibold">
                   Free
                 </span>
               </div>
@@ -1083,7 +1083,7 @@ export default function GamesPage() {
               Fibonacci retracements, Elliott Waves, Support/Resistance breakouts, Order Blocks, and the Golden Ratio.
               Collect tokens, avoid liquidity traps, break resistance walls together. Pure skill, no luck!
             </p>
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
               <span>{"\u{1F55B}"} ~20 min</span>
               <span>{"\u{1F3AE}"} 2 Players &bull; WASD + Arrows</span>
               <span>{"\u{1F4CA}"} 5 Trading Concepts</span>
@@ -1107,12 +1107,12 @@ export default function GamesPage() {
           {/* Price Prediction */}
           <Link
             href="/education/games/predict"
-            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-cyan-500/40 transition-all hover:shadow-[0_0_30px_rgba(6,182,212,0.1)]"
+            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-cyan-500/40 transition-all hover:shadow-[0_0_30px_rgba(6,182,212,0.1)]"
           >
             <div className="flex items-start justify-between mb-3">
               <span className="text-4xl">&#x1F4C8;</span>
               <div className="flex flex-col items-end gap-1">
-                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-cyan-400 bg-cyan-500/10 border-cyan-500/30">
+                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-[#00f0ff] bg-[#00f0ff]/10 border-cyan-500/30">
                   Prediction
                 </span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/30 font-semibold">
@@ -1124,11 +1124,11 @@ export default function GamesPage() {
             <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
               Predict if BTC, ETH, SOL, or BNB will go UP or DOWN. Win 1.85x your bet with u2Coin.
             </p>
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
               <span>&#x1F552; 5min &ndash; 4hr</span>
               <span>&#x26A1; u2Coin</span>
             </div>
-            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cyan-500 group-hover:bg-cyan-400 text-white text-center transition-colors">
+            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cyan-500 group-hover:bg-[#00f0ff] text-white text-center transition-colors">
               Play Now &#x2192;
             </div>
           </Link>
@@ -1136,7 +1136,7 @@ export default function GamesPage() {
           {/* Bot Trade Betting */}
           <Link
             href="/education/games/bot-bet"
-            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-purple-500/40 transition-all hover:shadow-[0_0_30px_rgba(168,85,247,0.1)]"
+            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-purple-500/40 transition-all hover:shadow-[0_0_30px_rgba(168,85,247,0.1)]"
           >
             <div className="flex items-start justify-between mb-3">
               <span className="text-4xl">&#x1F916;</span>
@@ -1153,7 +1153,7 @@ export default function GamesPage() {
             <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
               Will the bot&apos;s trade be a winner? Predict the outcome and earn 2.0x your stake with u2Coin.
             </p>
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
               <span>&#x1F3AF; WIN / LOSS</span>
               <span>&#x26A1; u2Coin</span>
             </div>
@@ -1165,7 +1165,7 @@ export default function GamesPage() {
           {/* u2Coin Wallet */}
           <Link
             href="/education/games/wallet"
-            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-yellow-500/40 transition-all hover:shadow-[0_0_30px_rgba(234,179,8,0.1)]"
+            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-yellow-500/40 transition-all hover:shadow-[0_0_30px_rgba(234,179,8,0.1)]"
           >
             <div className="flex items-start justify-between mb-3">
               <span className="text-4xl">&#x1FA99;</span>
@@ -1173,7 +1173,7 @@ export default function GamesPage() {
                 <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-yellow-400 bg-yellow-500/10 border-yellow-500/30">
                   Wallet
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-[#00ff88]/10 text-[#00ff88] border border-emerald-500/30 font-semibold">
                   Free
                 </span>
               </div>
@@ -1182,7 +1182,7 @@ export default function GamesPage() {
             <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
               View your u2Coin balance, claim daily bonus (+500), and track all your transaction history.
             </p>
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
               <span>&#x1F381; Daily Bonus</span>
               <span>&#x1F4CA; History</span>
             </div>
@@ -1219,7 +1219,7 @@ export default function GamesPage() {
                   ["🧱 Block Master", "✅ Free", "✅ Free", "✅ Free"],
                   ["⛩️ Shinobi Temple", "✅ Free", "✅ Free", "✅ Free"],
                 ].map(([game, free, pro, prem]) => (
-                  <tr key={game} className="border-t border-white/5">
+                  <tr key={game} className="border-t border-white/[0.06]">
                     <td className="py-2.5 text-slate-200">{game}</td>
                     <td className="py-2.5 text-center text-slate-400">{free}</td>
                     <td className="py-2.5 text-center text-slate-400">{pro}</td>

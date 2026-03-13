@@ -458,7 +458,7 @@ export default function BlockMasterPage() {
 
         {/* MENU */}
         {gameState === "menu" && (
-          <div className="max-w-2xl w-full bg-slate-900 border border-slate-800 p-8 rounded-[2rem] shadow-2xl text-center relative overflow-hidden">
+          <div className="max-w-2xl w-full bg-[#0d1117] border border-slate-800 p-8 rounded-[2rem] shadow-2xl text-center relative overflow-hidden">
             <div className="absolute top-[-20%] right-[-10%] w-64 h-64 bg-indigo-600 rounded-full mix-blend-multiply filter blur-3xl opacity-30" />
 
             <div className="text-7xl mb-6 drop-shadow-lg">{"\u{1F9D9}\u200D\u2642\uFE0F"}</div>
@@ -471,7 +471,7 @@ export default function BlockMasterPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 text-left">
               {(Object.values(BLOCK_LORE) as typeof BLOCK_LORE[BlockId][]).map((block) => (
-                <div key={block.id} className="bg-slate-800/50 p-4 rounded-2xl border border-slate-700">
+                <div key={block.id} className="bg-[#161b22]/50 p-4 rounded-2xl border border-slate-700">
                   <div className="text-3xl mb-2">{block.icon}</div>
                   <h3 className="font-bold text-sm mb-1" style={{ color: block.color === "emerald" ? "#34d399" : block.color === "rose" ? "#fb7185" : "#fbbf24" }}>
                     {block.id} &mdash; {block.metaphor}
@@ -482,10 +482,10 @@ export default function BlockMasterPage() {
             </div>
 
             {/* XP Badge */}
-            <div className="mb-6 inline-flex items-center gap-2 bg-slate-800 px-4 py-2 rounded-full text-sm">
+            <div className="mb-6 inline-flex items-center gap-2 bg-[#161b22] px-4 py-2 rounded-full text-sm">
               <span>{"\u26A1"}</span>
               <span className="text-slate-300">Level {lvl.level} &mdash; {lvl.title}</span>
-              <span className="text-amber-400 font-bold">{totalXp} XP</span>
+              <span className="text-[#ffaa00] font-bold">{totalXp} XP</span>
             </div>
 
             <button
@@ -501,20 +501,20 @@ export default function BlockMasterPage() {
         {(gameState === "playing" || gameState === "questioning" || gameState === "feedback") && (
           <div className="max-w-4xl w-full flex flex-col gap-4">
             {/* HUD */}
-            <div className="flex justify-between items-center bg-slate-900 px-6 py-4 rounded-2xl border border-slate-800 shadow-lg">
+            <div className="flex justify-between items-center bg-[#0d1117] px-6 py-4 rounded-2xl border border-slate-800 shadow-lg">
               <div className="flex items-center gap-6">
                 <div>
-                  <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Score</p>
+                  <p className="text-xs text-slate-600 font-bold uppercase tracking-widest">Score</p>
                   <p className="text-2xl font-black text-indigo-400">{score}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">Round</p>
-                  <p className="text-2xl font-black text-cyan-400">{round}</p>
+                  <p className="text-xs text-slate-600 font-bold uppercase tracking-widest">Round</p>
+                  <p className="text-2xl font-black text-[#00f0ff]">{round}</p>
                 </div>
                 {sessionXp > 0 && (
                   <div>
-                    <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">XP</p>
-                    <p className="text-2xl font-black text-amber-400">+{sessionXp}</p>
+                    <p className="text-xs text-slate-600 font-bold uppercase tracking-widest">XP</p>
+                    <p className="text-2xl font-black text-[#ffaa00]">+{sessionXp}</p>
                   </div>
                 )}
               </div>
@@ -528,12 +528,12 @@ export default function BlockMasterPage() {
             </div>
 
             {/* Canvas */}
-            <div className="relative bg-slate-900 rounded-3xl border border-slate-800 shadow-2xl h-[400px] md:h-[500px] overflow-hidden">
+            <div className="relative bg-[#0d1117] rounded-3xl border border-slate-800 shadow-2xl h-[400px] md:h-[500px] overflow-hidden">
               <canvas ref={canvasRef} className="w-full h-full block" />
 
               {/* Question Panel */}
               {gameState === "questioning" && (
-                <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 w-[90%] max-w-lg bg-slate-900/90 backdrop-blur-md p-4 rounded-3xl border border-slate-700 shadow-2xl" style={{ animation: "fadeInUp 0.4s ease-out forwards" }}>
+                <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 w-[90%] max-w-lg bg-[#0d1117]/90 backdrop-blur-md p-4 rounded-3xl border border-slate-700 shadow-2xl" style={{ animation: "fadeInUp 0.4s ease-out forwards" }}>
                   <h3 className="text-center font-bold text-slate-200 mb-4 text-lg">
                     Which Block? (What is the retest zone?)
                   </h3>
@@ -542,11 +542,11 @@ export default function BlockMasterPage() {
                       <button
                         key={block.id}
                         onClick={() => handleAnswer(block.id)}
-                        className="flex flex-col items-center justify-center p-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-500 rounded-2xl transition-all active:scale-95 group"
+                        className="flex flex-col items-center justify-center p-3 bg-[#161b22] hover:bg-slate-700 border border-slate-700 hover:border-slate-500 rounded-2xl transition-all active:scale-95 group"
                       >
                         <span className="text-2xl mb-1 group-hover:scale-110 transition-transform">{block.icon}</span>
                         <span className="font-bold text-xs text-slate-300">{block.id}</span>
-                        <span className="text-[10px] text-slate-500">{block.metaphor}</span>
+                        <span className="text-[10px] text-slate-600">{block.metaphor}</span>
                       </button>
                     ))}
                   </div>
@@ -556,13 +556,13 @@ export default function BlockMasterPage() {
               {/* Feedback Panel */}
               {gameState === "feedback" && feedback && (
                 <div
-                  className={`absolute bottom-6 left-1/2 transform -translate-x-1/2 w-[90%] max-w-lg bg-slate-900/95 backdrop-blur-xl p-5 rounded-3xl border shadow-2xl flex flex-col items-center text-center ${
+                  className={`absolute bottom-6 left-1/2 transform -translate-x-1/2 w-[90%] max-w-lg bg-[#0d1117]/95 backdrop-blur-xl p-5 rounded-3xl border shadow-2xl flex flex-col items-center text-center ${
                     feedback.type === "success" ? "border-emerald-500/50" : "border-rose-500/50"
                   }`}
                   style={{ animation: "fadeInUp 0.4s ease-out forwards" }}
                 >
                   <div className="text-4xl mb-2">{feedback.type === "success" ? "\u2705" : "\u274C"}</div>
-                  <p className={`text-lg font-bold mb-2 ${feedback.type === "success" ? "text-emerald-400" : "text-rose-400"}`}>
+                  <p className={`text-lg font-bold mb-2 ${feedback.type === "success" ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
                     {feedback.type === "success" ? `Correct! +${XP_TABLE.block_master_correct} XP` : "Wrong!"}
                   </p>
                   <p className="text-sm text-slate-300 mb-4">{feedback.text}</p>
@@ -579,31 +579,31 @@ export default function BlockMasterPage() {
             </div>
 
             {/* Hint */}
-            <div className="bg-slate-800/30 p-4 rounded-2xl text-xs text-slate-400 text-center border border-slate-800/50">
+            <div className="bg-[#161b22]/30 p-4 rounded-2xl text-xs text-slate-400 text-center border border-slate-800/50">
               {"\u{1F4A1}"} <strong className="text-slate-300">Hint:</strong>{" "}
               If the previous high was swept (liquidity taken) {"\u2192"}{" "}
-              <span className="text-rose-400 font-semibold">Breaker (BB)</span>.{" "}
+              <span className="text-[#ff3366] font-semibold">Breaker (BB)</span>.{" "}
               If it failed to make a new high {"\u2192"}{" "}
-              <span className="text-amber-400 font-semibold">Mitigation (MB)</span>.{" "}
+              <span className="text-[#ffaa00] font-semibold">Mitigation (MB)</span>.{" "}
               Last opposite candle before BOS {"\u2192"}{" "}
-              <span className="text-emerald-400 font-semibold">Order Block (OB)</span>.
+              <span className="text-[#00ff88] font-semibold">Order Block (OB)</span>.
             </div>
           </div>
         )}
 
         {/* GAME OVER */}
         {gameState === "gameover" && (
-          <div className="max-w-md w-full bg-slate-900 border border-rose-900/50 p-8 rounded-[2rem] shadow-2xl text-center">
+          <div className="max-w-md w-full bg-[#0d1117] border border-rose-900/50 p-8 rounded-[2rem] shadow-2xl text-center">
             <div className="text-7xl mb-6">{"\u{1F4C9}"}</div>
-            <h2 className="text-3xl font-black text-rose-500 mb-2">Account Blown!</h2>
+            <h2 className="text-3xl font-black text-[#ff3366] mb-2">Account Blown!</h2>
             <p className="text-slate-400 mb-6">All lives lost. Keep practicing block reading.</p>
             <div className="bg-slate-950 p-4 rounded-2xl mb-4 border border-slate-800">
-              <p className="text-xs text-slate-500 uppercase font-bold">Final Score</p>
+              <p className="text-xs text-slate-600 uppercase font-bold">Final Score</p>
               <p className="text-4xl font-black text-white">{score}</p>
             </div>
             <div className="bg-slate-950 p-4 rounded-2xl mb-8 border border-slate-800">
-              <p className="text-xs text-slate-500 uppercase font-bold">XP Earned</p>
-              <p className="text-2xl font-black text-amber-400">+{sessionXp} XP</p>
+              <p className="text-xs text-slate-600 uppercase font-bold">XP Earned</p>
+              <p className="text-2xl font-black text-[#ffaa00]">+{sessionXp} XP</p>
             </div>
             <button
               onClick={startGame}

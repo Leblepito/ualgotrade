@@ -317,7 +317,7 @@ export default function BollingerStormPage() {
 
         {/* 1. LORE SCREEN */}
         {gameState === "lore" && (
-          <div className="max-w-2xl w-full bg-slate-900 border border-slate-700 p-8 rounded-3xl shadow-2xl relative overflow-hidden">
+          <div className="max-w-2xl w-full bg-[#0d1117] border border-slate-700 p-8 rounded-3xl shadow-2xl relative overflow-hidden">
             <div className="absolute -top-20 -right-20 w-64 h-64 bg-cyan-600 rounded-full mix-blend-multiply filter blur-3xl opacity-20" />
 
             <h1 className="text-4xl font-black mb-6 text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
@@ -325,7 +325,7 @@ export default function BollingerStormPage() {
             </h1>
 
             <div className="space-y-6">
-              <div className="flex items-start gap-4 bg-slate-800/50 p-4 rounded-2xl border border-slate-700/50">
+              <div className="flex items-start gap-4 bg-[#161b22]/50 p-4 rounded-2xl border border-slate-700/50">
                 <div className="text-5xl">{GAME_LORE.character.icon}</div>
                 <div>
                   <h3 className="text-xl font-bold text-cyan-300">
@@ -335,23 +335,23 @@ export default function BollingerStormPage() {
                 </div>
               </div>
 
-              <div className="flex items-start gap-4 bg-slate-800/50 p-4 rounded-2xl border border-slate-700/50">
+              <div className="flex items-start gap-4 bg-[#161b22]/50 p-4 rounded-2xl border border-slate-700/50">
                 <div className="text-5xl">{"\u{1F6E1}\uFE0F"}</div>
                 <div>
                   <h3 className="text-xl font-bold text-blue-300">
                     {GAME_LORE.indicator.metaphor}{" "}
-                    <span className="text-sm font-normal text-slate-500">({GAME_LORE.indicator.name})</span>
+                    <span className="text-sm font-normal text-slate-600">({GAME_LORE.indicator.name})</span>
                   </h3>
                   <p className="text-slate-400 mt-1">{GAME_LORE.indicator.desc}</p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-4 bg-slate-800/50 p-4 rounded-2xl border border-amber-500/30">
+              <div className="flex items-start gap-4 bg-[#161b22]/50 p-4 rounded-2xl border border-amber-500/30">
                 <div className="text-5xl">{"\u26A1"}</div>
                 <div>
-                  <h3 className="text-xl font-bold text-amber-400">
+                  <h3 className="text-xl font-bold text-[#ffaa00]">
                     {GAME_LORE.mechanic.metaphor}{" "}
-                    <span className="text-sm font-normal text-slate-500">({GAME_LORE.mechanic.name})</span>
+                    <span className="text-sm font-normal text-slate-600">({GAME_LORE.mechanic.name})</span>
                   </h3>
                   <p className="text-slate-400 mt-1">{GAME_LORE.mechanic.desc}</p>
                   <p className="text-sm font-bold text-amber-200 mt-2">
@@ -362,10 +362,10 @@ export default function BollingerStormPage() {
             </div>
 
             {/* Level Badge */}
-            <div className="mt-6 flex items-center gap-3 bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-3">
+            <div className="mt-6 flex items-center gap-3 bg-[#ffaa00]/10 border border-[#ffaa00]/20 rounded-xl px-4 py-3">
               <span className="text-2xl">{"\u26A1"}</span>
               <div>
-                <p className="text-sm font-bold text-amber-400">
+                <p className="text-sm font-bold text-[#ffaa00]">
                   Lv.{getLevelInfo(totalXp).level} — {getLevelInfo(totalXp).title}
                 </p>
                 <p className="text-xs text-slate-400">{totalXp.toLocaleString()} Total XP • +30 XP per correct guess</p>
@@ -386,27 +386,27 @@ export default function BollingerStormPage() {
           <div className="max-w-4xl w-full flex flex-col md:flex-row gap-6">
             {/* Left Panel: Info & Journal */}
             <div className="w-full md:w-72 flex flex-col gap-4">
-              <div className="bg-slate-900 border border-slate-800 p-6 rounded-3xl shadow-xl">
+              <div className="bg-[#0d1117] border border-slate-800 p-6 rounded-3xl shadow-xl">
                 <p className="text-xs text-slate-400 font-bold tracking-widest uppercase mb-1">Score</p>
-                <p className="text-4xl font-black text-cyan-400 mb-2">{score}</p>
+                <p className="text-4xl font-black text-[#00f0ff] mb-2">{score}</p>
 
                 {/* XP & Rounds Stats */}
                 <div className="grid grid-cols-2 gap-2 mb-4">
-                  <div className="bg-slate-800/60 rounded-xl p-2 text-center">
-                    <p className="text-xs text-slate-500">Round</p>
+                  <div className="bg-[#161b22]/60 rounded-xl p-2 text-center">
+                    <p className="text-xs text-slate-600">Round</p>
                     <p className="text-lg font-bold text-white">{rounds}</p>
                   </div>
-                  <div className="bg-slate-800/60 rounded-xl p-2 text-center">
-                    <p className="text-xs text-slate-500">Session XP</p>
-                    <p className="text-lg font-bold text-amber-400">+{sessionXp}</p>
+                  <div className="bg-[#161b22]/60 rounded-xl p-2 text-center">
+                    <p className="text-xs text-slate-600">Session XP</p>
+                    <p className="text-lg font-bold text-[#ffaa00]">+{sessionXp}</p>
                   </div>
                 </div>
 
                 {/* Total XP & Level */}
-                <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 mb-4">
+                <div className="bg-[#ffaa00]/10 border border-[#ffaa00]/20 rounded-xl p-3 mb-4">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-sm">{"\u26A1"}</span>
-                    <span className="text-xs font-bold text-amber-400">
+                    <span className="text-xs font-bold text-[#ffaa00]">
                       Lv.{getLevelInfo(totalXp).level} — {getLevelInfo(totalXp).title}
                     </span>
                   </div>
@@ -421,13 +421,13 @@ export default function BollingerStormPage() {
                 </div>
               </div>
 
-              <div className="bg-slate-900 border border-slate-800 p-5 rounded-3xl shadow-xl flex-1 max-h-64 overflow-y-auto">
+              <div className="bg-[#0d1117] border border-slate-800 p-5 rounded-3xl shadow-xl flex-1 max-h-64 overflow-y-auto">
                 <h3 className="font-bold text-slate-300 mb-3 flex items-center gap-2">
                   <span>{"\u{1F4D6}"}</span> Trading Journal
                 </h3>
                 <div className="space-y-3">
                   {journal.length === 0 ? (
-                    <p className="text-sm text-slate-500 italic">No events yet...</p>
+                    <p className="text-sm text-slate-600 italic">No events yet...</p>
                   ) : (
                     journal.map((j, i) => (
                       <div
@@ -438,7 +438,7 @@ export default function BollingerStormPage() {
                             : "bg-rose-900/20 border-rose-800/50"
                         }`}
                       >
-                        <p className={`text-sm font-bold mb-1 ${j.type === "success" ? "text-emerald-400" : "text-rose-400"}`}>
+                        <p className={`text-sm font-bold mb-1 ${j.type === "success" ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
                           {j.title}
                         </p>
                         <p className="text-xs text-slate-300">{j.text}</p>
@@ -450,14 +450,14 @@ export default function BollingerStormPage() {
             </div>
 
             {/* Right Panel: Canvas */}
-            <div className="flex-1 relative bg-slate-900 p-2 rounded-3xl border border-slate-800 shadow-2xl h-[400px] md:h-[600px]">
+            <div className="flex-1 relative bg-[#0d1117] p-2 rounded-3xl border border-slate-800 shadow-2xl h-[400px] md:h-[600px]">
               <canvas ref={canvasRef} className="w-full h-full rounded-2xl block" />
 
               {/* Squeeze Event UI */}
               {gameState === "squeeze_event" && (
                 <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm rounded-3xl flex flex-col items-center justify-center z-10 p-6 text-center border-2 border-amber-500/50 animate-pulse">
                   <div className="text-6xl mb-4">{"\u26A1"}</div>
-                  <h2 className="text-3xl font-black text-amber-400 mb-2">CALM BEFORE THE STORM!</h2>
+                  <h2 className="text-3xl font-black text-[#ffaa00] mb-2">CALM BEFORE THE STORM!</h2>
                   <p className="text-slate-300 mb-6">
                     The magic shields have narrowed (Bollinger Squeeze). Price is about to explode. Remember the footprint clue?
                   </p>
@@ -486,10 +486,10 @@ export default function BollingerStormPage() {
                   <p className="text-slate-400 mb-4">Check the Trading Journal for results.</p>
 
                   {/* XP Summary */}
-                  <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-4 mb-6 w-full max-w-xs">
+                  <div className="bg-[#161b22]/60 border border-slate-700 rounded-2xl p-4 mb-6 w-full max-w-xs">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm text-slate-400">Session XP</span>
-                      <span className="text-lg font-bold text-amber-400">+{sessionXp}</span>
+                      <span className="text-lg font-bold text-[#ffaa00]">+{sessionXp}</span>
                     </div>
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm text-slate-400">Rounds</span>
@@ -497,7 +497,7 @@ export default function BollingerStormPage() {
                     </div>
                     <div className="flex items-center justify-between pt-2 border-t border-slate-700">
                       <span className="text-sm text-slate-400">Total XP</span>
-                      <span className="text-lg font-bold text-cyan-400">{totalXp.toLocaleString()}</span>
+                      <span className="text-lg font-bold text-[#00f0ff]">{totalXp.toLocaleString()}</span>
                     </div>
                   </div>
 

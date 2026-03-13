@@ -131,7 +131,7 @@ export default function WalletPage() {
             <p className="text-slate-300 mb-4">Please sign in to access your wallet.</p>
             <Link
               href="/education/games"
-              className="text-cyan-400 hover:text-cyan-300 underline"
+              className="text-[#00f0ff] hover:text-cyan-300 underline"
             >
               Back to Games
             </Link>
@@ -139,7 +139,7 @@ export default function WalletPage() {
         ) : (
           <div className="space-y-6">
             {/* Wallet Header */}
-            <section className="bg-slate-900/60 border border-white/10 rounded-2xl p-5 sm:p-7">
+            <section className="bg-[#0d1117] border border-white/[0.06] rounded-2xl p-5 sm:p-7">
               <p className="text-xs uppercase tracking-[0.2em] text-yellow-400/80 mb-2">
                 u2Coin Wallet
               </p>
@@ -170,13 +170,13 @@ export default function WalletPage() {
 
             {/* Stats */}
             <div className="grid grid-cols-2 gap-4">
-              <div className="bg-slate-800/40 border border-white/5 rounded-2xl p-4">
+              <div className="bg-[#161b22]/40 border border-white/[0.06] rounded-2xl p-4">
                 <p className="text-xs text-slate-400 mb-1">Total Earned</p>
                 <p className="text-xl font-bold text-emerald-300 tabular-nums">
                   {(wallet?.totalEarned ?? 0).toLocaleString()}
                 </p>
               </div>
-              <div className="bg-slate-800/40 border border-white/5 rounded-2xl p-4">
+              <div className="bg-[#161b22]/40 border border-white/[0.06] rounded-2xl p-4">
                 <p className="text-xs text-slate-400 mb-1">Total Spent</p>
                 <p className="text-xl font-bold text-rose-300 tabular-nums">
                   {(wallet?.totalSpent ?? 0).toLocaleString()}
@@ -185,7 +185,7 @@ export default function WalletPage() {
             </div>
 
             {/* Buy u2Coin */}
-            <section className="bg-slate-900/60 border border-white/10 rounded-2xl p-5 sm:p-7">
+            <section className="bg-[#0d1117] border border-white/[0.06] rounded-2xl p-5 sm:p-7">
               <h2 className="text-lg font-semibold text-white mb-4">Buy u2Coin</h2>
 
               {/* Package Cards */}
@@ -201,7 +201,7 @@ export default function WalletPage() {
                     className={`relative rounded-xl border p-3 text-left transition-all ${
                       selectedPkg === pkg.id
                         ? "border-cyan-400 bg-cyan-950/40 ring-1 ring-cyan-400/30"
-                        : "border-white/10 bg-slate-800/40 hover:border-white/20"
+                        : "border-white/[0.06] bg-[#161b22]/40 hover:border-white/20"
                     }`}
                   >
                     {pkg.id === "popular" && (
@@ -217,7 +217,7 @@ export default function WalletPage() {
                     <p className="text-sm font-semibold text-cyan-300 mt-2">
                       ${pkg.priceUsd.toFixed(2)}
                     </p>
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-[10px] text-slate-600">
                       ${(pkg.priceCents / pkg.coinAmount / 100).toFixed(4)}/coin
                     </p>
                   </button>
@@ -240,7 +240,7 @@ export default function WalletPage() {
                       setCustomAmount(e.target.value);
                       setSelectedPkg(null);
                     }}
-                    className="flex-1 rounded-xl bg-slate-800 border border-white/10 px-4 py-2.5 text-white text-sm placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/50"
+                    className="flex-1 rounded-xl bg-[#161b22] border border-white/[0.06] px-4 py-2.5 text-white text-sm placeholder:text-slate-600 focus:outline-none focus:border-cyan-400/50"
                   />
                   {customCoinNum >= 100 && !selectedPkg && (
                     <span className="text-sm text-slate-300 whitespace-nowrap">
@@ -260,7 +260,7 @@ export default function WalletPage() {
                     className={`flex-1 rounded-xl border px-4 py-2.5 text-sm font-medium transition-all ${
                       paymentMethod === "stripe"
                         ? "border-cyan-400 bg-cyan-950/40 text-white"
-                        : "border-white/10 bg-slate-800/40 text-slate-400 hover:text-white"
+                        : "border-white/[0.06] bg-[#161b22]/40 text-slate-400 hover:text-white"
                     }`}
                   >
                     Credit Card
@@ -271,7 +271,7 @@ export default function WalletPage() {
                     className={`flex-1 rounded-xl border px-4 py-2.5 text-sm font-medium transition-all ${
                       paymentMethod === "crypto"
                         ? "border-cyan-400 bg-cyan-950/40 text-white"
-                        : "border-white/10 bg-slate-800/40 text-slate-400 hover:text-white"
+                        : "border-white/[0.06] bg-[#161b22]/40 text-slate-400 hover:text-white"
                     }`}
                   >
                     USDT (TRC20)
@@ -281,7 +281,7 @@ export default function WalletPage() {
 
               {/* Summary & Buy */}
               {(selectedPkg || customCoinNum >= 100) && (
-                <div className="rounded-xl bg-slate-800/60 border border-white/5 p-4 mb-4">
+                <div className="rounded-xl bg-[#161b22]/60 border border-white/[0.06] p-4 mb-4">
                   <div className="flex justify-between text-sm mb-1">
                     <span className="text-slate-400">You get</span>
                     <span className="text-white font-semibold tabular-nums">
@@ -314,7 +314,7 @@ export default function WalletPage() {
             </section>
 
             {/* Transaction History */}
-            <section className="bg-slate-900/60 border border-white/10 rounded-2xl p-4 sm:p-5">
+            <section className="bg-[#0d1117] border border-white/[0.06] rounded-2xl p-4 sm:p-5">
               <h2 className="text-lg font-semibold text-white mb-3">Transaction History</h2>
               {transactions.length === 0 ? (
                 <p className="text-sm text-slate-400">No transactions yet.</p>
@@ -323,17 +323,17 @@ export default function WalletPage() {
                   {transactions.map((tx, i) => (
                     <div
                       key={i}
-                      className="flex items-center justify-between gap-3 rounded-xl bg-slate-800/40 border border-white/5 px-3 py-2"
+                      className="flex items-center justify-between gap-3 rounded-xl bg-[#161b22]/40 border border-white/[0.06] px-3 py-2"
                     >
                       <div className="flex items-center gap-2">
                         <span
-                          className={`w-2 h-2 rounded-full ${tx.amount > 0 ? "bg-emerald-400" : "bg-rose-400"}`}
+                          className={`w-2 h-2 rounded-full ${tx.amount > 0 ? "bg-[#00ff88]" : "bg-[#ff3366]"}`}
                         />
                         <span className="text-sm text-white">
                           {txTypeLabels[tx.type] ?? tx.type}
                         </span>
                         {tx.description && (
-                          <span className="text-xs text-slate-500 hidden sm:inline">
+                          <span className="text-xs text-slate-600 hidden sm:inline">
                             {tx.description}
                           </span>
                         )}
@@ -345,7 +345,7 @@ export default function WalletPage() {
                           {tx.amount > 0 ? "+" : ""}
                           {tx.amount.toLocaleString()}
                         </span>
-                        <span className="text-xs text-slate-500 tabular-nums w-20 text-right">
+                        <span className="text-xs text-slate-600 tabular-nums w-20 text-right">
                           {new Date(tx.createdAt).toLocaleDateString()}
                         </span>
                       </div>

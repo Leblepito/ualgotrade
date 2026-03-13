@@ -410,7 +410,7 @@ export default function MarketPacManPage() {
         <div className="max-w-4xl w-full flex flex-col md:flex-row gap-6 items-center md:items-start justify-center">
           {/* LEFT PANEL: Info & Score */}
           <div className="w-full md:w-64 flex flex-col gap-4">
-            <div className="bg-slate-900 border border-slate-800 p-6 rounded-3xl shadow-2xl backdrop-blur-sm relative overflow-hidden">
+            <div className="bg-[#0d1117] border border-slate-800 p-6 rounded-3xl shadow-2xl backdrop-blur-sm relative overflow-hidden">
               <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 to-cyan-500" />
               <h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-300 mb-1">
                 Market Pac-Man
@@ -419,21 +419,21 @@ export default function MarketPacManPage() {
 
               <div className="flex justify-between items-center bg-slate-950 p-4 rounded-2xl mb-4 border border-slate-800/50">
                 <div>
-                  <p className="text-xs text-slate-500 uppercase font-bold">Score</p>
-                  <p className="text-3xl font-black text-emerald-400">{score}</p>
+                  <p className="text-xs text-slate-600 uppercase font-bold">Score</p>
+                  <p className="text-3xl font-black text-[#00ff88]">{score}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-xs text-slate-500 uppercase font-bold">XP</p>
-                  <p className="text-lg font-black text-amber-400">+{sessionXp}</p>
+                  <p className="text-xs text-slate-600 uppercase font-bold">XP</p>
+                  <p className="text-lg font-black text-[#ffaa00]">+{sessionXp}</p>
                 </div>
               </div>
               {highScore > 0 && (
-                <p className="text-xs text-slate-500 mb-2">
-                  {"\u{1F3C6}"} Best: <span className="text-cyan-400 font-bold">{highScore}</span>
+                <p className="text-xs text-slate-600 mb-2">
+                  {"\u{1F3C6}"} Best: <span className="text-[#00f0ff] font-bold">{highScore}</span>
                 </p>
               )}
               <div className="flex gap-2 mb-2">
-                <p className="text-xs text-slate-500 uppercase font-bold w-full">Lives</p>
+                <p className="text-xs text-slate-600 uppercase font-bold w-full">Lives</p>
               </div>
               <div className="flex gap-2">
                 {[...Array(3)].map((_, i) => (
@@ -445,12 +445,12 @@ export default function MarketPacManPage() {
             </div>
 
             {/* Glossary Panel */}
-            <div className="hidden md:block bg-slate-900 border border-slate-800 p-5 rounded-3xl shadow-xl text-sm">
+            <div className="hidden md:block bg-[#0d1117] border border-slate-800 p-5 rounded-3xl shadow-xl text-sm">
               <h3 className="font-bold text-slate-300 mb-4 border-b border-slate-800 pb-2">Game Glossary</h3>
               <ul className="space-y-4">
                 <li className="flex items-start gap-3">
                   <span className="text-xl">{"\u{1F40B}"}</span>
-                  <div><span className="font-bold text-rose-400">Market Maker:</span> Whales hunting you.</div>
+                  <div><span className="font-bold text-[#ff3366]">Market Maker:</span> Whales hunting you.</div>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="text-xl">{"\u{1F9B6}"}</span>
@@ -458,7 +458,7 @@ export default function MarketPacManPage() {
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="text-xl">{"\u{1F43B}"}</span>
-                  <div><span className="font-bold text-amber-400">Bear Mode:</span> After OB pickup, whales become scared bears.</div>
+                  <div><span className="font-bold text-[#ffaa00]">Bear Mode:</span> After OB pickup, whales become scared bears.</div>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="w-5 h-5 mt-1 bg-violet-900 border border-violet-500 rounded block" />
@@ -474,7 +474,7 @@ export default function MarketPacManPage() {
             <div className="relative bg-slate-950 p-3 rounded-[24px] border border-slate-800 shadow-2xl">
               {/* Dynamic notification */}
               {message && gameState === "playing" && (
-                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-20 bg-slate-900/90 backdrop-blur-md px-6 py-3 rounded-full border border-indigo-500/50 shadow-[0_0_30px_rgba(99,102,241,0.5)] animate-pulse">
+                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-20 bg-[#0d1117]/90 backdrop-blur-md px-6 py-3 rounded-full border border-indigo-500/50 shadow-[0_0_30px_rgba(99,102,241,0.5)] animate-pulse">
                   <p className="text-indigo-300 font-bold tracking-widest uppercase text-sm">{message}</p>
                 </div>
               )}
@@ -498,7 +498,7 @@ export default function MarketPacManPage() {
                       </p>
                       <button
                         onClick={() => initGame(true)}
-                        className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xl px-10 py-4 rounded-full transition transform hover:scale-105 active:scale-95 shadow-[0_0_30px_rgba(16,185,129,0.3)]"
+                        className="bg-emerald-500 hover:bg-[#00ff88] text-slate-950 font-black text-xl px-10 py-4 rounded-full transition transform hover:scale-105 active:scale-95 shadow-[0_0_30px_rgba(16,185,129,0.3)]"
                       >
                         START GAME
                       </button>
@@ -507,11 +507,11 @@ export default function MarketPacManPage() {
                   {gameState === "won" && (
                     <>
                       <div className="text-7xl mb-4">{"\u{1F4C8}"}</div>
-                      <h2 className="text-3xl font-black text-emerald-400 mb-2">Target Hit!</h2>
+                      <h2 className="text-3xl font-black text-[#00ff88] mb-2">Target Hit!</h2>
                       <p className="text-slate-300 mb-2">All liquidity collected successfully.</p>
                       <p className="text-xl text-white font-bold mb-2">Score: {score}</p>
-                      {sessionXp > 0 && <p className="text-amber-400 font-bold mb-2">{"\u26A1"} +{sessionXp} XP earned</p>}
-                      {score > highScore && <p className="text-cyan-400 font-bold mb-4">{"\u{1F3C6}"} New High Score!</p>}
+                      {sessionXp > 0 && <p className="text-[#ffaa00] font-bold mb-2">{"\u26A1"} +{sessionXp} XP earned</p>}
+                      {score > highScore && <p className="text-[#00f0ff] font-bold mb-4">{"\u{1F3C6}"} New High Score!</p>}
                       <button
                         onClick={() => initGame(true)}
                         className="bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xl px-8 py-4 rounded-full transition transform active:scale-95"
@@ -523,11 +523,11 @@ export default function MarketPacManPage() {
                   {gameState === "lost" && (
                     <>
                       <div className="text-7xl mb-4">{"\u{1F4C9}"}</div>
-                      <h2 className="text-3xl font-black text-rose-500 mb-2">Stop Loss Hit!</h2>
+                      <h2 className="text-3xl font-black text-[#ff3366] mb-2">Stop Loss Hit!</h2>
                       <p className="text-slate-300 mb-2">The whales got you. Balance wiped.</p>
                       <p className="text-xl text-white font-bold mb-2">Final Score: {score}</p>
-                      {sessionXp > 0 && <p className="text-amber-400 font-bold mb-2">{"\u26A1"} +{sessionXp} XP earned</p>}
-                      {score > highScore && <p className="text-cyan-400 font-bold mb-4">{"\u{1F3C6}"} New High Score!</p>}
+                      {sessionXp > 0 && <p className="text-[#ffaa00] font-bold mb-2">{"\u26A1"} +{sessionXp} XP earned</p>}
+                      {score > highScore && <p className="text-[#00f0ff] font-bold mb-4">{"\u{1F3C6}"} New High Score!</p>}
                       <button
                         onClick={() => initGame(true)}
                         className="bg-rose-600 hover:bg-rose-500 text-white font-black text-xl px-8 py-4 rounded-full transition transform active:scale-95"
@@ -545,17 +545,17 @@ export default function MarketPacManPage() {
         {/* MOBILE D-PAD */}
         <div className="md:hidden mt-8 grid grid-cols-3 gap-3">
           <div />
-          <button onClick={() => setDir("UP")} className="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center text-white text-3xl shadow-lg active:bg-indigo-600 active:scale-90 transition-all border border-slate-700">
+          <button onClick={() => setDir("UP")} className="w-16 h-16 bg-[#161b22] rounded-full flex items-center justify-center text-white text-3xl shadow-lg active:bg-indigo-600 active:scale-90 transition-all border border-slate-700">
             {"\u2B06\uFE0F"}
           </button>
           <div />
-          <button onClick={() => setDir("LEFT")} className="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center text-white text-3xl shadow-lg active:bg-indigo-600 active:scale-90 transition-all border border-slate-700">
+          <button onClick={() => setDir("LEFT")} className="w-16 h-16 bg-[#161b22] rounded-full flex items-center justify-center text-white text-3xl shadow-lg active:bg-indigo-600 active:scale-90 transition-all border border-slate-700">
             {"\u2B05\uFE0F"}
           </button>
-          <button onClick={() => setDir("DOWN")} className="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center text-white text-3xl shadow-lg active:bg-indigo-600 active:scale-90 transition-all border border-slate-700">
+          <button onClick={() => setDir("DOWN")} className="w-16 h-16 bg-[#161b22] rounded-full flex items-center justify-center text-white text-3xl shadow-lg active:bg-indigo-600 active:scale-90 transition-all border border-slate-700">
             {"\u2B07\uFE0F"}
           </button>
-          <button onClick={() => setDir("RIGHT")} className="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center text-white text-3xl shadow-lg active:bg-indigo-600 active:scale-90 transition-all border border-slate-700">
+          <button onClick={() => setDir("RIGHT")} className="w-16 h-16 bg-[#161b22] rounded-full flex items-center justify-center text-white text-3xl shadow-lg active:bg-indigo-600 active:scale-90 transition-all border border-slate-700">
             {"\u27A1\uFE0F"}
           </button>
         </div>

@@ -791,7 +791,7 @@ function ModuleQuiz({ quiz, onPass }: { quiz: typeof CURRICULUM[0]["quiz"]; onPa
         <button
           onClick={submit}
           disabled={Object.keys(answers).length < quiz.length}
-          className="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-white font-semibold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full py-3 rounded-xl bg-cyan-500 hover:bg-[#00f0ff] text-white font-semibold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Submit Quiz
         </button>
@@ -986,7 +986,7 @@ export default function SchoolPage() {
           </p>
           <Link
             href="/auth"
-            className="inline-flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400 text-white text-sm font-semibold px-6 py-3 rounded-xl transition-colors"
+            className="inline-flex items-center gap-2 bg-cyan-500 hover:bg-[#00f0ff] text-white text-sm font-semibold px-6 py-3 rounded-xl transition-colors"
           >
             Create Free Account →
           </Link>
