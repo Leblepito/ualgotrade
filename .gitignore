@@ -26,6 +26,7 @@
 .vs/
 .vscode/
 .idea/
+.claude/
 *.suo
 *.user
 *.userosscache
@@ -64,7 +65,5 @@ uAlgoTra-4-bot.xlsx
 # Package locks (keep only root or per-service)
 # frontend/package-lock.json
 # school/package-lock.json
-nul
--e 
 # Bot env files
 bots/**/.env

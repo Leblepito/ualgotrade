@@ -136,6 +136,7 @@ builder.Services.AddHostedService<FinancePlatform.API.Services.AdminSeedService>
 // u2Coin Wallet & Prediction Settlement
 builder.Services.AddSingleton<FinancePlatform.API.Services.WalletService>();
 builder.Services.AddHostedService<FinancePlatform.API.Services.PredictionSettlementService>();
+builder.Services.AddHostedService<FinancePlatform.API.Services.BotBetSettlementService>();
 
 var authOptions = builder.Configuration.GetSection("Auth").Get<AuthOptions>() ?? new AuthOptions();
 if (string.IsNullOrWhiteSpace(authOptions.SigningKey))

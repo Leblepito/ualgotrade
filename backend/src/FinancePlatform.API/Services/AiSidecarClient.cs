@@ -85,6 +85,12 @@ namespace FinancePlatform.API.Services
             return await PostAsync("/optimize/run", payload);
         }
 
+        /// <summary>Get all bot trades (for settlement checks).</summary>
+        public async Task<JsonElement?> GetBotTradesAsync()
+        {
+            return await GetAsync("/setups/bot/trades");
+        }
+
         /// <summary>Get paginated trade history.</summary>
         public async Task<JsonElement?> GetTradeHistoryAsync(int page = 1, int size = 20)
         {

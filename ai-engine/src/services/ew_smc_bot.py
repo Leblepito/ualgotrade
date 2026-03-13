@@ -2120,8 +2120,23 @@ class EWSMCBot:
 
                         sl_side = "SELL" if setup["direction"] == "LONG" else "BUY"
 
-                        # Place SL/TP IMMEDIATELY — don't delegate to verify loop
+                        # Check for existing SL/TP orders FIRST to avoid duplicates
                         pos_side = trade.position_side or None
+                        existing_orders = await self._trading_client.get_all_open_orders(symbol)
+                        existing_sl = [o for o in existing_orders if o.get("type") in ("STOP_MARKET", "STOP_LOSS_LIMIT", "STOP")]
+                        existing_tp = [o for o in existing_orders if o.get("type") in ("TAKE_PROFIT_MARKET", "TAKE_PROFIT")]
+
+                        # Cancel any pre-existing SL/TP (from previous trades or stale orders)
+                        for old_o in existing_sl + existing_tp:
+                            old_id = old_o.get("algoId", old_o.get("orderId", 0))
+                            if old_id:
+                                try:
+                                    await self._trading_client.cancel_order(symbol, int(old_id))
+                                    logger.info("Cancelled pre-existing order %s on %s before placing new SL/TP", old_id, symbol)
+                                except Exception:
+                                    pass
+
+                        # Place exactly 1 SL
                         try:
                             sl_o = await self._trading_client.create_stop_loss_order(
                                 symbol=symbol, side=sl_side, quantity=trade.quantity,
@@ -2136,6 +2151,7 @@ class EWSMCBot:
                         except Exception as e:
                             logger.error("SL failed %s: %s", symbol, e)
 
+                        # Place exactly 1 TP
                         try:
                             tp_qty = trade.quantity
                             min_notional = info.get("min_notional", 5.0)
