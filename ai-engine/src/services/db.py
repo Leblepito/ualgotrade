@@ -244,6 +244,7 @@ class DatabasePool:
             win_rate FLOAT,
             sharpe_ratio FLOAT,
             max_drawdown FLOAT DEFAULT 0,
+            open_positions INT DEFAULT 0,
             created_at TIMESTAMPTZ DEFAULT NOW()
         );
 
@@ -280,6 +281,17 @@ class DatabasePool:
             END IF;
         END $$;
 
+        -- Add open_positions column if missing (migration for existing DBs)
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_name = 'ualgo_portfolio_snapshot' AND column_name = 'open_positions'
+            ) THEN
+                ALTER TABLE ualgo_portfolio_snapshot ADD COLUMN open_positions INT DEFAULT 0;
+            END IF;
+        END $$;
+
         -- Kill switch state — persists across restarts
         CREATE TABLE IF NOT EXISTS ualgo_kill_switch_state (
             id SERIAL PRIMARY KEY,
@@ -309,6 +321,13 @@ class DatabasePool:
             duration_seconds INTEGER,
             signal_id BIGINT,
             created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+
+        -- Agent consensus weights — dynamic retuning
+        CREATE TABLE IF NOT EXISTS ualgo_agent_weights (
+            agent_name VARCHAR(50) PRIMARY KEY,
+            weight FLOAT NOT NULL DEFAULT 0.25,
+            updated_at TIMESTAMPTZ DEFAULT NOW()
         );
 
         -- Bot trade state — persists across deploys
