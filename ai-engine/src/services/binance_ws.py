@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 _candle_cache: dict[str, list[dict]] = defaultdict(list)
 _MAX_CANDLES = 500
 
-# Base prices for synthetic data generation
+# Base prices for synthetic data generation (all 50 bot symbols)
 _SYNTHETIC_BASE_PRICES: dict[str, float] = {
     "BTCUSDT": 84_000.0,
     "ETHUSDT": 2_300.0,
@@ -26,6 +26,46 @@ _SYNTHETIC_BASE_PRICES: dict[str, float] = {
     "AVAXUSDT": 25.0,
     "DOTUSDT": 5.0,
     "LINKUSDT": 16.0,
+    "MATICUSDT": 0.35,
+    "UNIUSDT": 7.50,
+    "ATOMUSDT": 5.50,
+    "LTCUSDT": 90.0,
+    "FILUSDT": 3.50,
+    "APTUSDT": 5.80,
+    "ARBUSDT": 0.40,
+    "OPUSDT": 0.90,
+    "SUIUSDT": 1.05,
+    "NEARUSDT": 3.20,
+    "PEPEUSDT": 0.0000085,
+    "FETUSDT": 0.55,
+    "RENDERUSDT": 4.20,
+    "ALGOUSDT": 0.22,
+    "ZRXUSDT": 0.25,
+    "BALUSDT": 2.00,
+    "YFIUSDT": 5_500.0,
+    "SUSHIUSDT": 0.65,
+    "SNXUSDT": 1.50,
+    "COMPUSDT": 42.0,
+    "1INCHUSDT": 0.25,
+    "DYDXUSDT": 0.70,
+    "CRVUSDT": 0.45,
+    "ENSUSDT": 18.0,
+    "GALAUSDT": 0.02,
+    "AXSUSDT": 4.50,
+    "MANAUSDT": 0.30,
+    "SANDUSDT": 0.30,
+    "GRTUSDT": 0.12,
+    "WIFUSDT": 0.55,
+    "INJUSDT": 12.0,
+    "SEIUSDT": 0.20,
+    "JUPUSDT": 0.45,
+    "TIAUSDT": 3.00,
+    "STXUSDT": 0.80,
+    "IMXUSDT": 0.55,
+    "BONKUSDT": 0.000012,
+    "FLOKIUSDT": 0.000065,
+    "AAVEUSDT": 175.0,
+    "MKRUSDT": 1_200.0,
 }
 
 _INTERVAL_SECONDS: dict[str, int] = {
@@ -153,6 +193,16 @@ async def get_recent_candles(symbol: str, interval: str = "1h", limit: int = 100
         logger.warning(f"Failed to fetch candles for {symbol}: {e}")
         if cached:
             return cached[-limit:]
+
+        # Before falling back to synthetic, try to get the real current price
+        # so synthetic candles at least center around the correct value
+        real_price = await get_current_price(symbol)
+        if real_price is not None:
+            _SYNTHETIC_BASE_PRICES[symbol] = real_price
+            logger.info(f"Using real price {real_price} for synthetic candles of {symbol}")
+        elif symbol not in _SYNTHETIC_BASE_PRICES:
+            logger.error(f"No price data available for {symbol} — synthetic will use default 100.0")
+
         # Fallback: generate synthetic candles for development/testing
         logger.info(f"Using synthetic candle data for {symbol}")
         synthetic = _generate_synthetic_candles(symbol, interval, limit)

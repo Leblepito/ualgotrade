@@ -226,10 +226,12 @@ class RiskSentinelAgent(BaseAgent):
     async def _get_portfolio_state(self) -> dict:
         """Query current portfolio metrics from the database (single query)."""
         try:
+            # Use bot_trade (where the EW+SMC bot stores real positions)
+            # with fallback to ualgo_position for legacy data
             row = await db_pool.fetchrow(
                 """SELECT
-                     (SELECT COUNT(*) FROM ualgo_position WHERE status = 'open') AS open_count,
-                     (SELECT COALESCE(SUM(unrealized_pnl), 0) FROM ualgo_position WHERE status = 'open') AS total_unrealized,
+                     (SELECT COUNT(*) FROM bot_trade WHERE status = 'open') AS open_count,
+                     (SELECT COALESCE(SUM(pnl_usdt), 0) FROM bot_trade WHERE status = 'open') AS total_unrealized,
                      s.total_value AS snapshot_value,
                      s.max_drawdown AS snapshot_dd
                    FROM (
@@ -245,11 +247,10 @@ class RiskSentinelAgent(BaseAgent):
                 total_value = float(row["snapshot_value"]) if row["snapshot_value"] else 10_000.0
                 max_dd = float(row["snapshot_dd"]) if row["snapshot_dd"] else 0.0
             else:
-                # No snapshot yet — query positions only
                 fallback = await db_pool.fetchrow(
                     """SELECT COUNT(*) AS cnt,
-                              COALESCE(SUM(unrealized_pnl), 0) AS pnl
-                       FROM ualgo_position WHERE status = 'open'"""
+                              COALESCE(SUM(pnl_usdt), 0) AS pnl
+                       FROM bot_trade WHERE status = 'open'"""
                 )
                 open_count = int(fallback["cnt"]) if fallback else 0
                 total_unrealized = float(fallback["pnl"]) if fallback else 0.0
@@ -304,11 +305,11 @@ class RiskSentinelAgent(BaseAgent):
         """Check if symbol would create excessive position concentration."""
         try:
             total_open = await db_pool.fetchval(
-                "SELECT COUNT(*) FROM ualgo_position WHERE status = 'open'"
+                "SELECT COUNT(*) FROM bot_trade WHERE status = 'open'"
             ) or 0
 
             symbol_open = await db_pool.fetchval(
-                "SELECT COUNT(*) FROM ualgo_position WHERE status = 'open' AND symbol = $1",
+                "SELECT COUNT(*) FROM bot_trade WHERE status = 'open' AND symbol = $1",
                 symbol,
             ) or 0
 

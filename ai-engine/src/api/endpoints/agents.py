@@ -39,9 +39,15 @@ async def get_swarm_status():
     today_signals = await db_pool.fetchval(
         "SELECT COUNT(*) FROM ualgo_signal WHERE created_at >= CURRENT_DATE"
     )
+    # Check bot_trade first (where the EW+SMC bot stores positions),
+    # then fall back to ualgo_position for legacy/manual positions
     active_positions = await db_pool.fetchval(
-        "SELECT COUNT(*) FROM ualgo_position WHERE status = 'open'"
+        "SELECT COUNT(*) FROM bot_trade WHERE status = 'open'"
     )
+    if not active_positions:
+        active_positions = await db_pool.fetchval(
+            "SELECT COUNT(*) FROM ualgo_position WHERE status = 'open'"
+        )
 
     return SwarmStatus(
         agents=agents,

@@ -139,13 +139,13 @@ class QuantLabAgent(BaseAgent):
         """Compute comprehensive trading performance from closed positions."""
         try:
             rows = await db_pool.fetch(
-                """SELECT entry_price, current_price, side, quantity, unrealized_pnl,
-                          closed_at, opened_at
-                   FROM ualgo_position
-                   WHERE strategy_id = $1 AND status = 'closed'
-                   AND closed_at >= NOW() - INTERVAL '1 day' * $2
+                """SELECT entry_price, exit_price AS current_price, direction AS side,
+                          quantity, pnl_usdt AS unrealized_pnl,
+                          closed_at, created_at AS opened_at
+                   FROM bot_trade
+                   WHERE status = 'closed'
+                   AND closed_at >= NOW() - INTERVAL '1 day' * $1
                    ORDER BY closed_at""",
-                strategy_id,
                 lookback_days,
             )
         except Exception as e:
@@ -446,12 +446,12 @@ class QuantLabAgent(BaseAgent):
         """Create or update the daily portfolio snapshot."""
         try:
             total_value = await db_pool.fetchval(
-                """SELECT COALESCE(SUM(quantity * COALESCE(current_price, entry_price)), 10000)
-                   FROM ualgo_position WHERE status = 'open'"""
+                """SELECT COALESCE(SUM(position_size_usdt), 10000)
+                   FROM bot_trade WHERE status = 'open'"""
             ) or 10_000
 
             open_count = await db_pool.fetchval(
-                "SELECT COUNT(*) FROM ualgo_position WHERE status = 'open'"
+                "SELECT COUNT(*) FROM bot_trade WHERE status = 'open'"
             ) or 0
 
             total_pnl = performance.get("total_pnl", 0)
