@@ -6,9 +6,11 @@ using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 using System.IdentityModel.Tokens.Jwt;
+using FinancePlatform.API.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace FinancePlatform.API.Auth;
@@ -23,19 +25,25 @@ public sealed class AuthService
     private readonly IPasswordHasher<PasswordHasherUser> _passwordHasher;
     private readonly AuthOptions _options;
     private readonly IHostEnvironment _env;
+    private readonly IEmailService _emailService;
+    private readonly ILogger<AuthService> _logger;
 
     public AuthService(
         PostgresAuthRepository repo,
         JwtTokenService jwt,
         IPasswordHasher<PasswordHasherUser> passwordHasher,
         IOptions<AuthOptions> options,
-        IHostEnvironment env)
+        IHostEnvironment env,
+        IEmailService emailService,
+        ILogger<AuthService> logger)
     {
         _repo = repo;
         _jwt = jwt;
         _passwordHasher = passwordHasher;
         _options = options.Value;
         _env = env;
+        _emailService = emailService;
+        _logger = logger;
     }
 
     public async Task<AuthResponse> SignUpAsync(
@@ -67,6 +75,22 @@ public sealed class AuthService
 
         SetRefreshCookie(response, refresh, refreshExpiresAt);
         var (accessToken, accessExpiresAt) = _jwt.CreateAccessToken(userId, email, request.DisplayName?.Trim(), roles, sessionId);
+
+        // Send email verification (fire-and-forget, non-blocking)
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var token = RefreshToken.Generate();
+                var tokenHash = RefreshToken.Hash(token);
+                await _repo.CreateEmailVerificationTokenAsync(userId, tokenHash, DateTimeOffset.UtcNow.AddHours(24), CancellationToken.None);
+                await _emailService.SendEmailVerificationAsync(email, token, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send verification email to {Email}", email);
+            }
+        });
 
         return new AuthResponse(
             AccessToken: accessToken,
@@ -198,6 +222,52 @@ public sealed class AuthService
     {
         await _repo.RevokeAllSessionsForUserAsync(userId, ct);
         ClearRefreshCookie(response);
+    }
+
+    public async Task<bool> VerifyEmailAsync(string token, CancellationToken ct)
+    {
+        var tokenHash = RefreshToken.Hash(token);
+        var result = await _repo.ConsumeEmailVerificationTokenAsync(tokenHash, ct);
+        if (result is null) return false;
+        return !result.Value.alreadyConsumed;
+    }
+
+    public async Task ResendVerificationEmailAsync(string email, CancellationToken ct)
+    {
+        var normalizedEmail = NormalizeEmail(email);
+        var user = await _repo.FindUserByEmailAsync(normalizedEmail, ct);
+        if (user is null || user.IsEmailVerified) return; // silent — no info leak
+
+        var token = RefreshToken.Generate();
+        var tokenHash = RefreshToken.Hash(token);
+        await _repo.CreateEmailVerificationTokenAsync(user.Id, tokenHash, DateTimeOffset.UtcNow.AddHours(24), ct);
+        await _emailService.SendEmailVerificationAsync(normalizedEmail, token, ct);
+    }
+
+    public async Task RequestPasswordResetAsync(string email, CancellationToken ct)
+    {
+        var normalizedEmail = NormalizeEmail(email);
+        var user = await _repo.FindUserByEmailAsync(normalizedEmail, ct);
+        if (user is null) return; // silent — no info leak
+
+        var token = RefreshToken.Generate();
+        var tokenHash = RefreshToken.Hash(token);
+        await _repo.CreatePasswordResetTokenAsync(user.Id, tokenHash, DateTimeOffset.UtcNow.AddHours(1), ct);
+        await _emailService.SendPasswordResetAsync(normalizedEmail, token, ct);
+    }
+
+    public async Task ResetPasswordAsync(string token, string newPassword, CancellationToken ct)
+    {
+        ValidatePassword(newPassword);
+        var tokenHash = RefreshToken.Hash(token);
+        var result = await _repo.ConsumePasswordResetTokenAsync(tokenHash, ct);
+        if (result is null)
+            throw new AuthException(StatusCodes.Status400BadRequest, "Invalid or expired reset token.");
+        if (result.Value.alreadyConsumed)
+            throw new AuthException(StatusCodes.Status400BadRequest, "Reset token already used.");
+
+        var passwordHash = _passwordHasher.HashPassword(new PasswordHasherUser(result.Value.userId), newPassword);
+        await _repo.UpdatePasswordHashAsync(result.Value.userId, passwordHash, ct);
     }
 
     public static Guid GetUserId(ClaimsPrincipal principal)

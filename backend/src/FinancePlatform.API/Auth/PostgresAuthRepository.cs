@@ -775,6 +775,126 @@ public sealed class PostgresAuthRepository
 
         return results;
     }
+
+    // ── Email verification token ──────────────────────────────────────
+
+    public async Task CreateEmailVerificationTokenAsync(Guid userId, string tokenHash, DateTimeOffset expiresAt, CancellationToken ct)
+    {
+        const string sql = """
+                           INSERT INTO user_email_verification_token (user_id, token_hash, expires_at)
+                           VALUES (@userId, @tokenHash, @expiresAt);
+                           """;
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("userId", userId);
+        cmd.Parameters.AddWithValue("tokenHash", tokenHash);
+        cmd.Parameters.AddWithValue("expiresAt", expiresAt);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task<(Guid userId, bool alreadyConsumed)?> ConsumeEmailVerificationTokenAsync(string tokenHash, CancellationToken ct)
+    {
+        const string selectSql = """
+                                 SELECT user_id, consumed_at, expires_at
+                                 FROM user_email_verification_token
+                                 WHERE token_hash = @tokenHash
+                                 LIMIT 1;
+                                 """;
+
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+        await using var selectCmd = new NpgsqlCommand(selectSql, conn);
+        selectCmd.Parameters.AddWithValue("tokenHash", tokenHash);
+
+        await using var reader = await selectCmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return null;
+
+        var userId = reader.GetGuid(0);
+        var consumedAt = reader.IsDBNull(1) ? (DateTimeOffset?)null : reader.GetFieldValue<DateTimeOffset>(1);
+        var expiresAt = reader.GetFieldValue<DateTimeOffset>(2);
+        await reader.CloseAsync();
+
+        if (consumedAt.HasValue) return (userId, alreadyConsumed: true);
+        if (expiresAt <= DateTimeOffset.UtcNow) return null; // expired
+
+        const string consumeSql = """
+                                  UPDATE user_email_verification_token SET consumed_at = now() WHERE token_hash = @tokenHash;
+                                  UPDATE app_user SET is_email_verified = true WHERE id = @userId;
+                                  """;
+        await using var consumeCmd = new NpgsqlCommand(consumeSql, conn);
+        consumeCmd.Parameters.AddWithValue("tokenHash", tokenHash);
+        consumeCmd.Parameters.AddWithValue("userId", userId);
+        await consumeCmd.ExecuteNonQueryAsync(ct);
+
+        return (userId, alreadyConsumed: false);
+    }
+
+    // ── Password reset token ──────────────────────────────────────
+
+    public async Task CreatePasswordResetTokenAsync(Guid userId, string tokenHash, DateTimeOffset expiresAt, CancellationToken ct)
+    {
+        const string sql = """
+                           INSERT INTO user_password_reset_token (user_id, token_hash, expires_at)
+                           VALUES (@userId, @tokenHash, @expiresAt);
+                           """;
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("userId", userId);
+        cmd.Parameters.AddWithValue("tokenHash", tokenHash);
+        cmd.Parameters.AddWithValue("expiresAt", expiresAt);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task<(Guid userId, bool alreadyConsumed)?> ConsumePasswordResetTokenAsync(string tokenHash, CancellationToken ct)
+    {
+        const string selectSql = """
+                                 SELECT user_id, consumed_at, expires_at
+                                 FROM user_password_reset_token
+                                 WHERE token_hash = @tokenHash
+                                 LIMIT 1;
+                                 """;
+
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+        await using var selectCmd = new NpgsqlCommand(selectSql, conn);
+        selectCmd.Parameters.AddWithValue("tokenHash", tokenHash);
+
+        await using var reader = await selectCmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return null;
+
+        var userId = reader.GetGuid(0);
+        var consumedAt = reader.IsDBNull(1) ? (DateTimeOffset?)null : reader.GetFieldValue<DateTimeOffset>(1);
+        var expiresAt = reader.GetFieldValue<DateTimeOffset>(2);
+        await reader.CloseAsync();
+
+        if (consumedAt.HasValue) return (userId, alreadyConsumed: true);
+        if (expiresAt <= DateTimeOffset.UtcNow) return null; // expired
+
+        const string consumeSql = "UPDATE user_password_reset_token SET consumed_at = now() WHERE token_hash = @tokenHash;";
+        await using var consumeCmd = new NpgsqlCommand(consumeSql, conn);
+        consumeCmd.Parameters.AddWithValue("tokenHash", tokenHash);
+        await consumeCmd.ExecuteNonQueryAsync(ct);
+
+        return (userId, alreadyConsumed: false);
+    }
+
+    public async Task UpdatePasswordHashAsync(Guid userId, string passwordHash, CancellationToken ct)
+    {
+        const string sql = """
+                           UPDATE app_user
+                           SET password_hash = @hash,
+                               password_changed_at = now()
+                           WHERE id = @userId;
+                           """;
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("hash", passwordHash);
+        cmd.Parameters.AddWithValue("userId", userId);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
 }
 
 public sealed class TopBacktestSetupDto
