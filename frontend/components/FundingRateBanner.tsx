@@ -28,54 +28,29 @@ export function FundingRateBanner() {
   useEffect(() => {
     const fetchFunding = async () => {
       try {
-        const res = await fetch(`${apiBaseUrl()}/api/FundingRate/btc`, {
-          cache: "no-store"
-        });
-        
-        if (!res.ok) {
-          throw new Error(`API error: ${res.status}`);
-        }
-        
-        const data = await res.json() as {
-          current: number;
-          predicted: number;
-          fetchedAt: number;
-        };
-        
-        setState({
-          status: "success",
-          current: data.current,
-          predicted: data.predicted,
-        });
+        const res = await fetch(`${apiBaseUrl()}/api/FundingRate/btc`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`API error: ${res.status}`);
+        const data = await res.json() as { current: number; predicted: number; fetchedAt: number };
+        setState({ status: "success", current: data.current, predicted: data.predicted });
       } catch (e) {
         const msg = e instanceof Error ? e.message : "Unknown error";
-        setState({
-          status: "error",
-          current: 0,
-          predicted: 0,
-          error: msg,
-        });
+        setState({ status: "error", current: 0, predicted: 0, error: msg });
       }
     };
-
     const timer = setTimeout(fetchFunding, 1000);
-    return () => {
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
   }, []);
 
   if (state.status === "loading") {
     return (
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 border-t border-white/5 bg-white/[0.03] px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm">
-        <div className="flex items-center gap-2 text-slate-300">
-          <span className="text-slate-400">BTC Aggregated Funding Rate</span>
-        </div>
-        <div className="flex items-center gap-2 text-slate-500">
-          <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 mb-4 rounded-lg border border-white/[0.06] bg-[#0d1117] px-3 py-2">
+        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest font-display">BTC Funding Rate</span>
+        <div className="flex items-center gap-2">
+          <svg className="animate-spin h-3 w-3 text-slate-600" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
           </svg>
-          <span className="text-[10px] sm:text-xs">Getting funding data...</span>
+          <span className="text-[10px] text-slate-700 font-mono-nums">Loading...</span>
         </div>
       </div>
     );
@@ -83,11 +58,9 @@ export function FundingRateBanner() {
 
   if (state.status === "error") {
     return (
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 border-t border-white/5 bg-white/[0.03] px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm">
-        <div className="flex items-center gap-2 text-slate-300">
-          <span className="text-slate-400">BTC Aggregated Funding Rate</span>
-        </div>
-        <div className="text-[10px] sm:text-xs text-rose-300">{state.error}</div>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 mb-4 rounded-lg border border-white/[0.06] bg-[#0d1117] px-3 py-2">
+        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest font-display">BTC Funding Rate</span>
+        <span className="text-[10px] text-[#ff3366] font-mono-nums">{state.error}</span>
       </div>
     );
   }
@@ -96,37 +69,35 @@ export function FundingRateBanner() {
   const predictedText = state.predicted !== 0 ? formatFundingRate(state.predicted) : "n/a";
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 border-t border-white/5 bg-white/[0.03] px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm">
-      <div className="flex items-center gap-2 text-slate-300">
-        <span className="text-slate-400">BTC Aggregated Funding Rate</span>
-      </div>
+    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 mb-4 rounded-lg border border-white/[0.06] bg-[#0d1117] px-3 py-2">
+      <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest font-display">BTC Funding Rate</span>
 
       <div className="flex items-center gap-3 sm:gap-4">
         <div className="flex items-center gap-1.5">
-          <span className="text-slate-500 text-[10px] sm:text-xs">Current:</span>
+          <span className="text-[10px] text-slate-600 font-display">Current:</span>
           <span
-            className={`font-semibold tabular-nums ${state.current >= 0 ? "text-emerald-400" : "text-rose-400"} ${isPaid ? "" : "blur-[3px] select-none"}`}
+            className={`text-xs font-bold font-mono-nums ${state.current >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"} ${isPaid ? "" : "blur-[3px] select-none"}`}
             aria-label={isPaid ? currentText : "Locked"}
           >
             {currentText}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="text-slate-500 text-[10px] sm:text-xs">Predicted:</span>
-          <span className={`text-slate-300 tabular-nums ${isPaid ? "" : "blur-[3px] select-none"}`} aria-label={isPaid ? predictedText : "Locked"}>
+          <span className="text-[10px] text-slate-600 font-display">Predicted:</span>
+          <span className={`text-xs font-bold font-mono-nums text-slate-400 ${isPaid ? "" : "blur-[3px] select-none"}`} aria-label={isPaid ? predictedText : "Locked"}>
             {predictedText}
           </span>
         </div>
 
         {!isPaid && (
           <div className="flex items-center gap-2 pl-1">
-            <span className="hidden sm:inline text-[10px] text-slate-500">Pro/Premium required</span>
+            <span className="hidden sm:inline text-[9px] text-slate-700 font-display">Pro/Premium</span>
             <Link
               href="/pricing"
-              className="rounded-md border border-cyan-500/20 bg-cyan-500/10 px-2 py-1 text-[10px] font-semibold text-cyan-300 hover:bg-cyan-500/15"
+              className="rounded border border-[#00f0ff]/20 bg-[#00f0ff]/10 px-2 py-1 text-[10px] font-bold text-[#00f0ff] hover:bg-[#00f0ff]/15 font-display"
             >
-              <span className="sm:hidden">Unblur</span>
-              <span className="hidden sm:inline">Unblur aggregated funding rate</span>
+              <span className="sm:hidden">Unlock</span>
+              <span className="hidden sm:inline">Unlock Funding Rate</span>
             </Link>
           </div>
         )}

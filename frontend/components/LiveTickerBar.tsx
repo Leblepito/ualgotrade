@@ -39,19 +39,19 @@ function TickerItem({ ticker }: TickerItemProps) {
 
   return (
     <div
-      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors duration-300 shrink-0 ${
+      className={`flex items-center gap-2 px-3 py-1.5 rounded border transition-colors duration-300 shrink-0 ${
         flash === "up"
-          ? "border-emerald-500/40 bg-emerald-500/10"
+          ? "border-[#00ff88]/30 bg-[#00ff88]/[0.05]"
           : flash === "down"
-            ? "border-rose-500/40 bg-rose-500/10"
-            : "border-white/5 bg-white/[0.02]"
+            ? "border-[#ff3366]/30 bg-[#ff3366]/[0.05]"
+            : "border-white/[0.06] bg-white/[0.02]"
       }`}
     >
-      <span className="text-xs font-bold text-white">{label}</span>
-      <span className="text-xs font-mono text-slate-200">${formatPrice(ticker.price)}</span>
+      <span className="text-[10px] font-bold text-white font-display">{label}</span>
+      <span className="text-[10px] font-mono-nums text-slate-300">${formatPrice(ticker.price)}</span>
       <span
-        className={`text-[10px] font-semibold ${
-          isPositive ? "text-emerald-400" : "text-rose-400"
+        className={`text-[9px] font-bold font-mono-nums ${
+          isPositive ? "text-[#00ff88]" : "text-[#ff3366]"
         }`}
       >
         {formatPct(ticker.priceChangePct24h)}
@@ -70,19 +70,19 @@ export function LiveTickerBar({ tickers, status, symbols }: LiveTickerBarProps) 
   const hasData = Object.keys(tickers).length > 0;
 
   return (
-    <div className="mb-4 rounded-xl border border-white/5 bg-white/[0.02] p-2">
+    <div className="mb-4 rounded-lg border border-white/[0.06] bg-[#0d1117] p-2">
       <div className="flex items-center gap-2 mb-1.5 px-1">
         <div className="flex items-center gap-1.5">
           <span
             className={`h-1.5 w-1.5 rounded-full ${
               status === "connected"
-                ? "bg-emerald-400 animate-pulse"
+                ? "bg-[#00ff88] animate-live-dot"
                 : status === "connecting"
-                  ? "bg-amber-400 animate-pulse"
-                  : "bg-slate-500"
+                  ? "bg-[#ffaa00] animate-pulse"
+                  : "bg-slate-600"
             }`}
           />
-          <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest">
+          <span className="text-[9px] font-bold text-slate-600 uppercase tracking-widest font-display">
             Binance Live
           </span>
         </div>
@@ -95,13 +95,13 @@ export function LiveTickerBar({ tickers, status, symbols }: LiveTickerBarProps) 
               if (!ticker) return null;
               return <TickerItem key={sym} ticker={ticker} />;
             })
-          : symbols.map((sym) => (
+          : symbols.slice(0, 20).map((sym) => (
               <div
                 key={sym}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-white/5 bg-white/[0.02] shrink-0"
+                className="flex items-center gap-2 px-3 py-1.5 rounded border border-white/[0.06] bg-white/[0.02] shrink-0"
               >
-                <span className="text-xs font-bold text-white">{sym.replace("USDT", "")}</span>
-                <span className="text-xs text-slate-500 animate-pulse">Loading...</span>
+                <span className="text-[10px] font-bold text-white font-display">{sym.replace("USDT", "")}</span>
+                <span className="text-[10px] text-slate-700 animate-pulse font-mono-nums">---</span>
               </div>
             ))}
       </div>
