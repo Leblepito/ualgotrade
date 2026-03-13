@@ -24,8 +24,14 @@ async def lifespan(app: FastAPI):
         try:
             await db_pool.connect(settings.database_url)
             await risk_sentinel.load_kill_switch_from_db()
+            # Load dynamic agent weights from DB
+            from src.core.decision_engine import decision_engine
+            await decision_engine.load_weights_from_db()
         except Exception as e:
             logger.warning("Database connection failed (non-fatal): %s", e)
+    # Register feedback loop handlers (works even without DB — events just queue)
+    from src.services.trade_feedback import register_trade_feedback_handlers
+    register_trade_feedback_handlers()
     start_scheduler()
     yield
     stop_scheduler()
@@ -67,11 +73,38 @@ app.include_router(api_router)
 @app.get("/health")
 async def health():
     pool_ok = db_pool.pool is not None and not db_pool.is_in_memory
+
+    # Agent heartbeats
+    agents_info = {}
+    try:
+        rows = await db_pool.fetch(
+            "SELECT COUNT(*) as cnt FROM ualgo_agent_heartbeat WHERE last_heartbeat > NOW() - INTERVAL '5 minutes'"
+        )
+        alive = rows[0]["cnt"] if rows else 0
+        total_rows = await db_pool.fetch("SELECT COUNT(*) as cnt FROM ualgo_agent_heartbeat")
+        total = total_rows[0]["cnt"] if total_rows else 0
+        agents_info = {"alive": alive, "total": total}
+    except Exception:
+        pass
+
+    # Feedback loop status
+    feedback_info = {}
+    try:
+        from src.core.message_bus import message_bus
+        feedback_info = {
+            "registered": len(message_bus._subscribers.get("trade.closed", [])) > 0,
+            "dead_letters": len(message_bus._dead_letters) if hasattr(message_bus, '_dead_letters') else 0,
+        }
+    except Exception:
+        pass
+
     return {
         "status": "healthy" if pool_ok else "degraded",
         "service": "ai-engine",
         "version": "0.2.0",
         "database": "connected" if pool_ok else ("in-memory" if db_pool.is_in_memory else "disconnected"),
+        "agents": agents_info,
+        "feedback_loop": feedback_info,
     }
 
 
