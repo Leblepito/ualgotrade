@@ -99,7 +99,6 @@ public class WalletController : ControllerBase
 
     /// <summary>Get available coin packages.</summary>
     [HttpGet("packages")]
-    [AllowAnonymous]
     public IActionResult GetPackages()
     {
         var packages = _wallet.GetCoinPackages().Select(p => new
@@ -109,7 +108,7 @@ public class WalletController : ControllerBase
             coinAmount = p.CoinAmount,
             priceCents = p.PriceCents,
             priceUsd = p.PriceCents / 100.0,
-        });
+        }).ToArray();
         return Ok(new { packages, customPricePerCoin = 0.005 });
     }
 
