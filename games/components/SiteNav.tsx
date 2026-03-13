@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import CoinBalance from "@/components/games/CoinBalance";
 
 type Props = {
   userLabel?: string | null;
+  coinBalance?: number | null;
   onSignOut?: () => void;
 };
 
-export default function SiteNav({ userLabel, onSignOut }: Props) {
+export default function SiteNav({ userLabel, coinBalance, onSignOut }: Props) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -42,6 +44,7 @@ export default function SiteNav({ userLabel, onSignOut }: Props) {
             </Link>
             {userLabel ? (
               <div className="hidden sm:flex items-center gap-3">
+                <CoinBalance balance={coinBalance ?? null} />
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10">
                   <div className="w-6 h-6 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-[10px] font-bold text-white">
                     {(userLabel[0] || "?").toUpperCase()}
@@ -103,6 +106,9 @@ export default function SiteNav({ userLabel, onSignOut }: Props) {
 
             {userLabel ? (
               <>
+                <div className="px-4 py-2">
+                  <CoinBalance balance={coinBalance ?? null} />
+                </div>
                 <div className="px-4 py-2 flex items-center gap-2">
                   <div className="w-6 h-6 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-[10px] font-bold text-white">
                     {(userLabel[0] || "?").toUpperCase()}

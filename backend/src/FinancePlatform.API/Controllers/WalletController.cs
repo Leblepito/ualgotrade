@@ -1,0 +1,85 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using FinancePlatform.API.Auth;
+using FinancePlatform.API.Services;
+
+namespace FinancePlatform.API.Controllers;
+
+[ApiController]
+[Route("api/wallet")]
+[Authorize]
+public class WalletController : ControllerBase
+{
+    private readonly WalletService _wallet;
+
+    public WalletController(WalletService wallet)
+    {
+        _wallet = wallet;
+    }
+
+    /// <summary>Get wallet balance and recent transactions.</summary>
+    [HttpGet("balance")]
+    public async Task<IActionResult> GetBalance(CancellationToken ct)
+    {
+        var userId = AuthService.GetUserId(User);
+        var wallet = await _wallet.GetOrCreateWalletAsync(userId, ct);
+        var recent = await _wallet.GetTransactionsAsync(userId, 1, 10, ct);
+
+        return Ok(new
+        {
+            balance = wallet.Balance,
+            totalEarned = wallet.TotalEarned,
+            totalSpent = wallet.TotalSpent,
+            lastDailyBonus = wallet.LastDailyBonus,
+            recentTransactions = recent.Select(t => new
+            {
+                type = t.Type,
+                amount = t.Amount,
+                balanceAfter = t.BalanceAfter,
+                description = t.Description,
+                createdAt = t.CreatedAt
+            })
+        });
+    }
+
+    /// <summary>Claim daily bonus (500 u2Coin, once per day).</summary>
+    [HttpPost("daily-bonus")]
+    public async Task<IActionResult> ClaimDailyBonus(CancellationToken ct)
+    {
+        var userId = AuthService.GetUserId(User);
+        await _wallet.GetOrCreateWalletAsync(userId, ct); // ensure wallet exists
+        var result = await _wallet.ClaimDailyBonusAsync(userId, ct);
+
+        if (!result.Success)
+            return Conflict(new { message = result.Message, balance = result.Balance });
+
+        return Ok(new { message = result.Message, balance = result.Balance });
+    }
+
+    /// <summary>Get transaction history (paginated).</summary>
+    [HttpGet("history")]
+    public async Task<IActionResult> GetHistory(
+        [FromQuery] int page = 1,
+        [FromQuery] int size = 20,
+        CancellationToken ct = default)
+    {
+        var userId = AuthService.GetUserId(User);
+        var transactions = await _wallet.GetTransactionsAsync(userId, Math.Max(1, page), Math.Clamp(size, 1, 100), ct);
+
+        return Ok(new
+        {
+            transactions = transactions.Select(t => new
+            {
+                type = t.Type,
+                amount = t.Amount,
+                balanceAfter = t.BalanceAfter,
+                referenceId = t.ReferenceId,
+                description = t.Description,
+                createdAt = t.CreatedAt
+            }),
+            page,
+            size,
+            hasMore = transactions.Count == size
+        });
+    }
+}
