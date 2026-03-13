@@ -167,7 +167,7 @@ export default function AnalysisPage() {
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <WSStatusIndicator status={wsStatus} delay={delayMs} />
+              <WSStatusIndicator status={wsStatus} />
               {botStatus && (
                 <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-semibold border ${
                   botStatus.is_running
@@ -205,7 +205,7 @@ export default function AnalysisPage() {
                   >
                     <span className="font-bold">{sym.label}</span>
                     {t && (
-                      <span className={`text-[9px] mt-0.5 ${t.changePercent >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                      <span className={`text-[9px] mt-0.5 ${t.priceChangePct24h >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
                         ${t.price < 1 ? t.price.toFixed(4) : t.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                       </span>
                     )}
@@ -293,8 +293,8 @@ export default function AnalysisPage() {
                 {ticker && (
                   <div className="text-xs text-slate-400 ml-auto">
                     Live: <span className="text-white font-mono font-bold">${ticker.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
-                    <span className={`ml-2 ${ticker.changePercent >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                      {ticker.changePercent >= 0 ? "+" : ""}{ticker.changePercent.toFixed(2)}%
+                    <span className={`ml-2 ${ticker.priceChangePct24h >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                      {ticker.priceChangePct24h >= 0 ? "+" : ""}{ticker.priceChangePct24h.toFixed(2)}%
                     </span>
                   </div>
                 )}

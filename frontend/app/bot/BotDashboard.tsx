@@ -218,15 +218,7 @@ async function fetchWallet(): Promise<WalletData | null> {
   }
 }
 
-async function startBot(config: {
-  portfolio_usdt: number;
-  mode: string;
-  symbols: string[];
-  timeframes: string[];
-  leverage: number;
-  market_type: string;
-  auto_quote_select: boolean;
-}): Promise<boolean> {
+async function startBot(config: Record<string, unknown>): Promise<boolean> {
   try {
     const res = await fetch("/api/bot?action=start", {
       method: "POST",
@@ -724,7 +716,7 @@ export default function BotDashboard() {
       setPortfolio(String(Math.floor(w.total_wallet_balance)));
     }
     // Auto-fill leverage from wallet positions
-    if (w?.positions?.length > 0 && leverage === "1") {
+    if (w && w.positions && w.positions.length > 0 && leverage === "1") {
       const pos = w.positions[0];
       if (pos.leverage > 1) setLeverage(String(pos.leverage));
     }
