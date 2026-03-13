@@ -1093,6 +1093,104 @@ export default function GamesPage() {
             </div>
           </Link>
         </div>
+
+        {/* u2Coin Prediction Arena */}
+        <h2 className="text-xl font-bold text-white mt-12 mb-5 flex items-center gap-3">
+          <span className="text-3xl">&#x26A1;</span>
+          u2Coin Prediction Arena
+          <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/30 font-bold uppercase tracking-wider">
+            u2Coin
+          </span>
+        </h2>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {/* Price Prediction */}
+          <Link
+            href="/education/games/predict"
+            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-cyan-500/40 transition-all hover:shadow-[0_0_30px_rgba(6,182,212,0.1)]"
+          >
+            <div className="flex items-start justify-between mb-3">
+              <span className="text-4xl">&#x1F4C8;</span>
+              <div className="flex flex-col items-end gap-1">
+                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-cyan-400 bg-cyan-500/10 border-cyan-500/30">
+                  Prediction
+                </span>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/30 font-semibold">
+                  1.85x Payout
+                </span>
+              </div>
+            </div>
+            <h3 className="text-base font-bold text-white mb-2">Price Prediction</h3>
+            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
+              Predict if BTC, ETH, SOL, or BNB will go UP or DOWN. Win 1.85x your bet with u2Coin.
+            </p>
+            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+              <span>&#x1F552; 5min &ndash; 4hr</span>
+              <span>&#x26A1; u2Coin</span>
+            </div>
+            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cyan-500 group-hover:bg-cyan-400 text-white text-center transition-colors">
+              Play Now &#x2192;
+            </div>
+          </Link>
+
+          {/* Bot Trade Betting */}
+          <Link
+            href="/education/games/bot-bet"
+            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-purple-500/40 transition-all hover:shadow-[0_0_30px_rgba(168,85,247,0.1)]"
+          >
+            <div className="flex items-start justify-between mb-3">
+              <span className="text-4xl">&#x1F916;</span>
+              <div className="flex flex-col items-end gap-1">
+                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-purple-400 bg-purple-500/10 border-purple-500/30">
+                  Betting
+                </span>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/30 font-semibold">
+                  2.0x Payout
+                </span>
+              </div>
+            </div>
+            <h3 className="text-base font-bold text-white mb-2">Bot Trade Betting</h3>
+            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
+              Will the bot&apos;s trade be a winner? Predict the outcome and earn 2.0x your stake with u2Coin.
+            </p>
+            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+              <span>&#x1F3AF; WIN / LOSS</span>
+              <span>&#x26A1; u2Coin</span>
+            </div>
+            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-purple-500 group-hover:bg-purple-400 text-white text-center transition-colors">
+              Play Now &#x2192;
+            </div>
+          </Link>
+
+          {/* u2Coin Wallet */}
+          <Link
+            href="/education/games/wallet"
+            className="group relative flex flex-col bg-slate-900/60 border border-white/10 rounded-2xl p-5 hover:border-yellow-500/40 transition-all hover:shadow-[0_0_30px_rgba(234,179,8,0.1)]"
+          >
+            <div className="flex items-start justify-between mb-3">
+              <span className="text-4xl">&#x1FA99;</span>
+              <div className="flex flex-col items-end gap-1">
+                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-yellow-400 bg-yellow-500/10 border-yellow-500/30">
+                  Wallet
+                </span>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+                  Free
+                </span>
+              </div>
+            </div>
+            <h3 className="text-base font-bold text-white mb-2">u2Coin Wallet</h3>
+            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
+              View your u2Coin balance, claim daily bonus (+500), and track all your transaction history.
+            </p>
+            <div className="flex items-center justify-between text-xs text-slate-500 mb-4">
+              <span>&#x1F381; Daily Bonus</span>
+              <span>&#x1F4CA; History</span>
+            </div>
+            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-yellow-500 to-orange-500 group-hover:from-yellow-400 group-hover:to-orange-400 text-slate-950 text-center transition-colors">
+              Open Wallet &#x2192;
+            </div>
+          </Link>
+        </div>
       </section>
 
       {/* Plan comparison */}
