@@ -1172,27 +1172,27 @@ class EWSMCBot:
                 await asyncio.sleep(60)
 
     async def _verify_sl_tp_loop(self):
-        """Every 15s: ID-based verification of SL/TP orders.
+        """Every 5s: verify SL/TP orders match position quantity exactly.
 
-        Instead of listing open orders (which fails for algo orders on testnet),
-        we verify each stored order ID individually via get_order().
-        If an order is gone (FILLED/CANCELED/EXPIRED), we re-create it.
-        Uses a per-trade cooldown to prevent rapid-fire duplicate creation.
+        For each position of size Q (e.g. 10 ETH):
+          - Total SL order qty across all SL orders must == Q
+          - Total TP order qty across all TP orders must == Q
+        If orders are missing/short, place the deficit.
+        If duplicate orders exist (same price+qty+side), cancel extras.
         """
-        await asyncio.sleep(30)
-        # Cooldown: don't re-create an order if one was placed within this many seconds
-        _ORDER_COOLDOWN_SEC = 120
+        await asyncio.sleep(10)
+        _ORDER_COOLDOWN_SEC = 30  # short cooldown — we check every 5s
 
         while self.state.is_running:
             try:
                 if self.config.mode != BotMode.LIVE or not self._trading_client:
-                    await asyncio.sleep(15)
+                    await asyncio.sleep(5)
                     continue
 
                 try:
                     live_positions = await self._trading_client.get_positions()
                 except Exception:
-                    await asyncio.sleep(15)
+                    await asyncio.sleep(5)
                     continue
 
                 live_pos_map: dict[str, dict] = {}
@@ -1208,7 +1208,7 @@ class EWSMCBot:
                         logger.info("[verify] Removed %s (no Binance position)", s.symbol)
                     self.save_state()
 
-                # ── 2. Per-trade ID-based SL/TP verification ──────────
+                # ── 2. Per-trade: ensure SL/TP qty == position qty ────
                 state_changed = False
                 now = time.time()
 
@@ -1219,50 +1219,114 @@ class EWSMCBot:
                         continue
 
                     try:
-                        info = await self._trading_client.get_exchange_info(trade.symbol)
-                        min_notional = info.get("min_notional", 5.0)
-                        sl_side = "SELL" if trade.direction == "LONG" else "BUY"
-                        pos_side = trade.position_side or None
-
-                        # Get actual position qty from Binance
                         pos_data = live_pos_map.get(trade.symbol, {})
                         binance_qty = abs(float(pos_data.get("position_amt", 0)))
-                        expected_qty = self._trading_client.round_quantity(
-                            binance_qty if binance_qty > 0 else trade.quantity, info
-                        )
+                        if binance_qty <= 0:
+                            continue
 
-                        # Sync trade.quantity with Binance position qty
-                        if binance_qty > 0 and abs(trade.quantity - binance_qty) / max(trade.quantity, 0.0001) > 0.01:
+                        # Sync trade.quantity with Binance
+                        if abs(trade.quantity - binance_qty) / max(trade.quantity, 0.0001) > 0.01:
                             logger.info("[verify] Qty sync %s: bot=%.6f → binance=%.6f",
                                         trade.symbol, trade.quantity, binance_qty)
                             trade.quantity = binance_qty
                             state_changed = True
 
-                        # ── Verify SL order by ID ─────────────────────
-                        await self._verify_single_order(
-                            trade, "SL", trade.sl_order_id, expected_qty,
+                        info = await self._trading_client.get_exchange_info(trade.symbol)
+                        min_notional = info.get("min_notional", 5.0)
+                        qty_precision = info.get("quantity_precision", 3)
+                        sl_side = "SELL" if trade.direction == "LONG" else "BUY"
+                        pos_side = trade.position_side or None
+                        position_qty = self._trading_client.round_quantity(binance_qty, info)
+
+                        # ── Trailing profit: move SL/TP when position is +5% ──
+                        mark_price = float(pos_data.get("mark_price", 0))
+                        if mark_price > 0 and trade.entry_price > 0:
+                            if trade.direction == "LONG":
+                                pnl_pct = (mark_price - trade.entry_price) / trade.entry_price * 100
+                            else:
+                                pnl_pct = (trade.entry_price - mark_price) / trade.entry_price * 100
+
+                            if pnl_pct >= 5.0:
+                                # Move SL to breakeven (entry price + tiny buffer)
+                                if trade.direction == "LONG":
+                                    new_sl = trade.entry_price * 1.002  # 0.2% above entry
+                                else:
+                                    new_sl = trade.entry_price * 0.998  # 0.2% below entry
+                                new_sl = self._trading_client.round_price(new_sl, info)
+
+                                # Only upgrade SL — never move it further from entry
+                                sl_upgraded = False
+                                if trade.direction == "LONG" and new_sl > trade.stop_loss:
+                                    trade.stop_loss = new_sl
+                                    sl_upgraded = True
+                                elif trade.direction == "SHORT" and new_sl < trade.stop_loss:
+                                    trade.stop_loss = new_sl
+                                    sl_upgraded = True
+
+                                # Move TP1 further into profit
+                                if trade.direction == "LONG":
+                                    new_tp = mark_price * 1.03  # 3% above current price
+                                else:
+                                    new_tp = mark_price * 0.97  # 3% below current price
+                                new_tp = self._trading_client.round_price(new_tp, info)
+
+                                tp_upgraded = False
+                                if trade.direction == "LONG" and new_tp > trade.take_profit_1:
+                                    trade.take_profit_1 = new_tp
+                                    tp_upgraded = True
+                                elif trade.direction == "SHORT" and new_tp < trade.take_profit_1:
+                                    trade.take_profit_1 = new_tp
+                                    tp_upgraded = True
+
+                                if sl_upgraded or tp_upgraded:
+                                    state_changed = True
+                                    logger.info("[trailing] %s +%.1f%%: SL→%.4f%s TP→%.4f%s",
+                                                trade.symbol, pnl_pct, trade.stop_loss,
+                                                " (moved)" if sl_upgraded else "",
+                                                trade.take_profit_1,
+                                                " (moved)" if tp_upgraded else "")
+
+                        # Fetch ALL open orders for this symbol from Binance
+                        open_orders = await self._trading_client.get_all_open_orders(trade.symbol)
+
+                        # Classify orders into SL and TP buckets
+                        sl_orders = []
+                        tp_orders = []
+                        for o in open_orders:
+                            o_type = o.get("type", o.get("algoType", "")).upper()
+                            o_side = o.get("side", "").upper()
+                            # Match side: SL/TP close orders have the opposite side
+                            if o_side != sl_side:
+                                continue
+                            if "STOP" in o_type:
+                                sl_orders.append(o)
+                            elif "TAKE_PROFIT" in o_type or "PROFIT" in o_type:
+                                tp_orders.append(o)
+
+                        # ── Check SL coverage ──────────────────────
+                        await self._reconcile_order_coverage(
+                            trade, "SL", sl_orders, position_qty,
                             trade.stop_loss, sl_side, pos_side, info,
-                            min_notional, is_sl=True, now=now,
-                            cooldown=_ORDER_COOLDOWN_SEC,
+                            min_notional, qty_precision, is_sl=True,
+                            now=now, cooldown=_ORDER_COOLDOWN_SEC,
                         )
 
-                        # ── Verify TP order by ID ─────────────────────
-                        await self._verify_single_order(
-                            trade, "TP", trade.tp1_order_id, expected_qty,
+                        # ── Check TP coverage ──────────────────────
+                        await self._reconcile_order_coverage(
+                            trade, "TP", tp_orders, position_qty,
                             trade.take_profit_1, sl_side, pos_side, info,
-                            min_notional, is_sl=False, now=now,
-                            cooldown=_ORDER_COOLDOWN_SEC,
+                            min_notional, qty_precision, is_sl=False,
+                            now=now, cooldown=_ORDER_COOLDOWN_SEC,
                         )
 
                     except Exception as e:
                         logger.error("[verify] Error checking %s: %s", trade.symbol, e)
 
-                # ── 3. Adopt orphan positions (Binance position exists but no bot trade) ──
+                # ── 3. Adopt orphan positions ──────────────────────
                 trade_symbols = {t.symbol for t in self.state.active_trades if t.status == "open"}
                 for symbol in live_symbols:
                     if symbol in trade_symbols:
                         continue
-                    # Binance has a position we don't track — adopt it
                     try:
                         pos_data = live_pos_map[symbol]
                         pos_amt = float(pos_data.get("position_amt", 0))
@@ -1274,10 +1338,9 @@ class EWSMCBot:
                         if entry_price <= 0 or qty <= 0:
                             continue
 
-                        # Calculate default SL/TP based on entry price
                         if direction == "LONG":
-                            sl_price = entry_price * 0.97   # 3% SL
-                            tp_price = entry_price * 1.04   # 4% TP
+                            sl_price = entry_price * 0.97
+                            tp_price = entry_price * 1.04
                         else:
                             sl_price = entry_price * 1.03
                             tp_price = entry_price * 0.96
@@ -1285,140 +1348,180 @@ class EWSMCBot:
                         self._trade_counter += 1
                         trade_id = f"ADOPT_{self._trade_counter}_{symbol}_{int(now)}"
                         adopted = ActiveTrade(
-                            trade_id=trade_id,
-                            symbol=symbol,
-                            direction=direction,
-                            entry_price=entry_price,
-                            stop_loss=sl_price,
-                            take_profit_1=tp_price,
-                            take_profit_2=0,
-                            take_profit_3=0,
+                            trade_id=trade_id, symbol=symbol,
+                            direction=direction, entry_price=entry_price,
+                            stop_loss=sl_price, take_profit_1=tp_price,
+                            take_profit_2=0, take_profit_3=0,
                             position_size_usdt=entry_price * qty,
-                            setup_type="adopted",
-                            confidence=0.5,
-                            score=0,
-                            entry_time=now,
-                            status="open",
+                            setup_type="adopted", confidence=0.5,
+                            score=0, entry_time=now, status="open",
                             quantity=qty,
                         )
                         self.state.active_trades.append(adopted)
                         state_changed = True
-                        logger.warning("[verify] ADOPTED orphan position %s %s: qty=%.6f entry=%.4f SL=%.4f TP=%.4f",
-                                       direction, symbol, qty, entry_price, sl_price, tp_price)
+                        logger.warning("[verify] ADOPTED orphan %s %s: qty=%.6f entry=%.4f",
+                                       direction, symbol, qty, entry_price)
                     except Exception as e:
                         logger.error("[verify] Failed to adopt %s: %s", symbol, e)
 
                 if state_changed:
                     self.save_state()
 
-                # Update wallet cache
-                if live_positions:
-                    self._wallet_cache = await self._trading_client.get_wallet_summary()
-                    self._wallet_last_fetch = time.time()
+                # Update wallet cache periodically (every 30s)
+                if live_positions and now - self._wallet_last_fetch > 30:
+                    try:
+                        self._wallet_cache = await self._trading_client.get_wallet_summary()
+                        self._wallet_last_fetch = now
+                    except Exception:
+                        pass
 
             except asyncio.CancelledError:
                 break
             except Exception as e:
                 logger.error("Verify loop error: %s", e)
 
-            await asyncio.sleep(15)
+            await asyncio.sleep(5)
 
-    async def _verify_single_order(
+    async def _reconcile_order_coverage(
         self,
         trade: "ActiveTrade",
         label: str,  # "SL" or "TP"
-        stored_id: int,
-        expected_qty: float,
-        expected_price: float,
+        existing_orders: list[dict],
+        position_qty: float,
+        target_price: float,
         side: str,
         pos_side: str | None,
         info: dict,
         min_notional: float,
+        qty_precision: int,
         is_sl: bool,
         now: float,
         cooldown: int,
     ):
-        """Verify a single SL or TP order by its stored ID.
+        """Ensure total order qty for SL or TP == position qty at correct price.
 
-        - If stored_id exists and is still NEW → order is alive, do nothing
-        - If stored_id is FILLED → TP/SL triggered, handle accordingly
-        - If stored_id is CANCELED/EXPIRED/UNKNOWN → re-create (with cooldown)
-        - If no stored_id (0) → create (with cooldown)
+        1. Cancel orders at WRONG price (trailing moved SL/TP)
+        2. Remove exact duplicates (same price + same qty)
+        3. Sum remaining order quantities
+        4. If total < position_qty → place order for the deficit
+        5. If total > position_qty → cancel excess orders
         """
-        if expected_price <= 0 or expected_qty <= 0:
+        if target_price <= 0 or position_qty <= 0:
             return
 
-        # For TP, check notional
-        if not is_sl and expected_qty * expected_price < min_notional:
+        # For TP: skip if notional too small
+        if not is_sl and position_qty * target_price < min_notional:
             return
 
-        rounded_price = self._trading_client.round_price(expected_price, info)
+        rounded_price = self._trading_client.round_price(target_price, info)
+        price_precision = info.get("price_precision", 2)
+        price_tolerance = 10 ** (-price_precision) * 5  # allow small rounding diff
+        epsilon = 10 ** (-qty_precision)
 
-        # Check cooldown: _sl_last_placed / _tp_last_placed timestamps
-        last_placed_attr = "_sl_last_placed" if is_sl else "_tp_last_placed"
-        last_placed = getattr(trade, last_placed_attr, 0) or 0
-        if now - last_placed < cooldown and stored_id and stored_id > 0:
-            # Recently placed and we have a valid ID — trust it, don't query
-            return
+        # ── 1. Cancel orders at WRONG price (trailing moved target) ──
+        correct_price_orders = []
+        for o in existing_orders:
+            o_price = float(o.get("stopPrice", o.get("triggerPrice", 0)))
+            if abs(o_price - rounded_price) > price_tolerance:
+                oid = o.get("algoId", o.get("orderId", 0))
+                o_qty = float(o.get("origQty", o.get("quantity", 0)))
+                try:
+                    await self._trading_client.cancel_order(trade.symbol, oid)
+                    logger.warning("[verify] %s PRICE STALE cancelled %s: id=%s old_price=%.4f new_price=%.4f qty=%.6f",
+                                   label, trade.symbol, oid, o_price, rounded_price, o_qty)
+                except Exception as e:
+                    logger.error("[verify] %s stale cancel failed %s: %s", label, trade.symbol, e)
+            else:
+                correct_price_orders.append(o)
 
-        if stored_id and stored_id > 0:
-            # ── Verify existing order by ID ───────────────────────
+        # ── 2. Dedup: detect orders at identical price+qty ───────
+        seen_signatures: dict[str, dict] = {}  # "price|qty" → first order
+        duplicates_to_cancel: list[dict] = []
+
+        for o in correct_price_orders:
+            o_qty = float(o.get("origQty", o.get("quantity", 0)))
+            o_price = float(o.get("stopPrice", o.get("triggerPrice", 0)))
+            sig = f"{o_price:.8f}|{o_qty:.8f}"
+            if sig in seen_signatures:
+                duplicates_to_cancel.append(o)
+            else:
+                seen_signatures[sig] = o
+
+        # Cancel duplicates
+        for dup in duplicates_to_cancel:
+            oid = dup.get("algoId", dup.get("orderId", 0))
             try:
-                order_data = await self._trading_client.get_order(trade.symbol, stored_id)
-                status = order_data.get("status", "UNKNOWN")
-
-                if status in ("NEW", "PARTIALLY_FILLED"):
-                    # Order is still alive — check qty
-                    order_qty = float(order_data.get("origQty", order_data.get("quantity", 0)))
-                    qty_precision = info.get("quantity_precision", 3)
-                    if order_qty > 0 and abs(order_qty - expected_qty) > 10 ** (-qty_precision):
-                        # Wrong qty → cancel and re-create
-                        logger.warning("[verify] %s QTY MISMATCH %s: order=%.6f expected=%.6f → replacing",
-                                       label, trade.symbol, order_qty, expected_qty)
-                        try:
-                            await self._trading_client.cancel_order(trade.symbol, stored_id)
-                        except Exception:
-                            pass
-                        await self._place_sl_tp_order(
-                            trade, label, expected_qty, rounded_price,
-                            side, pos_side, info, is_sl, now,
-                        )
-                    # else: qty matches, order is fine — do nothing
-                    return
-
-                if status == "FILLED":
-                    # SL or TP was triggered
-                    if is_sl:
-                        logger.info("[verify] SL FILLED for %s — position closed by SL", trade.symbol)
-                    else:
-                        logger.info("[verify] TP FILLED for %s — position closed by TP", trade.symbol)
-                    # Don't re-create — the position should be closing
-                    return
-
-                # CANCELED / EXPIRED / UNKNOWN — order is gone, re-create
-                logger.warning("[verify] %s order %s status=%s on %s — will re-create",
-                               label, stored_id, status, trade.symbol)
-
+                await self._trading_client.cancel_order(trade.symbol, oid)
+                logger.warning("[verify] %s DEDUP cancelled %s: id=%s price=%.4f qty=%.6f",
+                               label, trade.symbol, oid,
+                               float(dup.get("stopPrice", dup.get("triggerPrice", 0))),
+                               float(dup.get("origQty", dup.get("quantity", 0))))
             except Exception as e:
-                # get_order failed — don't create, just log and try next cycle
-                logger.warning("[verify] %s get_order failed %s id=%s: %s — skipping",
-                               label, trade.symbol, stored_id, e)
+                logger.error("[verify] %s DEDUP cancel failed %s: %s", label, trade.symbol, e)
+
+        # Recalculate after cleanup — only count unique orders at correct price
+        unique_orders = list(seen_signatures.values())
+        total_order_qty = sum(
+            float(o.get("origQty", o.get("quantity", 0)))
+            for o in unique_orders
+        )
+
+        # ── Coverage check ───────────────────────────────────────
+        deficit = position_qty - total_order_qty
+
+        if abs(deficit) < epsilon:
+            # Coverage is exact — nothing to do
+            return
+
+        if deficit > epsilon:
+            # Under-covered: need more SL/TP orders
+            # Check cooldown
+            last_placed_attr = "_sl_last_placed" if is_sl else "_tp_last_placed"
+            last_placed = getattr(trade, last_placed_attr, 0) or 0
+            if now - last_placed < cooldown:
                 return
 
-        else:
-            # No stored ID — order was never placed or ID was lost
-            logger.warning("[verify] %s has no stored ID on %s — will create", label, trade.symbol)
+            deficit_qty = self._trading_client.round_quantity(deficit, info)
+            if deficit_qty <= 0:
+                return
 
-        # ── Re-create order (with cooldown guard) ─────────────────
-        if now - last_placed < cooldown:
-            logger.info("[verify] %s cooldown active for %s (%.0fs remaining)",
-                        label, trade.symbol, cooldown - (now - last_placed))
-            return
+            # Check notional for the deficit portion
+            if deficit_qty * target_price < min_notional:
+                return
 
-        await self._place_sl_tp_order(
-            trade, label, expected_qty, rounded_price,
-            side, pos_side, info, is_sl, now,
-        )
+            logger.warning("[verify] %s UNDER-COVERED %s: orders=%.6f position=%.6f deficit=%.6f",
+                           label, trade.symbol, total_order_qty, position_qty, deficit_qty)
+            await self._place_sl_tp_order(
+                trade, label, deficit_qty, rounded_price,
+                side, pos_side, info, is_sl, now,
+            )
+
+        elif deficit < -epsilon:
+            # Over-covered: too many orders — cancel smallest/oldest until total <= position_qty
+            excess = abs(deficit)
+            # Sort by qty ascending so we cancel smaller orders first
+            sorted_orders = sorted(unique_orders, key=lambda o: float(o.get("origQty", o.get("quantity", 0))))
+            for o in sorted_orders:
+                if excess < epsilon:
+                    break
+                o_qty = float(o.get("origQty", o.get("quantity", 0)))
+                oid = o.get("algoId", o.get("orderId", 0))
+                try:
+                    await self._trading_client.cancel_order(trade.symbol, oid)
+                    excess -= o_qty
+                    logger.warning("[verify] %s OVER-COVERED cancelled %s: id=%s qty=%.6f",
+                                   label, trade.symbol, oid, o_qty)
+                except Exception as e:
+                    logger.error("[verify] %s cancel excess failed %s: %s", label, trade.symbol, e)
+
+            # If we cancelled too much (excess went negative), place the difference
+            if excess < -epsilon:
+                remaining_deficit = self._trading_client.round_quantity(abs(excess), info)
+                if remaining_deficit > 0 and remaining_deficit * target_price >= min_notional:
+                    await self._place_sl_tp_order(
+                        trade, label, remaining_deficit, rounded_price,
+                        side, pos_side, info, is_sl, now,
+                    )
 
     async def _place_sl_tp_order(
         self,
@@ -1449,11 +1552,11 @@ class EWSMCBot:
                 trade.tp1_order_id = o.get("algoId", o.get("orderId", 0))
                 trade._tp_last_placed = now
             self.save_state()
-            logger.warning("[verify] %s CREATED %s: qty=%.6f price=%.4f id=%s",
+            logger.warning("[verify] %s PLACED %s: qty=%.6f price=%.4f id=%s",
                            label, trade.symbol, qty, price,
                            trade.sl_order_id if is_sl else trade.tp1_order_id)
         except Exception as e:
-            logger.error("[verify] %s create failed %s: %s", label, trade.symbol, e)
+            logger.error("[verify] %s place failed %s: %s", label, trade.symbol, e)
 
     async def _hedge_loop(self):
         """Every 5s: analyze positions for hedge signals and auto-execute."""
@@ -1541,12 +1644,40 @@ class EWSMCBot:
             return usdt_sym
 
     async def _scan_for_setups(self):
-        """Scan all configured symbol/timeframe pairs for setups."""
-        logger.info("[scan] Starting scan for %d symbols, timeframes=%s",
-                    len(self.config.symbols), self.config.timeframes)
-        for raw_symbol in self.config.symbols:
+        """Scan all configured symbol/timeframe pairs for setups.
+
+        Coins with active positions are SKIPPED entirely (no new signals).
+        The verify loop handles SL/TP for existing positions separately.
+        """
+        # Build set of symbols that already have an active position
+        active_position_symbols: set[str] = set()
+        for t in self.state.active_trades:
+            if t.status in ("open", "tp1_hit", "tp2_hit"):
+                active_position_symbols.add(t.symbol)
+                # Also add base+USDT/USDC variants
+                for q in ("USDT", "USDC"):
+                    if t.symbol.endswith(q):
+                        base = t.symbol[:-len(q)]
+                        active_position_symbols.add(f"{base}USDT")
+                        active_position_symbols.add(f"{base}USDC")
+        # Also include Binance wallet positions
+        if self._wallet_cache and self._wallet_cache.get("positions"):
+            for wp in self._wallet_cache["positions"]:
+                sym = wp.get("symbol", "")
+                if sym:
+                    active_position_symbols.add(sym)
+
+        scannable = [s for s in self.config.symbols if s not in active_position_symbols]
+        logger.info("[scan] Starting scan for %d symbols (%d skipped — active positions), timeframes=%s",
+                    len(scannable), len(self.config.symbols) - len(scannable), self.config.timeframes)
+
+        for raw_symbol in scannable:
             # Auto-resolve best quote currency (USDT vs USDC) by volume
             symbol = await self._resolve_best_pair(raw_symbol)
+
+            # Double-check resolved symbol isn't active either
+            if symbol in active_position_symbols:
+                continue
 
             # Fetch funding rate once per symbol (shared across timeframes)
             funding_rate_pct = None
