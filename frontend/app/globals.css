@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 /* ══════════════════════════════════════════════════════════
@@ -160,6 +161,41 @@ html {
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite ease-in-out;
 }
+
+/* Bot Dashboard — Terminal Luxe */
+@keyframes stagger-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-stagger-in { animation: stagger-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes count-up {
+  from { opacity: 0; transform: translateY(6px); filter: blur(4px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+.animate-count-up { animation: count-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes live-dot {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 currentColor; }
+  50% { opacity: 0.7; box-shadow: 0 0 0 4px transparent; }
+}
+.animate-live-dot { animation: live-dot 2s ease-in-out infinite; }
+
+@keyframes glow-border {
+  0%, 100% { border-color: rgba(0, 240, 255, 0.2); box-shadow: 0 0 15px rgba(0, 240, 255, 0.05); }
+  50% { border-color: rgba(0, 240, 255, 0.4); box-shadow: 0 0 25px rgba(0, 240, 255, 0.1); }
+}
+.animate-glow-border { animation: glow-border 3s ease-in-out infinite; }
+
+.bot-grid-bg {
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.font-mono-nums { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.font-display { font-family: 'Outfit', system-ui, sans-serif; }
 
 /* Modal / Dropdown animations */
 @keyframes modal-overlay-in {
