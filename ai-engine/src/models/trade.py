@@ -31,7 +31,9 @@ class PortfolioSnapshot(BaseModel):
     exposure_pct: float = 0.0
     win_rate: float | None = None
     sharpe_ratio: float | None = None
+    sortino_ratio: float | None = None
     max_drawdown: float | None = None
+    daily_pnl: float | None = None
 
 
 class PerformanceSummary(BaseModel):

@@ -163,6 +163,7 @@ class QuantLabAgent(BaseAgent):
                 "best_trade": None,
                 "worst_trade": None,
                 "sharpe_ratio": None,
+                "sortino_ratio": None,
                 "calmar_ratio": None,
                 "max_drawdown": None,
                 "avg_holding_period_hours": None,
@@ -181,6 +182,15 @@ class QuantLabAgent(BaseAgent):
             sharpe = float(np.mean(pnl_array) / np.std(pnl_array)) * np.sqrt(252)
         else:
             sharpe = None
+
+        # Sortino ratio (annualized, penalizes only downside volatility)
+        sortino = None
+        if len(pnl_array) >= 2:
+            downside = pnl_array[pnl_array < 0]
+            if len(downside) > 0:
+                downside_std = float(np.std(downside))
+                if downside_std > 0:
+                    sortino = float(np.mean(pnl_array) / downside_std) * np.sqrt(252)
 
         # Max drawdown
         cumulative = np.cumsum(pnl_array)
@@ -223,6 +233,7 @@ class QuantLabAgent(BaseAgent):
                 if losses and sum(losses) != 0 else None
             ),
             "sharpe_ratio": round(sharpe, 4) if sharpe else None,
+            "sortino_ratio": round(sortino, 4) if sortino else None,
             "calmar_ratio": calmar,
             "max_drawdown": round(max_dd, 4) if max_dd is not None else None,
             "avg_holding_period_hours": avg_holding,
@@ -396,6 +407,14 @@ class QuantLabAgent(BaseAgent):
             elif sharpe > 2.0:
                 recs.append(f"🟢 Excellent Sharpe ({sharpe:.2f}) — current parameters well-calibrated")
 
+        # Sortino ratio
+        sortino = performance.get("sortino_ratio")
+        if sortino is not None:
+            if sortino < 0.5:
+                recs.append(f"🟡 Sortino ratio low ({sortino:.2f}) — high downside volatility; tighten stop-losses or reduce position size on losing streaks")
+            elif sortino > 2.5:
+                recs.append(f"🟢 Excellent Sortino ({sortino:.2f}) — downside risk well managed")
+
         # Profit factor
         if profit_factor is not None:
             if profit_factor < 1.0:
@@ -457,14 +476,23 @@ class QuantLabAgent(BaseAgent):
             total_pnl = performance.get("total_pnl", 0)
             total_pnl_pct = (total_pnl / float(total_value) * 100) if float(total_value) > 0 else 0
 
+            # Daily PnL from trades closed today
+            daily_pnl = await db_pool.fetchval(
+                """SELECT COALESCE(SUM(realized_pnl), 0)
+                   FROM ualgo_trade_history
+                   WHERE exit_time::date = CURRENT_DATE"""
+            ) or 0
+
             await db_pool.execute(
                 """INSERT INTO ualgo_portfolio_snapshot
                    (snapshot_date, total_value, total_pnl, total_pnl_pct,
-                    open_positions, win_rate, sharpe_ratio, max_drawdown)
-                   VALUES (CURRENT_DATE, $1, $2, $3, $4, $5, $6, $7)
+                    open_positions, win_rate, sharpe_ratio, max_drawdown,
+                    sortino_ratio, daily_pnl)
+                   VALUES (CURRENT_DATE, $1, $2, $3, $4, $5, $6, $7, $8, $9)
                    ON CONFLICT (snapshot_date) DO UPDATE SET
                     total_value = $1, total_pnl = $2, total_pnl_pct = $3,
-                    open_positions = $4, win_rate = $5, sharpe_ratio = $6, max_drawdown = $7""",
+                    open_positions = $4, win_rate = $5, sharpe_ratio = $6,
+                    max_drawdown = $7, sortino_ratio = $8, daily_pnl = $9""",
                 float(total_value),
                 total_pnl,
                 total_pnl_pct,
@@ -472,6 +500,8 @@ class QuantLabAgent(BaseAgent):
                 performance.get("win_rate"),
                 performance.get("sharpe_ratio"),
                 performance.get("max_drawdown"),
+                performance.get("sortino_ratio"),
+                float(daily_pnl),
             )
         except Exception as e:
             logger.error(f"[{self.name}] snapshot creation failed: {e}")
