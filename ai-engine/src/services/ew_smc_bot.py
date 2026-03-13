@@ -142,6 +142,10 @@ class ActiveTrade:
     entries: list = field(default_factory=list)  # list[TradeEntry]
     # Link back to the originating signal (for feedback loop)
     signal_id: int | None = None
+    # Timeframe this position was opened on (for periodic re-analysis)
+    timeframe: str = "1h"
+    # Last time we re-analyzed this position's SL/TP (Unix timestamp)
+    _last_analysis_time: float = 0.0
     # Cooldown timestamps (runtime only, not persisted) — prevents verify loop from re-creating too fast
     _sl_last_placed: float = 0.0
     _tp_last_placed: float = 0.0
@@ -251,18 +255,19 @@ class EWSMCBot:
             INSERT INTO bot_trade (trade_id, symbol, direction, setup_type, entry_price,
                 stop_loss, take_profit_1, take_profit_2, take_profit_3, quantity,
                 position_size_usdt, confidence, score, status, reasoning, entries,
-                sl_order_id, tp1_order_id, position_side)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+                sl_order_id, tp1_order_id, position_side, timeframe)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
             ON CONFLICT (trade_id) DO UPDATE SET
                 status = $14, quantity = $10, entries = $16,
                 sl_order_id = $17, tp1_order_id = $18,
-                stop_loss = $6, take_profit_1 = $7
+                stop_loss = $6, take_profit_1 = $7, timeframe = $20
         """, trade.trade_id, trade.symbol, trade.direction, trade.setup_type,
             trade.entry_price, trade.stop_loss, trade.take_profit_1,
             trade.take_profit_2, trade.take_profit_3, trade.quantity,
             trade.position_size_usdt, trade.confidence, trade.score,
             trade.status, reasoning_json, entries_json,
-            trade.sl_order_id, trade.tp1_order_id, trade.position_side)
+            trade.sl_order_id, trade.tp1_order_id, trade.position_side,
+            trade.timeframe)
 
     async def _load_trades_from_db(self) -> list[ActiveTrade]:
         """Load active trades from PostgreSQL (survives deploys)."""
@@ -285,6 +290,7 @@ class EWSMCBot:
                 status=r.get("status", "open"),
                 quantity=r.get("quantity", 0),
                 position_side=r.get("position_side", ""),
+                timeframe=r.get("timeframe", "1h"),
                 sl_order_id=r.get("sl_order_id", 0),
                 tp1_order_id=r.get("tp1_order_id", 0),
                 reasoning=reasoning_data,
@@ -345,6 +351,7 @@ class EWSMCBot:
                         "tp3_order_id": t.tp3_order_id,
                         "quantity": t.quantity,
                         "position_side": t.position_side,
+                        "timeframe": t.timeframe,
                         "entries": [
                             {
                                 "timeframe": e.timeframe,
@@ -456,6 +463,7 @@ class EWSMCBot:
                     tp3_order_id=td.get("tp3_order_id", 0),
                     quantity=td.get("quantity", 0.0),
                     position_side=td.get("position_side", ""),
+                    timeframe=td.get("timeframe", "1h"),
                     entries=[
                         TradeEntry(
                             timeframe=e.get("timeframe", ""),
@@ -1242,16 +1250,27 @@ class EWSMCBot:
                 logger.error("Bot scan loop error: %s", e)
                 await asyncio.sleep(60)
 
-    async def _verify_sl_tp_loop(self):
-        """Every 5s: ID-based verification of SL/TP orders.
+    # Timeframe → seconds mapping for re-analysis scheduling
+    _TF_SECONDS = {
+        "1m": 60, "3m": 180, "5m": 300, "15m": 900, "30m": 1800,
+        "1h": 3600, "2h": 7200, "4h": 14400, "6h": 21600, "8h": 28800,
+        "12h": 43200, "1d": 86400, "3d": 259200, "1w": 604800,
+    }
 
-        Checks each stored order ID via get_order(). If gone, re-creates.
-        Does NOT list open orders (algo order listing fails on testnet).
-        On startup, _reset_all_orders already placed correct orders.
-        This loop only maintains them.
+    async def _verify_sl_tp_loop(self):
+        """Timeframe-based position management loop.
+
+        For each position:
+        1. Every 5s: basic checks (stale removal, qty sync, orphan adoption)
+        2. Every <timeframe> interval: re-analyze with fresh candles,
+           compute new SL/TP, cancel old orders, place new orders.
+           SL qty = position qty, TP1+TP2+... qty = position qty.
+        3. Trailing profit: when +5%, move SL to breakeven and TP higher.
+
+        On startup, _reset_all_orders already placed initial orders.
         """
         await asyncio.sleep(15)  # Let _reset_all_orders finish first
-        _COOLDOWN = 60  # Don't re-create within 60s of last placement
+        _ORDER_COOLDOWN = 60  # Don't re-create within 60s of last placement
 
         while self.state.is_running:
             try:
@@ -1278,7 +1297,7 @@ class EWSMCBot:
                         logger.info("[verify] Removed %s (no Binance position)", s.symbol)
                     self.save_state()
 
-                # ── 2. Per-trade: verify stored order IDs ─────────────
+                # ── 2. Per-trade: timeframe re-analysis + order management ──
                 state_changed = False
                 now = time.time()
 
@@ -1352,13 +1371,26 @@ class EWSMCBot:
                             await self._replace_orders_for_trade(trade, position_qty, sl_side, pos_side, info, now)
                             continue
 
-                        # ── Verify SL order by stored ID ──────────────
+                        # ── Timeframe re-analysis ────────────────────
+                        # Re-analyze every <timeframe> seconds (e.g. 1h → 3600s)
+                        tf_seconds = self._TF_SECONDS.get(trade.timeframe, 3600)
+                        time_since_analysis = now - (trade._last_analysis_time or 0)
+
+                        if time_since_analysis >= tf_seconds:
+                            analysis_changed = await self._reanalyze_position(
+                                trade, position_qty, sl_side, pos_side, info, now,
+                            )
+                            if analysis_changed:
+                                state_changed = True
+                                # Orders already replaced inside _reanalyze_position
+                                continue
+
+                        # ── Verify existing SL/TP orders by stored ID ──
                         await self._verify_order_by_id(
                             trade, "SL", trade.sl_order_id, position_qty,
-                            trade.stop_loss, sl_side, pos_side, info, True, now, _COOLDOWN,
+                            trade.stop_loss, sl_side, pos_side, info, True, now, _ORDER_COOLDOWN,
                         )
 
-                        # ── Verify TP orders by stored IDs ────────────
                         tp_plan = self._build_tp_plan(trade, position_qty, info)
                         for tp_label, tp_price, tp_qty in tp_plan:
                             if "2" in tp_label:
@@ -1369,7 +1401,7 @@ class EWSMCBot:
                                 oid = trade.tp1_order_id
                             await self._verify_order_by_id(
                                 trade, tp_label, oid, tp_qty,
-                                tp_price, sl_side, pos_side, info, False, now, _COOLDOWN,
+                                tp_price, sl_side, pos_side, info, False, now, _ORDER_COOLDOWN,
                             )
 
                     except Exception as e:
@@ -1391,35 +1423,39 @@ class EWSMCBot:
                         if entry_price <= 0 or qty <= 0:
                             continue
 
-                        if direction == "LONG":
-                            sl_price = entry_price * 0.97
-                            tp_price = entry_price * 1.04
-                        else:
-                            sl_price = entry_price * 1.03
-                            tp_price = entry_price * 0.96
-
+                        # Adopted trades use 1h timeframe by default for re-analysis
                         self._trade_counter += 1
                         trade_id = f"ADOPT_{self._trade_counter}_{symbol}_{int(now)}"
                         adopted = ActiveTrade(
                             trade_id=trade_id, symbol=symbol,
                             direction=direction, entry_price=entry_price,
-                            stop_loss=sl_price, take_profit_1=tp_price,
+                            stop_loss=0, take_profit_1=0,
                             take_profit_2=0, take_profit_3=0,
                             position_size_usdt=entry_price * qty,
                             setup_type="adopted", confidence=0.5,
                             score=0, entry_time=now, status="open",
-                            quantity=qty,
+                            quantity=qty, timeframe="1h",
                         )
                         self.state.active_trades.append(adopted)
                         state_changed = True
                         logger.warning("[verify] ADOPTED orphan %s %s: qty=%.6f entry=%.4f",
                                        direction, symbol, qty, entry_price)
-                        # Place orders for newly adopted trade
+
+                        # Immediately run analysis to get proper SL/TP
                         info = await self._trading_client.get_exchange_info(symbol)
+                        r_qty = self._trading_client.round_quantity(qty, info)
+                        s_side = "SELL" if direction == "LONG" else "BUY"
+                        await self._reanalyze_position(adopted, r_qty, s_side, None, info, now)
+                        # If analysis didn't set SL/TP, use fallback %
+                        if adopted.stop_loss <= 0:
+                            if direction == "LONG":
+                                adopted.stop_loss = entry_price * 0.97
+                                adopted.take_profit_1 = entry_price * 1.04
+                            else:
+                                adopted.stop_loss = entry_price * 1.03
+                                adopted.take_profit_1 = entry_price * 0.96
                         await self._replace_orders_for_trade(
-                            adopted, self._trading_client.round_quantity(qty, info),
-                            "SELL" if direction == "LONG" else "BUY",
-                            None, info, now,
+                            adopted, r_qty, s_side, None, info, now,
                         )
                     except Exception as e:
                         logger.error("[verify] Failed to adopt %s: %s", symbol, e)
@@ -1441,6 +1477,129 @@ class EWSMCBot:
                 logger.error("Verify loop error: %s", e)
 
             await asyncio.sleep(5)
+
+    async def _reanalyze_position(
+        self, trade: "ActiveTrade", position_qty: float,
+        sl_side: str, pos_side: str | None, info: dict, now: float,
+    ) -> bool:
+        """Re-analyze a position using fresh candle data from its timeframe.
+
+        Fetches candles → runs scan_elliott_smc_setups → finds matching direction setup
+        → updates SL/TP → cancels old orders → places new.
+        Returns True if SL/TP changed and orders were replaced.
+        """
+        tf = trade.timeframe or "1h"
+        trade._last_analysis_time = now  # Mark as analyzed regardless of outcome
+
+        try:
+            candles = await get_recent_candles(trade.symbol, tf, limit=200)
+            if not candles or len(candles) < 60:
+                logger.info("[reanalyze] %s %s: insufficient candles (%d)",
+                            trade.symbol, tf, len(candles) if candles else 0)
+                return False
+
+            # Fetch funding rate for analysis
+            funding_rate_pct = None
+            if "funding_rate" in self.config.enabled_indicators:
+                cached_fr = self._funding_rates.get(trade.symbol)
+                if cached_fr:
+                    funding_rate_pct = cached_fr.get("rate_pct")
+                else:
+                    try:
+                        fr_info = await get_funding_rate(trade.symbol)
+                        funding_rate_pct = fr_info["rate_pct"]
+                        self._funding_rates[trade.symbol] = fr_info
+                    except Exception:
+                        pass
+
+            setups = scan_elliott_smc_setups(
+                candles,
+                min_confidence=0.30,  # Lower threshold — we already have the position
+                min_rr=0.5,
+                enabled_setups=self.config.enabled_setups,
+                enabled_indicators=self.config.enabled_indicators,
+                funding_rate=funding_rate_pct,
+                confluence_mode=self.config.confluence_mode,
+                min_confluence=self.config.min_confluence,
+            )
+
+            # Find setup matching our direction (LONG or SHORT)
+            matching = [s for s in setups if s.get("direction") == trade.direction]
+
+            if not matching:
+                # No matching setup — keep existing SL/TP, just verify orders
+                logger.info("[reanalyze] %s %s: no %s setup found — keeping current SL/TP",
+                            trade.symbol, tf, trade.direction)
+                return False
+
+            best = matching[0]
+            new_sl = best.get("stop_loss", 0)
+            new_tp1 = best.get("take_profit_1", 0)
+            new_tp2 = best.get("take_profit_2", 0)
+            new_tp3 = best.get("take_profit_3", 0)
+
+            if new_sl <= 0 or new_tp1 <= 0:
+                return False
+
+            # Validate SL/TP against mark price
+            mark_price = 0
+            try:
+                mp = await self._trading_client.get_mark_price(trade.symbol)
+                if mp > 0:
+                    mark_price = mp
+            except Exception:
+                pass
+
+            if mark_price > 0:
+                if trade.direction == "LONG":
+                    if new_sl >= mark_price:
+                        new_sl = mark_price * 0.97
+                    if new_tp1 <= mark_price:
+                        new_tp1 = mark_price * 1.02
+                else:
+                    if new_sl <= mark_price:
+                        new_sl = mark_price * 1.03
+                    if new_tp1 >= mark_price:
+                        new_tp1 = mark_price * 0.98
+
+            # Check if anything actually changed (within 0.1% tolerance)
+            sl_changed = abs(new_sl - trade.stop_loss) / max(trade.stop_loss, 0.0001) > 0.001
+            tp_changed = abs(new_tp1 - trade.take_profit_1) / max(trade.take_profit_1, 0.0001) > 0.001
+
+            if not sl_changed and not tp_changed:
+                logger.debug("[reanalyze] %s %s: SL/TP unchanged", trade.symbol, tf)
+                return False
+
+            # Update trade SL/TP
+            old_sl, old_tp1 = trade.stop_loss, trade.take_profit_1
+            trade.stop_loss = new_sl
+            trade.take_profit_1 = new_tp1
+            if new_tp2 > 0:
+                trade.take_profit_2 = new_tp2
+            if new_tp3 > 0:
+                trade.take_profit_3 = new_tp3
+
+            logger.info(
+                "[reanalyze] %s %s: SL %.4f→%.4f  TP1 %.4f→%.4f  (conf=%.2f score=%.1f)",
+                trade.symbol, tf, old_sl, new_sl, old_tp1, new_tp1,
+                best.get("confidence", 0), best.get("score", 0),
+            )
+
+            # Cancel old orders and place new with updated SL/TP
+            await self._replace_orders_for_trade(trade, position_qty, sl_side, pos_side, info, now)
+
+            await send_alert(
+                f"🔄 <b>Re-analyzed {trade.symbol} ({tf})</b>\n"
+                f"Direction: {trade.direction}\n"
+                f"SL: {old_sl:.4f} → {new_sl:.4f}\n"
+                f"TP1: {old_tp1:.4f} → {new_tp1:.4f}\n"
+                f"Qty: {position_qty} (SL=full, TP split)"
+            )
+            return True
+
+        except Exception as e:
+            logger.error("[reanalyze] Failed %s %s: %s", trade.symbol, tf, e)
+            return False
 
     async def _verify_order_by_id(
         self, trade: "ActiveTrade", label: str, stored_id: int,
@@ -2153,6 +2312,7 @@ class EWSMCBot:
             entry_time=time.time(),
             reasoning=setup.get("reasoning", []),
             position_side=pos_side,
+            timeframe=timeframe,
         )
 
         # ── Live order placement ──────────────────────────────────────

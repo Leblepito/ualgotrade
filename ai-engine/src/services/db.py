@@ -294,6 +294,16 @@ class DatabasePool:
             END IF;
         END $$;
 
+        -- Add timeframe column to bot_trade if missing
+        DO $$ BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_name = 'bot_trade' AND column_name = 'timeframe'
+            ) THEN
+                ALTER TABLE bot_trade ADD COLUMN timeframe VARCHAR(10) DEFAULT '1h';
+            END IF;
+        END $$;
+
         -- Kill switch state — persists across restarts
         CREATE TABLE IF NOT EXISTS ualgo_kill_switch_state (
             id SERIAL PRIMARY KEY,
@@ -354,6 +364,7 @@ class DatabasePool:
             sl_order_id BIGINT DEFAULT 0,
             tp1_order_id BIGINT DEFAULT 0,
             position_side VARCHAR(10) DEFAULT '',
+            timeframe VARCHAR(10) DEFAULT '1h',
             pnl_usdt FLOAT DEFAULT 0,
             pnl_pct FLOAT DEFAULT 0,
             exit_price FLOAT DEFAULT 0,
