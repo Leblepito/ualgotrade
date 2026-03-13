@@ -43,12 +43,46 @@ const HOP_BY_HOP = new Set([
 const STRIP_REQUEST = new Set([...HOP_BY_HOP, "origin", "referer"]);
 const STRIP_RESPONSE = new Set([...HOP_BY_HOP]);
 
+// Whitelist of allowed backend API path prefixes.
+// Requests to paths outside this list are rejected with 403.
+const ALLOWED_PREFIXES = [
+  "/api/auth",
+  "/api/account",
+  "/api/ai",
+  "/api/Alert",
+  "/api/Analysis",
+  "/api/Backtest",
+  "/api/bot-bets",
+  "/api/composite-alerts",
+  "/api/crypto",
+  "/api/daily-analysis",
+  "/api/education",
+  "/api/FundingRate",
+  "/api/Indicators",
+  "/api/iyzico",
+  "/api/MarketData",
+  "/api/marketplace",
+  "/api/paytr",
+  "/api/performance",
+  "/api/predictions",
+  "/api/stripe",
+  "/api/swarm",
+  "/api/TradeSetup",
+  "/api/wallet",
+];
+
 async function proxy(
   request: NextRequest,
   { params }: { params: Promise<{ proxy: string[] }> },
 ) {
   const { proxy: segments } = await params;
   const path = "/api/" + segments.join("/");
+
+  // Reject paths not in whitelist
+  if (!ALLOWED_PREFIXES.some((prefix) => path.startsWith(prefix))) {
+    return NextResponse.json({ error: "Forbidden", path }, { status: 403 });
+  }
+
   const target = `${BACKEND_URL}${path}${request.nextUrl.search}`;
 
   // Build forwarded request headers

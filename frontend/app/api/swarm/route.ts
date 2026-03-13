@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit } from "@/lib/rate-limit";
 
 /**
  * Proxy GET /api/swarm?action=signals|status|scan
@@ -22,7 +23,21 @@ const AI_ENGINE_URL =
     ? "http://ai-engine.railway.internal:8000"
     : "http://localhost:8000");
 
+const AI_ENGINE_SECRET = process.env.AI_ENGINE_SECRET || "";
+
+function engineHeaders(): Record<string, string> {
+  const h: Record<string, string> = { "Content-Type": "application/json" };
+  if (AI_ENGINE_SECRET) h["X-Internal-Secret"] = AI_ENGINE_SECRET;
+  return h;
+}
+
 export async function GET(request: NextRequest) {
+  const ip = request.headers.get("x-forwarded-for") || "unknown";
+  const rl = rateLimit(ip);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
+
   const action = request.nextUrl.searchParams.get("action") || "signals";
   const limit = request.nextUrl.searchParams.get("limit") || "20";
 
@@ -46,7 +61,7 @@ export async function GET(request: NextRequest) {
   try {
     console.log(`[api/swarm] GET → ${AI_ENGINE_URL}${path}`);
     const res = await fetch(`${AI_ENGINE_URL}${path}`, {
-      headers: { "Content-Type": "application/json" },
+      headers: engineHeaders(),
       signal: AbortSignal.timeout(10_000),
     });
 
@@ -69,6 +84,12 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const ip = request.headers.get("x-forwarded-for") || "unknown";
+  const rl = rateLimit(ip);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
+
   const action = request.nextUrl.searchParams.get("action") || "scan";
 
   let path: string;
@@ -89,7 +110,7 @@ export async function POST(request: NextRequest) {
     console.log(`[api/swarm] POST → ${AI_ENGINE_URL}${path}`);
     const res = await fetch(`${AI_ENGINE_URL}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: engineHeaders(),
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(120_000),
     });
