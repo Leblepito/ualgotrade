@@ -2,11 +2,15 @@ using FinancePlatform.Infrastructure;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text;
+using System.Threading.RateLimiting;
 using FinancePlatform.API.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
+using FluentValidation;
+using FluentValidation.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +28,8 @@ builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
     options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
 });
+builder.Services.AddFluentValidationAutoValidation();
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -66,6 +72,8 @@ builder.Services.AddSingleton<AlertRepository>();
 builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddSingleton<IPasswordHasher<AuthService.PasswordHasherUser>, PasswordHasher<AuthService.PasswordHasherUser>>();
+builder.Services.AddHttpClient<FinancePlatform.API.Services.ResendEmailService>();
+builder.Services.AddScoped<FinancePlatform.API.Services.IEmailService, FinancePlatform.API.Services.ResendEmailService>();
 builder.Services.AddSingleton<FinancePlatform.API.Services.AlertBackgroundService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<FinancePlatform.API.Services.AlertBackgroundService>());
 
@@ -125,6 +133,10 @@ builder.Services.AddHostedService<FinancePlatform.API.Services.SwarmBroadcastSer
 // Admin user seed (runs once on startup when ADMIN_SEED_EMAIL is set)
 builder.Services.AddHostedService<FinancePlatform.API.Services.AdminSeedService>();
 
+// u2Coin Wallet & Prediction Settlement
+builder.Services.AddSingleton<FinancePlatform.API.Services.WalletService>();
+builder.Services.AddHostedService<FinancePlatform.API.Services.PredictionSettlementService>();
+
 var authOptions = builder.Configuration.GetSection("Auth").Get<AuthOptions>() ?? new AuthOptions();
 if (string.IsNullOrWhiteSpace(authOptions.SigningKey))
 {
@@ -159,6 +171,45 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddAuthorization();
+
+// Rate limiting — .NET 9 built-in
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = 429;
+
+    options.AddFixedWindowLimiter("auth", opt =>
+    {
+        opt.PermitLimit = 5;
+        opt.Window = TimeSpan.FromMinutes(1);
+    });
+
+    options.AddFixedWindowLimiter("password-reset", opt =>
+    {
+        opt.PermitLimit = 3;
+        opt.Window = TimeSpan.FromHours(1);
+    });
+
+    options.AddFixedWindowLimiter("ai-chat", opt =>
+    {
+        opt.PermitLimit = 10;
+        opt.Window = TimeSpan.FromMinutes(1);
+    });
+
+    options.AddFixedWindowLimiter("backtest", opt =>
+    {
+        opt.PermitLimit = 5;
+        opt.Window = TimeSpan.FromMinutes(1);
+    });
+
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 100,
+                Window = TimeSpan.FromMinutes(1)
+            }));
+});
 
 builder.Services.AddCors(options =>
 {
@@ -218,6 +269,7 @@ app.UseWebSockets(new WebSocketOptions
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapGet("/health", () => Results.Ok(new { ok = true }));
 

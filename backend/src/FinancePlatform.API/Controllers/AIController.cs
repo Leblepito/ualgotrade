@@ -4,11 +4,13 @@ using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using FinancePlatform.API.Services;
 using FinancePlatform.API.Auth;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace FinancePlatform.API.Controllers
 {
     [ApiController]
     [Route("api/ai")]
+    [EnableRateLimiting("ai-chat")]
     public class AIController : ControllerBase
     {
         private readonly IAIAgentService _aiService;

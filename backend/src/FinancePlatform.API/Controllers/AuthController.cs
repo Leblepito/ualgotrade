@@ -5,12 +5,14 @@ using System.Threading.Tasks;
 using FinancePlatform.API.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
 namespace FinancePlatform.API.Controllers;
 
 [ApiController]
 [Route("api/auth")]
+[EnableRateLimiting("auth")]
 public sealed class AuthController : ControllerBase
 {
     private readonly AuthService _auth;
@@ -110,6 +112,79 @@ public sealed class AuthController : ControllerBase
             var userId = AuthService.GetUserId(User);
             await _auth.SignOutAllAsync(userId, Response, ct);
             return Ok(new { ok = true });
+        }
+        catch (AuthException ex)
+        {
+            return StatusCode(ex.StatusCode, new { error = ex.Message });
+        }
+    }
+
+    [HttpPost("verify-email")]
+    [DisableRateLimiting]
+    public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request?.Token))
+            return BadRequest(new { error = "Token is required." });
+
+        try
+        {
+            var verified = await _auth.VerifyEmailAsync(request.Token, ct);
+            return verified
+                ? Ok(new { ok = true, message = "Email verified successfully." })
+                : BadRequest(new { error = "Invalid or expired verification token." });
+        }
+        catch (AuthException ex)
+        {
+            return StatusCode(ex.StatusCode, new { error = ex.Message });
+        }
+    }
+
+    [HttpPost("resend-verification")]
+    public async Task<IActionResult> ResendVerification([FromBody] ResendVerificationRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request?.Email))
+            return BadRequest(new { error = "Email is required." });
+
+        try
+        {
+            await _auth.ResendVerificationEmailAsync(request.Email, ct);
+            return Ok(new { ok = true, message = "If the email exists and is not verified, a verification email has been sent." });
+        }
+        catch (AuthException ex)
+        {
+            return StatusCode(ex.StatusCode, new { error = ex.Message });
+        }
+    }
+
+    [HttpPost("forgot-password")]
+    [EnableRateLimiting("password-reset")]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request?.Email))
+            return BadRequest(new { error = "Email is required." });
+
+        try
+        {
+            await _auth.RequestPasswordResetAsync(request.Email, ct);
+            return Ok(new { ok = true, message = "If the email exists, a password reset link has been sent." });
+        }
+        catch (AuthException ex)
+        {
+            return StatusCode(ex.StatusCode, new { error = ex.Message });
+        }
+    }
+
+    [HttpPost("reset-password")]
+    [EnableRateLimiting("password-reset")]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request?.Token) || string.IsNullOrWhiteSpace(request?.NewPassword))
+            return BadRequest(new { error = "Token and new password are required." });
+
+        try
+        {
+            await _auth.ResetPasswordAsync(request.Token, request.NewPassword, ct);
+            return Ok(new { ok = true, message = "Password has been reset successfully." });
         }
         catch (AuthException ex)
         {

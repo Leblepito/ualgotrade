@@ -9,12 +9,14 @@ using FinancePlatform.API.Auth;
 using Microsoft.AspNetCore.Authorization;
 using System.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Logging;
 
 namespace FinancePlatform.API.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [EnableRateLimiting("backtest")]
     public class BacktestController : ControllerBase
     {
         private readonly IBacktestEngineService _backtestEngineService;
