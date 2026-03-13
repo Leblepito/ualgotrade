@@ -1367,11 +1367,11 @@ class EWSMCBot:
         # Check cooldown: _sl_last_placed / _tp_last_placed timestamps
         last_placed_attr = "_sl_last_placed" if is_sl else "_tp_last_placed"
         last_placed = getattr(trade, last_placed_attr, 0) or 0
-        if now - last_placed < cooldown and stored_id:
-            # Recently placed and we have an ID — trust it, don't query
+        if now - last_placed < cooldown and stored_id and stored_id > 0:
+            # Recently placed and we have a valid ID — trust it, don't query
             return
 
-        if stored_id:
+        if stored_id and stored_id > 0:
             # ── Verify existing order by ID ───────────────────────
             try:
                 order_data = await self._trading_client.get_order(trade.symbol, stored_id)
