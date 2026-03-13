@@ -48,9 +48,9 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             aria-invalid={!!error || undefined}
             aria-describedby={error ? errorId : undefined}
             className={cn(
-              "w-full appearance-none rounded-xl border bg-white/5 text-[var(--u2-text-primary)] outline-none transition-all cursor-pointer",
-              "border-[var(--u2-border-default)] focus:border-[var(--u2-primary-border)] focus:ring-1 focus:ring-cyan-500/20",
-              error && "border-rose-500/50 focus:border-rose-500/50 focus:ring-rose-500/20",
+              "w-full appearance-none rounded-lg border bg-white/[0.02] text-[var(--u2-text-primary)] outline-none transition-all cursor-pointer",
+              "border-[var(--u2-border-default)] focus:border-[#00f0ff]/30 focus:ring-1 focus:ring-[#00f0ff]/20",
+              error && "border-[#ff3366]/50 focus:border-[#ff3366]/50 focus:ring-[#ff3366]/20",
               size === "sm" ? "px-3 py-2 pr-8 text-sm" : "px-4 py-3 pr-10 text-sm",
               "disabled:opacity-50 disabled:cursor-not-allowed",
               className,
@@ -84,7 +84,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           />
         </div>
         {error && (
-          <p id={errorId} role="alert" className="text-xs text-rose-400">
+          <p id={errorId} role="alert" className="text-xs text-[#ff3366]">
             {error}
           </p>
         )}

@@ -91,7 +91,7 @@ export function Modal({ open, onClose, size = "md", title, description, children
         aria-labelledby={title ? "modal-title" : undefined}
         aria-describedby={description ? "modal-desc" : undefined}
         className={cn(
-          "relative w-full rounded-2xl border border-[var(--u2-border-default)] bg-[var(--u2-surface-base)] shadow-2xl",
+          "relative w-full rounded-lg border border-[var(--u2-border-default)] bg-[var(--u2-surface-base)] shadow-2xl",
           "backdrop-blur-xl",
           sizeStyles[size],
         )}
@@ -108,7 +108,7 @@ export function Modal({ open, onClose, size = "md", title, description, children
             {!hideCloseButton && (
               <button
                 onClick={onClose}
-                className="ml-auto p-1.5 rounded-lg text-[var(--u2-text-muted)] hover:text-[var(--u2-text-primary)] hover:bg-white/5 transition-colors"
+                className="ml-auto p-1.5 rounded-lg text-[var(--u2-text-muted)] hover:text-[var(--u2-text-primary)] hover:bg-white/[0.02] transition-colors"
                 aria-label="Close"
               >
                 <X className="w-5 h-5" />

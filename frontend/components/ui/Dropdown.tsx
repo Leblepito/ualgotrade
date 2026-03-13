@@ -120,8 +120,8 @@ export function Dropdown({
         aria-expanded={open}
         aria-haspopup="listbox"
         className={cn(
-          "inline-flex items-center gap-2 rounded-xl border border-[var(--u2-border-default)] bg-white/5 px-3 py-2 text-sm transition-all",
-          "text-[var(--u2-text-primary)] hover:bg-white/10 hover:border-[var(--u2-border-hover)]",
+          "inline-flex items-center gap-2 rounded-lg border border-[var(--u2-border-default)] bg-white/[0.02] px-3 py-2 text-sm transition-all",
+          "text-[var(--u2-text-primary)] hover:bg-white/[0.04] hover:border-[var(--u2-border-hover)]",
           !trigger && "min-w-[140px] justify-between",
         )}
       >
@@ -202,7 +202,7 @@ const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(
         ref={ref}
         role="listbox"
         style={{ position: "absolute", top: pos.top, left: pos.left, minWidth: pos.width, zIndex: 60 }}
-        className="rounded-xl border border-[var(--u2-border-default)] bg-[var(--u2-surface-base)] shadow-xl backdrop-blur-xl overflow-hidden"
+        className="rounded-lg border border-[var(--u2-border-default)] bg-[var(--u2-surface-base)] shadow-xl backdrop-blur-xl overflow-hidden"
         onKeyDown={onKeyDown as unknown as React.KeyboardEventHandler}
       >
         {searchable && (
@@ -212,7 +212,7 @@ const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search..."
-              className="w-full px-3 py-1.5 text-sm rounded-lg bg-white/5 border border-[var(--u2-border-subtle)] text-[var(--u2-text-primary)] placeholder:text-[var(--u2-text-muted)] outline-none focus:border-[var(--u2-primary-border)]"
+              className="w-full px-3 py-1.5 text-sm rounded-lg bg-white/[0.02] border border-[var(--u2-border-subtle)] text-[var(--u2-text-primary)] placeholder:text-[var(--u2-text-muted)] outline-none focus:border-[var(--u2-primary-border)]"
             />
           </div>
         )}
@@ -232,8 +232,8 @@ const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(
                 "w-full flex items-center gap-2 px-3 py-2 text-sm text-left transition-colors",
                 item.id === value
                   ? "text-[var(--u2-primary-light)] bg-[var(--u2-primary-muted)]"
-                  : "text-[var(--u2-text-primary)] hover:bg-white/5",
-                i === focusIndex && "bg-white/5",
+                  : "text-[var(--u2-text-primary)] hover:bg-white/[0.02]",
+                i === focusIndex && "bg-white/[0.02]",
                 item.disabled && "opacity-40 cursor-not-allowed",
               )}
             >

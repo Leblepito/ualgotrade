@@ -16,21 +16,21 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    "bg-gradient-to-r from-cyan-500 to-blue-600 text-white hover:from-cyan-400 hover:to-blue-500 shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40",
+    "bg-[#00f0ff] text-black font-bold hover:bg-[#00f0ff]/80 shadow-lg shadow-[#00f0ff]/25 hover:shadow-[#00f0ff]/40",
   secondary:
-    "border border-[var(--u2-border-default)] bg-white/5 text-[var(--u2-text-primary)] hover:bg-white/10 hover:border-[var(--u2-border-hover)]",
+    "border border-[var(--u2-border-default)] bg-white/[0.02] text-[var(--u2-text-primary)] hover:bg-white/[0.04] hover:border-[var(--u2-border-hover)]",
   ghost:
-    "text-[var(--u2-text-secondary)] hover:text-[var(--u2-text-primary)] hover:bg-white/5",
+    "text-[var(--u2-text-secondary)] hover:text-[var(--u2-text-primary)] hover:bg-white/[0.02]",
   danger:
-    "border border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 hover:border-rose-500/50",
+    "border border-[#ff3366]/30 bg-[#ff3366]/10 text-[#ff3366] hover:bg-[#ff3366]/20 hover:border-[#ff3366]/50",
   accent:
     "bg-gradient-to-r from-violet-500 to-purple-600 text-white hover:from-violet-400 hover:to-purple-500 shadow-lg shadow-violet-500/25",
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
   sm: "px-3 py-1.5 text-xs gap-1.5 rounded-lg",
-  md: "px-4 py-2.5 text-sm gap-2 rounded-xl",
-  lg: "px-8 py-3.5 text-sm gap-2.5 rounded-xl",
+  md: "px-4 py-2.5 text-sm gap-2 rounded-lg",
+  lg: "px-8 py-3.5 text-sm gap-2.5 rounded-lg",
 };
 
 const Spinner = () => (
@@ -52,8 +52,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        "inline-flex items-center justify-center font-semibold transition-all duration-200",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500/50",
+        "inline-flex items-center justify-center font-semibold transition-all duration-200 font-display",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00f0ff]/50",
         "disabled:opacity-50 disabled:pointer-events-none",
         variantStyles[variant],
         sizeStyles[size],

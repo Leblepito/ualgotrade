@@ -95,7 +95,7 @@ export function Tooltip({ content, placement = "top", delay = 300, children, cla
             }}
             className={cn(
               "px-3 py-1.5 text-xs font-medium rounded-lg",
-              "bg-slate-800 text-slate-100 border border-[var(--u2-border-default)] shadow-lg",
+              "bg-[#0d1117] text-slate-100 border border-[var(--u2-border-default)] shadow-lg",
               "pointer-events-none animate-fade-in",
               className,
             )}

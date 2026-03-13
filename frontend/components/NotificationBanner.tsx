@@ -43,11 +43,11 @@ export function NotificationBanner() {
 
   return (
     <div className="fixed top-20 right-4 z-50 max-w-sm animate-slide-up">
-      <div className="rounded-xl border border-cyan-500/20 bg-slate-900/95 backdrop-blur-xl shadow-2xl shadow-cyan-500/10 p-4">
+      <div className="rounded-lg border border-[#00f0ff]/20 bg-[#0d1117]/95 backdrop-blur-xl shadow-2xl shadow-[#00f0ff]/10 p-4">
         <div className="flex items-start gap-3">
           <div className="text-2xl">🔔</div>
           <div className="flex-1">
-            <p className="text-sm font-semibold text-white mb-1">
+            <p className="text-sm font-semibold text-white mb-1 font-display">
               Enable Signal Notifications?
             </p>
             <p className="text-xs text-slate-400 leading-relaxed">
@@ -56,13 +56,13 @@ export function NotificationBanner() {
             <div className="flex gap-2 mt-3">
               <button
                 onClick={handleEnable}
-                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-cyan-500 text-white hover:bg-cyan-400 transition-colors"
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#00f0ff] text-white hover:bg-[#00f0ff]/80 transition-colors"
               >
                 Enable
               </button>
               <button
                 onClick={handleDismiss}
-                className="px-3 py-1.5 text-xs font-medium rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
+                className="px-3 py-1.5 text-xs font-medium rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.02] transition-colors"
               >
                 Not now
               </button>
@@ -70,7 +70,7 @@ export function NotificationBanner() {
           </div>
           <button
             onClick={handleDismiss}
-            className="text-slate-500 hover:text-white transition-colors text-sm"
+            className="text-slate-600 hover:text-white transition-colors text-sm"
           >
             ×
           </button>

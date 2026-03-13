@@ -2,9 +2,9 @@ import { SkeletonPulse, SkeletonCard } from "@/components/Skeleton";
 
 export default function SwarmLoading() {
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="min-h-screen bg-[#0a0a0f] bot-grid-bg text-white">
       {/* Navbar skeleton */}
-      <div className="w-full h-16 sm:h-20 border-b border-white/5 bg-slate-900/50">
+      <div className="w-full h-16 sm:h-20 border-b border-white/[0.06] bg-[#0d1117]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between">
           <SkeletonPulse className="h-8 w-32" />
           <div className="hidden sm:flex gap-2">
@@ -25,7 +25,7 @@ export default function SwarmLoading() {
         {/* Portfolio summary skeleton */}
         <div className="mb-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="rounded-xl border border-white/5 bg-slate-900/60 p-4 space-y-2">
+            <div key={i} className="rounded-lg border border-white/[0.06] bg-[#0d1117] p-4 space-y-2">
               <SkeletonPulse className="h-3 w-16" />
               <SkeletonPulse className="h-7 w-24" />
             </div>
@@ -41,7 +41,7 @@ export default function SwarmLoading() {
             ))}
           </div>
           <div className="md:col-span-1 lg:col-span-2 space-y-4">
-            <SkeletonPulse className="h-[200px] w-full rounded-xl" />
+            <SkeletonPulse className="h-[200px] w-full rounded-lg" />
             <div className="space-y-2">
               <SkeletonPulse className="h-4 w-28" />
               {Array.from({ length: 3 }).map((_, i) => (

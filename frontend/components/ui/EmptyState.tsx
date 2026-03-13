@@ -21,7 +21,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div className={cn("flex flex-col items-center justify-center py-12 px-6 text-center", className)}>
-      <div className="w-12 h-12 rounded-xl bg-white/5 border border-[var(--u2-border-subtle)] flex items-center justify-center mb-4">
+      <div className="w-12 h-12 rounded-lg bg-white/[0.02] border border-[var(--u2-border-subtle)] flex items-center justify-center mb-4">
         {icon || <Inbox className="w-6 h-6 text-[var(--u2-text-muted)]" />}
       </div>
       <h3 className="text-base font-semibold text-[var(--u2-text-primary)] mb-1">{title}</h3>

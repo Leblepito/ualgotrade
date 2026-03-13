@@ -80,7 +80,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onTo
     return (
         <div className="overflow-x-auto scrollbar-hide">
             <div
-                className="flex items-center gap-1 bg-white/5 backdrop-blur-md border border-white/10 rounded-xl p-0.5 sm:p-1 w-max sm:w-auto"
+                className="flex items-center gap-1 bg-white/[0.02] backdrop-blur-md border border-white/[0.06] rounded-lg p-0.5 sm:p-1 w-max sm:w-auto"
                 role="toolbar"
                 aria-label="Drawing tools"
                 onKeyDown={handleKeyDown}
@@ -91,9 +91,9 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onTo
                         onClick={() => onToolChange(tool.id)}
                         title={tool.label}
                         aria-pressed={activeTool === tool.id}
-                        className={`relative flex-shrink-0 p-1.5 sm:p-2 rounded-lg transition-all duration-200 focus-visible:ring-2 focus-visible:ring-cyan-500/50 ${activeTool === tool.id
-                                ? "bg-cyan-500/20 text-cyan-400 shadow-lg shadow-cyan-500/10"
-                                : "text-slate-400 hover:text-white hover:bg-white/10"
+                        className={`relative flex-shrink-0 p-1.5 sm:p-2 rounded-lg transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#00f0ff]/50 ${activeTool === tool.id
+                                ? "bg-[#00f0ff]/20 text-[#00f0ff] shadow-lg shadow-[#00f0ff]/10"
+                                : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
                             }`}
                     >
                         {tool.icon}
@@ -102,11 +102,11 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onTo
 
                 {drawingCount > 0 && (
                     <>
-                        <div className="w-px h-5 bg-white/10 mx-1 flex-shrink-0" />
+                        <div className="w-px h-5 bg-white/[0.06] mx-1 flex-shrink-0" />
                         <button
                             onClick={onClearAll}
                             title="Tümünü Sil"
-                            className="flex-shrink-0 p-1.5 sm:p-2 rounded-lg text-red-400/60 hover:text-red-400 hover:bg-red-500/10 transition-all duration-200"
+                            className="flex-shrink-0 p-1.5 sm:p-2 rounded-lg text-[#ff3366]/60 hover:text-[#ff3366] hover:bg-[#ff3366]/10 transition-all duration-200"
                         >
                             <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                                 <path d="M3 6h18" />
@@ -114,7 +114,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onTo
                                 <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
                             </svg>
                         </button>
-                        <span className="text-[10px] text-slate-500 font-mono px-1 flex-shrink-0">{drawingCount}</span>
+                        <span className="text-[10px] text-slate-600 font-mono px-1 flex-shrink-0">{drawingCount}</span>
                     </>
                 )}
             </div>

@@ -17,7 +17,7 @@ const CURRICULUM = [
     xp: 150,
     color: "from-cyan-500/20 to-blue-500/20",
     border: "border-cyan-500/30",
-    accent: "text-cyan-400",
+    accent: "text-[#00f0ff]",
     lessons: [
       {
         title: "What Are Financial Markets?",
@@ -471,7 +471,7 @@ U2Algo automatically identifies wave structures using AI. Use it as a second opi
     xp: 250,
     color: "from-amber-500/20 to-orange-500/20",
     border: "border-amber-500/30",
-    accent: "text-amber-400",
+    accent: "text-[#ffaa00]",
     lessons: [
       {
         title: "Position Sizing Formula",
@@ -605,7 +605,7 @@ After 50+ trades, patterns emerge. You might find you're profitable in trending 
     xp: 500,
     color: "from-emerald-500/20 to-teal-500/20",
     border: "border-emerald-500/30",
-    accent: "text-emerald-400",
+    accent: "text-[#00ff88]",
     lessons: [
       {
         title: "What Is a Trading Algorithm?",
@@ -763,19 +763,19 @@ function ModuleQuiz({ quiz, onPass }: { quiz: typeof CURRICULUM[0]["quiz"]; onPa
     <div className="mt-6 space-y-5">
       <h3 className="text-base font-bold text-white">📝 Module Quiz</h3>
       {quiz.map((q, qi) => (
-        <div key={qi} className="bg-slate-800/50 border border-white/10 rounded-xl p-4">
+        <div key={qi} className="bg-[#161b22]/50 border border-white/[0.06] rounded-xl p-4">
           <p className="text-sm font-medium text-slate-200 mb-3">{qi + 1}. {q.q}</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {q.opts.map((opt, oi) => {
               let cls = "px-3 py-2 rounded-lg text-xs font-medium border transition-all text-left ";
               if (!submitted) {
                 cls += answers[qi] === oi
-                  ? "border-cyan-500/60 bg-cyan-500/10 text-cyan-300"
-                  : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10";
+                  ? "border-cyan-500/60 bg-[#00f0ff]/10 text-cyan-300"
+                  : "border-white/[0.06] bg-white/[0.02] text-slate-300 hover:bg-white/[0.04]";
               } else {
                 if (oi === q.a) cls += "border-emerald-500 bg-emerald-500/20 text-emerald-300";
                 else if (oi === answers[qi] && oi !== q.a) cls += "border-rose-500 bg-rose-500/20 text-rose-300";
-                else cls += "border-white/5 bg-white/5 text-slate-500";
+                else cls += "border-white/[0.06] bg-white/[0.02] text-slate-600";
               }
               return (
                 <button key={oi} disabled={submitted} onClick={() => setAnswers({ ...answers, [qi]: oi })} className={cls}>
@@ -796,8 +796,8 @@ function ModuleQuiz({ quiz, onPass }: { quiz: typeof CURRICULUM[0]["quiz"]; onPa
           Submit Quiz
         </button>
       ) : (
-        <div className={`rounded-xl p-4 text-center border ${passed ? "border-emerald-500/30 bg-emerald-500/10" : "border-rose-500/30 bg-rose-500/10"}`}>
-          <p className={`font-bold text-lg ${passed ? "text-emerald-400" : "text-rose-400"}`}>
+        <div className={`rounded-xl p-4 text-center border ${passed ? "border-emerald-500/30 bg-[#00ff88]/10" : "border-rose-500/30 bg-[#ff3366]/10"}`}>
+          <p className={`font-bold text-lg ${passed ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
             {passed ? "🎉 Passed!" : "Try Again"}
           </p>
           <p className="text-sm text-slate-400 mt-1">
@@ -815,10 +815,10 @@ function ModuleQuiz({ quiz, onPass }: { quiz: typeof CURRICULUM[0]["quiz"]; onPa
 
 function LessonView({ lesson, onBack }: { lesson: typeof CURRICULUM[0]["lessons"][0]; onBack: () => void }) {
   return (
-    <div className="bg-slate-800/40 border border-white/10 rounded-2xl p-6 mt-4">
+    <div className="bg-[#161b22]/40 border border-white/[0.06] rounded-2xl p-6 mt-4">
       <div className="flex items-center justify-between mb-4">
         <h4 className="font-bold text-white">{lesson.title}</h4>
-        <button onClick={onBack} className="text-xs text-slate-400 hover:text-white border border-white/10 rounded-lg px-3 py-1 transition-colors">
+        <button onClick={onBack} className="text-xs text-slate-400 hover:text-white border border-white/[0.06] rounded-lg px-3 py-1 transition-colors">
           ← Back
         </button>
       </div>
@@ -829,7 +829,7 @@ function LessonView({ lesson, onBack }: { lesson: typeof CURRICULUM[0]["lessons"
           </p>
         ))}
       </div>
-      <p className="text-xs text-slate-500 mt-4">🕐 {lesson.duration} read</p>
+      <p className="text-xs text-slate-600 mt-4">🕐 {lesson.duration} read</p>
     </div>
   );
 }
@@ -845,7 +845,7 @@ function ModuleCard({ mod, index }: { mod: typeof CURRICULUM[0]; index: number }
   const [completed, setCompleted] = useState(false);
 
   return (
-    <div className={`rounded-2xl border overflow-hidden transition-all ${mod.border} bg-slate-900/60`}>
+    <div className={`rounded-2xl border overflow-hidden transition-all ${mod.border} bg-[#0d1117]/60`}>
       {/* Module header — always visible */}
       <button
         type="button"
@@ -859,10 +859,10 @@ function ModuleCard({ mod, index }: { mod: typeof CURRICULUM[0]; index: number }
           <p className={`text-xs font-bold uppercase tracking-wider ${mod.accent}`}>{mod.module}</p>
           <h3 className="text-base font-bold text-white leading-tight mt-0.5">{mod.title}</h3>
           <div className="flex items-center gap-3 mt-1">
-            <span className="text-xs text-slate-500">🕐 {mod.duration}</span>
-            <span className="text-xs text-slate-500">⚡ +{mod.xp} XP</span>
-            <span className="text-xs text-slate-500">{mod.lessons.length} lessons</span>
-            {completed && <span className="text-xs text-emerald-400 font-semibold">✅ Complete</span>}
+            <span className="text-xs text-slate-600">🕐 {mod.duration}</span>
+            <span className="text-xs text-slate-600">⚡ +{mod.xp} XP</span>
+            <span className="text-xs text-slate-600">{mod.lessons.length} lessons</span>
+            {completed && <span className="text-xs text-[#00ff88] font-semibold">✅ Complete</span>}
           </div>
         </div>
         <svg
@@ -875,7 +875,7 @@ function ModuleCard({ mod, index }: { mod: typeof CURRICULUM[0]; index: number }
 
       {/* Expanded content */}
       {open && (
-        <div className="border-t border-white/5 p-5">
+        <div className="border-t border-white/[0.06] p-5">
           {activeLesson !== null ? (
             <LessonView lesson={mod.lessons[activeLesson]} onBack={() => setActiveLesson(null)} />
           ) : showQuiz ? (
@@ -886,14 +886,14 @@ function ModuleCard({ mod, index }: { mod: typeof CURRICULUM[0]; index: number }
                 <button
                   key={li}
                   onClick={() => setActiveLesson(li)}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-white/3 border border-white/5 hover:bg-white/8 hover:border-white/10 transition-all text-left"
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-white/3 border border-white/[0.06] hover:bg-white/8 hover:border-white/[0.06] transition-all text-left"
                 >
                   <div className={`w-6 h-6 rounded-full border ${mod.border} flex items-center justify-center text-xs font-bold ${mod.accent} shrink-0`}>
                     {li + 1}
                   </div>
                   <span className="flex-1 text-sm text-slate-300">{lesson.title}</span>
-                  <span className="text-xs text-slate-500">{lesson.duration}</span>
-                  <svg className="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <span className="text-xs text-slate-600">{lesson.duration}</span>
+                  <svg className="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
                 </button>
@@ -903,7 +903,7 @@ function ModuleCard({ mod, index }: { mod: typeof CURRICULUM[0]; index: number }
                 onClick={() => setShowQuiz(true)}
                 className={`w-full mt-3 py-3 rounded-xl border font-semibold text-sm transition-all ${
                   completed
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                    ? "border-emerald-500/30 bg-[#00ff88]/10 text-[#00ff88]"
                     : `border ${mod.border} bg-gradient-to-br ${mod.color} ${mod.accent} hover:opacity-90`
                 }`}
               >
@@ -927,7 +927,7 @@ export default function SchoolPage() {
       <Navbar />
 
       {/* Header */}
-      <section className="relative overflow-hidden border-b border-white/5">
+      <section className="relative overflow-hidden border-b border-white/[0.06]">
         <div className="absolute inset-0 bg-gradient-to-br from-cyan-900/20 via-slate-950 to-blue-900/20 pointer-events-none" />
         <div className="relative max-w-5xl mx-auto px-6 py-16">
           <Link
@@ -957,8 +957,8 @@ export default function SchoolPage() {
               { label: "Total Time", value: "~7 hrs" },
               { label: "Price", value: "Free" },
             ].map((stat) => (
-              <div key={stat.label} className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm">
-                <span className="text-cyan-400 font-bold">{stat.value}</span>
+              <div key={stat.label} className="flex items-center gap-2 bg-white/[0.02] border border-white/[0.06] rounded-xl px-4 py-2 text-sm">
+                <span className="text-[#00f0ff] font-bold">{stat.value}</span>
                 <span className="text-slate-400">{stat.label}</span>
               </div>
             ))}
@@ -977,7 +977,7 @@ export default function SchoolPage() {
 
       {/* Certificate CTA */}
       <section className="max-w-5xl mx-auto px-6 pb-16">
-        <div className="bg-gradient-to-r from-cyan-900/30 to-blue-900/20 border border-cyan-500/20 rounded-2xl p-8 text-center">
+        <div className="bg-gradient-to-r from-cyan-900/30 to-blue-900/20 border border-[#00f0ff]/20 rounded-2xl p-8 text-center">
           <div className="text-4xl mb-4">🎓</div>
           <h2 className="text-xl font-bold text-white mb-2">Earn Your Certificate</h2>
           <p className="text-slate-400 text-sm max-w-md mx-auto mb-6">

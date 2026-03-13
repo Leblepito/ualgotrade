@@ -121,11 +121,11 @@ export default function EducationPage() {
         <main className="min-h-screen bg-slate-950 text-white">
             <Navbar />
             {/* Hero */}
-            <section className="relative overflow-hidden border-b border-white/5">
+            <section className="relative overflow-hidden border-b border-white/[0.06]">
                 <div className="absolute inset-0 bg-gradient-to-br from-cyan-900/20 via-slate-950 to-violet-900/20 pointer-events-none" />
                 <div className="relative max-w-6xl mx-auto px-6 py-20 text-center">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-semibold mb-6">
-                        <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00f0ff]/10 border border-[#00f0ff]/20 text-[#00f0ff] text-xs font-semibold mb-6">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
                         U2Algo Education Hub
                     </div>
                     <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight mb-4">
@@ -142,7 +142,7 @@ export default function EducationPage() {
                     {/* Stats row */}
                     <div className="mt-10 grid grid-cols-3 sm:grid-cols-6 gap-3 max-w-2xl mx-auto">
                         {stats.map((s) => (
-                            <div key={s.label} className="bg-white/5 border border-white/10 rounded-xl py-3 px-2">
+                            <div key={s.label} className="bg-white/[0.02] border border-white/[0.06] rounded-xl py-3 px-2">
                                 <div className="text-lg mb-0.5">{s.icon}</div>
                                 <div className="text-xl font-bold text-white">{s.value}</div>
                                 <div className="text-[10px] text-slate-400">{s.label}</div>
@@ -185,7 +185,7 @@ export default function EducationPage() {
                             <div className="space-y-1 mb-4">
                                 {t.modules.map((mod, i) => (
                                     <div key={i} className="flex items-center gap-2 text-xs text-slate-300">
-                                        <span className="text-cyan-400/70">{i + 1}.</span>
+                                        <span className="text-[#00f0ff]/70">{i + 1}.</span>
                                         {mod}
                                     </div>
                                 ))}
@@ -194,7 +194,7 @@ export default function EducationPage() {
                             {/* Tags */}
                             <div className="flex flex-wrap gap-1.5 mb-5">
                                 {t.tags.map((tag) => (
-                                    <span key={tag} className="text-xs px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-300">
+                                    <span key={tag} className="text-xs px-2 py-0.5 rounded-full bg-white/[0.02] border border-white/[0.06] text-slate-300">
                                         {tag}
                                     </span>
                                 ))}
@@ -226,7 +226,7 @@ export default function EducationPage() {
                         >
                             <div className="flex items-center justify-between mb-3">
                                 <span className="text-3xl">{a.emoji}</span>
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-slate-300 font-medium">
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.04] text-slate-300 font-medium">
                                     {a.badge}
                                 </span>
                             </div>
@@ -238,9 +238,9 @@ export default function EducationPage() {
             </section>
 
             {/* Membership CTA */}
-            <section className="border-t border-white/5 bg-gradient-to-b from-transparent to-slate-900/50">
+            <section className="border-t border-white/[0.06] bg-gradient-to-b from-transparent to-slate-900/50">
                 <div className="max-w-6xl mx-auto px-6 py-14">
-                    <div className="rounded-2xl border border-cyan-500/20 bg-gradient-to-r from-cyan-500/10 to-violet-500/10 p-8 text-center">
+                    <div className="rounded-2xl border border-[#00f0ff]/20 bg-gradient-to-r from-cyan-500/10 to-violet-500/10 p-8 text-center">
                         <h3 className="text-xl font-bold text-white mb-3">
                             Unlock Your Full Trading Potential
                         </h3>
@@ -257,7 +257,7 @@ export default function EducationPage() {
                             </Link>
                             <Link
                                 href="/marketplace"
-                                className="rounded-lg border border-white/10 bg-white/5 px-6 py-2.5 text-sm font-semibold text-slate-200 hover:bg-white/10 transition-colors"
+                                className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-6 py-2.5 text-sm font-semibold text-slate-200 hover:bg-white/[0.04] transition-colors"
                             >
                                 Browse Marketplace
                             </Link>

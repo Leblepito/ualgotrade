@@ -82,7 +82,7 @@ function SlideQuiz({
   };
 
   return (
-    <div className="mt-6 bg-white/5 border border-white/10 rounded-2xl p-5">
+    <div className="mt-6 bg-white/[0.02] border border-white/[0.06] rounded-2xl p-5">
       <p className="text-sm font-semibold text-slate-200 mb-4">🎯 Quick Quiz</p>
       <p className="text-slate-300 text-sm mb-4">{question}</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -90,13 +90,13 @@ function SlideQuiz({
           let cls =
             "px-4 py-2.5 rounded-xl text-sm font-medium border transition-all text-left ";
           if (chosen === null) {
-            cls += "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:border-cyan-500/30";
+            cls += "border-white/[0.06] bg-white/[0.02] text-slate-300 hover:bg-white/[0.04] hover:border-cyan-500/30";
           } else if (i === quiz.correct) {
             cls += "border-emerald-500 bg-emerald-500/20 text-emerald-300";
           } else if (i === chosen) {
             cls += "border-rose-500 bg-rose-500/20 text-rose-300";
           } else {
-            cls += "border-white/5 bg-white/5 text-slate-500";
+            cls += "border-white/[0.06] bg-white/[0.02] text-slate-600";
           }
           return (
             <button key={i} onClick={() => pick(i)} className={cls}>
@@ -108,7 +108,7 @@ function SlideQuiz({
       {chosen !== null && (
         <p
           className={`mt-3 text-sm font-semibold ${
-            chosen === quiz.correct ? "text-emerald-400" : "text-rose-400"
+            chosen === quiz.correct ? "text-[#00ff88]" : "text-[#ff3366]"
           }`}
         >
           {chosen === quiz.correct
@@ -166,7 +166,7 @@ export default function KidsPage() {
       <Navbar />
 
       {/* Header */}
-      <section className="relative overflow-hidden border-b border-white/5">
+      <section className="relative overflow-hidden border-b border-white/[0.06]">
         <div className="absolute inset-0 bg-gradient-to-br from-indigo-900/20 via-slate-950 to-purple-900/20 pointer-events-none" />
         <div className="relative max-w-4xl mx-auto px-6 py-10">
           <Link
@@ -198,7 +198,7 @@ export default function KidsPage() {
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-sm font-medium transition-all ${
                     selectedLang === loc
                       ? "border-indigo-500/60 bg-indigo-500/15 text-indigo-300"
-                      : "border-white/10 bg-white/5 text-slate-400 hover:text-white hover:bg-white/10"
+                      : "border-white/[0.06] bg-white/[0.02] text-slate-400 hover:text-white hover:bg-white/[0.04]"
                   }`}
                 >
                   <span className="text-base">{LOCALE_FLAGS[loc as Locale]}</span>
@@ -218,14 +218,14 @@ export default function KidsPage() {
                   i === currentSlide
                     ? "border-indigo-400 bg-indigo-500/20 text-indigo-300 scale-110"
                     : completedSlides.has(i)
-                    ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-400"
-                    : "border-white/10 bg-white/5 text-slate-500"
+                    ? "border-emerald-500/50 bg-[#00ff88]/10 text-[#00ff88]"
+                    : "border-white/[0.06] bg-white/[0.02] text-slate-600"
                 }`}
               >
                 {completedSlides.has(i) ? "⭐" : i + 1}
               </button>
             ))}
-            <span className="text-xs text-slate-500 ml-2">{completedSlides.size}/{slides.length} completed</span>
+            <span className="text-xs text-slate-600 ml-2">{completedSlides.size}/{slides.length} completed</span>
           </div>
         </div>
       </section>
@@ -234,7 +234,7 @@ export default function KidsPage() {
       <section className="max-w-4xl mx-auto px-6 py-10">
         <SlideTransition slideKey={currentSlide}>
           {/* Slide card */}
-          <div className="bg-slate-900/70 border border-white/10 rounded-3xl p-8 shadow-2xl">
+          <div className="bg-slate-900/70 border border-white/[0.06] rounded-3xl p-8 shadow-2xl">
             <div className="flex items-start gap-4 mb-6">
               <div className="text-6xl leading-none">{slide.emoji}</div>
               <div className="flex-1">
@@ -255,7 +255,7 @@ export default function KidsPage() {
               </p>
             </div>
 
-            <p className="text-xs text-slate-500 mb-6 italic">🎨 {slide.visual_cue}</p>
+            <p className="text-xs text-slate-600 mb-6 italic">🎨 {slide.visual_cue}</p>
 
             <SlideQuiz
               key={quizKey}
@@ -270,7 +270,7 @@ export default function KidsPage() {
             <button
               onClick={goPrev}
               disabled={currentSlide === 0}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed text-sm font-medium"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] text-slate-300 hover:bg-white/[0.04] hover:text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed text-sm font-medium"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -278,7 +278,7 @@ export default function KidsPage() {
               Previous
             </button>
 
-            <span className="text-sm text-slate-500">{currentSlide + 1} / {slides.length}</span>
+            <span className="text-sm text-slate-600">{currentSlide + 1} / {slides.length}</span>
 
             <button
               onClick={goNext}

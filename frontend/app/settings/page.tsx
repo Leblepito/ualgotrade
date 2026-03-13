@@ -86,15 +86,15 @@ export default function SettingsPage() {
 
   if (meError && meErrorObj?.status !== 401) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
-        <p className="text-rose-400">Failed to load account info.</p>
+      <div className="min-h-screen bg-[#0a0a0f] bot-grid-bg text-white flex items-center justify-center">
+        <p className="text-[#ff3366]">Failed to load account info.</p>
       </div>
     );
   }
 
   if (meLoading || !me) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
+      <div className="min-h-screen bg-[#0a0a0f] bot-grid-bg text-white flex items-center justify-center">
         <div className="flex items-center gap-3 text-slate-400">
           <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -109,7 +109,7 @@ export default function SettingsPage() {
   const displayLabel = me.displayName || me.email || "User";
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="min-h-screen bg-[#0a0a0f] bot-grid-bg text-white">
       <Navbar />
 
       <div className="max-w-2xl mx-auto px-6 py-12">
@@ -126,11 +126,11 @@ export default function SettingsPage() {
           </Link>
 
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-2xl font-bold text-white shadow-lg">
+            <div className="w-16 h-16 rounded-lg bg-gradient-to-br from-[#00f0ff] to-blue-500 flex items-center justify-center text-2xl font-bold text-white shadow-lg">
               {(displayLabel[0] || "?").toUpperCase()}
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-white">{t("settings_title")}</h1>
+              <h1 className="text-2xl font-bold font-display text-white">{t("settings_title")}</h1>
               <div className="flex items-center gap-3 mt-1">
                 <span className="text-sm text-slate-400">{me.email}</span>
                 <PlanBadge plan={me.planCode} />
@@ -141,16 +141,16 @@ export default function SettingsPage() {
 
         {/* Success / error message */}
         {saveMsg && (
-          <div className="mb-6 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
+          <div className="mb-6 rounded-lg border border-[#00ff88]/20 bg-[#00ff88]/10 px-4 py-3 text-sm text-[#00ff88]">
             {saveMsg}
           </div>
         )}
 
         {/* ---- Profile section ---- */}
         <section className="mb-6">
-          <div className="bg-slate-900/60 border border-white/10 rounded-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/5">
-              <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider">{t("settings_profile")}</h2>
+          <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg overflow-hidden">
+            <div className="px-6 py-4 border-b border-white/[0.06]">
+              <h2 className="text-sm font-semibold font-display text-slate-200 uppercase tracking-wider">{t("settings_profile")}</h2>
             </div>
             <div className="p-6 space-y-4">
               <div>
@@ -177,8 +177,8 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">{t("settings_email")}</label>
-                <p className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-white/5 text-slate-400 text-sm">
+                <label className="block text-sm font-medium text-slate-400 mb-1.5">{t("settings_email")}</label>
+                <p className="px-4 py-2.5 rounded-lg bg-[#0d1117] border border-white/[0.06] text-slate-400 text-sm">
                   {me.email}
                 </p>
               </div>
@@ -188,9 +188,9 @@ export default function SettingsPage() {
 
         {/* ---- Language section ---- */}
         <section className="mb-6">
-          <div className="bg-slate-900/60 border border-white/10 rounded-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/5">
-              <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider">{t("settings_language")}</h2>
+          <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg overflow-hidden">
+            <div className="px-6 py-4 border-b border-white/[0.06]">
+              <h2 className="text-sm font-semibold font-display text-slate-200 uppercase tracking-wider">{t("settings_language")}</h2>
             </div>
             <div className="p-6">
               <p className="text-sm text-slate-400 mb-4">{t("settings_language_desc")}</p>
@@ -200,16 +200,16 @@ export default function SettingsPage() {
                     key={loc}
                     type="button"
                     onClick={() => handleLocaleChange(loc as Locale)}
-                    className={`flex items-center gap-3 px-4 py-3 rounded-xl border font-medium transition-all text-sm ${
+                    className={`flex items-center gap-3 px-4 py-3 rounded-lg border font-medium transition-all text-sm ${
                       locale === loc
-                        ? "border-cyan-500/60 bg-cyan-500/10 text-cyan-300"
-                        : "border-white/10 bg-slate-800/50 text-slate-300 hover:border-white/20 hover:bg-white/5"
+                        ? "border-[#00f0ff]/60 bg-[#00f0ff]/10 text-[#00f0ff]"
+                        : "border-white/[0.06] bg-[#0d1117] text-slate-400 hover:border-white/20 hover:bg-white/[0.02]"
                     }`}
                   >
                     <span className="text-xl">{LOCALE_FLAGS[loc as Locale]}</span>
                     <span>{LOCALE_NAMES[loc as Locale]}</span>
                     {locale === loc && (
-                      <svg className="w-4 h-4 ml-auto text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className="w-4 h-4 ml-auto text-[#00f0ff]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                       </svg>
                     )}
@@ -222,15 +222,15 @@ export default function SettingsPage() {
 
         {/* ---- Subscription section ---- */}
         <section className="mb-6">
-          <div className="bg-slate-900/60 border border-white/10 rounded-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/5">
-              <h2 className="text-sm font-semibold text-slate-200 uppercase tracking-wider">{t("settings_subscription")}</h2>
+          <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg overflow-hidden">
+            <div className="px-6 py-4 border-b border-white/[0.06]">
+              <h2 className="text-sm font-semibold font-display text-slate-200 uppercase tracking-wider">{t("settings_subscription")}</h2>
             </div>
             <div className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-slate-300 font-medium">{t("settings_current_plan")}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">{t("settings_plan_desc")}</p>
+                  <p className="text-sm text-slate-400 font-medium">{t("settings_current_plan")}</p>
+                  <p className="text-xs text-slate-600 mt-0.5">{t("settings_plan_desc")}</p>
                 </div>
                 <PlanBadge plan={me.planCode} />
               </div>
@@ -251,9 +251,9 @@ export default function SettingsPage() {
 
         {/* ---- Danger zone ---- */}
         <section>
-          <div className="bg-slate-900/60 border border-rose-500/10 rounded-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-rose-500/10">
-              <h2 className="text-sm font-semibold text-rose-400 uppercase tracking-wider">{t("settings_danger_zone")}</h2>
+          <div className="bg-[#0d1117] border border-[#ff3366]/10 rounded-lg overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#ff3366]/10">
+              <h2 className="text-sm font-semibold text-[#ff3366] uppercase tracking-wider">{t("settings_danger_zone")}</h2>
             </div>
             <div className="p-6">
               <p className="text-sm text-slate-400 mb-4">{t("settings_delete_desc")}</p>

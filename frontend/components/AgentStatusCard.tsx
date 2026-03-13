@@ -3,42 +3,42 @@
 import type { AgentInfo } from "@/types/swarm";
 
 const statusColors = {
-  alive: "bg-emerald-500",
-  degraded: "bg-amber-500",
-  dead: "bg-red-500",
+  alive: "bg-[#00ff88]",
+  degraded: "bg-[#ffaa00]",
+  dead: "bg-[#ff3366]",
 };
 
 const agentIcons: Record<string, string> = {
-  alpha_scout: "🔍",
-  technical_analyst: "📊",
-  risk_sentinel: "🛡️",
-  orchestrator: "🧠",
-  quant_lab: "⚗️",
+  alpha_scout: "\uD83D\uDD0D",
+  technical_analyst: "\uD83D\uDCCA",
+  risk_sentinel: "\uD83D\uDEE1\uFE0F",
+  orchestrator: "\uD83E\uDDE0",
+  quant_lab: "\u2697\uFE0F",
 };
 
 export function AgentStatusCard({ agent }: { agent: AgentInfo }) {
-  const icon = agentIcons[agent.name] || "🤖";
+  const icon = agentIcons[agent.name] || "\uD83E\uDD16";
   const dotColor = statusColors[agent.status] || "bg-gray-500";
   const timeSince = agent.last_heartbeat
     ? formatTimeSince(new Date(agent.last_heartbeat))
     : "Never";
 
   return (
-    <div className="bg-slate-800/50 border border-white/5 rounded-xl p-4 hover:border-cyan-500/20 transition-colors">
+    <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg p-4 hover:border-[#00f0ff]/20 transition-colors">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <span className="text-xl">{icon}</span>
-          <h3 className="text-sm font-semibold text-white capitalize">
+          <h3 className="text-sm font-semibold text-white capitalize font-display">
             {agent.name.replace("_", " ")}
           </h3>
         </div>
         <div className="flex items-center gap-1.5" role="status" aria-label={`${agent.name.replace("_", " ")} status: ${agent.status}`}>
-          <div className={`w-2 h-2 rounded-full ${dotColor} animate-pulse`} aria-hidden="true" />
+          <div className={`w-2 h-2 rounded-full ${dotColor} ${agent.status === "alive" ? "animate-live-dot" : "animate-pulse"}`} aria-hidden="true" />
           <span className="text-xs text-slate-400 capitalize">{agent.status}</span>
         </div>
       </div>
-      <p className="text-xs text-slate-500 mb-2 line-clamp-1">{agent.role}</p>
-      <div className="flex items-center justify-between text-xs text-slate-400">
+      <p className="text-xs text-slate-600 mb-2 line-clamp-1">{agent.role}</p>
+      <div className="flex items-center justify-between text-xs text-slate-400 font-mono-nums">
         <span>Last: {timeSince}</span>
         <span>Tasks: {agent.active_tasks || 0}</span>
       </div>

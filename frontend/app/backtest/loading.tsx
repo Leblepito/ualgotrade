@@ -4,7 +4,7 @@ export default function BacktestLoading() {
   return (
     <div className="flex flex-col min-h-screen">
       {/* Navbar skeleton */}
-      <div className="w-full h-16 sm:h-20 border-b border-white/5 bg-slate-900/50">
+      <div className="w-full h-16 sm:h-20 border-b border-white/[0.06] bg-[#0d1117]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between">
           <SkeletonPulse className="h-8 w-32" />
           <div className="hidden sm:flex gap-2">
@@ -24,7 +24,7 @@ export default function BacktestLoading() {
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
             {/* Settings panel */}
-            <div className="rounded-xl border border-white/5 bg-slate-900/50 p-4 space-y-4">
+            <div className="rounded-lg border border-white/[0.06] bg-[#0d1117] p-4 space-y-4">
               <SkeletonPulse className="h-5 w-32" />
               <div className="grid grid-cols-2 gap-3">
                 <SkeletonPulse className="h-10 rounded-lg" />
@@ -32,11 +32,11 @@ export default function BacktestLoading() {
               </div>
               <SkeletonPulse className="h-10 rounded-lg" />
               <SkeletonPulse className="h-10 rounded-lg" />
-              <SkeletonPulse className="h-12 w-full rounded-xl" />
+              <SkeletonPulse className="h-12 w-full rounded-lg" />
             </div>
             {/* Results area */}
             <div className="lg:col-span-3 space-y-4">
-              <SkeletonPulse className="h-[300px] w-full rounded-xl" />
+              <SkeletonPulse className="h-[300px] w-full rounded-lg" />
               <SkeletonTable rows={5} cols={6} />
             </div>
           </div>

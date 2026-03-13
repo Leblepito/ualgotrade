@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
@@ -159,7 +159,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
                 <button
                   type="button"
                   onClick={() => setPopupOpen(!popupOpen)}
-                  className="flex items-center gap-1.5 sm:gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-medium text-slate-200 hover:bg-white/10 transition-colors"
+                  className="flex items-center gap-1.5 sm:gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-medium text-slate-200 hover:bg-white/[0.04] transition-colors"
                 >
                   <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -167,7 +167,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
                   <span className="hidden xs:inline">Indicators</span>
                   <span className="xs:hidden">Ind.</span>
                   {activeCount > 0 && (
-                    <span className="bg-cyan-500/20 text-cyan-400 text-[10px] sm:text-xs px-1 sm:px-1.5 py-0.5 rounded-full">
+                    <span className="bg-[#00f0ff]/20 text-[#00f0ff] text-[10px] sm:text-xs px-1 sm:px-1.5 py-0.5 rounded-full font-mono-nums">
                       {activeCount}
                     </span>
                   )}
@@ -213,8 +213,8 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
                 onClick={() => setWatchlistOpen(!watchlistOpen)}
                 className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-medium transition-colors ${
                   watchlistOpen
-                    ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
-                    : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10"
+                    ? "border-[#00f0ff]/30 bg-[#00f0ff]/10 text-[#00f0ff]"
+                    : "border-white/[0.06] bg-white/[0.02] text-slate-200 hover:bg-white/[0.04]"
                 }`}
                 title="Watchlist"
               >
@@ -252,7 +252,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
                 </div>
               )}
 
-              <div className="rounded-lg sm:rounded-xl overflow-hidden border border-white/5 shadow-2xl shadow-black/50 bg-black">
+              <div className="rounded-lg sm:rounded-lg overflow-hidden border border-white/[0.06] shadow-2xl shadow-black/50 bg-black">
                 <div className={`w-full ${enabledIndicators["funding-rate"] ? "h-[280px] sm:h-[350px] md:h-[420px] lg:h-[480px]" : "h-[320px] sm:h-[420px] md:h-[550px] lg:h-[650px]"}`}>
                   <FinancialChart
                     symbol={symbol}

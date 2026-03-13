@@ -118,8 +118,8 @@ function intervalToSeconds(interval: string): number {
 }
 
 function rateColor(v: number): string {
-  if (v > 0) return "text-emerald-400";
-  if (v < 0) return "text-red-400";
+  if (v > 0) return "text-[#00ff88]";
+  if (v < 0) return "text-[#ff3366]";
   return "text-slate-400";
 }
 
@@ -337,7 +337,7 @@ export default function FundingRateSubChart({
   const predictedRate = aggregated?.oiWeightedPredicted ?? 0;
 
   return (
-    <div className="w-full border-t border-white/5">
+    <div className="w-full border-t border-white/[0.06]">
       {/* Coinalyze-style header */}
       <div className="flex items-center justify-between px-3 py-1.5 bg-[#0a0a0a]">
         <div className="flex items-center gap-3">
@@ -345,24 +345,24 @@ export default function FundingRateSubChart({
             Aggregated Funding Rate
           </span>
           <span className="text-[10px] text-slate-600">|</span>
-          <span className="text-[10px] text-amber-400/80 font-medium">SMA({smaPeriod})</span>
+          <span className="text-[10px] text-[#ffaa00]/80 font-medium">SMA({smaPeriod})</span>
           {exchangeCount > 0 && (
             <>
               <span className="text-[10px] text-slate-600">|</span>
-              <span className="text-[10px] text-slate-500">{exchangeCount} exchanges</span>
+              <span className="text-[10px] text-slate-600">{exchangeCount} exchanges</span>
             </>
           )}
         </div>
         {aggregated && (
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1">
-              <span className="text-[9px] text-slate-500 uppercase">Current</span>
+              <span className="text-[9px] text-slate-600 uppercase">Current</span>
               <span className={`text-[11px] font-mono font-bold ${rateColor(currentRate)}`}>
                 {currentRate >= 0 ? "+" : ""}{currentRate.toFixed(4)}%
               </span>
             </div>
             <div className="flex items-center gap-1">
-              <span className="text-[9px] text-slate-500 uppercase">Predicted</span>
+              <span className="text-[9px] text-slate-600 uppercase">Predicted</span>
               <span className={`text-[11px] font-mono font-bold ${rateColor(predictedRate)}`}>
                 {predictedRate >= 0 ? "+" : ""}{predictedRate.toFixed(4)}%
               </span>

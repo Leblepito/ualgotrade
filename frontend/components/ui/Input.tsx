@@ -42,9 +42,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             aria-invalid={!!error || undefined}
             aria-describedby={error ? errorId : helper ? helperId : undefined}
             className={cn(
-              "w-full rounded-xl border bg-white/5 text-[var(--u2-text-primary)] placeholder:text-[var(--u2-text-muted)] outline-none transition-all",
-              "border-[var(--u2-border-default)] focus:border-[var(--u2-primary-border)] focus:ring-1 focus:ring-cyan-500/20",
-              error && "border-rose-500/50 focus:border-rose-500/50 focus:ring-rose-500/20",
+              "w-full rounded-lg border bg-white/[0.02] text-[var(--u2-text-primary)] placeholder:text-[var(--u2-text-muted)] outline-none transition-all",
+              "border-[var(--u2-border-default)] focus:border-[#00f0ff]/30 focus:ring-1 focus:ring-[#00f0ff]/20",
+              error && "border-[#ff3366]/50 focus:border-[#ff3366]/50 focus:ring-[#ff3366]/20",
               size === "sm" ? "px-3 py-2 text-sm" : "px-4 py-3 text-sm",
               iconLeft && "pl-10",
               (iconRight || isPassword) && "pr-10",
@@ -71,7 +71,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error && (
-          <p id={errorId} role="alert" className="text-xs text-rose-400">
+          <p id={errorId} role="alert" className="text-xs text-[#ff3366]">
             {error}
           </p>
         )}

@@ -13,19 +13,19 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const variantStyles: Record<BadgeVariant, string> = {
-  success: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  danger: "bg-rose-500/10 text-rose-400 border-rose-500/20",
-  warning: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-  info: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
-  neutral: "bg-white/5 text-[var(--u2-text-secondary)] border-[var(--u2-border-default)]",
+  success: "bg-[#00ff88]/10 text-[#00ff88] border-[#00ff88]/20",
+  danger: "bg-[#ff3366]/10 text-[#ff3366] border-[#ff3366]/20",
+  warning: "bg-[#ffaa00]/10 text-[#ffaa00] border-[#ffaa00]/20",
+  info: "bg-[#00f0ff]/10 text-[#00f0ff] border-[#00f0ff]/20",
+  neutral: "bg-white/[0.02] text-[var(--u2-text-secondary)] border-[var(--u2-border-default)]",
   accent: "bg-violet-500/10 text-violet-400 border-violet-500/20",
 };
 
 const dotColors: Record<BadgeVariant, string> = {
-  success: "bg-emerald-400",
-  danger: "bg-rose-400",
-  warning: "bg-amber-400",
-  info: "bg-cyan-400",
+  success: "bg-[#00ff88]",
+  danger: "bg-[#ff3366]",
+  warning: "bg-[#ffaa00]",
+  info: "bg-[#00f0ff]",
   neutral: "bg-slate-400",
   accent: "bg-violet-400",
 };

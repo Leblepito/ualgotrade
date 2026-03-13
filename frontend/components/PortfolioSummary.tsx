@@ -8,7 +8,7 @@ interface PortfolioSummaryProps {
 }
 
 export function PortfolioSummary({ latest, totalSignalsToday }: PortfolioSummaryProps) {
-  const pnlColor = (latest?.total_pnl ?? 0) >= 0 ? "text-emerald-400" : "text-red-400";
+  const pnlColor = (latest?.total_pnl ?? 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]";
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -43,9 +43,9 @@ function StatCard({
   valueClass?: string;
 }) {
   return (
-    <div className="bg-slate-800/50 border border-white/5 rounded-xl p-3" aria-label={`${label}: ${value}`}>
-      <p className="text-xs text-slate-500 mb-1">{label}</p>
-      <p className={`text-lg font-bold ${valueClass}`} aria-live="polite">{value}</p>
+    <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg p-3" aria-label={`${label}: ${value}`}>
+      <p className="text-xs text-slate-600 mb-1 font-display">{label}</p>
+      <p className={`text-lg font-bold font-mono-nums ${valueClass}`} aria-live="polite">{value}</p>
     </div>
   );
 }

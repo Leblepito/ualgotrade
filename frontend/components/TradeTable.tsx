@@ -18,7 +18,7 @@ function SortIcon({ field, activeField, direction }: { field: SortField; activeF
   if (activeField !== field) {
     return <span className="text-slate-600 ml-1">{"\u2195"}</span>;
   }
-  return <span className="text-cyan-400 ml-1">{direction === "asc" ? "\u2191" : "\u2193"}</span>;
+  return <span className="text-[#00f0ff] ml-1">{direction === "asc" ? "\u2191" : "\u2193"}</span>;
 }
 
 export function TradeTable({ trades }: TradeTableProps) {
@@ -92,29 +92,29 @@ export function TradeTable({ trades }: TradeTableProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <span className="text-xs text-slate-500">Filter:</span>
+        <span className="text-xs text-slate-600 font-display">Filter:</span>
         {(["all", "wins", "losses"] as const).map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
               filter === f
-                ? "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30"
-                : "bg-white/5 text-slate-400 border border-white/10 hover:bg-white/10"
+                ? "bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/30"
+                : "bg-white/[0.02] text-slate-400 border border-white/[0.06] hover:border-[#00f0ff]/20"
             }`}
           >
             {f === "all" ? "All" : f === "wins" ? "Winners" : "Losers"}
-            <span className="ml-1.5 opacity-70">
+            <span className="ml-1.5 opacity-70 font-mono-nums">
               ({f === "all" ? trades.length : f === "wins" ? trades.filter((t) => t.pnL > 0).length : trades.filter((t) => t.pnL <= 0).length})
             </span>
           </button>
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-white/5">
+      <div className="overflow-x-auto rounded-lg border border-white/[0.06]">
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-white/[0.02] border-b border-white/5">
+            <tr className="bg-white/[0.02] border-b border-white/[0.06]">
               <th
                 className="px-3 py-2.5 text-left font-medium text-slate-400 cursor-pointer hover:text-white transition-colors"
                 onClick={() => handleSort("id")}
@@ -146,36 +146,36 @@ export function TradeTable({ trades }: TradeTableProps) {
               <th className="px-3 py-2.5 text-left font-medium text-slate-400 hidden lg:table-cell">Signal</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/5">
+          <tbody className="divide-y divide-white/[0.06]">
             {sortedTrades.map((trade) => {
               const isProfit = trade.pnL > 0;
               return (
-                <tr key={trade.id} className="hover:bg-white/[0.02] transition-colors">
-                  <td className="px-3 py-2.5 text-slate-400">{trade.id}</td>
+                <tr key={trade.id} className="hover:bg-[#00f0ff]/[0.02] transition-colors">
+                  <td className="px-3 py-2.5 text-slate-400 font-mono-nums">{trade.id}</td>
                   <td className="px-3 py-2.5">
                     <Badge variant={trade.direction === "LONG" ? "success" : "danger"} size="sm">
                       {trade.direction}
                     </Badge>
                   </td>
-                  <td className="px-3 py-2.5 text-slate-300 whitespace-nowrap">
+                  <td className="px-3 py-2.5 text-slate-400 whitespace-nowrap font-mono-nums">
                     {formatDate(trade.entryDate)}
                   </td>
-                  <td className="px-3 py-2.5 text-right text-slate-300 font-mono">
+                  <td className="px-3 py-2.5 text-right text-slate-400 font-mono-nums">
                     {trade.entryPrice.toFixed(2)}
                   </td>
-                  <td className="px-3 py-2.5 text-right text-slate-300 font-mono">
+                  <td className="px-3 py-2.5 text-right text-slate-400 font-mono-nums">
                     {trade.exitPrice.toFixed(2)}
                   </td>
                   <td className="px-3 py-2.5 text-center">
                     <ExitReasonBadge reason={trade.exitReason} />
                   </td>
-                  <td className={`px-3 py-2.5 text-right font-medium ${isProfit ? "text-green-400" : "text-red-400"}`}>
+                  <td className={`px-3 py-2.5 text-right font-medium font-mono-nums ${isProfit ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
                     {formatCurrency(trade.pnL)}
                   </td>
-                  <td className={`px-3 py-2.5 text-right font-medium ${isProfit ? "text-green-400" : "text-red-400"}`}>
+                  <td className={`px-3 py-2.5 text-right font-medium font-mono-nums ${isProfit ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
                     {formatPercent(trade.pnLPercent)}
                   </td>
-                  <td className="px-3 py-2.5 text-slate-500 text-xs hidden lg:table-cell max-w-[200px] truncate">
+                  <td className="px-3 py-2.5 text-slate-600 text-xs hidden lg:table-cell max-w-[200px] truncate">
                     {trade.signalSource}
                   </td>
                 </tr>
@@ -185,11 +185,11 @@ export function TradeTable({ trades }: TradeTableProps) {
         </table>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-slate-500">
-        <span>
+      <div className="flex items-center justify-between text-xs text-slate-600">
+        <span className="font-mono-nums">
           Showing {sortedTrades.length} of {trades.length} trades
         </span>
-        <span>
+        <span className="font-mono-nums">
           Total Fees: {formatCurrency(trades.reduce((sum, t) => sum + t.fees, 0))}
         </span>
       </div>

@@ -40,7 +40,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
     <button
       type="button"
       onClick={toggle}
-      className={`relative w-9 h-9 flex items-center justify-center rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all ${className}`}
+      className={`relative w-9 h-9 flex items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] text-slate-400 hover:text-white transition-all ${className}`}
       title={dark ? "Switch to light mode" : "Switch to dark mode"}
     >
       {dark ? (

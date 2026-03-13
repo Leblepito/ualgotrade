@@ -26,12 +26,12 @@ function ParameterInput({
         type="button"
         onClick={() => onChange(!value)}
         className={`relative h-6 w-10 rounded-full border transition-colors ${
-          value ? "border-cyan-500/40 bg-cyan-500/20" : "border-white/10 bg-white/5"
+          value ? "border-[#00f0ff]/40 bg-[#00f0ff]/20" : "border-white/10 bg-white/5"
         }`}
       >
         <span
           className={`absolute top-1/2 -translate-y-1/2 h-4 w-4 rounded-full transition-all ${
-            value ? "left-5 bg-cyan-400" : "left-1 bg-slate-400/70"
+            value ? "left-5 bg-[#00f0ff]" : "left-1 bg-slate-400/70"
           }`}
         />
       </button>
@@ -43,7 +43,7 @@ function ParameterInput({
       <select
         value={String(value)}
         onChange={(e) => onChange(e.target.value)}
-        className="w-24 rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-xs text-slate-200 outline-none focus:border-cyan-500/40"
+        className="w-24 rounded-lg border border-white/[0.06] bg-black/40 px-2 py-1 text-xs text-slate-200 outline-none focus:border-[#00f0ff]/40"
       >
         {param.options.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -62,7 +62,7 @@ function ParameterInput({
       min={param.min}
       max={param.max}
       step={param.step}
-      className="w-20 rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-xs text-slate-200 text-right outline-none focus:border-cyan-500/40"
+      className="w-20 rounded-lg border border-white/[0.06] bg-black/40 px-2 py-1 text-xs text-slate-200 text-right outline-none focus:border-[#00f0ff]/40"
     />
   );
 }
@@ -82,13 +82,13 @@ function IndicatorSettings({
   if (!config) return null;
 
   return (
-    <div className="mt-2 p-3 rounded-lg bg-black/40 border border-white/5 space-y-2">
+    <div className="mt-2 p-3 rounded-lg bg-black/40 border border-white/[0.06] space-y-2">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px] uppercase tracking-widest text-slate-500">Parameters</span>
+        <span className="text-[10px] uppercase tracking-widest text-slate-600">Parameters</span>
         <button
           type="button"
           onClick={onClose}
-          className="text-slate-500 hover:text-slate-300 transition-colors"
+          className="text-slate-600 hover:text-slate-400 transition-colors"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
@@ -98,9 +98,9 @@ function IndicatorSettings({
       {config.parameters.map((param) => (
         <div key={param.key} className="flex items-center justify-between gap-3">
           <div className="flex-1 min-w-0">
-            <div className="text-xs text-slate-300">{param.label}</div>
+            <div className="text-xs text-slate-400">{param.label}</div>
             {param.description && (
-              <div className="text-[10px] text-slate-500 truncate">{param.description}</div>
+              <div className="text-[10px] text-slate-600 truncate">{param.description}</div>
             )}
           </div>
           <ParameterInput
@@ -128,7 +128,7 @@ export const ActiveIndicators: React.FC<ActiveIndicatorsProps> = ({
 
   if (activeIndicators.length === 0) {
     return (
-      <div className="text-xs text-slate-500 italic py-2">
+      <div className="text-xs text-slate-600 italic py-2">
         No active indicators. Select from the library.
       </div>
     );
@@ -143,10 +143,10 @@ export const ActiveIndicators: React.FC<ActiveIndicatorsProps> = ({
         const isExpanded = expandedId === id;
 
         return (
-          <div key={id} className="rounded-xl border border-white/10 bg-white/5 overflow-hidden">
+          <div key={id} className="rounded-lg border border-white/[0.06] bg-white/[0.02] overflow-hidden">
             <div className="flex items-center justify-between gap-2 px-3 py-2">
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                <div className="w-2 h-2 rounded-full bg-[#00f0ff] animate-pulse" />
                 <span className="text-sm font-medium text-slate-200 truncate">{name}</span>
               </div>
 
@@ -157,8 +157,8 @@ export const ActiveIndicators: React.FC<ActiveIndicatorsProps> = ({
                     onClick={() => setExpandedId(isExpanded ? null : id)}
                     className={`p-1.5 rounded-lg transition-colors ${
                       isExpanded
-                        ? "bg-cyan-500/20 text-cyan-400"
-                        : "hover:bg-white/10 text-slate-400 hover:text-slate-200"
+                        ? "bg-[#00f0ff]/20 text-[#00f0ff]"
+                        : "hover:bg-white/[0.04] text-slate-400 hover:text-slate-200"
                     }`}
                     title="Settings"
                   >
@@ -181,7 +181,7 @@ export const ActiveIndicators: React.FC<ActiveIndicatorsProps> = ({
                 <button
                   type="button"
                   onClick={() => onToggle(id)}
-                  className="p-1.5 rounded-lg hover:bg-red-500/20 text-slate-400 hover:text-red-400 transition-colors"
+                  className="p-1.5 rounded-lg hover:bg-[#ff3366]/20 text-slate-400 hover:text-[#ff3366] transition-colors"
                   title="Remove"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

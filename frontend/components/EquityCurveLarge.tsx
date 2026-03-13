@@ -9,7 +9,7 @@ interface EquityCurveLargeProps {
 export function EquityCurveLarge({ data }: EquityCurveLargeProps) {
   if (!data.length) {
     return (
-      <div className="bg-slate-800/50 border border-white/5 rounded-xl p-6 text-center text-slate-500">
+      <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg p-6 text-center text-slate-600">
         No performance data available yet.
       </div>
     );
@@ -34,8 +34,8 @@ export function EquityCurveLarge({ data }: EquityCurveLargeProps) {
     .join(" ");
 
   const isPositive = data[data.length - 1].total_pnl >= 0;
-  const strokeColor = isPositive ? "#34d399" : "#f87171";
-  const fillColor = isPositive ? "rgba(52, 211, 153, 0.1)" : "rgba(248, 113, 113, 0.1)";
+  const strokeColor = isPositive ? "#00ff88" : "#ff3366";
+  const fillColor = isPositive ? "rgba(0, 255, 136, 0.1)" : "rgba(255, 51, 102, 0.1)";
 
   // Area path
   const firstX = padding;
@@ -43,10 +43,10 @@ export function EquityCurveLarge({ data }: EquityCurveLargeProps) {
   const areaPath = `M ${firstX},${height - padding} L ${points} L ${lastX},${height - padding} Z`;
 
   return (
-    <div className="bg-slate-800/50 border border-white/5 rounded-xl p-4">
+    <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg p-4">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-semibold text-white">Equity Curve</h3>
-        <div className="flex gap-4 text-xs text-slate-400">
+        <h3 className="text-sm font-semibold text-white font-display">Equity Curve</h3>
+        <div className="flex gap-4 text-xs text-slate-400 font-mono-nums">
           <span>Min: ${minVal.toLocaleString()}</span>
           <span>Max: ${maxVal.toLocaleString()}</span>
         </div>
@@ -62,7 +62,7 @@ export function EquityCurveLarge({ data }: EquityCurveLargeProps) {
           strokeLinejoin="round"
         />
       </svg>
-      <div className="flex justify-between text-xs text-slate-600 mt-2">
+      <div className="flex justify-between text-xs text-slate-600 mt-2 font-mono-nums">
         <span>{data[0]?.date}</span>
         <span>{data[data.length - 1]?.date}</span>
       </div>

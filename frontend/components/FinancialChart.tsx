@@ -1217,24 +1217,24 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
           <div className="flex flex-wrap items-center gap-x-1 sm:gap-x-2 text-[10px] sm:text-xs">
             <span className="text-slate-400 font-medium">{symbol}</span>
             <span className="text-slate-600">{"\u2022"}</span>
-            <span className="text-slate-500">{interval}</span>
+            <span className="text-slate-600">{interval}</span>
             <span className="text-slate-600 ml-1">O</span>
-            <span className={ohlcData.close >= ohlcData.open ? "text-emerald-400" : "text-red-400"}>
+            <span className={ohlcData.close >= ohlcData.open ? "text-[#00ff88]" : "text-[#ff3366]"}>
               {formatPrice(ohlcData.open)}
             </span>
             <span className="text-slate-600">H</span>
-            <span className={ohlcData.close >= ohlcData.open ? "text-emerald-400" : "text-red-400"}>
+            <span className={ohlcData.close >= ohlcData.open ? "text-[#00ff88]" : "text-[#ff3366]"}>
               {formatPrice(ohlcData.high)}
             </span>
             <span className="text-slate-600">L</span>
-            <span className={ohlcData.close >= ohlcData.open ? "text-emerald-400" : "text-red-400"}>
+            <span className={ohlcData.close >= ohlcData.open ? "text-[#00ff88]" : "text-[#ff3366]"}>
               {formatPrice(ohlcData.low)}
             </span>
             <span className="text-slate-600">C</span>
-            <span className={ohlcData.close >= ohlcData.open ? "text-emerald-400" : "text-red-400"}>
+            <span className={ohlcData.close >= ohlcData.open ? "text-[#00ff88]" : "text-[#ff3366]"}>
               {formatPrice(ohlcData.close)}
             </span>
-            <span className={ohlcData.change >= 0 ? "text-emerald-400" : "text-red-400"}>
+            <span className={ohlcData.change >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}>
               {ohlcData.change >= 0 ? "+" : ""}{formatPrice(ohlcData.change)} ({ohlcData.changePercent >= 0 ? "+" : ""}{ohlcData.changePercent.toFixed(2)}%)
             </span>
           </div>

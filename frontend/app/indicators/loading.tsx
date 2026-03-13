@@ -4,7 +4,7 @@ export default function IndicatorsLoading() {
   return (
     <div className="flex flex-col min-h-screen">
       {/* Navbar skeleton */}
-      <div className="w-full h-16 sm:h-20 border-b border-white/5 bg-slate-900/50">
+      <div className="w-full h-16 sm:h-20 border-b border-white/[0.06] bg-[#0d1117]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between">
           <SkeletonPulse className="h-8 w-32" />
           <div className="hidden sm:flex gap-2">

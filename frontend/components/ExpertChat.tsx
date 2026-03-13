@@ -363,7 +363,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
     return (
       <button
         onClick={() => setIsOpen(true)}
-        className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-xl hover:from-cyan-400 hover:to-blue-500 transition-all hover:scale-105 ${className}`}
+        className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-gradient-to-r from-[#00f0ff] to-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-xl hover:from-[#00f0ff]/80 hover:to-blue-500 transition-all hover:scale-105 ${className}`}
       >
         <span className="text-lg">{mentor.emoji}</span>
         Ask {mentor.name}
@@ -372,9 +372,9 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
   }
 
   return (
-    <div className={`fixed bottom-6 right-6 z-50 w-96 max-h-[600px] flex flex-col rounded-2xl border border-white/10 bg-slate-900 shadow-2xl ${className}`}>
+    <div className={`fixed bottom-6 right-6 z-50 w-96 max-h-[600px] flex flex-col rounded-lg border border-white/[0.06] bg-[#0d1117] shadow-2xl ${className}`}>
       {/* Header */}
-      <div className="border-b border-white/10 bg-slate-800 rounded-t-2xl">
+      <div className="border-b border-white/[0.06] bg-[#0d1117] rounded-t-lg">
         <div className="flex items-center justify-between px-4 py-2.5">
           <div className="flex items-center gap-2">
             <span className="text-xl">{mentor.emoji}</span>
@@ -389,7 +389,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
             <select
               value={ageGroup}
               onChange={(e) => setAgeGroup(e.target.value as AgeGroup)}
-              className="text-[10px] bg-white/5 border border-white/10 rounded px-2 py-1 text-slate-300 outline-none"
+              className="text-[10px] bg-white/[0.02] border border-white/[0.06] rounded px-2 py-1 text-slate-400 outline-none"
             >
               <option value="kids">Kids</option>
               <option value="teens">Teens</option>
@@ -418,7 +418,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
                   className={`flex-1 rounded-lg px-2 py-1.5 text-center transition-all ${
                     active
                       ? `bg-gradient-to-r ${s.color} text-white shadow-lg shadow-${style === "scalper" ? "red" : style === "swing" ? "cyan" : "emerald"}-500/20`
-                      : "bg-white/5 text-slate-400 hover:bg-white/10 hover:text-slate-200"
+                      : "bg-white/[0.02] text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
                   }`}
                 >
                   <div className="text-xs font-semibold">{s.emoji} {s.label}</div>
@@ -437,15 +437,15 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
             <div
               className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${
                 msg.role === "user"
-                  ? "bg-cyan-500/20 text-cyan-100 rounded-br-md"
-                  : "bg-white/5 text-slate-200 rounded-bl-md"
+                  ? "bg-[#00f0ff]/20 text-[#00f0ff]/90 rounded-br-md"
+                  : "bg-white/[0.02] text-slate-200 rounded-bl-md"
               }`}
             >
               {msg.role === "assistant" && msg.agent && (
-                <div className="text-[10px] text-cyan-400 font-semibold mb-1">{msg.agent}</div>
+                <div className="text-[10px] text-[#00f0ff] font-semibold mb-1">{msg.agent}</div>
               )}
               <div className="whitespace-pre-wrap">{msg.content}</div>
-              <div className="text-[9px] text-slate-500 mt-1">
+              <div className="text-[9px] text-slate-600 mt-1">
                 {msg.timestamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </div>
             </div>
@@ -465,13 +465,13 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
                 <button
                   key={idx}
                   onClick={() => handlePromptSelect(pt.template)}
-                  className="flex flex-col items-start gap-0.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left hover:bg-cyan-500/10 hover:border-cyan-500/30 transition-all group"
+                  className="flex flex-col items-start gap-0.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-left hover:bg-[#00f0ff]/10 hover:border-[#00f0ff]/30 transition-all group"
                 >
                   <span className="text-base">{pt.emoji}</span>
-                  <span className="text-[11px] font-medium text-white group-hover:text-cyan-300">
+                  <span className="text-[11px] font-medium text-white group-hover:text-[#00f0ff]">
                     {pt.labelTr}
                   </span>
-                  <span className="text-[9px] text-slate-500">{pt.labelEn}</span>
+                  <span className="text-[9px] text-slate-600">{pt.labelEn}</span>
                 </button>
               ))}
             </div>
@@ -479,11 +479,11 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
         )}
         {loading && (
           <div className="flex justify-start">
-            <div className="bg-white/5 rounded-2xl rounded-bl-md px-4 py-3">
+            <div className="bg-white/[0.02] rounded-lg rounded-bl-md px-4 py-3">
               <div className="flex items-center gap-1">
-                <div className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: "0ms" }} />
-                <div className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: "150ms" }} />
-                <div className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: "300ms" }} />
+                <div className="w-2 h-2 rounded-full bg-[#00f0ff] animate-bounce" style={{ animationDelay: "0ms" }} />
+                <div className="w-2 h-2 rounded-full bg-[#00f0ff] animate-bounce" style={{ animationDelay: "150ms" }} />
+                <div className="w-2 h-2 rounded-full bg-[#00f0ff] animate-bounce" style={{ animationDelay: "300ms" }} />
               </div>
             </div>
           </div>
@@ -493,7 +493,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
 
       {/* Disclaimer */}
       <div className="px-4 py-1">
-        <p className="text-[9px] text-slate-500 text-center">
+        <p className="text-[9px] text-slate-600 text-center">
           Educational purposes only. Not investment advice.
         </p>
       </div>
@@ -510,7 +510,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
             </p>
             <a
               href="/auth"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-xs font-semibold text-white hover:from-cyan-400 hover:to-blue-500 transition-all hover:scale-105"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#00f0ff] to-blue-600 px-4 py-2 text-xs font-semibold text-white hover:from-[#00f0ff]/80 hover:to-blue-500 transition-all hover:scale-105"
             >
               🚀 Ücretsiz Üye Ol
             </a>
@@ -519,13 +519,13 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
       )}
 
       {/* Input */}
-      <div className="px-3 py-3 border-t border-white/10">
+      <div className="px-3 py-3 border-t border-white/[0.06]">
         {isGuest && guestQuestionUsed ? (
           <div className="flex items-center justify-center gap-2 py-1">
-            <span className="text-xs text-slate-500">Daha fazla soru için</span>
+            <span className="text-xs text-slate-600">Daha fazla soru için</span>
             <a
               href="/auth"
-              className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 underline underline-offset-2"
+              className="text-xs font-semibold text-[#00f0ff] hover:text-[#00f0ff]/80 underline underline-offset-2"
             >
               üye olun →
             </a>
@@ -540,13 +540,13 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={isGuest ? "Plan ve özellikler hakkında sorun..." : mentor.placeholder}
-                className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-500/30"
+                className="flex-1 bg-white/[0.02] border border-white/[0.06] rounded-lg px-4 py-2.5 text-sm text-white placeholder-slate-600 outline-none focus:border-[#00f0ff]/30"
                 disabled={loading}
               />
               <button
                 onClick={sendMessage}
                 disabled={loading || !input.trim()}
-                className="rounded-xl bg-cyan-500 p-2.5 text-white hover:bg-cyan-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="rounded-lg bg-[#00f0ff] p-2.5 text-white hover:bg-[#00f0ff]/80 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
@@ -554,12 +554,12 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
               </button>
             </div>
             {input.includes("[COIN]") && (
-              <p className="text-[9px] text-amber-400 mt-1 px-1">
+              <p className="text-[9px] text-[#ffaa00] mt-1 px-1">
                 [COIN] yerine coin adini (orn: BTCUSDT), [TIMEFRAME] yerine zaman dilimini (orn: 4h, 1h, 15m) yaz.
               </p>
             )}
             {isGuest && !guestQuestionUsed && (
-              <p className="text-[9px] text-emerald-400 mt-1 px-1 text-center">
+              <p className="text-[9px] text-[#00ff88] mt-1 px-1 text-center">
                 🎁 1 ücretsiz soru hakkınız var
               </p>
             )}

@@ -316,7 +316,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                         >
                             <div className="flex items-start justify-between gap-3">
                                 <div className="flex items-center gap-2">
-                                    <div className="w-8 h-8 rounded-xl bg-amber-500/20 flex items-center justify-center">
+                                    <div className="w-8 h-8 rounded-lg bg-amber-500/20 flex items-center justify-center">
                                         <svg className="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                             <path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                                         </svg>
@@ -343,7 +343,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
             <button
                 onClick={handleAlertButtonClick}
-                className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-medium text-slate-200 hover:bg-white/10 transition-colors relative"
+                className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-medium text-slate-200 hover:bg-white/[0.04] transition-colors relative"
             >
                 <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
@@ -358,7 +358,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
             </button>
 
             {isOpen && (
-                <div className="absolute top-full right-0 mt-2 w-[380px] bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl z-[200] overflow-hidden">
+                <div className="absolute top-full right-0 mt-2 w-[380px] bg-[#0d1117] backdrop-blur-xl border border-white/[0.06] rounded-lg shadow-2xl z-[200] overflow-hidden">
                     <Tabs
                         tabs={[
                             { id: "price", label: "Price Alert" },
@@ -372,7 +372,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                     <div className="p-4 space-y-3">
                         {error && (
-                            <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2 text-xs text-red-400" role="alert">
+                            <div className="bg-[#ff3366]/10 border border-[#ff3366]/20 rounded-lg px-3 py-2 text-xs text-[#ff3366]" role="alert">
                                 {error}
                             </div>
                         )}
@@ -410,13 +410,13 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                                 <div className="space-y-1">
                                     <div className="flex items-center justify-between">
-                                        <label className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Expiration Time</label>
+                                        <label className="text-[10px] uppercase text-slate-600 font-bold tracking-wider">Expiration Time</label>
                                         <label className="flex items-center gap-1.5 cursor-pointer">
                                             <input
                                                 type="checkbox"
                                                 checked={useExpiration}
                                                 onChange={(e) => setUseExpiration(e.target.checked)}
-                                                className="w-3 h-3 rounded border-white/10 bg-white/5 text-cyan-500 focus:ring-0"
+                                                className="w-3 h-3 rounded border-white/[0.06] bg-white/[0.02] text-[#00f0ff] focus:ring-0"
                                                 aria-label="Enable Expiration"
                                             />
                                             <span className="text-[10px] text-slate-400">Enable</span>
@@ -452,14 +452,14 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                         <TabPanel id="indicator" activeTab={tab}>
                             <div className="space-y-3">
-                                <div className="space-y-1.5 max-h-32 overflow-y-auto border border-white/5 rounded-lg p-1">
+                                <div className="space-y-1.5 max-h-32 overflow-y-auto border border-white/[0.06] rounded-lg p-1">
                                     {INDICATOR_ALERTS.map((ia, idx) => (
                                         <button
                                             key={idx}
                                             onClick={() => setSelectedIndicatorAlert(idx)}
                                             className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-all ${selectedIndicatorAlert === idx
-                                                ? "bg-cyan-500/15 text-cyan-300"
-                                                : "text-slate-400 hover:bg-white/5 hover:text-white"
+                                                ? "bg-[#00f0ff]/15 text-[#00f0ff]"
+                                                : "text-slate-400 hover:bg-white/[0.02] hover:text-white"
                                                 }`}
                                         >
                                             {ia.label}
@@ -477,13 +477,13 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                                 <div className="space-y-1">
                                     <div className="flex items-center justify-between">
-                                        <label className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Expiration Time</label>
+                                        <label className="text-[10px] uppercase text-slate-600 font-bold tracking-wider">Expiration Time</label>
                                         <label className="flex items-center gap-1.5 cursor-pointer">
                                             <input
                                                 type="checkbox"
                                                 checked={useExpiration}
                                                 onChange={(e) => setUseExpiration(e.target.checked)}
-                                                className="w-3 h-3 rounded border-white/10 bg-white/5 text-cyan-500 focus:ring-0"
+                                                className="w-3 h-3 rounded border-white/[0.06] bg-white/[0.02] text-[#00f0ff] focus:ring-0"
                                                 aria-label="Enable Expiration"
                                             />
                                             <span className="text-[10px] text-slate-400">Enable</span>
@@ -512,8 +512,8 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                         <TabPanel id="setup" activeTab={tab}>
                             <div className="space-y-3">
-                                <p className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Select Strategies (min 2)</p>
-                                <div className="space-y-2 max-h-44 overflow-y-auto border border-white/5 rounded-lg p-2">
+                                <p className="text-[10px] uppercase text-slate-600 font-bold tracking-wider">Select Strategies (min 2)</p>
+                                <div className="space-y-2 max-h-44 overflow-y-auto border border-white/[0.06] rounded-lg p-2">
                                     {Object.entries(
                                         SETUP_STRATEGIES.reduce<Record<string, SetupStrategy[]>>((acc, s) => {
                                             (acc[s.group] ??= []).push(s);
@@ -521,18 +521,18 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                         }, {})
                                     ).map(([group, items]) => (
                                         <div key={group}>
-                                            <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-1">{group}</p>
+                                            <p className="text-[10px] text-slate-600 font-semibold uppercase tracking-wider mb-1">{group}</p>
                                             <div className="space-y-0.5 ml-1">
                                                 {items.map((s) => (
                                                     <label
                                                         key={`${s.indicatorType}-${s.signalSubtype}`}
-                                                        className="flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer hover:bg-white/5 transition-colors"
+                                                        className="flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer hover:bg-white/[0.02] transition-colors"
                                                     >
                                                         <input
                                                             type="checkbox"
                                                             checked={isStrategySelected(s.indicatorType, s.signalSubtype)}
                                                             onChange={() => toggleSetupStrategy(s.indicatorType, s.signalSubtype)}
-                                                            className="w-3 h-3 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-0"
+                                                            className="w-3 h-3 rounded border-white/20 bg-white/[0.02] text-purple-500 focus:ring-0"
                                                         />
                                                         <span className={`text-xs ${isStrategySelected(s.indicatorType, s.signalSubtype) ? "text-purple-300" : "text-slate-400"}`}>
                                                             {s.label}
@@ -580,13 +580,13 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                                 <div className="space-y-1">
                                     <div className="flex items-center justify-between">
-                                        <label className="text-[10px] uppercase text-slate-500 font-bold tracking-wider">Expiration Time</label>
+                                        <label className="text-[10px] uppercase text-slate-600 font-bold tracking-wider">Expiration Time</label>
                                         <label className="flex items-center gap-1.5 cursor-pointer">
                                             <input
                                                 type="checkbox"
                                                 checked={useExpiration}
                                                 onChange={(e) => setUseExpiration(e.target.checked)}
-                                                className="w-3 h-3 rounded border-white/10 bg-white/5 text-purple-500 focus:ring-0"
+                                                className="w-3 h-3 rounded border-white/[0.06] bg-white/[0.02] text-purple-500 focus:ring-0"
                                                 aria-label="Enable Expiration"
                                             />
                                             <span className="text-[10px] text-slate-400">Enable</span>
@@ -616,22 +616,22 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                     </div>
 
                     {activeAlerts.length > 0 && (
-                        <div className="border-t border-white/10 p-3">
-                            <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-2 px-1">Active Alerts</p>
+                        <div className="border-t border-white/[0.06] p-3">
+                            <p className="text-[10px] text-slate-600 uppercase tracking-widest mb-2 px-1">Active Alerts</p>
                             <div className="space-y-1.5 max-h-36 overflow-y-auto">
                                 {activeAlerts.map((alert) => (
                                     <div
                                         key={alert.id}
-                                        className="flex items-center justify-between bg-white/5 rounded-xl px-3 py-2 group"
+                                        className="flex items-center justify-between bg-white/[0.02] rounded-lg px-3 py-2 group"
                                     >
                                         <div className="flex items-center gap-2 min-w-0">
                                             <div className={`w-2 h-2 rounded-full flex-shrink-0 ${alert.alertType === "setup_signal" ? "bg-purple-400" :
                                                 alert.alertType === "indicator_signal" ? "bg-violet-400" :
-                                                alert.alertType === "price_above" ? "bg-emerald-400" : "bg-red-400"
+                                                alert.alertType === "price_above" ? "bg-[#00ff88]" : "bg-[#ff3366]"
                                                 }`} />
                                             <div className="min-w-0">
                                                 <p className="text-xs text-white font-medium truncate">{alert.name || alert.symbol}</p>
-                                                <p className="text-[10px] text-slate-500">
+                                                <p className="text-[10px] text-slate-600">
                                                     {alert.alertType === "price_above" && `UP ${alert.targetPrice}`}
                                                     {alert.alertType === "price_below" && `DOWN ${alert.targetPrice}`}
                                                     {alert.alertType === "indicator_signal" && (alert.signalSubtype || alert.indicatorType)}
@@ -641,7 +641,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                         </div>
                                         <button
                                             onClick={() => deleteAlert(alert.id)}
-                                            className="text-slate-600 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                                            className="text-slate-600 hover:text-[#ff3366] transition-colors opacity-0 group-hover:opacity-100"
                                             aria-label="Delete Alert"
                                         >
                                             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -655,11 +655,11 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                     )}
 
                     {triggeredList.length > 0 && (
-                        <div className="border-t border-white/10 p-3">
-                            <p className="text-[10px] text-amber-400/70 uppercase tracking-widest mb-2 px-1">Triggered Alerts</p>
+                        <div className="border-t border-white/[0.06] p-3">
+                            <p className="text-[10px] text-[#ffaa00]/70 uppercase tracking-widest mb-2 px-1">Triggered Alerts</p>
                             <div className="space-y-1.5 max-h-24 overflow-y-auto">
                                 {triggeredList.map((alert) => (
-                                    <div key={alert.id} className="flex items-center justify-between bg-amber-500/5 border border-amber-500/10 rounded-xl px-3 py-2">
+                                    <div key={alert.id} className="flex items-center justify-between bg-amber-500/5 border border-amber-500/10 rounded-lg px-3 py-2">
                                         <div className="min-w-0">
                                             <p className="text-xs text-amber-300 font-medium truncate">{alert.name}</p>
                                             <p className="text-[10px] text-amber-400/60 truncate">{alert.triggerMessage}</p>

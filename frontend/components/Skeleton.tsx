@@ -8,7 +8,7 @@ import React from "react";
 
 export function SkeletonPulse({ className = "" }: { className?: string }) {
   return (
-    <div className={`animate-pulse rounded-lg bg-white/5 ${className}`} />
+    <div className={`animate-pulse rounded-lg bg-white/[0.02] ${className}`} />
   );
 }
 
@@ -27,8 +27,8 @@ export function SkeletonText({ lines = 3, className = "" }: { lines?: number; cl
 
 export function SkeletonCard({ className = "" }: { className?: string }) {
   return (
-    <div className={`rounded-2xl border border-white/5 bg-slate-900/60 p-5 space-y-4 ${className}`}>
-      <SkeletonPulse className="h-10 w-10 rounded-xl" />
+    <div className={`rounded-2xl border border-white/[0.06] bg-[#0d1117] p-5 space-y-4 ${className}`}>
+      <SkeletonPulse className="h-10 w-10 rounded-lg" />
       <SkeletonPulse className="h-5 w-1/2" />
       <SkeletonText lines={2} />
     </div>
@@ -37,7 +37,7 @@ export function SkeletonCard({ className = "" }: { className?: string }) {
 
 export function SkeletonChart({ className = "" }: { className?: string }) {
   return (
-    <div className={`rounded-2xl border border-white/5 bg-slate-900/60 p-4 ${className}`}>
+    <div className={`rounded-2xl border border-white/[0.06] bg-[#0d1117] p-4 ${className}`}>
       {/* Toolbar */}
       <div className="flex items-center gap-3 mb-4">
         <SkeletonPulse className="h-8 w-24 rounded-lg" />
@@ -46,16 +46,16 @@ export function SkeletonChart({ className = "" }: { className?: string }) {
         <SkeletonPulse className="h-8 w-32 rounded-lg" />
       </div>
       {/* Chart area */}
-      <SkeletonPulse className="h-[300px] w-full rounded-xl" />
+      <SkeletonPulse className="h-[300px] w-full rounded-lg" />
     </div>
   );
 }
 
 export function SkeletonTable({ rows = 5, cols = 4, className = "" }: { rows?: number; cols?: number; className?: string }) {
   return (
-    <div className={`rounded-2xl border border-white/5 bg-slate-900/60 overflow-hidden ${className}`}>
+    <div className={`rounded-2xl border border-white/[0.06] bg-[#0d1117] overflow-hidden ${className}`}>
       {/* Header */}
-      <div className="flex gap-4 px-4 py-3 border-b border-white/5">
+      <div className="flex gap-4 px-4 py-3 border-b border-white/[0.06]">
         {Array.from({ length: cols }).map((_, i) => (
           <SkeletonPulse key={i} className="h-4 flex-1 max-w-[120px]" />
         ))}
@@ -84,7 +84,7 @@ export function PageSkeleton() {
       {/* Stats row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-xl border border-white/5 bg-slate-900/60 p-4 space-y-2">
+          <div key={i} className="rounded-lg border border-white/[0.06] bg-[#0d1117] p-4 space-y-2">
             <SkeletonPulse className="h-3 w-16" />
             <SkeletonPulse className="h-7 w-24" />
           </div>

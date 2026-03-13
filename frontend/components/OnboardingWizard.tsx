@@ -95,13 +95,13 @@ export function OnboardingWizard() {
       {/* Modal */}
       <div className="fixed inset-0 z-[101] flex items-center justify-center p-4 pointer-events-none">
         <div
-          className="pointer-events-auto w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 shadow-2xl shadow-cyan-500/10 animate-slide-up overflow-hidden"
+          className="pointer-events-auto w-full max-w-md rounded-2xl border border-white/[0.06] bg-[#0d1117] shadow-2xl shadow-[#00f0ff]/10 animate-slide-up overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Progress bar */}
-          <div className="h-1 bg-white/5">
+          <div className="h-1 bg-white/[0.02]">
             <div
-              className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all duration-500"
+              className="h-full bg-gradient-to-r from-[#00f0ff] to-blue-500 transition-all duration-500"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -109,7 +109,7 @@ export function OnboardingWizard() {
           {/* Content */}
           <div className="px-6 py-8 text-center">
             <div className="text-5xl mb-4">{current.emoji}</div>
-            <h3 className="text-xl font-bold text-white mb-3">{current.title}</h3>
+            <h3 className="text-xl font-bold text-white mb-3 font-display">{current.title}</h3>
             <p className="text-sm text-slate-400 leading-relaxed max-w-sm mx-auto">
               {current.desc}
             </p>
@@ -118,7 +118,7 @@ export function OnboardingWizard() {
               <Link
                 href={current.action.href}
                 onClick={dismiss}
-                className="inline-block mt-4 px-5 py-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 text-sm font-medium hover:bg-cyan-500/20 transition-colors"
+                className="inline-block mt-4 px-5 py-2 rounded-lg border border-[#00f0ff]/30 bg-[#00f0ff]/10 text-[#00f0ff] text-sm font-medium hover:bg-[#00f0ff]/20 transition-colors"
               >
                 {current.action.label} →
               </Link>
@@ -131,17 +131,17 @@ export function OnboardingWizard() {
               <div
                 key={i}
                 className={`w-2 h-2 rounded-full transition-all ${
-                  i === step ? "bg-cyan-400 w-6" : i < step ? "bg-cyan-400/40" : "bg-white/10"
+                  i === step ? "bg-[#00f0ff] w-6" : i < step ? "bg-[#00f0ff]/40" : "bg-white/[0.04]"
                 }`}
               />
             ))}
           </div>
 
           {/* Buttons */}
-          <div className="flex items-center justify-between px-6 py-4 border-t border-white/5">
+          <div className="flex items-center justify-between px-6 py-4 border-t border-white/[0.06]">
             <button
               onClick={dismiss}
-              className="text-xs text-slate-500 hover:text-slate-300 transition-colors"
+              className="text-xs text-slate-600 hover:text-slate-400 transition-colors"
             >
               Skip tour
             </button>
@@ -149,14 +149,14 @@ export function OnboardingWizard() {
               {step > 0 && (
                 <button
                   onClick={prev}
-                  className="px-4 py-2 text-sm text-slate-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors"
+                  className="px-4 py-2 text-sm text-slate-400 hover:text-white rounded-lg hover:bg-white/[0.02] transition-colors"
                 >
                   Back
                 </button>
               )}
               <button
                 onClick={next}
-                className="px-5 py-2 text-sm font-semibold text-white rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 transition-all"
+                className="px-5 py-2 text-sm font-semibold text-white rounded-lg bg-gradient-to-r from-[#00f0ff] to-blue-600 hover:from-[#00f0ff]/80 hover:to-blue-500 transition-all"
               >
                 {isLast ? "Get Started" : "Next"}
               </button>

@@ -109,7 +109,7 @@ export default function FundingMsbSetupPanel({
   };
 
   return (
-    <div className="border-t border-white/5 bg-[#050505]">
+    <div className="border-t border-white/[0.06] bg-[#050505]">
       {/* Header Bar */}
       <div className="flex items-center gap-2 px-3 py-2 flex-wrap">
         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
@@ -118,7 +118,7 @@ export default function FundingMsbSetupPanel({
 
         <div className="flex items-center gap-1 ml-auto">
           {/* HTF selector */}
-          <span className="text-[10px] text-slate-500">HTF:</span>
+          <span className="text-[10px] text-slate-600">HTF:</span>
           {HTF_OPTIONS.map((tf) => (
             <button
               key={tf}
@@ -126,8 +126,8 @@ export default function FundingMsbSetupPanel({
               onClick={() => setHtf(tf)}
               className={`px-1.5 py-0.5 text-[10px] rounded ${
                 htf === tf
-                  ? "bg-cyan-500/20 text-cyan-300 font-semibold"
-                  : "text-slate-500 hover:text-slate-300"
+                  ? "bg-[#00f0ff]/20 text-[#00f0ff] font-semibold"
+                  : "text-slate-600 hover:text-slate-300"
               }`}
             >
               {tf}
@@ -137,7 +137,7 @@ export default function FundingMsbSetupPanel({
           <span className="text-slate-600 mx-1">|</span>
 
           {/* LTF selector */}
-          <span className="text-[10px] text-slate-500">LTF:</span>
+          <span className="text-[10px] text-slate-600">LTF:</span>
           {LTF_OPTIONS.map((tf) => (
             <button
               key={tf}
@@ -145,8 +145,8 @@ export default function FundingMsbSetupPanel({
               onClick={() => setLtf(tf)}
               className={`px-1.5 py-0.5 text-[10px] rounded ${
                 ltf === tf
-                  ? "bg-cyan-500/20 text-cyan-300 font-semibold"
-                  : "text-slate-500 hover:text-slate-300"
+                  ? "bg-[#00f0ff]/20 text-[#00f0ff] font-semibold"
+                  : "text-slate-600 hover:text-slate-300"
               }`}
             >
               {tf}
@@ -157,7 +157,7 @@ export default function FundingMsbSetupPanel({
             type="button"
             onClick={scan}
             disabled={loading}
-            className="ml-2 px-2 py-0.5 text-[10px] font-semibold rounded bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25 disabled:opacity-40 transition-colors"
+            className="ml-2 px-2 py-0.5 text-[10px] font-semibold rounded bg-[#00f0ff]/15 text-[#00f0ff] hover:bg-[#00f0ff]/25 disabled:opacity-40 transition-colors"
           >
             {loading ? "Scanning..." : "Scan"}
           </button>
@@ -172,20 +172,20 @@ export default function FundingMsbSetupPanel({
             <span
               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-semibold ${
                 result.setupPhaseActive
-                  ? "bg-emerald-500/15 text-emerald-400"
-                  : "bg-slate-500/15 text-slate-400"
+                  ? "bg-[#00ff88]/15 text-[#00ff88]"
+                  : "bg-[#0d1117] text-slate-400"
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  result.setupPhaseActive ? "bg-emerald-400 animate-pulse" : "bg-slate-500"
+                  result.setupPhaseActive ? "bg-[#00ff88] animate-pulse" : "bg-slate-500"
                 }`}
               />
               {result.setupPhaseActive ? "BUY PHASE ACTIVE" : "NO SETUP PHASE"}
             </span>
             <span className="text-slate-600">
               Funding: {" "}
-              <span className={result.lastFundingRate < 0 ? "text-red-400" : "text-emerald-400"}>
+              <span className={result.lastFundingRate < 0 ? "text-[#ff3366]" : "text-[#00ff88]"}>
                 {result.lastFundingRate >= 0 ? "+" : ""}
                 {result.lastFundingRate.toFixed(4)}%
               </span>
@@ -202,13 +202,13 @@ export default function FundingMsbSetupPanel({
                   onClick={() => selectSetup(i)}
                   className={`w-full text-left rounded-md border px-2.5 py-2 transition-colors ${
                     selectedIdx === i
-                      ? "border-cyan-500/30 bg-cyan-500/5"
-                      : "border-white/5 bg-white/[0.02] hover:bg-white/5"
+                      ? "border-[#00f0ff]/30 bg-[#00f0ff]/5"
+                      : "border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.02]"
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-bold text-emerald-400 bg-emerald-400/10 px-1.5 py-0.5 rounded">
+                      <span className="text-[10px] font-bold text-[#00ff88] bg-[#00ff88]/10 px-1.5 py-0.5 rounded">
                         LONG
                       </span>
                       <span className="text-[10px] text-slate-400">
@@ -222,19 +222,19 @@ export default function FundingMsbSetupPanel({
 
                   <div className="grid grid-cols-3 gap-2 text-[10px]">
                     <div>
-                      <span className="text-slate-500">Entry</span>
+                      <span className="text-slate-600">Entry</span>
                       <div className="text-blue-400 font-mono font-semibold">
                         {formatPrice(setup.entryPrice)}
                       </div>
                     </div>
                     <div>
-                      <span className="text-slate-500">Stop Loss</span>
+                      <span className="text-slate-600">Stop Loss</span>
                       <div className="text-red-400 font-mono font-semibold">
                         {formatPrice(setup.stopLoss)}
                       </div>
                     </div>
                     <div>
-                      <span className="text-slate-500">Take Profit</span>
+                      <span className="text-slate-600">Take Profit</span>
                       <div className="text-emerald-400 font-mono font-semibold">
                         {formatPrice(setup.takeProfit)}
                       </div>
@@ -248,7 +248,7 @@ export default function FundingMsbSetupPanel({
               ))}
             </div>
           ) : result.setupPhaseActive ? (
-            <div className="text-[10px] text-slate-500 text-center py-2">
+            <div className="text-[10px] text-slate-600 text-center py-2">
               Buy phase active but no bullish MSB found on {ltf}
             </div>
           ) : null}
