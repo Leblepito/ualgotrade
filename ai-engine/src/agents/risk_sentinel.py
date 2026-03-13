@@ -416,6 +416,12 @@ class RiskSentinelAgent(BaseAgent):
             "activated_at": self.kill_switch_activated_at.isoformat(),
         }, importance=1.0)
 
+        # Persist to DB for restart survival
+        try:
+            await db_pool.set_kill_switch_state(True, reason, "risk_sentinel")
+        except Exception as e:
+            logger.error(f"Failed to persist kill switch activation to DB: {e}")
+
     async def deactivate_kill_switch(self, operator: str = "manual"):
         """Manually deactivate the kill switch (requires human authorization)."""
         prev_reason = self.kill_switch_reason
@@ -435,6 +441,26 @@ class RiskSentinelAgent(BaseAgent):
                 "deactivated_at": datetime.now(timezone.utc).isoformat(),
             },
         )
+
+        # Persist to DB
+        try:
+            await db_pool.set_kill_switch_state(False, f"deactivated by {operator}", operator)
+        except Exception as e:
+            logger.error(f"Failed to persist kill switch deactivation to DB: {e}")
+
+    async def load_kill_switch_from_db(self):
+        """Load kill switch state from DB on startup."""
+        try:
+            state = await db_pool.get_kill_switch_state()
+            if state:
+                self.kill_switch_active = True
+                self.kill_switch_reason = "Loaded from DB — was active before restart"
+                self.kill_switch_activated_at = datetime.now(timezone.utc)
+                logger.warning("Kill switch loaded from DB: ACTIVE")
+            else:
+                logger.info("Kill switch loaded from DB: inactive")
+        except Exception as e:
+            logger.error(f"Failed to load kill switch state from DB: {e}")
 
     def record_trade_executed(self):
         """Increment daily trade counter after a signal is approved and executed."""

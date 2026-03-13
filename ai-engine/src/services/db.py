@@ -280,6 +280,37 @@ class DatabasePool:
             END IF;
         END $$;
 
+        -- Kill switch state — persists across restarts
+        CREATE TABLE IF NOT EXISTS ualgo_kill_switch_state (
+            id SERIAL PRIMARY KEY,
+            active BOOLEAN NOT NULL DEFAULT false,
+            activated_at TIMESTAMPTZ,
+            deactivated_at TIMESTAMPTZ,
+            reason TEXT,
+            activated_by TEXT DEFAULT 'system',
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+
+        -- Trade history for completed trades
+        CREATE TABLE IF NOT EXISTS ualgo_trade_history (
+            id BIGSERIAL PRIMARY KEY,
+            user_id UUID,
+            symbol TEXT NOT NULL,
+            side TEXT NOT NULL CHECK (side IN ('LONG', 'SHORT')),
+            entry_price NUMERIC(20,8) NOT NULL,
+            exit_price NUMERIC(20,8) NOT NULL,
+            quantity NUMERIC(20,8) NOT NULL,
+            realized_pnl NUMERIC(20,8) NOT NULL,
+            realized_pnl_pct NUMERIC(10,4),
+            fees NUMERIC(20,8) DEFAULT 0,
+            strategy_id TEXT DEFAULT 'default',
+            entry_time TIMESTAMPTZ NOT NULL,
+            exit_time TIMESTAMPTZ NOT NULL,
+            duration_seconds INTEGER,
+            signal_id BIGINT,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+
         -- Bot trade state — persists across deploys
         CREATE TABLE IF NOT EXISTS bot_trade (
             id SERIAL PRIMARY KEY,
@@ -342,6 +373,78 @@ class DatabasePool:
             return self._mem_execute(query, *args)
         async with self.pool.acquire() as conn:
             return await conn.execute(query, *args)
+
+    # -- Kill switch persistence --
+
+    async def get_kill_switch_state(self) -> bool:
+        """Returns True if kill switch is active, False otherwise."""
+        if self._should_use_memory:
+            return False
+        row = await self.fetchrow(
+            "SELECT active FROM ualgo_kill_switch_state ORDER BY id DESC LIMIT 1"
+        )
+        return bool(row["active"]) if row else False
+
+    async def set_kill_switch_state(self, active: bool, reason: str, operator: str = "system"):
+        """Insert a new kill switch state record (audit trail)."""
+        if self._should_use_memory:
+            return
+        await self.execute(
+            """INSERT INTO ualgo_kill_switch_state
+               (active, activated_at, deactivated_at, reason, activated_by)
+               VALUES ($1,
+                       CASE WHEN $1 THEN NOW() ELSE NULL END,
+                       CASE WHEN NOT $1 THEN NOW() ELSE NULL END,
+                       $2, $3)""",
+            active, reason, operator
+        )
+
+    # -- Trade history --
+
+    async def insert_trade_history(self, trade: dict):
+        """Insert a completed trade into history."""
+        if self._should_use_memory:
+            return
+        await self.execute(
+            """INSERT INTO ualgo_trade_history
+               (user_id, symbol, side, entry_price, exit_price, quantity,
+                realized_pnl, realized_pnl_pct, fees, strategy_id,
+                entry_time, exit_time, duration_seconds, signal_id)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)""",
+            trade.get("user_id"), trade["symbol"], trade["side"],
+            trade["entry_price"], trade["exit_price"], trade["quantity"],
+            trade["realized_pnl"], trade.get("realized_pnl_pct"),
+            trade.get("fees", 0), trade.get("strategy_id", "default"),
+            trade["entry_time"], trade["exit_time"],
+            trade.get("duration_seconds"), trade.get("signal_id")
+        )
+
+    async def get_trade_history(self, user_id=None, page: int = 1, size: int = 20):
+        """Get paginated trade history."""
+        if self._should_use_memory:
+            return []
+        offset = (page - 1) * size
+        if user_id:
+            return await self.fetch(
+                "SELECT * FROM ualgo_trade_history WHERE user_id = $1 ORDER BY exit_time DESC LIMIT $2 OFFSET $3",
+                user_id, size, offset
+            )
+        return await self.fetch(
+            "SELECT * FROM ualgo_trade_history ORDER BY exit_time DESC LIMIT $1 OFFSET $2",
+            size, offset
+        )
+
+    async def get_daily_pnl(self, days: int = 30, strategy_id: str = "default"):
+        """Get daily PnL from portfolio snapshots."""
+        if self._should_use_memory:
+            return []
+        return await self.fetch(
+            """SELECT snapshot_date, daily_pnl, total_pnl, total_pnl_pct
+               FROM ualgo_portfolio_snapshot
+               WHERE snapshot_date >= CURRENT_DATE - $1::int
+               ORDER BY snapshot_date ASC""",
+            days
+        )
 
     # -- In-memory SQL-like handlers --
 

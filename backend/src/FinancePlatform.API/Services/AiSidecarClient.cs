@@ -14,12 +14,14 @@ namespace FinancePlatform.API.Services
         private readonly HttpClient _httpClient;
         private readonly ILogger<AiSidecarClient> _logger;
         private readonly string _baseUrl;
+        private readonly string? _internalSecret;
 
         public AiSidecarClient(HttpClient httpClient, IConfiguration configuration, ILogger<AiSidecarClient> logger)
         {
             _httpClient = httpClient;
             _logger = logger;
             _baseUrl = configuration["AiEngine:BaseUrl"] ?? "http://localhost:8000";
+            _internalSecret = configuration["AiEngine:Secret"];
             _httpClient.Timeout = TimeSpan.FromSeconds(30);
         }
 
@@ -83,11 +85,44 @@ namespace FinancePlatform.API.Services
             return await PostAsync("/optimize/run", payload);
         }
 
+        /// <summary>Get paginated trade history.</summary>
+        public async Task<JsonElement?> GetTradeHistoryAsync(int page = 1, int size = 20)
+        {
+            return await GetAsync($"/optimize/trades?page={page}&size={size}");
+        }
+
+        /// <summary>Get daily PnL data.</summary>
+        public async Task<JsonElement?> GetDailyPnlAsync(int days = 30)
+        {
+            return await GetAsync($"/optimize/daily-pnl?days={days}");
+        }
+
+        /// <summary>Get kill switch status.</summary>
+        public async Task<JsonElement?> GetKillSwitchStatusAsync()
+        {
+            return await GetAsync("/admin/kill-switch");
+        }
+
+        /// <summary>Deactivate the kill switch.</summary>
+        public async Task<JsonElement?> DeactivateKillSwitchAsync()
+        {
+            return await PostAsync("/admin/kill-switch/deactivate", new { });
+        }
+
+        /// <summary>Activate the kill switch manually.</summary>
+        public async Task<JsonElement?> ActivateKillSwitchAsync()
+        {
+            return await PostAsync("/admin/kill-switch/activate", new { });
+        }
+
         private async Task<JsonElement?> GetAsync(string path)
         {
             try
             {
-                var response = await _httpClient.GetAsync($"{_baseUrl}{path}");
+                var request = new HttpRequestMessage(HttpMethod.Get, $"{_baseUrl}{path}");
+                if (!string.IsNullOrEmpty(_internalSecret))
+                    request.Headers.Add("X-Internal-Secret", _internalSecret);
+                var response = await _httpClient.SendAsync(request);
                 response.EnsureSuccessStatusCode();
                 var json = await response.Content.ReadAsStringAsync();
                 return JsonDocument.Parse(json).RootElement;
@@ -108,7 +143,13 @@ namespace FinancePlatform.API.Services
                     Encoding.UTF8,
                     "application/json"
                 );
-                var response = await _httpClient.PostAsync($"{_baseUrl}{path}", content);
+                var request = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}{path}")
+                {
+                    Content = content
+                };
+                if (!string.IsNullOrEmpty(_internalSecret))
+                    request.Headers.Add("X-Internal-Secret", _internalSecret);
+                var response = await _httpClient.SendAsync(request);
                 response.EnsureSuccessStatusCode();
                 var json = await response.Content.ReadAsStringAsync();
                 return JsonDocument.Parse(json).RootElement;

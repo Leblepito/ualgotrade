@@ -4,9 +4,11 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.responses import JSONResponse
 
+from src.agents.risk_sentinel import risk_sentinel
 from src.api.router import api_router
 from src.config import settings
 from src.services.db import db_pool
@@ -21,6 +23,7 @@ async def lifespan(app: FastAPI):
     if settings.database_url:
         try:
             await db_pool.connect(settings.database_url)
+            await risk_sentinel.load_kill_switch_from_db()
         except Exception as e:
             logger.warning("Database connection failed (non-fatal): %s", e)
     start_scheduler()
@@ -44,6 +47,19 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def verify_internal_secret(request: Request, call_next):
+    """Reject requests without valid X-Internal-Secret header."""
+    exempt_paths = {"/health", "/", "/docs", "/openapi.json", "/redoc"}
+    if request.url.path in exempt_paths:
+        return await call_next(request)
+    if request.headers.get("upgrade", "").lower() == "websocket":
+        return await call_next(request)
+    expected = settings.ai_engine_secret
+    if expected and request.headers.get("X-Internal-Secret") != expected:
+        return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+    return await call_next(request)
 
 app.include_router(api_router)
 

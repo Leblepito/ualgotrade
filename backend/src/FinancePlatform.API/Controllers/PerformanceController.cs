@@ -27,6 +27,26 @@ namespace FinancePlatform.API.Controllers
             return Ok(result);
         }
 
+        /// <summary>Get paginated trade history.</summary>
+        [HttpGet("trades")]
+        public async Task<IActionResult> GetTradeHistory(
+            [FromQuery] int page = 1,
+            [FromQuery] int size = 20)
+        {
+            var result = await _aiClient.GetTradeHistoryAsync(page, size);
+            if (result == null) return StatusCode(503, new { error = "AI Engine unavailable" });
+            return Ok(result);
+        }
+
+        /// <summary>Get daily PnL data for equity curve.</summary>
+        [HttpGet("daily-pnl")]
+        public async Task<IActionResult> GetDailyPnl([FromQuery] int days = 30)
+        {
+            var result = await _aiClient.GetDailyPnlAsync(days);
+            if (result == null) return StatusCode(503, new { error = "AI Engine unavailable" });
+            return Ok(result);
+        }
+
         /// <summary>Trigger a nightly optimization run.</summary>
         [HttpPost("optimize")]
         public async Task<IActionResult> RunOptimization([FromBody] OptimizationRequest request)

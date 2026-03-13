@@ -45,3 +45,30 @@ async def get_performance(
         })
 
     return {"strategy_id": strategy_id, "days": days, "data": data}
+
+
+@router.get("/trades")
+async def get_trade_history(
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+):
+    """Get paginated completed trade history."""
+    trades = await db_pool.get_trade_history(page=page, size=size)
+    return {
+        "trades": [dict(t) for t in trades],
+        "page": page,
+        "size": size,
+        "has_more": len(trades) == size,
+    }
+
+
+@router.get("/daily-pnl")
+async def get_daily_pnl(
+    days: int = Query(30, ge=1, le=365),
+):
+    """Get daily PnL from portfolio snapshots."""
+    data = await db_pool.get_daily_pnl(days=days)
+    return {
+        "daily_pnl": [dict(d) for d in data],
+        "days": days,
+    }

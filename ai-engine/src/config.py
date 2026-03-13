@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     high_volatility_atr_pct: float = 0.03
     low_volatility_atr_pct: float = 0.01
 
+    # Internal auth
+    ai_engine_secret: str = ""
+
     # AI Model
     gemini_api_key: str = ""
 
