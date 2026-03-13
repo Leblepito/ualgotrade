@@ -1195,12 +1195,12 @@ class EWSMCBot:
                         logger.info("[reconcile] Removed %s (no Binance position)", s.symbol)
                     self.save_state()
 
-                # Verify SL/TP orders against Binance open orders
+                # Verify exactly 1 SL + 1 TP per position against Binance open orders
                 state_changed = False
                 for trade in self.state.active_trades:
                     if trade.symbol not in live_symbols:
                         continue
-                    if trade.status not in ("open", "tp1_hit", "tp2_hit"):
+                    if trade.status != "open":
                         continue
 
                     try:
@@ -1216,90 +1216,48 @@ class EWSMCBot:
                             otype = o.get("type", "")
                             if otype in ("STOP_MARKET", "STOP_LOSS_LIMIT", "STOP"):
                                 has_sl_type = True
-                            if otype in ("TAKE_PROFIT_MARKET", "TAKE_PROFIT", "LIMIT"):
+                            if otype in ("TAKE_PROFIT_MARKET", "TAKE_PROFIT"):
                                 has_tp_type = True
 
                         info = await self._trading_client.get_exchange_info(trade.symbol)
                         min_notional = info.get("min_notional", 5.0)
                         sl_side = "SELL" if trade.direction == "LONG" else "BUY"
                         pos_side = trade.position_side or None
+                        total_qty = self._trading_client.round_quantity(trade.quantity, info)
 
-                        # ── SL CHECK ──────────────────────────────────────
+                        # ── SL CHECK: ensure exactly 1 SL on Binance ─────
                         sl_alive = trade.sl_order_id and int(trade.sl_order_id) in open_ids
-                        if not sl_alive and trade.stop_loss > 0 and trade.quantity > 0:
-                            # SL missing on Binance — also check by order type
-                            if not has_sl_type:
-                                # Determine remaining quantity based on status
-                                if trade.status == "open":
-                                    sl_qty = trade.quantity
-                                elif trade.status == "tp1_hit":
-                                    sl_qty = trade.quantity * 0.5
-                                else:  # tp2_hit
-                                    sl_qty = trade.quantity * 0.2
-                                sl_qty = self._trading_client.round_quantity(sl_qty, info)
-                                if sl_qty > 0:
-                                    try:
-                                        sl_o = await self._trading_client.create_stop_loss_order(
-                                            symbol=trade.symbol, side=sl_side, quantity=sl_qty,
-                                            stop_price=self._trading_client.round_price(trade.stop_loss, info),
-                                            position_side=pos_side,
-                                        )
-                                        trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
-                                        state_changed = True
-                                        logger.warning("[reconcile] SL RESTORED %s: id=%s (was missing on Binance)",
-                                                       trade.symbol, trade.sl_order_id)
-                                    except Exception as e:
-                                        logger.error("[reconcile] SL restore failed %s: %s", trade.symbol, e)
-                            elif trade.sl_order_id:
-                                # There IS a SL type order but our ID doesn't match — update ID
-                                logger.info("[reconcile] SL exists on Binance for %s but ID mismatch, keeping", trade.symbol)
+                        if not sl_alive and not has_sl_type and trade.stop_loss > 0 and total_qty > 0:
+                            try:
+                                sl_o = await self._trading_client.create_stop_loss_order(
+                                    symbol=trade.symbol, side=sl_side, quantity=total_qty,
+                                    stop_price=self._trading_client.round_price(trade.stop_loss, info),
+                                    position_side=pos_side,
+                                )
+                                trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
+                                state_changed = True
+                                logger.warning("[reconcile] SL RESTORED %s: id=%s qty=%.6f price=%.4f",
+                                               trade.symbol, trade.sl_order_id, total_qty, trade.stop_loss)
+                            except Exception as e:
+                                logger.error("[reconcile] SL restore failed %s: %s", trade.symbol, e)
 
-                        # ── TP CHECK ──────────────────────────────────────
-                        # Determine which TP level should be active
-                        if trade.status == "open":
-                            tp_id = trade.tp1_order_id
-                            tp_price = trade.take_profit_1
-                            tp_qty_ratio = 1.0
-                            tp_label = "TP1"
-                        elif trade.status == "tp1_hit":
-                            tp_id = trade.tp2_order_id
-                            tp_price = trade.take_profit_2
-                            tp_qty_ratio = 0.3
-                            tp_label = "TP2"
-                        else:  # tp2_hit
-                            tp_id = trade.tp3_order_id
-                            tp_price = trade.take_profit_3
-                            tp_qty_ratio = 0.2
-                            tp_label = "TP3"
-
-                        tp_alive = tp_id and int(tp_id) in open_ids
-                        if not tp_alive and tp_price > 0:
-                            # TP missing on Binance — also check by order type
-                            if not has_tp_type:
-                                tp_qty = self._trading_client.round_quantity(trade.quantity * tp_qty_ratio, info)
-                                tp_notional = tp_qty * tp_price
-                                if tp_qty > 0 and tp_notional >= min_notional:
-                                    try:
-                                        tp_o = await self._trading_client.create_take_profit_order(
-                                            symbol=trade.symbol, side=sl_side, quantity=tp_qty,
-                                            stop_price=self._trading_client.round_price(tp_price, info),
-                                            position_side=pos_side,
-                                        )
-                                        new_id = tp_o.get("algoId", tp_o.get("orderId", 0))
-                                        if trade.status == "open":
-                                            trade.tp1_order_id = new_id
-                                        elif trade.status == "tp1_hit":
-                                            trade.tp2_order_id = new_id
-                                        else:
-                                            trade.tp3_order_id = new_id
-                                        state_changed = True
-                                        logger.warning("[reconcile] %s RESTORED %s: id=%s (was missing on Binance)",
-                                                       tp_label, trade.symbol, new_id)
-                                    except Exception as e:
-                                        logger.error("[reconcile] %s restore failed %s: %s", tp_label, trade.symbol, e)
-                                else:
-                                    logger.info("[reconcile] %s skip %s: notional $%.2f < min $%.2f",
-                                               tp_label, trade.symbol, tp_qty * tp_price if tp_qty > 0 else 0, min_notional)
+                        # ── TP CHECK: ensure exactly 1 TP on Binance ─────
+                        tp_alive = trade.tp1_order_id and int(trade.tp1_order_id) in open_ids
+                        if not tp_alive and not has_tp_type and trade.take_profit_1 > 0 and total_qty > 0:
+                            tp_notional = total_qty * trade.take_profit_1
+                            if tp_notional >= min_notional:
+                                try:
+                                    tp_o = await self._trading_client.create_take_profit_order(
+                                        symbol=trade.symbol, side=sl_side, quantity=total_qty,
+                                        stop_price=self._trading_client.round_price(trade.take_profit_1, info),
+                                        position_side=pos_side,
+                                    )
+                                    trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
+                                    state_changed = True
+                                    logger.warning("[reconcile] TP RESTORED %s: id=%s qty=%.6f price=%.4f",
+                                                   trade.symbol, trade.tp1_order_id, total_qty, trade.take_profit_1)
+                                except Exception as e:
+                                    logger.error("[reconcile] TP restore failed %s: %s", trade.symbol, e)
 
                     except Exception as e:
                         logger.error("[reconcile] Error checking %s: %s", trade.symbol, e)
@@ -1686,50 +1644,73 @@ class EWSMCBot:
             trade.entry_price = (trade.entry_price * old_qty + fill_price * fill_qty) / trade.quantity
             trade.position_size_usdt += position_size_usdt
 
-            # Place SL/TP for NEW entry only (don't touch existing entries' orders)
+            # Cancel existing SL/TP and re-place for TOTAL position quantity
             close_side = "SELL" if trade.direction == "LONG" else "BUY"
             pos_side = trade.position_side or None
-            new_entry = trade.entries[-1]  # Last entry = just added
+
+            # Cancel old SL
+            if trade.sl_order_id:
+                try:
+                    await self._trading_client.cancel_order(symbol, trade.sl_order_id)
+                except Exception:
+                    pass
+                trade.sl_order_id = 0
+
+            # Cancel old TP
+            if trade.tp1_order_id:
+                try:
+                    await self._trading_client.cancel_order(symbol, trade.tp1_order_id)
+                except Exception:
+                    pass
+                trade.tp1_order_id = 0
 
             try:
                 mark_price = await self._trading_client.get_mark_price(symbol)
             except Exception:
                 mark_price = fill_price
 
-            esl = setup["stop_loss"]
+            # Recalculate SL/TP based on new average entry
+            esl = trade.stop_loss  # keep existing SL level
             is_long = trade.direction == "LONG"
             if is_long and esl >= mark_price: esl = mark_price * 0.97
             elif not is_long and esl <= mark_price: esl = mark_price * 1.03
 
-            eq = self._trading_client.round_quantity(fill_qty, info)
+            total_qty = self._trading_client.round_quantity(trade.quantity, info)
+
+            # Place single SL for total position
             try:
                 sl_o = await self._trading_client.create_stop_loss_order(
-                    symbol=symbol, side=close_side, quantity=eq,
+                    symbol=symbol, side=close_side, quantity=total_qty,
                     stop_price=self._trading_client.round_price(esl, info),
                     position_side=pos_side,
                 )
-                new_entry.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
+                trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
+                trade.stop_loss = esl
+                logger.info("DCA SL re-placed %s: id=%s qty=%.6f", symbol, trade.sl_order_id, total_qty)
             except Exception as e:
                 logger.error("DCA SL failed %s: %s", symbol, e)
 
-            etp = setup["take_profit_1"]
+            # Place single TP for total position
+            etp = trade.take_profit_1
             if is_long and etp <= mark_price: etp = mark_price * 1.02
             elif not is_long and etp >= mark_price: etp = mark_price * 0.98
 
             min_notional = info.get("min_notional", 5.0)
-            dca_tp_notional = eq * etp
-            if dca_tp_notional >= min_notional:
+            tp_notional = total_qty * etp
+            if tp_notional >= min_notional:
                 try:
                     tp_o = await self._trading_client.create_take_profit_order(
-                        symbol=symbol, side=close_side, quantity=eq,
+                        symbol=symbol, side=close_side, quantity=total_qty,
                         stop_price=self._trading_client.round_price(etp, info),
                         position_side=pos_side,
                     )
-                    new_entry.tp_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
+                    trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
+                    trade.take_profit_1 = etp
+                    logger.info("DCA TP re-placed %s: id=%s qty=%.6f", symbol, trade.tp1_order_id, total_qty)
                 except Exception as e:
                     logger.error("DCA TP failed %s: %s", symbol, e)
             else:
-                logger.warning("DCA TP SKIPPED %s: notional $%.2f < min $%.2f", symbol, dca_tp_notional, min_notional)
+                logger.warning("DCA TP SKIPPED %s: notional $%.2f < min $%.2f", symbol, tp_notional, min_notional)
 
             self.save_state()
 
@@ -2487,7 +2468,7 @@ class EWSMCBot:
             except Exception as e:
                 logger.error("Failed to re-create SL for %s: %s", trade.symbol, e)
 
-        # ── Check TP1 ─────────────────────────────────────────────────
+        # ── Check TP (single TP per position — full close) ────────────
         if trade.status == "open" and trade.tp1_order_id:
             try:
                 tp1 = await self._trading_client.get_order(trade.symbol, trade.tp1_order_id)
@@ -2496,139 +2477,38 @@ class EWSMCBot:
                 tp1_status = "UNKNOWN"
 
             if tp1_status == "FILLED":
-                trade.status = "tp1_hit"
                 fill_price = float(tp1.get("price", trade.take_profit_1))
-                is_long = trade.direction == "LONG"
-                if is_long:
-                    partial_pnl = trade.position_size_usdt * 0.5 * (fill_price - trade.entry_price) / trade.entry_price
-                else:
-                    partial_pnl = trade.position_size_usdt * 0.5 * (trade.entry_price - fill_price) / trade.entry_price
-                self.state.total_pnl += partial_pnl
-                self.state.daily_pnl += partial_pnl
-                self.state.monthly_pnl += partial_pnl
-                self.state.portfolio_usdt += partial_pnl
-
-                # Cancel old SL, place new SL at breakeven
-                try:
-                    await self._trading_client.cancel_order(trade.symbol, trade.sl_order_id)
-                except Exception:
-                    pass
-                remaining_qty = self._trading_client.round_quantity(trade.quantity * 0.5, info)
-                new_sl = await self._trading_client.create_stop_loss_order(
-                    symbol=trade.symbol, side=sl_side,
-                    quantity=remaining_qty,
-                    stop_price=self._trading_client.round_price(trade.entry_price, info),
-                    position_side=pos_side,
-                )
-                trade.sl_order_id = new_sl.get("algoId", new_sl.get("orderId", 0))
-                trade.stop_loss = trade.entry_price
-
-                # Place TP2 order (30% of original = 60% of remaining)
-                tp2_qty = self._trading_client.round_quantity(trade.quantity * 0.3, info)
-                if tp2_qty > 0:
-                    tp2_order = await self._trading_client.create_take_profit_order(
-                        symbol=trade.symbol, side=sl_side,
-                        quantity=tp2_qty,
-                        stop_price=self._trading_client.round_price(trade.take_profit_2, info),
-                        position_side=pos_side,
-                    )
-                    trade.tp2_order_id = tp2_order.get("orderId", tp2_order.get("algoId", 0))
-
-                logger.info("LIVE TP1 filled: %s partial=$%.2f SL→BE", trade.trade_id, partial_pnl)
-                await send_alert(
-                    f"✅ <b>TP1 Filled (LIVE): {trade.symbol}</b>\n"
-                    f"Partial PnL: +${partial_pnl:,.2f}\n"
-                    f"SL moved to breakeven"
-                )
-                return
-
-        # Check TP2
-        if trade.status == "tp1_hit" and trade.tp2_order_id:
-            tp2 = await self._trading_client.get_order(trade.symbol, trade.tp2_order_id)
-            if tp2.get("status") == "FILLED":
-                trade.status = "tp2_hit"
-                fill_price = float(tp2.get("price", trade.take_profit_2))
-                is_long = trade.direction == "LONG"
-                if is_long:
-                    partial_pnl = trade.position_size_usdt * 0.3 * (fill_price - trade.entry_price) / trade.entry_price
-                else:
-                    partial_pnl = trade.position_size_usdt * 0.3 * (trade.entry_price - fill_price) / trade.entry_price
-                self.state.total_pnl += partial_pnl
-                self.state.daily_pnl += partial_pnl
-                self.state.monthly_pnl += partial_pnl
-                self.state.portfolio_usdt += partial_pnl
-
-                # Cancel old SL, place new SL at TP1
-                try:
-                    await self._trading_client.cancel_order(trade.symbol, trade.sl_order_id)
-                except Exception:
-                    pass
-                remaining_qty = self._trading_client.round_quantity(trade.quantity * 0.2, info)
-                new_sl = await self._trading_client.create_stop_loss_order(
-                    symbol=trade.symbol, side=sl_side,
-                    quantity=remaining_qty,
-                    stop_price=self._trading_client.round_price(trade.take_profit_1, info),
-                    position_side=pos_side,
-                )
-                trade.sl_order_id = new_sl.get("algoId", new_sl.get("orderId", 0))
-                trade.stop_loss = trade.take_profit_1
-
-                # Place TP3 order (remaining 20%)
-                if remaining_qty > 0:
-                    tp3_order = await self._trading_client.create_take_profit_order(
-                        symbol=trade.symbol, side=sl_side,
-                        quantity=remaining_qty,
-                        stop_price=self._trading_client.round_price(trade.take_profit_3, info),
-                        position_side=pos_side,
-                    )
-                    trade.tp3_order_id = tp3_order.get("orderId", tp3_order.get("algoId", 0))
-
-                logger.info("LIVE TP2 filled: %s partial=$%.2f SL→TP1", trade.trade_id, partial_pnl)
-                await send_alert(
-                    f"✅ <b>TP2 Filled (LIVE): {trade.symbol}</b>\n"
-                    f"Partial PnL: +${partial_pnl:,.2f}\n"
-                    f"SL moved to TP1"
-                )
-                return
-
-        # Check TP3
-        if trade.status == "tp2_hit" and trade.tp3_order_id:
-            tp3 = await self._trading_client.get_order(trade.symbol, trade.tp3_order_id)
-            if tp3.get("status") == "FILLED":
-                fill_price = float(tp3.get("price", trade.take_profit_3))
                 trade.exit_price = fill_price
                 trade.exit_time = time.time()
                 trade.status = "closed"
                 self._calculate_pnl(trade)
                 trades_to_close.append(trade)
                 self.state.win_count += 1
-                # Cancel SL
+
+                # Cancel SL (position fully closed by TP)
                 try:
                     await self._trading_client.cancel_order(trade.symbol, trade.sl_order_id)
                 except Exception:
                     pass
-                logger.info("LIVE TP3 filled (full close): %s PnL=$%.2f", trade.trade_id, trade.pnl_usdt)
+                trade.sl_order_id = 0
+
+                logger.info("LIVE TP filled (full close): %s PnL=$%.2f (%.2f%%)",
+                            trade.trade_id, trade.pnl_usdt, trade.pnl_pct)
                 await send_alert(
-                    f"🎯 <b>TP3 Filled (LIVE): {trade.symbol}</b>\n"
-                    f"Total PnL: +${trade.pnl_usdt:,.2f} ({trade.pnl_pct:+.2f}%)"
+                    f"🎯 <b>TP Filled (LIVE): {trade.symbol}</b>\n"
+                    f"Entry: ${trade.entry_price:,.4f} → Exit: ${fill_price:,.4f}\n"
+                    f"Total PnL: {'+' if trade.pnl_usdt >= 0 else ''}${trade.pnl_usdt:,.2f} ({trade.pnl_pct:+.2f}%)"
                 )
 
     def _calculate_pnl(self, trade: ActiveTrade):
-        """Calculate final PnL for a trade."""
+        """Calculate final PnL for a trade (full position close)."""
         if trade.direction == "LONG":
             pnl_pct = (trade.exit_price - trade.entry_price) / trade.entry_price * 100
         else:
             pnl_pct = (trade.entry_price - trade.exit_price) / trade.entry_price * 100
 
-        # Adjust for partial closes already taken
-        remaining_pct = 1.0
-        if trade.status == "stopped" and trade.stop_loss == trade.entry_price:
-            remaining_pct = 0.5  # Already took 50% at TP1
-        elif trade.status == "stopped" and trade.stop_loss == trade.take_profit_1:
-            remaining_pct = 0.2  # Already took 80% at TP1+TP2
-
-        trade.pnl_pct = pnl_pct * remaining_pct
-        trade.pnl_usdt = trade.position_size_usdt * remaining_pct * pnl_pct / 100
+        trade.pnl_pct = pnl_pct
+        trade.pnl_usdt = trade.position_size_usdt * pnl_pct / 100
 
     def _update_portfolio(self, trade: ActiveTrade):
         """Update portfolio value after closing a trade."""
