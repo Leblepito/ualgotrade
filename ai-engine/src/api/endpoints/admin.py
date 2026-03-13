@@ -77,6 +77,35 @@ async def get_dead_letters():
     return {"dead_letters": message_bus.get_dead_letters()}
 
 
+@router.get("/agent-performance")
+async def get_agent_performance():
+    """Agent performance dashboard — accuracy, votes, weights."""
+    from src.agents.quant_lab import quant_lab
+    from datetime import datetime, timezone
+
+    accuracy_7d = await quant_lab._analyze_agent_accuracy(lookback_days=7)
+    accuracy_30d = await quant_lab._analyze_agent_accuracy(lookback_days=30)
+    weights = decision_engine.active_weights
+
+    agents = {}
+    for agent_name in ["alpha_scout", "technical_analyst", "risk_sentinel"]:
+        a7 = accuracy_7d.get(agent_name, {})
+        a30 = accuracy_30d.get(agent_name, {})
+        agents[agent_name] = {
+            "accuracy_7d": a7.get("accuracy"),
+            "accuracy_30d": a30.get("accuracy"),
+            "total_votes_7d": a7.get("total_votes", 0),
+            "correct_votes_7d": a7.get("correct_votes", 0),
+            "avg_confidence": a7.get("avg_confidence"),
+            "current_weight": weights.get(agent_name, 0),
+        }
+
+    return {
+        "agents": agents,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
 @router.get("/kill-switch")
 async def get_kill_switch_status():
     """Get current kill switch state."""
