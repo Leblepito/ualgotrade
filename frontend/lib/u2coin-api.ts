@@ -49,3 +49,13 @@ export const getCurrentPrice = (symbol: string) =>
   fetcher<{ symbol: string; price: number; time: number; source: string }>(
     `/api/market/price/${symbol}`,
   );
+
+// Coin Purchase
+export const getCoinPackages = () =>
+  fetcher<import("./u2coin-types").PackagesResponse>("/api/wallet/packages");
+
+export const buyCoinStripe = (body: { coinAmount?: number; packageId?: string }) =>
+  postApi<import("./u2coin-types").BuyStripeResponse>("/api/wallet/buy/stripe", body);
+
+export const buyCoinCrypto = (body: { coinAmount?: number; packageId?: string }) =>
+  postApi<import("./u2coin-types").BuyCryptoResponse>("/api/wallet/buy/crypto", body);

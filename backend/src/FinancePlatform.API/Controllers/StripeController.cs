@@ -22,17 +22,20 @@ public sealed class StripeController : ControllerBase
     private readonly StripeService _stripe;
     private readonly StripeOptions _opts;
     private readonly PostgresAuthRepository _repo;
+    private readonly WalletService _wallet;
     private readonly ILogger<StripeController> _logger;
 
     public StripeController(
         StripeService stripe,
         IOptions<StripeOptions> opts,
         PostgresAuthRepository repo,
+        WalletService wallet,
         ILogger<StripeController> logger)
     {
         _stripe = stripe;
         _opts = opts.Value;
         _repo = repo;
+        _wallet = wallet;
         _logger = logger;
     }
 
@@ -125,9 +128,17 @@ public sealed class StripeController : ControllerBase
                 var session = stripeEvent.Data.Object as Session;
                 if (session is not null)
                 {
-                    // Check if this is a one-time payment (Asian methods) or subscription
                     var paymentType = session.Metadata?.GetValueOrDefault("payment_type");
-                    if (paymentType == "onetime")
+                    if (paymentType == "coin_purchase")
+                    {
+                        var purchaseIdStr = session.Metadata?.GetValueOrDefault("purchase_id");
+                        if (Guid.TryParse(purchaseIdStr, out var purchaseId))
+                        {
+                            _logger.LogInformation("Stripe coin purchase completed: {PurchaseId}", purchaseId);
+                            await _wallet.CompletePurchaseAsync(purchaseId, ct);
+                        }
+                    }
+                    else if (paymentType == "onetime")
                         await _stripe.HandleOnetimeCheckoutCompleted(session, ct);
                     else
                         await _stripe.HandleCheckoutCompleted(session, ct);

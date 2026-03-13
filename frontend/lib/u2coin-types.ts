@@ -73,3 +73,30 @@ export type PlaceBotBetResponse = {
   placedAt: string;
   balance: number;
 };
+
+export type CoinPackage = {
+  id: string;
+  name: string;
+  coinAmount: number;
+  priceCents: number;
+  priceUsd: number;
+};
+
+export type PackagesResponse = {
+  packages: CoinPackage[];
+  customPricePerCoin: number;
+};
+
+export type BuyStripeResponse = {
+  sessionId: string;
+  url: string;
+  coinAmount: number;
+  fiatAmount: number;
+};
+
+export type BuyCryptoResponse = {
+  invoiceUrl: string;
+  invoiceId: string;
+  coinAmount: number;
+  fiatAmount: number;
+};

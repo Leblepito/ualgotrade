@@ -94,6 +94,53 @@ public sealed class NowPaymentsService
     }
 
     /// <summary>
+    /// Creates a NOWPayments invoice for u2Coin token purchase.
+    /// </summary>
+    public async Task<(string invoiceUrl, string invoiceId)> CreateCoinInvoiceAsync(
+        Guid userId,
+        long coinAmount,
+        decimal fiatAmountUsd,
+        Guid purchaseId,
+        CancellationToken ct)
+    {
+        var orderId = $"coin|{purchaseId}|{userId}|{coinAmount}";
+
+        var payload = new
+        {
+            price_amount = fiatAmountUsd,
+            price_currency = "usd",
+            pay_currency = "usdttrc20",
+            order_id = orderId,
+            order_description = $"u2Coin Purchase: {coinAmount:N0} coins",
+            ipn_callback_url = _opts.CallbackUrl,
+            success_url = _opts.SuccessUrl,
+            cancel_url = _opts.CancelUrl,
+            is_fixed_rate = true,
+        };
+
+        var response = await _http.PostAsJsonAsync("invoice", payload, JsonOpts, ct);
+        var content = await response.Content.ReadAsStringAsync(ct);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            _logger.LogError("NOWPayments coin invoice creation failed: {Status} {Body}", response.StatusCode, content);
+            throw new InvalidOperationException($"NOWPayments API error: {response.StatusCode}");
+        }
+
+        using var doc = JsonDocument.Parse(content);
+        var root = doc.RootElement;
+
+        var invoiceUrl = root.GetProperty("invoice_url").GetString()
+            ?? throw new InvalidOperationException("Missing invoice_url in response");
+        var invoiceId = root.GetProperty("id").GetRawText().Trim('"');
+
+        _logger.LogInformation("NOWPayments coin invoice created: {InvoiceId} for user {UserId}, {CoinAmount} coins",
+            invoiceId, userId, coinAmount);
+
+        return (invoiceUrl, invoiceId);
+    }
+
+    /// <summary>
     /// Validates the IPN webhook signature using HMAC-SHA512.
     /// </summary>
     public bool ValidateIpnSignature(string requestBody, string? signatureHeader)

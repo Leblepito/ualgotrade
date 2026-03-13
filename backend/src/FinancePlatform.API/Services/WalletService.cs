@@ -305,8 +305,155 @@ public sealed class WalletService
         cmd.Parameters.AddWithValue("desc", NpgsqlDbType.Text, (object?)description ?? DBNull.Value);
         await cmd.ExecuteNonQueryAsync(ct);
     }
+
+    // ── u2Coin Purchase ──────────────────────────────────────────────────
+
+    private static readonly CoinPackage[] Packages =
+    {
+        new("starter",  "Starter",  1_000,    499),
+        new("popular",  "Popular",  5_000,   1999),
+        new("value",    "Value",   15_000,   4999),
+        new("mega",     "Mega",    50_000,  14999),
+    };
+
+    private const decimal CustomCoinPriceUsd = 0.005m; // $0.005 per coin
+
+    public CoinPackage[] GetCoinPackages() => Packages;
+
+    public (long coinAmount, long fiatCents) CalculatePrice(long coinAmount, string? packageId)
+    {
+        if (!string.IsNullOrEmpty(packageId))
+        {
+            var pkg = Array.Find(Packages, p => p.Id == packageId)
+                ?? throw new ArgumentException($"Unknown package: {packageId}");
+            return (pkg.CoinAmount, pkg.PriceCents);
+        }
+
+        if (coinAmount < 100) throw new ArgumentException("Minimum purchase is 100 u2Coin.");
+        var cents = (long)Math.Ceiling(coinAmount * CustomCoinPriceUsd * 100);
+        return (coinAmount, cents);
+    }
+
+    public async Task<Guid> CreatePurchaseAsync(Guid userId, long coinAmount, long fiatCents, string paymentMethod, string? providerId = null, CancellationToken ct = default)
+    {
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO u2coin_purchase (user_id, coin_amount, fiat_amount_cents, payment_method, payment_provider_id)
+            VALUES (@userId, @coins, @cents, @method, @provider)
+            RETURNING id
+            """;
+        cmd.Parameters.AddWithValue("userId", NpgsqlDbType.Uuid, userId);
+        cmd.Parameters.AddWithValue("coins", NpgsqlDbType.Bigint, coinAmount);
+        cmd.Parameters.AddWithValue("cents", NpgsqlDbType.Bigint, fiatCents);
+        cmd.Parameters.AddWithValue("method", NpgsqlDbType.Text, paymentMethod);
+        cmd.Parameters.AddWithValue("provider", NpgsqlDbType.Text, (object?)providerId ?? DBNull.Value);
+        return (Guid)(await cmd.ExecuteScalarAsync(ct))!;
+    }
+
+    public async Task UpdatePurchaseProviderIdAsync(Guid purchaseId, string providerId, CancellationToken ct = default)
+    {
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE u2coin_purchase SET payment_provider_id = @provider WHERE id = @id";
+        cmd.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, purchaseId);
+        cmd.Parameters.AddWithValue("provider", NpgsqlDbType.Text, providerId);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task CompletePurchaseAsync(Guid purchaseId, CancellationToken ct = default)
+    {
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        // Lock and update purchase
+        await using var lockCmd = conn.CreateCommand();
+        lockCmd.Transaction = tx;
+        lockCmd.CommandText = """
+            SELECT user_id, coin_amount, status FROM u2coin_purchase
+            WHERE id = @id FOR UPDATE
+            """;
+        lockCmd.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, purchaseId);
+
+        await using var reader = await lockCmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct))
+        {
+            await reader.CloseAsync();
+            await tx.RollbackAsync(ct);
+            return;
+        }
+
+        var userId = reader.GetGuid(0);
+        var coinAmount = reader.GetInt64(1);
+        var status = reader.GetString(2);
+        await reader.CloseAsync();
+
+        if (status != "pending")
+        {
+            await tx.RollbackAsync(ct);
+            return; // already processed
+        }
+
+        // Mark purchase completed
+        await using var updateCmd = conn.CreateCommand();
+        updateCmd.Transaction = tx;
+        updateCmd.CommandText = "UPDATE u2coin_purchase SET status = 'completed', completed_at = NOW() WHERE id = @id";
+        updateCmd.Parameters.AddWithValue("id", NpgsqlDbType.Uuid, purchaseId);
+        await updateCmd.ExecuteNonQueryAsync(ct);
+
+        await tx.CommitAsync(ct);
+
+        // Credit wallet (separate transaction inside CreditAsync)
+        await CreditAsync(userId, coinAmount, "token_purchase", purchaseId.ToString(),
+            $"Token Purchase: {coinAmount:N0} u2Coin", ct);
+    }
+
+    public async Task<Guid?> GetPurchaseByProviderIdAsync(string providerId, CancellationToken ct = default)
+    {
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id FROM u2coin_purchase WHERE payment_provider_id = @provider LIMIT 1";
+        cmd.Parameters.AddWithValue("provider", NpgsqlDbType.Text, providerId);
+
+        var result = await cmd.ExecuteScalarAsync(ct);
+        return result is Guid id ? id : null;
+    }
+
+    /// <summary>Ensure u2coin_purchase table exists.</summary>
+    public async Task EnsurePurchaseTableAsync(CancellationToken ct = default)
+    {
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync(ct);
+
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            CREATE TABLE IF NOT EXISTS u2coin_purchase (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id UUID NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+                coin_amount BIGINT NOT NULL,
+                fiat_amount_cents BIGINT NOT NULL,
+                currency TEXT NOT NULL DEFAULT 'usd',
+                payment_method TEXT NOT NULL,
+                payment_provider_id TEXT,
+                status TEXT NOT NULL DEFAULT 'pending',
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                completed_at TIMESTAMPTZ
+            );
+            CREATE INDEX IF NOT EXISTS idx_u2coin_purchase_user ON u2coin_purchase(user_id, created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_u2coin_purchase_provider ON u2coin_purchase(payment_provider_id);
+            """;
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
 }
 
 public record WalletInfo(Guid UserId, long Balance, long TotalEarned, long TotalSpent, DateTime? LastDailyBonus, DateTime CreatedAt);
 public record DailyBonusResult(bool Success, long Balance, string Message);
 public record TransactionRecord(string Type, long Amount, long BalanceAfter, string? ReferenceId, string? Description, DateTime CreatedAt);
+public record CoinPackage(string Id, string Name, long CoinAmount, long PriceCents);

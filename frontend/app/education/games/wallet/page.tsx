@@ -5,8 +5,14 @@ import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { useUser } from "@/hooks/useUser";
 import { useCoinBalance } from "@/hooks/useCoinBalance";
-import { claimDailyBonus, getWalletHistory } from "@/lib/u2coin-api";
-import type { Transaction } from "@/lib/u2coin-types";
+import {
+  claimDailyBonus,
+  getWalletHistory,
+  getCoinPackages,
+  buyCoinStripe,
+  buyCoinCrypto,
+} from "@/lib/u2coin-api";
+import type { Transaction, CoinPackage } from "@/lib/u2coin-types";
 
 export default function WalletPage() {
   const { isLoading: authLoading, isLoggedIn } = useUser();
@@ -15,6 +21,24 @@ export default function WalletPage() {
   const [bonusMsg, setBonusMsg] = useState<string | null>(null);
   const [bonusError, setBonusError] = useState(false);
   const [claiming, setClaiming] = useState(false);
+
+  // Buy state
+  const [packages, setPackages] = useState<CoinPackage[]>([]);
+  const [customPrice, setCustomPrice] = useState(0.005);
+  const [selectedPkg, setSelectedPkg] = useState<string | null>(null);
+  const [customAmount, setCustomAmount] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"stripe" | "crypto">("stripe");
+  const [buying, setBuying] = useState(false);
+  const [buyError, setBuyError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getCoinPackages()
+      .then((r) => {
+        setPackages(r.packages);
+        setCustomPrice(r.customPricePerCoin);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!isLoggedIn) return;
@@ -39,12 +63,49 @@ export default function WalletPage() {
     }
   };
 
+  const handleBuy = async () => {
+    setBuying(true);
+    setBuyError(null);
+    try {
+      const body = selectedPkg
+        ? { packageId: selectedPkg }
+        : { coinAmount: parseInt(customAmount, 10) };
+
+      if (!selectedPkg && (!customAmount || parseInt(customAmount, 10) < 100)) {
+        setBuyError("Minimum purchase is 100 u2Coin.");
+        setBuying(false);
+        return;
+      }
+
+      if (paymentMethod === "stripe") {
+        const res = await buyCoinStripe(body);
+        window.location.href = res.url;
+      } else {
+        const res = await buyCoinCrypto(body);
+        window.location.href = res.invoiceUrl;
+      }
+    } catch (err) {
+      setBuyError(err instanceof Error ? err.message : "Purchase failed. Please try again.");
+      setBuying(false);
+    }
+  };
+
+  const selectedPackage = packages.find((p) => p.id === selectedPkg);
+  const customCoinNum = parseInt(customAmount, 10) || 0;
+  const displayCoinAmount = selectedPackage
+    ? selectedPackage.coinAmount
+    : customCoinNum;
+  const displayFiatAmount = selectedPackage
+    ? selectedPackage.priceUsd
+    : customCoinNum * customPrice;
+
   const txTypeLabels: Record<string, string> = {
     signup_bonus: "Signup Bonus",
     daily_bonus: "Daily Bonus",
     bet_place: "Bet Placed",
     bet_win: "Bet Won",
     bet_loss: "Bet Lost",
+    token_purchase: "Token Purchase",
     tournament_entry: "Tournament Entry",
     tournament_prize: "Tournament Prize",
     refund: "Refund",
@@ -124,6 +185,135 @@ export default function WalletPage() {
                 </p>
               </div>
             </div>
+
+            {/* Buy u2Coin */}
+            <section className="bg-slate-900/60 border border-white/10 rounded-2xl p-5 sm:p-7">
+              <h2 className="text-lg font-semibold text-white mb-4">Buy u2Coin</h2>
+
+              {/* Package Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                {packages.map((pkg) => (
+                  <button
+                    key={pkg.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedPkg(selectedPkg === pkg.id ? null : pkg.id);
+                      setCustomAmount("");
+                    }}
+                    className={`relative rounded-xl border p-3 text-left transition-all ${
+                      selectedPkg === pkg.id
+                        ? "border-cyan-400 bg-cyan-950/40 ring-1 ring-cyan-400/30"
+                        : "border-white/10 bg-slate-800/40 hover:border-white/20"
+                    }`}
+                  >
+                    {pkg.id === "popular" && (
+                      <span className="absolute -top-2 right-2 bg-cyan-500 text-[10px] font-bold text-slate-950 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                        Popular
+                      </span>
+                    )}
+                    <p className="text-xs text-slate-400 mb-1">{pkg.name}</p>
+                    <p className="text-lg font-bold text-white tabular-nums">
+                      {pkg.coinAmount.toLocaleString()}
+                    </p>
+                    <p className="text-xs text-slate-400">u2Coin</p>
+                    <p className="text-sm font-semibold text-cyan-300 mt-2">
+                      ${pkg.priceUsd.toFixed(2)}
+                    </p>
+                    <p className="text-[10px] text-slate-500">
+                      ${(pkg.priceCents / pkg.coinAmount / 100).toFixed(4)}/coin
+                    </p>
+                  </button>
+                ))}
+              </div>
+
+              {/* Custom Amount */}
+              <div className="mb-5">
+                <label className="text-xs text-slate-400 mb-1.5 block">
+                  Or enter custom amount (min 100, ${customPrice}/coin)
+                </label>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="number"
+                    min={100}
+                    step={100}
+                    placeholder="e.g. 3000"
+                    value={customAmount}
+                    onChange={(e) => {
+                      setCustomAmount(e.target.value);
+                      setSelectedPkg(null);
+                    }}
+                    className="flex-1 rounded-xl bg-slate-800 border border-white/10 px-4 py-2.5 text-white text-sm placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/50"
+                  />
+                  {customCoinNum >= 100 && !selectedPkg && (
+                    <span className="text-sm text-slate-300 whitespace-nowrap">
+                      = ${(customCoinNum * customPrice).toFixed(2)}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Payment Method */}
+              <div className="mb-5">
+                <p className="text-xs text-slate-400 mb-2">Payment Method</p>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("stripe")}
+                    className={`flex-1 rounded-xl border px-4 py-2.5 text-sm font-medium transition-all ${
+                      paymentMethod === "stripe"
+                        ? "border-cyan-400 bg-cyan-950/40 text-white"
+                        : "border-white/10 bg-slate-800/40 text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    Credit Card
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("crypto")}
+                    className={`flex-1 rounded-xl border px-4 py-2.5 text-sm font-medium transition-all ${
+                      paymentMethod === "crypto"
+                        ? "border-cyan-400 bg-cyan-950/40 text-white"
+                        : "border-white/10 bg-slate-800/40 text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    USDT (TRC20)
+                  </button>
+                </div>
+              </div>
+
+              {/* Summary & Buy */}
+              {(selectedPkg || customCoinNum >= 100) && (
+                <div className="rounded-xl bg-slate-800/60 border border-white/5 p-4 mb-4">
+                  <div className="flex justify-between text-sm mb-1">
+                    <span className="text-slate-400">You get</span>
+                    <span className="text-white font-semibold tabular-nums">
+                      {displayCoinAmount.toLocaleString()} u2Coin
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-slate-400">You pay</span>
+                    <span className="text-cyan-300 font-semibold tabular-nums">
+                      ${displayFiatAmount.toFixed(2)} USD
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleBuy}
+                disabled={buying || (!selectedPkg && customCoinNum < 100)}
+                className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 px-6 py-3 text-sm font-bold text-white hover:from-cyan-400 hover:to-blue-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {buying
+                  ? "Redirecting..."
+                  : `Buy ${displayCoinAmount > 0 ? displayCoinAmount.toLocaleString() + " " : ""}u2Coin`}
+              </button>
+
+              {buyError && (
+                <p className="mt-3 text-sm text-rose-300">{buyError}</p>
+              )}
+            </section>
 
             {/* Transaction History */}
             <section className="bg-slate-900/60 border border-white/10 rounded-2xl p-4 sm:p-5">

@@ -160,6 +160,55 @@ public sealed class StripeService
             periodEnd: DateTime.UtcNow.AddDays(30));
     }
 
+    /// <summary>
+    /// Creates a one-time Stripe Checkout for purchasing u2Coin tokens.
+    /// </summary>
+    public async Task<Session> CreateCoinCheckoutSessionAsync(
+        Guid userId,
+        string email,
+        long coinAmount,
+        long fiatCents,
+        Guid purchaseId,
+        CancellationToken ct)
+    {
+        var customerId = await FindOrCreateCustomerAsync(userId, email, ct);
+
+        var options = new SessionCreateOptions
+        {
+            Customer = customerId,
+            Mode = "payment",
+            PaymentMethodCollection = "always",
+            LineItems = new()
+            {
+                new SessionLineItemOptions
+                {
+                    PriceData = new SessionLineItemPriceDataOptions
+                    {
+                        Currency = "usd",
+                        UnitAmount = fiatCents,
+                        ProductData = new SessionLineItemPriceDataProductDataOptions
+                        {
+                            Name = $"u2Coin Token Purchase — {coinAmount:N0} coins",
+                        },
+                    },
+                    Quantity = 1,
+                }
+            },
+            SuccessUrl = _opts.SuccessUrl + "?coin_purchase=success",
+            CancelUrl = _opts.CancelUrl,
+            Metadata = new()
+            {
+                { "user_id", userId.ToString() },
+                { "payment_type", "coin_purchase" },
+                { "purchase_id", purchaseId.ToString() },
+                { "coin_amount", coinAmount.ToString() },
+            },
+        };
+
+        var service = new SessionService();
+        return await service.CreateAsync(options, cancellationToken: ct);
+    }
+
     public async Task<Stripe.BillingPortal.Session> CreatePortalSessionAsync(
         string stripeCustomerId,
         string returnUrl,
