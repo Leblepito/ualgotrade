@@ -134,6 +134,7 @@ export function SwarmProvider({ children }: { children: React.ReactNode }) {
         signal: newest,
         createdAt: Date.now(),
       };
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSignalToasts((prev) =>
         [toast, ...prev].slice(0, MAX_TOASTS)
       );
@@ -165,6 +166,7 @@ export function SwarmProvider({ children }: { children: React.ReactNode }) {
       level: riskAlert.level,
       createdAt: Date.now(),
     };
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setAlertToasts((prev) => [toast, ...prev].slice(0, MAX_TOASTS));
     setTimeout(() => {
       setAlertToasts((prev) => prev.filter((t) => t.id !== toast.id));

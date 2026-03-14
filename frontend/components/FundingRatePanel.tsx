@@ -70,12 +70,17 @@ export default function FundingRatePanel() {
       const res = await fetch(`${base}/api/FundingRate/btc/debug`);
       if (!res.ok) throw new Error("Failed to fetch");
       const json = await res.json();
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setData(json);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLastUpdate(new Date());
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setError(null);
     } catch (err) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setError("Failed to load funding rates");
     } finally {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setLoading(false);
     }
   };

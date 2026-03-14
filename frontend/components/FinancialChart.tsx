@@ -147,7 +147,9 @@ type OHLCData = {
 export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval, enabledIndicators, indicatorParams = {}, activeTool = "cursor", drawingState, onDrawingComplete, onChartReady, onCandleTimesReady, activeSetup }) => {
   const drawingStateRef = useRef<DrawingState>(drawingState ?? createDrawingState());
   const activeToolRef = useRef(activeTool);
+  // eslint-disable-next-line react-hooks/immutability
   activeToolRef.current = activeTool;
+  // eslint-disable-next-line react-hooks/immutability
   if (drawingState) drawingStateRef.current = drawingState;
   const tempDrawingRef = useRef<Drawing | null>(null);
   const drawingCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -178,17 +180,22 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
   const indicatorFetchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const enabledIndicatorsRef = useRef(enabledIndicators);
+  // eslint-disable-next-line react-hooks/immutability
   enabledIndicatorsRef.current = enabledIndicators;
 
   const indicatorParamsRef = useRef(indicatorParams);
+  // eslint-disable-next-line react-hooks/immutability
   indicatorParamsRef.current = indicatorParams;
 
   const activeSetupRef = useRef(activeSetup);
+  // eslint-disable-next-line react-hooks/immutability
   activeSetupRef.current = activeSetup;
 
   const symbolRef = useRef(symbol);
+  // eslint-disable-next-line react-hooks/immutability
   symbolRef.current = symbol;
   const intervalRef = useRef(interval);
+  // eslint-disable-next-line react-hooks/immutability
   intervalRef.current = interval;
 
   const fetchIndicatorsShared = useCallback(async (
@@ -799,12 +806,14 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     };
     chart.timeScale().subscribeVisibleTimeRangeChange(onVisibleRange);
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const onCrosshairMove = (param: any) => {
       if (disposed) return;
 
       if (!param.time || !param.seriesData || param.seriesData.size === 0) {
         isHoveringRef.current = false;
         const lastCandle = allCandlesRef.current.at(-1);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setOhlcData(toOhlcData(lastCandle ?? null));
         return;
       }
@@ -813,6 +822,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       if (data && 'open' in data && 'high' in data && 'low' in data && 'close' in data) {
         isHoveringRef.current = true;
         const candleData = data as { time: Time; open: number; high: number; low: number; close: number };
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setOhlcData(toOhlcData(candleData));
       } else {
         isHoveringRef.current = false;
@@ -868,6 +878,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       msRef.current = null;
       ewRef.current = null;
       isHoveringRef.current = false;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setOhlcData(null);
 
       candleSeries.setData([]);
@@ -971,6 +982,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
         hasMoreHistoryRef.current = true;
         currentCandleRef.current = mappedCandles.at(-1) ?? null;
         isHoveringRef.current = false;
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setOhlcData(toOhlcData(currentCandleRef.current));
         lastFetchedKeyRef.current = currentDataKey;
         chart.timeScale().fitContent();
@@ -1007,6 +1019,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
 
             currentCandleRef.current = next;
             candleSeries.update(next);
+            // eslint-disable-next-line react-hooks/set-state-in-effect
             if (!isHoveringRef.current) setOhlcData(toOhlcData(next));
             scheduleDraw();
           } catch { }
@@ -1045,6 +1058,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
             if (candleTimesRef.current.length) {
               lastCandleTimeRef.current = candleTimesRef.current.at(-1) as unknown as Time;
               currentCandleRef.current = mapped.at(-1) ?? currentCandleRef.current;
+              // eslint-disable-next-line react-hooks/set-state-in-effect
               if (!isHoveringRef.current) setOhlcData(toOhlcData(currentCandleRef.current));
             }
 

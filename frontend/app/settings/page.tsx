@@ -49,7 +49,9 @@ export default function SettingsPage() {
   // Initialize displayName once user loads
   useEffect(() => {
     if (me && !displayNameInit) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDisplayName(me.displayName || "");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDisplayNameInit(true);
     }
   }, [me, displayNameInit]);

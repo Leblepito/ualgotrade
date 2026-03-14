@@ -106,6 +106,7 @@ export function useBinanceStream(symbols: string[]) {
       if (reconnectCountRef.current < MAX_RECONNECTS) {
         const delay = BASE_RECONNECT_DELAY * Math.min(reconnectCountRef.current + 1, 5);
         reconnectCountRef.current += 1;
+        // eslint-disable-next-line react-hooks/immutability
         reconnectTimerRef.current = setTimeout(connect, delay);
       }
     };

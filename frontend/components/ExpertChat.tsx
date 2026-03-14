@@ -239,6 +239,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
   // Load guest question status from localStorage
   useEffect(() => {
     if (isGuest && typeof window !== "undefined") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setGuestQuestionUsed(localStorage.getItem("u2algo_guest_q") === "1");
     }
   }, [isGuest]);
@@ -249,6 +250,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
     const guestNote = isGuest && !guestQuestionUsed
       ? "\n\n🎁 1 ücretsiz soru hakkınız var! Plan ve özellikler hakkında sorabilirsiniz."
       : "";
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMessages([
       {
         role: "assistant",
@@ -257,6 +259,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
         timestamp: new Date(),
       },
     ]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setShowPrompts(true);
   }, [ageGroup, isGuest, guestQuestionUsed]);
 

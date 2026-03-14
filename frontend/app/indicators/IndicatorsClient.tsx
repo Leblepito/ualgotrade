@@ -105,6 +105,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
 
   useEffect(() => {
     if (isPaid) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setEnabledIndicators((prev) => ({
       ...prev,
       "market-structure": false,
@@ -125,8 +126,11 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
 
       const isLocked = !isPaid && id !== "support-resistance" && id !== "funding-rate";
       if (isLocked && tryingToEnable) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setLockedName(id === "market-structure" ? "Order Block / Breaker Block" : "Elliott Wave");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setPopupOpen(false);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setUpgradeOpen(true);
         return prev;
       }

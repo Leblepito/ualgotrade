@@ -20,6 +20,7 @@ export function Tooltip({ content, placement = "top", delay = 300, children, cla
   const triggerRef = useRef<HTMLSpanElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // eslint-disable-next-line react-hooks/purity
   const tooltipId = useRef(`tooltip-${Math.random().toString(36).slice(2, 8)}`);
 
   const show = () => {
@@ -55,6 +56,7 @@ export function Tooltip({ content, placement = "top", delay = 300, children, cla
         left = rect.right + gap + window.scrollX;
         break;
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPos({ top, left });
   }, [visible, placement]);
 

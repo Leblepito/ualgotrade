@@ -6,7 +6,7 @@ export default function NotFound() {
       <div className="text-6xl font-bold font-mono-nums tracking-tight text-white">404</div>
       <h1 className="mt-3 text-xl font-semibold font-display text-slate-200 sm:text-2xl">Page not found</h1>
       <p className="mt-2 text-sm text-slate-400">
-        The page you're looking for doesn't exist or may have been moved.
+        The page you&apos;re looking for doesn&apos;t exist or may have been moved.
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Link

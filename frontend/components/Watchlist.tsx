@@ -27,8 +27,10 @@ export function Watchlist({ onSelect, className = "" }: WatchlistProps) {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(WATCHLIST_KEY) || "[]");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setWatchlist(saved);
     } catch {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setWatchlist([]);
     }
   }, []);

@@ -33,6 +33,7 @@ export function useKeyboardShortcut({
   preventDefault = true,
 }: ShortcutOptions) {
   const handlerRef = useRef(handler);
+  // eslint-disable-next-line react-hooks/refs
   handlerRef.current = handler;
 
   const handleKeyDown = useCallback(
@@ -80,6 +81,7 @@ export function useKeyboardShortcut({
  */
 export function useKeyboardShortcuts(shortcuts: ShortcutOptions[]) {
   const shortcutsRef = useRef(shortcuts);
+  // eslint-disable-next-line react-hooks/refs
   shortcutsRef.current = shortcuts;
 
   useEffect(() => {

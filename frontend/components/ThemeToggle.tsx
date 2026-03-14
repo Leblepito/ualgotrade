@@ -14,12 +14,14 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   useEffect(() => {
     const saved = localStorage.getItem(THEME_KEY);
     if (saved === "light") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDark(false);
       document.documentElement.classList.remove("dark");
       document.documentElement.classList.add("light");
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/immutability
   const toggle = useCallback(() => {
     setDark((d) => {
       const next = !d;

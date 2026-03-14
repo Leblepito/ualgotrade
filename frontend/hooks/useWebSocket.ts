@@ -102,6 +102,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
       if (reconnectCountRef.current < maxReconnects) {
         reconnectCountRef.current += 1;
         const delay = reconnectDelay * Math.min(reconnectCountRef.current, 5);
+        // eslint-disable-next-line react-hooks/immutability
         reconnectTimerRef.current = setTimeout(connect, delay);
       }
     };

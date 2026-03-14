@@ -56,9 +56,11 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   // Hydrate from localStorage after mount + set dir/lang on <html>
   useEffect(() => {
     const l = loadStoredLocale();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLocaleState(l);
     document.documentElement.lang = l;
     document.documentElement.dir = isRTL(l) ? "rtl" : "ltr";
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
 

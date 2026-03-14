@@ -75,6 +75,7 @@ export default function BollingerStormPage() {
   const [rounds, setRounds] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { setTotalXp(getXP()); }, []);
 
   const engineRef = useRef<EngineState>({

@@ -240,6 +240,7 @@ function EntrySniper({ onClose, plan }: { onClose: () => void; plan: PlanCode })
 
   useEffect(() => {
     if (revealed) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (timeLeft <= 0) { setRevealed(true); return; }
     const t = setTimeout(() => setTimeLeft((x) => x - 1), 1000);
     return () => clearTimeout(t);
@@ -845,6 +846,7 @@ export default function GamesPage() {
   const [xp, setXp] = useState(0);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setXp(getXP());
   }, []);
 

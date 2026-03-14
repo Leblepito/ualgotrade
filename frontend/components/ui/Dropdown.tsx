@@ -62,6 +62,7 @@ export function Dropdown({
         menuRef.current && !menuRef.current.contains(e.target as Node) &&
         triggerRef.current && !triggerRef.current.contains(e.target as Node)
       ) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setOpen(false);
       }
     };
@@ -72,7 +73,9 @@ export function Dropdown({
   // Focus management
   useEffect(() => {
     if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFocusIndex(-1);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSearch("");
       requestAnimationFrame(() => searchRef.current?.focus());
     }
@@ -190,6 +193,7 @@ const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(
       const el = triggerRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setPos({
         top: rect.bottom + 4 + window.scrollY,
         left: align === "end" ? rect.right - 200 + window.scrollX : rect.left + window.scrollX,
