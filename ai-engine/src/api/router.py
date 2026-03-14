@@ -17,3 +17,6 @@ api_router.include_router(ws.router, tags=["websocket"])
 api_router.include_router(content.router, prefix="/content", tags=["content"])
 api_router.include_router(setups.router, prefix="/setups", tags=["elliott-smc-setups"])
 api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
+
+from src.api.endpoints import execution
+api_router.include_router(execution.router, prefix="/execution", tags=["execution"])

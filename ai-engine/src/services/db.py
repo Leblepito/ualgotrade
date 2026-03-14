@@ -371,6 +371,30 @@ class DatabasePool:
             created_at TIMESTAMPTZ DEFAULT NOW(),
             closed_at TIMESTAMPTZ
         );
+
+        -- Order tracking for Trade Execution Pipeline
+        CREATE TABLE IF NOT EXISTS ualgo_order (
+            id            BIGSERIAL PRIMARY KEY,
+            trade_id      VARCHAR(100) NOT NULL,
+            signal_id     BIGINT,
+            symbol        VARCHAR(20) NOT NULL,
+            side          VARCHAR(10) NOT NULL,
+            order_type    VARCHAR(30) NOT NULL,
+            purpose       VARCHAR(20) NOT NULL,
+            quantity      NUMERIC(20,8) NOT NULL,
+            price         NUMERIC(20,8),
+            trigger_price NUMERIC(20,8),
+            exchange_order_id BIGINT,
+            status        VARCHAR(20) NOT NULL DEFAULT 'pending',
+            error_message TEXT,
+            created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            filled_at     TIMESTAMPTZ
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_ualgo_order_trade_id ON ualgo_order(trade_id);
+        CREATE INDEX IF NOT EXISTS idx_ualgo_order_status ON ualgo_order(status);
+        CREATE INDEX IF NOT EXISTS idx_ualgo_order_symbol ON ualgo_order(symbol);
         """
         async with self.pool.acquire() as conn:
             await conn.execute(ddl)
@@ -492,6 +516,55 @@ class DatabasePool:
                WHERE snapshot_date >= CURRENT_DATE - $1::int
                ORDER BY snapshot_date ASC""",
             days
+        )
+
+    # -- Order tracking --
+
+    async def insert_order(
+        self, trade_id: str, signal_id: int | None, symbol: str,
+        side: str, order_type: str, purpose: str, quantity: float,
+        price: float | None = None, trigger_price: float | None = None,
+    ) -> int:
+        """Insert a new order record and return its ID."""
+        return await self.fetchval(
+            """INSERT INTO ualgo_order
+               (trade_id, signal_id, symbol, side, order_type, purpose,
+                quantity, price, trigger_price)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+               RETURNING id""",
+            trade_id, signal_id, symbol, side, order_type, purpose,
+            quantity, price, trigger_price,
+        )
+
+    async def update_order_status(
+        self, order_id: int, status: str,
+        exchange_order_id: int | None = None,
+        error_message: str | None = None,
+    ) -> None:
+        """Update order status after placement or fill."""
+        if status == "filled":
+            await self.execute(
+                """UPDATE ualgo_order
+                   SET status = $2, exchange_order_id = COALESCE($3, exchange_order_id),
+                       error_message = $4, updated_at = NOW(), filled_at = NOW()
+                   WHERE id = $1""",
+                order_id, status, exchange_order_id, error_message,
+            )
+        else:
+            await self.execute(
+                """UPDATE ualgo_order
+                   SET status = $2, exchange_order_id = COALESCE($3, exchange_order_id),
+                       error_message = $4, updated_at = NOW()
+                   WHERE id = $1""",
+                order_id, status, exchange_order_id, error_message,
+            )
+
+    async def get_orders_for_trade(self, trade_id: str) -> list:
+        """Get all orders for a given trade."""
+        return await self.fetch(
+            """SELECT * FROM ualgo_order
+               WHERE trade_id = $1 ORDER BY created_at""",
+            trade_id,
         )
 
     # -- In-memory SQL-like handlers --

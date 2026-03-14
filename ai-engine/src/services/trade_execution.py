@@ -1,0 +1,168 @@
+"""TradeExecutionService — event-driven signal → order → position orchestration.
+
+Subscribes to signal.approved events and manages the full trade execution flow:
+1. Validate signal data
+2. Check kill switch + position limits
+3. Calculate position size
+4. Place entry order via OrderManager
+5. Place SL/TP orders
+6. Register position with PositionTracker
+"""
+
+import logging
+import uuid
+from datetime import datetime, timezone
+
+from src.agents.risk_sentinel import risk_sentinel
+from src.core.message_bus import (
+    AgentMessage,
+    TOPIC_SIGNAL_APPROVED,
+    message_bus,
+)
+from src.services.db import db_pool
+from src.services.order_manager import OrderManager
+from src.services.position_tracker import PositionTracker
+
+logger = logging.getLogger(__name__)
+
+# Position sizing constants
+BASE_POSITION_PCT = 0.10       # 10% of available balance
+MAX_RISK_PER_TRADE_PCT = 0.05  # 5% max risk
+MIN_NOTIONAL = 50.0            # $50 minimum
+
+
+class TradeExecutionService:
+    """Listens for approved signals and executes trades."""
+
+    def __init__(
+        self,
+        order_manager: OrderManager,
+        position_tracker: PositionTracker,
+        max_open_positions: int = 20,
+    ):
+        self._order_manager = order_manager
+        self._tracker = position_tracker
+        self._max_open_positions = max_open_positions
+        message_bus.subscribe(TOPIC_SIGNAL_APPROVED, self._on_signal_approved)
+        logger.info("[TradeExecution] Service initialized, listening for signal.approved")
+
+    async def _on_signal_approved(self, msg: AgentMessage):
+        """Handle an approved signal — validate, size, execute."""
+        p = msg.payload
+        symbol = p.get("symbol")
+        direction = p.get("direction")
+        signal_id = p.get("signal_id")
+
+        logger.info("[TradeExecution] Received approved signal: %s %s (#%s)", direction, symbol, signal_id)
+
+        # Guard: kill switch
+        if risk_sentinel.kill_switch_active:
+            logger.warning("[TradeExecution] Kill switch active — skipping %s", symbol)
+            return
+
+        # Guard: max open positions
+        open_positions = self._tracker.get_open_positions()
+        if len(open_positions) >= self._max_open_positions:
+            logger.warning(
+                "[TradeExecution] Max positions reached (%d/%d) — skipping %s",
+                len(open_positions), self._max_open_positions, symbol,
+            )
+            return
+
+        # Validate required fields
+        entry_price = p.get("entry_price")
+        stop_loss = p.get("stop_loss")
+        take_profit = p.get("take_profit")
+        if not all([entry_price, stop_loss, take_profit]):
+            logger.error("[TradeExecution] Missing price data for signal #%s", signal_id)
+            return
+
+        # Get available balance
+        try:
+            balance = await db_pool.fetchval(
+                "SELECT COALESCE(SUM(position_size_usdt), 0) FROM bot_trade WHERE status = 'open'"
+            )
+            available = max(10_000 - float(balance or 0), 0)
+        except Exception:
+            available = 10_000
+
+        # Position sizing
+        position_size = self._calculate_position_size(
+            balance=available, entry_price=entry_price, stop_loss=stop_loss,
+        )
+        quantity = position_size / entry_price
+
+        # Generate trade ID
+        trade_id = f"TEP-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:6]}"
+        side = "BUY" if direction == "LONG" else "SELL"
+        sl_side = "SELL" if direction == "LONG" else "BUY"
+
+        # Place entry order
+        await self._order_manager.place_entry_order(
+            trade_id=trade_id, signal_id=signal_id,
+            symbol=symbol, side=side, quantity=quantity,
+        )
+
+        # Place stop-loss
+        await self._order_manager.place_stop_loss(
+            trade_id=trade_id, signal_id=signal_id,
+            symbol=symbol, side=sl_side, quantity=quantity,
+            trigger_price=stop_loss,
+        )
+
+        # Place take-profit orders (50/30/20 split)
+        tp_splits = [
+            ("TAKE_PROFIT_1", 0.50),
+            ("TAKE_PROFIT_2", 0.30),
+            ("TAKE_PROFIT_3", 0.20),
+        ]
+        tp2 = entry_price + (take_profit - entry_price) * 1.5 if direction == "LONG" else entry_price - (entry_price - take_profit) * 1.5
+        tp3 = entry_price + (take_profit - entry_price) * 2.0 if direction == "LONG" else entry_price - (entry_price - take_profit) * 2.0
+        tp_prices = [take_profit, tp2, tp3]
+
+        for (purpose, ratio), tp_price in zip(tp_splits, tp_prices):
+            await self._order_manager.place_take_profit(
+                trade_id=trade_id, signal_id=signal_id,
+                symbol=symbol, side=sl_side, quantity=quantity * ratio,
+                trigger_price=tp_price, purpose=purpose,
+            )
+
+        # Register position
+        self._tracker.open_position(
+            trade_id=trade_id,
+            signal_id=signal_id,
+            symbol=symbol,
+            side=direction,
+            entry_price=entry_price,
+            quantity=quantity,
+            stop_loss=stop_loss,
+            take_profit_1=take_profit,
+            take_profit_2=tp2,
+            take_profit_3=tp3,
+        )
+
+        logger.info(
+            "[TradeExecution] Executed %s %s: qty=%.6f, SL=%.2f, TP=%.2f",
+            direction, symbol, quantity, stop_loss, take_profit,
+        )
+
+    def _calculate_position_size(
+        self, balance: float, entry_price: float, stop_loss: float,
+    ) -> float:
+        """Calculate position size with risk management."""
+        base_position = balance * BASE_POSITION_PCT
+        sl_distance = abs(entry_price - stop_loss)
+        sl_pct = sl_distance / entry_price if entry_price > 0 else 0
+
+        if sl_pct > MAX_RISK_PER_TRADE_PCT:
+            position_size = base_position * (MAX_RISK_PER_TRADE_PCT / sl_pct)
+        else:
+            position_size = base_position
+
+        position_size = min(position_size, base_position)
+        position_size = max(position_size, MIN_NOTIONAL)
+        return position_size
+
+
+# Module-level singleton — set during startup
+trade_execution_service: TradeExecutionService | None = None

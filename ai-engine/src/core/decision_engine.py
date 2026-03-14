@@ -4,6 +4,7 @@ import json
 import logging
 
 from src.config import settings
+from src.core.message_bus import TOPIC_SIGNAL_APPROVED, message_bus
 from src.models.signal import ConsensusResult, ConsensusVote, Signal, VoteType
 from src.services.db import db_pool
 
@@ -115,6 +116,22 @@ class DecisionEngine:
             f"{'APPROVED' if approved else 'REJECTED'} "
             f"(confidence={weighted_confidence:.2%}, veto={risk_veto})"
         )
+
+        # Emit signal.approved event for the Trade Execution Pipeline
+        if approved and signal.id:
+            await message_bus.broadcast(
+                sender="decision_engine",
+                topic=TOPIC_SIGNAL_APPROVED,
+                payload={
+                    "signal_id": signal.id,
+                    "symbol": signal.symbol,
+                    "direction": signal.direction,
+                    "entry_price": signal.entry_price,
+                    "stop_loss": signal.stop_loss,
+                    "take_profit": signal.take_profit,
+                    "confidence": result.weighted_confidence,
+                },
+            )
 
         return result
 

@@ -12,6 +12,12 @@ logger = logging.getLogger(__name__)
 TOPIC_TRADE_CLOSED = "trade.closed"
 TOPIC_SIGNAL_OUTCOME = "signal.outcome"
 TOPIC_WEIGHT_UPDATED = "agent.weight_updated"
+TOPIC_SIGNAL_APPROVED = "signal.approved"
+TOPIC_ORDER_PLACED = "order.placed"
+TOPIC_ORDER_FILLED = "order.filled"
+TOPIC_ORDER_FAILED = "order.failed"
+TOPIC_POSITION_OPENED = "position.opened"
+TOPIC_POSITION_UPDATED = "position.updated"
 
 
 @dataclass

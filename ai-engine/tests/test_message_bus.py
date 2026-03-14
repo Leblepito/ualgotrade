@@ -66,3 +66,20 @@ async def test_handler_exception_doesnt_block_others(bus):
 
     bad.assert_called_once()
     good.assert_called_once()
+
+
+def test_new_topic_constants_exist():
+    from src.core.message_bus import (
+        TOPIC_SIGNAL_APPROVED,
+        TOPIC_ORDER_PLACED,
+        TOPIC_ORDER_FILLED,
+        TOPIC_ORDER_FAILED,
+        TOPIC_POSITION_OPENED,
+        TOPIC_POSITION_UPDATED,
+    )
+    assert TOPIC_SIGNAL_APPROVED == "signal.approved"
+    assert TOPIC_ORDER_PLACED == "order.placed"
+    assert TOPIC_ORDER_FILLED == "order.filled"
+    assert TOPIC_ORDER_FAILED == "order.failed"
+    assert TOPIC_POSITION_OPENED == "position.opened"
+    assert TOPIC_POSITION_UPDATED == "position.updated"
