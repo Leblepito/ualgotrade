@@ -82,7 +82,7 @@ function AnimatedStat({ value, label }: { value: string; label: string }) {
   return (
     <div ref={ref} className="text-center">
       <div className="text-3xl sm:text-4xl font-bold text-[#00f0ff] font-mono-nums animate-count-up">{display}</div>
-      <div className="text-[10px] sm:text-xs text-slate-600 mt-1 uppercase tracking-widest font-display">{label}</div>
+      <div className="text-[10px] sm:text-xs text-[var(--u2-text-muted)] mt-1 uppercase tracking-widest font-display">{label}</div>
     </div>
   );
 }
@@ -93,14 +93,14 @@ function AnimatedStat({ value, label }: { value: string; label: string }) {
 
 function FeatureCard({ icon, title, desc, color }: { icon: string; title: string; desc: string; color: string }) {
   return (
-    <div className="group relative rounded-lg border border-white/[0.06] bg-[#0d1117] p-6 hover:border-[#00f0ff]/20 transition-all duration-300 hover:scale-[1.02]">
+    <div className="group relative rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-6 hover:border-[#00f0ff]/20 transition-all duration-300 hover:scale-[1.02]">
       <div className="absolute inset-0 rounded-lg bg-gradient-to-br from-[#00f0ff]/[0.03] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
       <div className="relative">
         <div className={`w-12 h-12 rounded-lg bg-gradient-to-br ${color} flex items-center justify-center text-2xl mb-4 shadow-lg group-hover:scale-110 transition-transform duration-300`}>
           {icon}
         </div>
-        <h3 className="text-base font-bold text-white mb-2 font-display">{title}</h3>
-        <p className="text-xs text-slate-500 leading-relaxed">{desc}</p>
+        <h3 className="text-base font-bold text-[var(--u2-text-primary)] mb-2 font-display">{title}</h3>
+        <p className="text-xs text-[var(--u2-text-muted)] leading-relaxed">{desc}</p>
       </div>
     </div>
   );
@@ -133,11 +133,112 @@ function AgentPulse() {
               style={{ animationDelay: agent.delay, animationDuration: "2s" }}
             />
           </div>
-          <span className="text-[9px] sm:text-[10px] text-slate-600 font-bold uppercase tracking-widest font-display">
+          <span className="text-[9px] sm:text-[10px] text-[var(--u2-text-muted)] font-bold uppercase tracking-widest font-display">
             {agent.name}
           </span>
         </div>
       ))}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Animated Mock Trading Chart — decorative SVG candlestick chart      */
+/* ------------------------------------------------------------------ */
+
+function AnimatedTradingChart() {
+  const candles = [
+    { x: 40,  open: 120, close: 80,  high: 70,  low: 130, green: true },
+    { x: 100, open: 85,  close: 110, high: 65,  low: 120, green: false },
+    { x: 160, open: 105, close: 70,  high: 55,  low: 115, green: true },
+    { x: 220, open: 75,  close: 95,  high: 50,  low: 105, green: false },
+    { x: 280, open: 90,  close: 55,  high: 40,  low: 100, green: true },
+    { x: 340, open: 60,  close: 45,  high: 30,  low: 70,  green: true },
+    { x: 400, open: 50,  close: 35,  high: 20,  low: 60,  green: true },
+  ];
+
+  const maLine = candles.map((c) => {
+    const mid = (c.open + c.close) / 2;
+    return `${c.x},${mid}`;
+  }).join(" ");
+
+  return (
+    <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden" aria-hidden="true">
+      <svg
+        viewBox="0 0 440 180"
+        className="w-full max-w-2xl h-auto opacity-[0.12]"
+        preserveAspectRatio="xMidYMid meet"
+      >
+        <defs>
+          <linearGradient id="maGlow" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#00f0ff" stopOpacity="0" />
+            <stop offset="20%" stopColor="#00f0ff" stopOpacity="1" />
+            <stop offset="80%" stopColor="#00f0ff" stopOpacity="1" />
+            <stop offset="100%" stopColor="#00f0ff" stopOpacity="0" />
+          </linearGradient>
+          <filter id="glow">
+            <feGaussianBlur stdDeviation="3" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        {/* Candlesticks */}
+        {candles.map((c, i) => {
+          const bodyTop = Math.min(c.open, c.close);
+          const bodyHeight = Math.abs(c.open - c.close);
+          const color = c.green ? "#00f0ff" : "#ff3366";
+          return (
+            <g key={i} className="animate-fade-in-up" style={{ animationDelay: `${i * 0.15}s`, animationFillMode: "both" }}>
+              {/* Wick */}
+              <line
+                x1={c.x} y1={c.high} x2={c.x} y2={c.low}
+                stroke={color} strokeWidth="1.5" opacity="0.6"
+              />
+              {/* Body */}
+              <rect
+                x={c.x - 12} y={bodyTop} width="24" height={Math.max(bodyHeight, 2)}
+                fill={c.green ? color : "transparent"}
+                stroke={color} strokeWidth="1.5"
+                rx="1"
+              />
+            </g>
+          );
+        })}
+
+        {/* Glowing moving average line */}
+        <polyline
+          points={maLine}
+          fill="none"
+          stroke="url(#maGlow)"
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          filter="url(#glow)"
+          className="animate-draw-line"
+          style={{
+            strokeDasharray: 600,
+            strokeDashoffset: 600,
+            animation: "drawLine 2s ease-out 0.5s forwards",
+          }}
+        />
+      </svg>
+
+      {/* Inline keyframes for the draw-line animation */}
+      <style>{`
+        @keyframes drawLine {
+          to { stroke-dashoffset: 0; }
+        }
+        @keyframes fadeInUp {
+          from { opacity: 0; transform: translateY(10px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in-up {
+          animation: fadeInUp 0.6s ease-out;
+        }
+      `}</style>
     </div>
   );
 }
@@ -173,13 +274,16 @@ export default function Home() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0a0a0f] bot-grid-bg">
+    <div className="min-h-screen flex flex-col bg-[var(--u2-surface-base)] bot-grid-bg">
       <Navbar />
 
       {/* Hero */}
       <section ref={heroRef} className="relative flex flex-col items-center justify-center px-4 pt-20 pb-16 sm:pt-28 sm:pb-24 overflow-hidden">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[300px] h-[300px] sm:w-[600px] sm:h-[600px] bg-[#00f0ff]/10 rounded-full blur-[80px] sm:blur-[120px] pointer-events-none" />
         <div className="absolute top-20 right-1/4 w-[200px] h-[200px] sm:w-[300px] sm:h-[300px] bg-purple-500/8 rounded-full blur-[60px] sm:blur-[100px] pointer-events-none" />
+
+        {/* Animated mock trading chart background */}
+        <AnimatedTradingChart />
 
         <div className="relative z-10 text-center max-w-4xl mx-auto">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-sm border border-[#00f0ff]/20 bg-[#00f0ff]/[0.05] text-[#00f0ff] text-[10px] font-bold mb-6 uppercase tracking-widest font-display">
@@ -188,14 +292,14 @@ export default function Home() {
           </div>
 
           <h1 className="text-4xl sm:text-6xl lg:text-7xl font-bold font-display leading-tight">
-            <span className="text-white">{t("land_hero_1")}</span>
+            <span className="text-[var(--u2-text-primary)]">{t("land_hero_1")}</span>
             <br />
             <span className="bg-clip-text text-transparent bg-gradient-to-r from-[#00f0ff] via-blue-500 to-purple-500">
               {t("land_hero_2")}
             </span>
           </h1>
 
-          <p className="mt-6 text-base sm:text-lg text-slate-500 max-w-2xl mx-auto leading-relaxed">
+          <p className="mt-6 text-base sm:text-lg text-[var(--u2-text-muted)] max-w-2xl mx-auto leading-relaxed">
             {t("land_subtitle")}
           </p>
 
@@ -217,12 +321,12 @@ export default function Home() {
       </section>
 
       {/* Stats */}
-      <section className="py-12 border-y border-white/[0.06] bg-[#0d1117]/50">
+      <section className="py-12 border-y border-[var(--u2-border-subtle)]" style={{ backgroundColor: "color-mix(in srgb, var(--u2-surface-raised) 50%, transparent)" }}>
         <div className="max-w-5xl mx-auto px-4 grid grid-cols-2 sm:grid-cols-4 gap-8">
-          <AnimatedStat value="5" label={t("land_stat_agents")} />
-          <AnimatedStat value="15+" label={t("land_stat_indicators")} />
-          <AnimatedStat value="24/7" label={t("land_stat_analysis")} />
-          <AnimatedStat value="6" label={t("land_stat_languages")} />
+          <AnimatedStat value="5" label="AI Agents" />
+          <AnimatedStat value="50+" label="Signals Daily" />
+          <AnimatedStat value="24/7" label="Monitoring" />
+          <AnimatedStat value="6" label="Languages" />
         </div>
       </section>
 
@@ -231,10 +335,10 @@ export default function Home() {
         <FadeInSection>
           <div className="max-w-6xl mx-auto">
             <div className="text-center mb-14">
-              <h2 className="text-3xl sm:text-4xl font-bold font-display text-white">
+              <h2 className="text-3xl sm:text-4xl font-bold font-display text-[var(--u2-text-primary)]">
                 {t("land_features_title")}
               </h2>
-              <p className="mt-4 text-slate-500 max-w-2xl mx-auto text-sm">
+              <p className="mt-4 text-[var(--u2-text-muted)] max-w-2xl mx-auto text-sm">
                 {t("land_features_sub")}
               </p>
             </div>
@@ -247,11 +351,26 @@ export default function Home() {
         </FadeInSection>
       </section>
 
+      {/* Trusted By */}
+      <section aria-label="Trusted by" className="py-8 border-y border-[var(--u2-border-subtle)]">
+        <div className="max-w-5xl mx-auto px-4 flex items-center justify-center">
+          <p className="text-xs sm:text-sm text-[var(--u2-text-secondary)] font-display tracking-wide text-center">
+            <span className="text-[var(--u2-text-muted)]">Built for</span>{" "}
+            <span className="font-bold text-[#F0B90B]">Binance</span>
+            <span className="mx-3 text-[var(--u2-border-subtle)]">&bull;</span>
+            <span className="text-[var(--u2-text-muted)]">Powered by</span>{" "}
+            <span className="font-bold text-[#00f0ff]">Claude AI</span>
+            <span className="mx-3 text-[var(--u2-border-subtle)]">&bull;</span>
+            <span className="font-bold text-[#00ff88]">Real-time Analysis</span>
+          </p>
+        </div>
+      </section>
+
       {/* How It Works */}
-      <section aria-label="How it works" className="py-20 px-4 bg-[#0d1117]/50 border-y border-white/[0.06]">
+      <section aria-label="How it works" className="py-20 px-4 border-y border-[var(--u2-border-subtle)]" style={{ backgroundColor: "color-mix(in srgb, var(--u2-surface-raised) 50%, transparent)" }}>
         <FadeInSection>
           <div className="max-w-5xl mx-auto">
-            <h2 className="text-3xl sm:text-4xl font-bold font-display text-white text-center mb-14">
+            <h2 className="text-3xl sm:text-4xl font-bold font-display text-[var(--u2-text-primary)] text-center mb-14">
               {t("land_how_title")}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 relative">
@@ -264,8 +383,8 @@ export default function Home() {
                 <div key={i} className="text-center relative">
                   <div className="text-5xl mb-4 relative z-10">{s.icon}</div>
                   <div className="text-[10px] text-[#00f0ff] font-bold mb-2 tracking-widest uppercase font-display">{t("land_step")} {s.step}</div>
-                  <h3 className="text-base font-bold text-white mb-2 font-display">{s.title}</h3>
-                  <p className="text-xs text-slate-500">{s.desc}</p>
+                  <h3 className="text-base font-bold text-[var(--u2-text-primary)] mb-2 font-display">{s.title}</h3>
+                  <p className="text-xs text-[var(--u2-text-muted)]">{s.desc}</p>
                 </div>
               ))}
             </div>
@@ -277,10 +396,10 @@ export default function Home() {
       <section aria-label="Social proof" className="py-20 px-4">
         <FadeInSection>
           <div className="max-w-5xl mx-auto">
-            <h2 className="text-3xl sm:text-4xl font-bold font-display text-white text-center mb-4">
+            <h2 className="text-3xl sm:text-4xl font-bold font-display text-[var(--u2-text-primary)] text-center mb-4">
               {t("land_trust_title")}
             </h2>
-            <p className="text-slate-500 text-center mb-14 max-w-2xl mx-auto text-sm">
+            <p className="text-[var(--u2-text-muted)] text-center mb-14 max-w-2xl mx-auto text-sm">
               {t("land_trust_sub")}
             </p>
 
@@ -291,10 +410,10 @@ export default function Home() {
                 { icon: "🌍", label: t("land_trust_global"), desc: t("land_trust_global_desc") },
                 { icon: "🛡️", label: t("land_trust_risk"), desc: t("land_trust_risk_desc") },
               ].map((b, i) => (
-                <div key={i} className="rounded-lg border border-white/[0.06] bg-[#0d1117] p-4 sm:p-5 text-center hover:border-[#00f0ff]/20 transition-all duration-300">
+                <div key={i} className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-4 sm:p-5 text-center hover:border-[#00f0ff]/20 transition-all duration-300">
                   <div className="text-2xl sm:text-3xl mb-2 sm:mb-3">{b.icon}</div>
-                  <div className="text-xs font-bold text-white mb-1 font-display">{b.label}</div>
-                  <div className="text-[10px] text-slate-600">{b.desc}</div>
+                  <div className="text-xs font-bold text-[var(--u2-text-primary)] mb-1 font-display">{b.label}</div>
+                  <div className="text-[10px] text-[var(--u2-text-muted)]">{b.desc}</div>
                 </div>
               ))}
             </div>
@@ -305,7 +424,7 @@ export default function Home() {
                 { quote: t("land_testimonial_2"), name: "Mehmet Y.", role: t("land_testimonial_2_role"), color: "from-purple-500 to-purple-600" },
                 { quote: t("land_testimonial_3"), name: "Sarah L.", role: t("land_testimonial_3_role"), color: "from-[#00ff88] to-teal-500" },
               ].map((review, i) => (
-                <div key={i} className="snap-center min-w-[85vw] sm:min-w-[70vw] md:min-w-0 rounded-lg border border-white/[0.06] bg-[#0d1117] p-6 hover:border-white/[0.1] transition-all duration-300">
+                <div key={i} className="snap-center min-w-[85vw] sm:min-w-[70vw] md:min-w-0 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-6 hover:border-[var(--u2-text-primary)]/[0.1] transition-all duration-300">
                   <div className="flex gap-1 mb-4">
                     {Array.from({ length: 5 }).map((_, j) => (
                       <svg key={j} className="w-4 h-4 text-[#ffaa00]" fill="currentColor" viewBox="0 0 20 20">
@@ -313,14 +432,14 @@ export default function Home() {
                       </svg>
                     ))}
                   </div>
-                  <p className="text-xs text-slate-400 leading-relaxed mb-4">&ldquo;{review.quote}&rdquo;</p>
+                  <p className="text-xs text-[var(--u2-text-secondary)] leading-relaxed mb-4">&ldquo;{review.quote}&rdquo;</p>
                   <div className="flex items-center gap-3">
                     <div className={`w-8 h-8 rounded-full bg-gradient-to-br ${review.color} flex items-center justify-center text-xs font-bold text-black`}>
                       {review.name[0]}
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-white font-display">{review.name}</div>
-                      <div className="text-[10px] text-slate-600">{review.role}</div>
+                      <div className="text-xs font-bold text-[var(--u2-text-primary)] font-display">{review.name}</div>
+                      <div className="text-[10px] text-[var(--u2-text-muted)]">{review.role}</div>
                     </div>
                   </div>
                 </div>
@@ -331,13 +450,13 @@ export default function Home() {
       </section>
 
       {/* CTA */}
-      <section aria-label="Call to action" className="py-20 px-4 border-t border-white/[0.06]">
+      <section aria-label="Call to action" className="py-20 px-4 border-t border-[var(--u2-border-subtle)]">
         <FadeInSection>
           <div className="max-w-3xl mx-auto text-center">
-            <h2 className="text-3xl sm:text-4xl font-bold font-display text-white mb-6">
+            <h2 className="text-3xl sm:text-4xl font-bold font-display text-[var(--u2-text-primary)] mb-6">
               {t("land_cta_title")}
             </h2>
-            <p className="text-slate-500 mb-10 text-base">
+            <p className="text-[var(--u2-text-muted)] mb-10 text-base">
               {t("land_cta_sub")}
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -359,7 +478,10 @@ export default function Home() {
       <Footer />
 
       {pastHero && (
-        <div className="fixed bottom-0 left-0 right-0 sm:hidden z-40 bg-[#0a0a0f]/90 backdrop-blur-xl border-t border-white/[0.06] px-4 py-3" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+        <div
+          className="fixed bottom-0 left-0 right-0 sm:hidden z-40 backdrop-blur-xl border-t border-[var(--u2-border-subtle)] px-4 py-3"
+          style={{ backgroundColor: "color-mix(in srgb, var(--u2-surface-base) 90%, transparent)", paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+        >
           <Link href="/auth" className="block">
             <button className="w-full px-6 py-3 bg-[#00f0ff] hover:bg-[#00d4e0] text-black font-bold rounded-lg transition-all text-sm font-display">
               {t("land_cta_start")}
