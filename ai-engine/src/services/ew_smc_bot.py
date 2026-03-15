@@ -438,6 +438,7 @@ class EWSMCBot:
                     "enabled_indicators": self.config.enabled_indicators,
                     "confluence_mode": self.config.confluence_mode,
                     "min_confluence": self.config.min_confluence,
+                    "reserved_balance_pct": self.config.reserved_balance_pct,
                 },
             }
             with open(STATE_FILE, "w") as f:

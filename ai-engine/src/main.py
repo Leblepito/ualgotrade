@@ -76,21 +76,24 @@ async def _auto_restart_bot():
     await start_bot(
         portfolio_usdt=portfolio,
         mode=mode,
-        symbols=None,       # Always use default 48 symbols, ignore stale state file
-        timeframes=None,    # Always use default timeframes
-        leverage=cfg.get("leverage", 5),
+        symbols=cfg.get("symbols"),            # Use saved symbols from user config
+        timeframes=cfg.get("timeframes"),       # Use saved timeframes from user config
+        leverage=cfg.get("leverage", 1),
         market_type=cfg.get("market_type", "futures"),
-        hedge_mode=cfg.get("hedge_mode", False),
+        hedge_mode=cfg.get("hedge_mode", True),
         auto_quote_select=cfg.get("auto_quote_select", True),
-        min_confidence=cfg.get("min_confidence", 0.55),
-        min_risk_reward=cfg.get("min_risk_reward", 1.5),
+        min_confidence=cfg.get("min_confidence", 0.50),
+        min_risk_reward=cfg.get("min_risk_reward", 1.0),
         max_open_positions=cfg.get("max_open_positions", 200),
         max_daily_trades=cfg.get("max_daily_trades", 999),
         scan_interval_seconds=cfg.get("scan_interval_seconds", 60),
-        confluence_mode=cfg.get("confluence_mode", "THRESHOLD"),
-        min_confluence=cfg.get("min_confluence", 2),
+        confluence_mode=cfg.get("confluence_mode", "OR"),
+        min_confluence=cfg.get("min_confluence", 1),
+        max_risk_per_trade_pct=cfg.get("max_risk_per_trade_pct", 2.0),
+        max_position_pct=cfg.get("max_position_pct", 10.0),
+        reserved_balance_pct=cfg.get("reserved_balance_pct", 50.0),
         max_drawdown_pct=cfg.get("max_drawdown_pct", 100.0),
-        cooldown_after_loss_seconds=cfg.get("cooldown_after_loss_seconds", 300),
+        cooldown_after_loss_seconds=cfg.get("cooldown_after_loss_seconds", 0),
         monthly_target_pct=cfg.get("monthly_target_pct", 0.0),
     )
     logger.info("Bot auto-restart completed successfully")
