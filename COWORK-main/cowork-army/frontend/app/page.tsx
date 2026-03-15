@@ -16,6 +16,8 @@ import TaskModal from "@/components/cowork-army/TaskModal";
 import AgentModal from "@/components/cowork-army/AgentModal";
 import SettingsModal from "@/components/cowork-army/SettingsModal";
 import ErrorBoundary from "@/components/cowork-army/ErrorBoundary";
+import CostDashboard from "@/components/cowork-army/CostDashboard";
+import SystemHealth from "@/components/cowork-army/SystemHealth";
 
 const CoworkOffice3D = dynamic(
   () => import("@/components/cowork-army/CoworkOffice3D"),
@@ -197,15 +199,21 @@ export default function Home() {
           </button>
         </main>
 
-        {/* Task 9+11: stable callbacks + loading skeleton prop */}
-        <EventPanel
-          events={events}
-          autoStatus={autoStatus}
-          info={info}
-          onRefresh={fetchAll}
-          onOpenSettings={handleOpenSettings}
-          loading={loading}
-        />
+        {/* Right column: EventPanel + dashboard widgets */}
+        <div className="flex flex-col w-[200px] border-l border-[#1a1f30] flex-shrink-0 overflow-hidden">
+          <EventPanel
+            events={events}
+            autoStatus={autoStatus}
+            info={info}
+            onRefresh={fetchAll}
+            onOpenSettings={handleOpenSettings}
+            loading={loading}
+          />
+          <div className="flex flex-col gap-3 p-3 border-t border-[#1e293b]">
+            <SystemHealth statuses={statuses} />
+            <CostDashboard />
+          </div>
+        </div>
       </div>
 
       {showTaskModal && <TaskModal agents={agents} onClose={handleCloseTask} onCreated={fetchAll} />}
