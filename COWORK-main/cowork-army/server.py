@@ -276,6 +276,7 @@ async def api_update_task(task_id: str, status: str = Form(""), log_message: str
     if not t:
         raise NotFoundError("task", task_id)
     updates = {}
+    old_status = t.get("status")
     if status:
         updates["status"] = status
     if log_message:
@@ -284,7 +285,28 @@ async def api_update_task(task_id: str, status: str = Form(""), log_message: str
         updates["log"] = log
     if updates:
         await db.update_task(task_id, **updates)
+        if "status" in updates and updates["status"] != old_status:
+            try:
+                await db.record_task_transition(task_id, old_status, updates["status"], "user")
+            except Exception as e:
+                logger.warning("task_transition_record_failed", error=str(e))
     return await db.get_task(task_id)
+
+# ══════════════ USAGE & HISTORY ══════════════
+@app.get("/api/usage/summary")
+async def usage_summary(period: str = "day"):
+    db = get_db()
+    return await db.get_usage_summary(period)
+
+@app.get("/api/usage/by-agent/{agent_id}")
+async def usage_by_agent(agent_id: str):
+    db = get_db()
+    return await db.get_usage_by_agent(agent_id)
+
+@app.get("/api/tasks/{task_id}/history")
+async def task_history(task_id: str):
+    db = get_db()
+    return await db.get_task_history(task_id)
 
 # ══════════════ COMMANDER ══════════════
 @app.post("/api/commander/delegate")

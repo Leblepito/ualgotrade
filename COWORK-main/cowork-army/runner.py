@@ -18,6 +18,7 @@ from llm_providers import get_provider, TOOL_DEFS
 from exceptions import NotFoundError
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from cache import app_cache
+from cost_tracking import calculate_cost
 
 logger = structlog.get_logger()
 
@@ -205,6 +206,27 @@ Isini bitirdiginde sonucu ozetle."""
                 break  # killed externally
 
             text, tool_calls = _llm_chat_with_retry(provider, sys_prompt, messages, TOOL_DEFS)
+
+            # Record cost after each LLM call
+            try:
+                usage = provider.get_last_usage() if hasattr(provider, "get_last_usage") else {}
+                in_tok = int(usage.get("input_tokens", 0) or 0)
+                out_tok = int(usage.get("output_tokens", 0) or 0)
+                if in_tok > 0 or out_tok > 0:
+                    model_name = os.environ.get("LLM_MODEL",
+                        os.environ.get("ANTHROPIC_MODEL",
+                        os.environ.get("GEMINI_MODEL", "claude-sonnet-4-20250514")))
+                    cost = calculate_cost(model_name, in_tok, out_tok)
+                    _sync_db(db.record_llm_usage(
+                        agent_id=proc.agent_id,
+                        provider=os.environ.get("LLM_PROVIDER", "anthropic"),
+                        model=model_name,
+                        input_tokens=in_tok,
+                        output_tokens=out_tok,
+                        cost_usd=cost,
+                    ))
+            except Exception as e:
+                logger.warning("cost_tracking_failed", error=str(e))
 
             if text:
                 collected_text += text
