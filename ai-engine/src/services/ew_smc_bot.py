@@ -1465,19 +1465,19 @@ class EWSMCBot:
     }
 
     async def _verify_sl_tp_loop(self):
-        """Timeframe-based position management loop.
+        """Simple reconciliation loop: POSITIONS vs OPEN ORDERS.
 
-        For each position:
-        1. Every 5s: basic checks (stale removal, qty sync, orphan adoption)
-        2. Every <timeframe> interval: re-analyze with fresh candles,
-           compute new SL/TP, cancel old orders, place new orders.
-           SL qty = position qty, TP1+TP2+... qty = position qty.
-        3. Trailing profit: when +5%, move SL to breakeven and TP higher.
-
-        On startup, _reset_all_orders already placed initial orders.
+        Every 15s:
+        1. Read OPEN ORDERS from Binance
+        2. Read POSITIONS from Binance
+        3. Compare:
+           - Position YES + Orders NO  → place SL/TP
+           - Position NO  + Orders YES → cancel orders
+           - Position YES + Orders YES → verify qty, trailing, re-analysis
+           - Position NO  + Orders NO  → nothing
         """
-        await asyncio.sleep(15)  # Let _reset_all_orders finish first
-        _ORDER_COOLDOWN = 120  # Don't re-create within 120s of last placement
+        await asyncio.sleep(15)
+        _ORDER_COOLDOWN = 120
 
         while self.state.is_running:
             try:
@@ -1485,384 +1485,217 @@ class EWSMCBot:
                     await asyncio.sleep(5)
                     continue
 
+                # ════════════════════════════════════════════════════
+                #  STEP 1: Read POSITIONS from Binance
+                # ════════════════════════════════════════════════════
                 try:
                     live_positions = await self._trading_client.get_positions()
                 except Exception:
                     await asyncio.sleep(5)
                     continue
 
-                live_pos_map: dict[tuple[str, str], dict] = {}
+                pos_map: dict[str, dict] = {}  # symbol → position data
                 for p in (live_positions or []):
-                    pos_side_key = p.get("position_side", p.get("positionSide", ""))
-                    live_pos_map[(p["symbol"], pos_side_key)] = p
-                live_symbols = {k[0] for k in live_pos_map.keys()}
-
-                # ── 1. Remove stale trades (no Binance position) ──────
-                stale = []
-                for t in self.state.active_trades:
-                    if t.status == "pending_hedge":
-                        continue  # Sentinel — skip stale check
+                    pos_key = p["symbol"]
                     if self.config.hedge_mode:
-                        key = (t.symbol, t.position_side) if t.position_side else (t.symbol, "")
-                        if key not in live_pos_map and (t.symbol, "BOTH") not in live_pos_map:
-                            stale.append(t)
-                    else:
-                        if t.symbol not in live_symbols:
-                            stale.append(t)
-                if stale:
-                    for s in stale:
-                        self.state.active_trades.remove(s)
-                        if s._is_hedge:
-                            logger.info("[verify] Hedge closed %s (no exchange position)", s.symbol)
-                            try:
-                                await send_alert(
-                                    f"⚠️ <b>HEDGE CLOSED: {s.symbol}</b>\n"
-                                    f"Hedge position no longer exists on exchange (SL/TP hit or liquidated)"
-                                )
-                            except Exception:
-                                pass
-                        else:
-                            logger.info("[verify] Removed %s (no Binance position)", s.symbol)
-                            # Close hedge children when parent trade closes
-                            hedge_children = [
-                                t for t in self.state.active_trades
-                                if t._hedge_parent_id == s.trade_id and t.status == "open"
-                            ]
-                            for child in hedge_children:
-                                try:
-                                    close_side = "SELL" if child.direction == "LONG" else "BUY"
-                                    pos_side = child.position_side or None
-                                    info = await self._trading_client.get_exchange_info(child.symbol)
-                                    qty = self._trading_client.round_quantity(child.quantity, info)
-                                    if qty > 0:
-                                        order = await self._trading_client.create_market_order(
-                                            symbol=child.symbol, side=close_side,
-                                            quantity=qty, position_side=pos_side,
-                                        )
-                                        if not order or order.get("status") not in ("FILLED", "PARTIALLY_FILLED", "NEW"):
-                                            logger.warning("[verify] Hedge child close order not filled %s", child.symbol)
-                                            continue
-                                    child.status = "closed"
-                                    child.exit_time = time.time()
-                                    logger.info("[verify] Closed hedge child %s (parent %s stale)",
-                                                child.symbol, s.trade_id)
-                                    await send_alert(
-                                        f"🛡️ <b>HEDGE AUTO-CLOSED: {child.symbol}</b>\n"
-                                        f"Parent position closed — hedge no longer needed"
-                                    )
-                                except Exception as e:
-                                    logger.error("[verify] Failed to close hedge child %s: %s",
-                                                 child.symbol, e)
-                    self.save_state()
+                        ps = p.get("position_side", p.get("positionSide", ""))
+                        pos_key = f"{p['symbol']}_{ps}"
+                    pos_map[pos_key] = p
 
-                # ── 2. Per-trade: timeframe re-analysis + order management ──
-                state_changed = False
-                now = time.time()
-
-                for trade in self.state.active_trades:
-                    if trade.symbol not in live_symbols:
-                        continue
-                    if trade.status != "open":
-                        continue
-
+                # ════════════════════════════════════════════════════
+                #  STEP 2: Read ALL OPEN ORDERS from Binance
+                # ════════════════════════════════════════════════════
+                all_orders: dict[str, list[dict]] = {}  # symbol → orders
+                try:
+                    raw_orders = await self._trading_client.get_open_orders()
+                    for o in raw_orders:
+                        sym = o.get("symbol", "")
+                        if sym:
+                            all_orders.setdefault(sym, []).append(o)
+                except Exception:
+                    pass
+                # Also fetch algo orders (SL/TP)
+                for symbol in set(list(pos_map.keys()) + list(all_orders.keys())):
+                    real_sym = symbol.split("_")[0] if "_" in symbol else symbol
+                    if real_sym not in all_orders:
+                        all_orders[real_sym] = []
                     try:
-                        pos_key = (trade.symbol, trade.position_side) if trade.position_side else (trade.symbol, "")
-                        pos_data = live_pos_map.get(pos_key, {})
-                        binance_qty = abs(float(pos_data.get("position_amt", 0)))
-                        if binance_qty <= 0:
-                            continue
+                        algo = await self._trading_client.get_open_algo_orders(real_sym)
+                        all_orders[real_sym].extend(algo)
+                    except Exception:
+                        pass
 
-                        # Sync trade.quantity with Binance
-                        if abs(trade.quantity - binance_qty) / max(trade.quantity, 0.0001) > 0.01:
-                            logger.info("[verify] Qty sync %s: bot=%.6f -> binance=%.6f",
-                                        trade.symbol, trade.quantity, binance_qty)
-                            trade.quantity = binance_qty
-                            state_changed = True
+                # ════════════════════════════════════════════════════
+                #  STEP 3: COMPARE — reconcile positions vs orders
+                # ════════════════════════════════════════════════════
+                now = time.time()
+                state_changed = False
+                position_symbols = set()
 
-                        info = await self._trading_client.get_exchange_info(trade.symbol)
-                        sl_side = "SELL" if trade.direction == "LONG" else "BUY"
-                        pos_side = trade.position_side or None
-                        position_qty = self._trading_client.round_quantity(binance_qty, info)
-
-                        # ── Trailing profit: move SL/TP when +5% ──────
-                        mark_price = float(pos_data.get("mark_price", 0))
-                        trailing_changed = False
-                        if mark_price > 0 and trade.entry_price > 0:
-                            if trade.direction == "LONG":
-                                pnl_pct = (mark_price - trade.entry_price) / trade.entry_price * 100
-                            else:
-                                pnl_pct = (trade.entry_price - mark_price) / trade.entry_price * 100
-
-                            if pnl_pct >= 5.0:
-                                if trade.direction == "LONG":
-                                    new_sl = trade.entry_price * 1.002
-                                else:
-                                    new_sl = trade.entry_price * 0.998
-                                new_sl = self._trading_client.round_price(new_sl, info)
-
-                                if trade.direction == "LONG" and new_sl > trade.stop_loss:
-                                    trade.stop_loss = new_sl
-                                    trailing_changed = True
-                                elif trade.direction == "SHORT" and new_sl < trade.stop_loss:
-                                    trade.stop_loss = new_sl
-                                    trailing_changed = True
-
-                                if trade.direction == "LONG":
-                                    new_tp = mark_price * 1.03
-                                else:
-                                    new_tp = mark_price * 0.97
-                                new_tp = self._trading_client.round_price(new_tp, info)
-
-                                if trade.direction == "LONG" and new_tp > trade.take_profit_1:
-                                    trade.take_profit_1 = new_tp
-                                    trailing_changed = True
-                                elif trade.direction == "SHORT" and new_tp < trade.take_profit_1:
-                                    trade.take_profit_1 = new_tp
-                                    trailing_changed = True
-
-                                if trailing_changed:
-                                    state_changed = True
-                                    logger.info("[trailing] %s +%.1f%% SL=%.4f TP=%.4f",
-                                                trade.symbol, pnl_pct, trade.stop_loss, trade.take_profit_1)
-
-                        # If trailing moved prices, cancel old orders and place new
-                        if trailing_changed:
-                            await self._replace_orders_for_trade(trade, position_qty, sl_side, pos_side, info, now)
-                            try:
-                                _trail_pnl_usdt = trade.position_size_usdt * pnl_pct / 100
-                                await send_alert(
-                                    f"📊 <b>TRAILING PROFIT {trade.symbol}</b>\n"
-                                    f"━━━━━━━━━━━━━━━━━━━\n"
-                                    f"P&amp;L: <code>{pnl_pct:+.2f}% (${_trail_pnl_usdt:+,.2f})</code>\n"
-                                    f"SL moved to breakeven: <code>${trade.stop_loss:,.4f}</code>\n"
-                                    f"TP raised: <code>${trade.take_profit_1:,.4f}</code>\n"
-                                    f"━━━━━━━━━━━━━━━━━━━\n"
-                                    f"Position protected ✓"
-                                )
-                            except Exception:
-                                pass
-                            continue
-
-                        # ── Timeframe re-analysis ────────────────────
-                        # Re-analyze every <timeframe> seconds (e.g. 1h → 3600s)
-                        tf_seconds = self._TF_SECONDS.get(trade.timeframe, 3600)
-                        time_since_analysis = now - (trade._last_analysis_time or 0)
-
-                        if time_since_analysis >= tf_seconds:
-                            analysis_changed = await self._reanalyze_position(
-                                trade, position_qty, sl_side, pos_side, info, now,
-                            )
-                            if analysis_changed:
-                                state_changed = True
-                                # Orders already replaced inside _reanalyze_position
-                                continue
-
-                        # ── Order check: EXCHANGE is source of truth ──
-                        # Fetch actual open orders from Binance instead of relying
-                        # on in-memory order IDs (which can be lost on restart).
-                        try:
-                            sl_orders, tp_orders = await self._count_exchange_protection_orders(
-                                trade.symbol, trade.position_side if self.config.hedge_mode else None,
-                            )
-
-                            # Count expected TPs based on trade TP levels
-                            expected_tp = sum(1 for v in (trade.take_profit_1, trade.take_profit_2, trade.take_profit_3) if v and v > 0)
-
-                            # Clean up excess orders (more SL/TP than expected)
-                            if len(sl_orders) > 1 or len(tp_orders) > max(expected_tp, 1):
-                                sl_orders, tp_orders = await self._cleanup_excess_orders(
-                                    trade.symbol, pos_side, sl_orders, tp_orders,
-                                    expected_tp_count=max(expected_tp, 1),
-                                )
-                                state_changed = True
-
-                            has_sl_on_exchange = len(sl_orders) > 0
-                            has_tp_on_exchange = len(tp_orders) > 0
-
-                            # Sync exchange order IDs → in-memory state
-                            if sl_orders:
-                                oid = sl_orders[0].get("algoId") or sl_orders[0].get("orderId", 0)
-                                if oid and trade.sl_order_id != int(oid):
-                                    trade.sl_order_id = int(oid)
-                                    state_changed = True
-                            elif trade.sl_order_id and trade.sl_order_id > 0:
-                                # Order disappeared from exchange — clear stale ID
-                                trade.sl_order_id = 0
-                                state_changed = True
-
-                            if tp_orders:
-                                # Sync all TP order IDs from exchange
-                                tp_id_fields = ["tp1_order_id", "tp2_order_id", "tp3_order_id"]
-                                for idx, tp_field in enumerate(tp_id_fields):
-                                    if idx < len(tp_orders):
-                                        oid = tp_orders[idx].get("algoId") or tp_orders[idx].get("orderId", 0)
-                                        if oid and getattr(trade, tp_field) != int(oid):
-                                            setattr(trade, tp_field, int(oid))
-                                            state_changed = True
-                                    elif getattr(trade, tp_field, 0) and getattr(trade, tp_field) > 0:
-                                        setattr(trade, tp_field, 0)
-                                        state_changed = True
-                            else:
-                                # No TP orders on exchange — clear all stale IDs
-                                for tp_field in ["tp1_order_id", "tp2_order_id", "tp3_order_id"]:
-                                    if getattr(trade, tp_field, 0) and getattr(trade, tp_field) > 0:
-                                        setattr(trade, tp_field, 0)
-                                        state_changed = True
-
-                            # Only place orders if exchange genuinely has NONE
-                            if not has_sl_on_exchange and not has_tp_on_exchange:
-                                cooldown_ok = now - getattr(trade, '_last_order_attempt', 0) > _ORDER_COOLDOWN
-                                if cooldown_ok:
-                                    logger.info("[verify] %s has NO orders on exchange — placing", trade.symbol)
-                                    await self._replace_orders_for_trade(
-                                        trade, position_qty, sl_side, pos_side, info, now,
-                                    )
-                                    trade._last_order_attempt = now
-                                    state_changed = True
-
-                            # If only SL missing, place just SL (TPs exist)
-                            elif not has_sl_on_exchange and has_tp_on_exchange:
-                                cooldown_ok = now - getattr(trade, '_sl_last_placed', 0) > _ORDER_COOLDOWN
-                                if cooldown_ok and trade.stop_loss > 0:
-                                    async with self._get_symbol_lock(trade.symbol):
-                                        logger.info("[verify] %s missing SL on exchange — placing", trade.symbol)
-                                        sl_price = self._trading_client.round_price(trade.stop_loss, info)
-                                        await self._place_sl_tp_order(
-                                            trade, "SL", position_qty, sl_price,
-                                            sl_side, pos_side, info, True, now,
-                                        )
-                                    state_changed = True
-
-                            # If only TP missing, place just TPs (SL exists)
-                            elif has_sl_on_exchange and not has_tp_on_exchange:
-                                cooldown_ok = now - getattr(trade, '_tp_last_placed', 0) > _ORDER_COOLDOWN
-                                if cooldown_ok and trade.take_profit_1 > 0:
-                                    async with self._get_symbol_lock(trade.symbol):
-                                        logger.info("[verify] %s missing TP on exchange — placing", trade.symbol)
-                                        min_notional = info.get("min_notional", 5.0)
-                                        for tp_label, tp_price, tp_qty in self._build_tp_plan(trade, position_qty, info):
-                                            if tp_qty > 0 and tp_qty * tp_price >= min_notional:
-                                                await self._place_sl_tp_order(
-                                                    trade, tp_label, tp_qty, tp_price,
-                                                    sl_side, pos_side, info, False, now,
-                                                )
-                                    state_changed = True
-
-                        except Exception as order_check_err:
-                            logger.error("[verify] Order check failed for %s: %s", trade.symbol, order_check_err)
-
-                    except Exception as e:
-                        logger.error("[verify] Error checking %s: %s", trade.symbol, e)
-
-                # ── 3. Adopt orphan positions ──────────────────────
-                trade_keys = {
-                    (t.symbol, t.position_side or "")
-                    for t in self.state.active_trades
-                    if t.status in ("open", "pending_hedge")
-                }
-                for (symbol, pos_side_key), pos_data_orphan in live_pos_map.items():
-                    if (symbol, pos_side_key) in trade_keys:
-                        continue
-                    pos_amt = float(pos_data_orphan.get("position_amt", 0))
+                # ── 3A: For each POSITION — ensure SL/TP orders exist ──
+                for pos_key, pos_data in pos_map.items():
+                    symbol = pos_data["symbol"]
+                    position_symbols.add(symbol)
+                    pos_amt = abs(float(pos_data.get("position_amt", 0)))
                     if pos_amt == 0:
                         continue
-                    try:
-                        direction = "LONG" if pos_amt > 0 else "SHORT"
-                        entry_price = float(pos_data_orphan.get("entry_price", 0))
-                        qty = abs(pos_amt)
-                        if entry_price <= 0 or qty <= 0:
+
+                    pos_side_val = pos_data.get("position_side", pos_data.get("positionSide", ""))
+                    direction = pos_data.get("side", "LONG" if float(pos_data.get("position_amt", 0)) > 0 else "SHORT")
+
+                    # Get orders for this symbol, filter by positionSide in hedge mode
+                    symbol_orders = all_orders.get(symbol, [])
+                    if self.config.hedge_mode and pos_side_val:
+                        symbol_orders = [o for o in symbol_orders if o.get("positionSide", "") == pos_side_val]
+
+                    # Classify orders
+                    sl_orders = [o for o in symbol_orders if "STOP" in (o.get("type", "") or "").upper() and "PROFIT" not in (o.get("type", "") or "").upper()]
+                    tp_orders = [o for o in symbol_orders if "PROFIT" in (o.get("type", "") or "").upper()]
+                    has_sl = len(sl_orders) > 0
+                    has_tp = len(tp_orders) > 0
+
+                    # Find or create matching trade in state
+                    trade = next(
+                        (t for t in self.state.active_trades
+                         if t.symbol == symbol and t.status in ("open", "tp1_hit", "tp2_hit")
+                         and (not self.config.hedge_mode or t.position_side == pos_side_val)),
+                        None,
+                    )
+
+                    if not trade:
+                        # Adopt orphan position
+                        entry_price = float(pos_data.get("entry_price", 0))
+                        if entry_price <= 0:
+                            continue
+                        self._trade_counter += 1
+                        trade = ActiveTrade(
+                            trade_id=f"ADOPT_{self._trade_counter}_{symbol}_{int(now)}",
+                            symbol=symbol, direction=direction,
+                            entry_price=entry_price, stop_loss=0,
+                            take_profit_1=0, take_profit_2=0, take_profit_3=0,
+                            position_size_usdt=entry_price * pos_amt,
+                            setup_type="adopted", confidence=0.5, score=0,
+                            entry_time=now, status="open", quantity=pos_amt,
+                            timeframe="1h",
+                            position_side=pos_side_val if self.config.hedge_mode else "",
+                        )
+                        self.state.active_trades.append(trade)
+                        state_changed = True
+                        logger.info("[reconcile] ADOPTED %s %s qty=%.6f", direction, symbol, pos_amt)
+
+                    # Sync quantity
+                    if abs(trade.quantity - pos_amt) / max(trade.quantity, 0.0001) > 0.01:
+                        trade.quantity = pos_amt
+                        state_changed = True
+
+                    info = await self._trading_client.get_exchange_info(symbol)
+                    sl_side = "SELL" if trade.direction == "LONG" else "BUY"
+                    pos_side = trade.position_side or None
+                    position_qty = self._trading_client.round_quantity(pos_amt, info)
+
+                    # ── Trailing profit ──
+                    mark_price = float(pos_data.get("mark_price", 0))
+                    if mark_price > 0 and trade.entry_price > 0:
+                        if trade.direction == "LONG":
+                            pnl_pct = (mark_price - trade.entry_price) / trade.entry_price * 100
+                        else:
+                            pnl_pct = (trade.entry_price - mark_price) / trade.entry_price * 100
+
+                        if pnl_pct >= 5.0:
+                            new_sl = trade.entry_price * (1.002 if trade.direction == "LONG" else 0.998)
+                            new_sl = self._trading_client.round_price(new_sl, info)
+                            new_tp = mark_price * (1.03 if trade.direction == "LONG" else 0.97)
+                            new_tp = self._trading_client.round_price(new_tp, info)
+                            moved = False
+                            if (trade.direction == "LONG" and new_sl > trade.stop_loss) or \
+                               (trade.direction == "SHORT" and new_sl < trade.stop_loss):
+                                trade.stop_loss = new_sl
+                                moved = True
+                            if (trade.direction == "LONG" and new_tp > trade.take_profit_1) or \
+                               (trade.direction == "SHORT" and new_tp < trade.take_profit_1):
+                                trade.take_profit_1 = new_tp
+                                moved = True
+                            if moved:
+                                await self._replace_orders_for_trade(trade, position_qty, sl_side, pos_side, info, now)
+                                state_changed = True
+                                continue
+
+                    # ── Timeframe re-analysis ──
+                    tf_seconds = self._TF_SECONDS.get(trade.timeframe, 3600)
+                    if now - (trade._last_analysis_time or 0) >= tf_seconds:
+                        changed = await self._reanalyze_position(trade, position_qty, sl_side, pos_side, info, now)
+                        if changed:
+                            state_changed = True
                             continue
 
-                        # Adopted trades use 1h timeframe by default for re-analysis
-                        self._trade_counter += 1
-                        trade_id = f"ADOPT_{self._trade_counter}_{symbol}_{int(now)}"
-                        adopted = ActiveTrade(
-                            trade_id=trade_id, symbol=symbol,
-                            direction=direction, entry_price=entry_price,
-                            stop_loss=0, take_profit_1=0,
-                            take_profit_2=0, take_profit_3=0,
-                            position_size_usdt=entry_price * qty,
-                            setup_type="adopted", confidence=0.5,
-                            score=0, entry_time=now, status="open",
-                            quantity=qty, timeframe="1h",
-                            position_side=pos_side_key if self.config.hedge_mode else "",
-                        )
-                        self.state.active_trades.append(adopted)
-                        state_changed = True
-                        logger.warning("[verify] ADOPTED orphan %s %s: qty=%.6f entry=%.4f",
-                                       direction, symbol, qty, entry_price)
+                    # ── Position has NO orders → place SL/TP ──
+                    if not has_sl and not has_tp:
+                        cooldown_ok = now - getattr(trade, '_last_order_attempt', 0) > _ORDER_COOLDOWN
+                        if cooldown_ok:
+                            # If trade has no SL/TP levels, set fallback
+                            if trade.stop_loss <= 0:
+                                if trade.direction == "LONG":
+                                    trade.stop_loss = trade.entry_price * 0.97
+                                    trade.take_profit_1 = trade.take_profit_1 or trade.entry_price * 1.04
+                                else:
+                                    trade.stop_loss = trade.entry_price * 1.03
+                                    trade.take_profit_1 = trade.take_profit_1 or trade.entry_price * 0.96
+                            logger.info("[reconcile] %s has position but NO orders — placing SL/TP", symbol)
+                            await self._replace_orders_for_trade(trade, position_qty, sl_side, pos_side, info, now)
+                            trade._last_order_attempt = now
+                            state_changed = True
 
-                        # Immediately run analysis to get proper SL/TP
-                        info = await self._trading_client.get_exchange_info(symbol)
-                        r_qty = self._trading_client.round_quantity(qty, info)
-                        s_side = "SELL" if direction == "LONG" else "BUY"
-                        adopt_pos_side = pos_side_key if self.config.hedge_mode else None
-                        await self._reanalyze_position(adopted, r_qty, s_side, adopt_pos_side, info, now)
-                        # If analysis didn't set SL/TP, use fallback %
-                        if adopted.stop_loss <= 0:
-                            if direction == "LONG":
-                                adopted.stop_loss = entry_price * 0.97
-                                adopted.take_profit_1 = entry_price * 1.04
-                            else:
-                                adopted.stop_loss = entry_price * 1.03
-                                adopted.take_profit_1 = entry_price * 0.96
-                        await self._replace_orders_for_trade(
-                            adopted, r_qty, s_side, adopt_pos_side, info, now,
-                        )
-                        try:
-                            _adp_sl_count = 1 if adopted.stop_loss > 0 else 0
-                            _adp_tp_count = sum(1 for v in (adopted.take_profit_1, adopted.take_profit_2, adopted.take_profit_3) if v > 0)
-                            await send_alert(
-                                f"🔗 <b>ADOPTED POSITION {symbol}</b>\n"
-                                f"━━━━━━━━━━━━━━━━━━━\n"
-                                f"Direction: <code>{direction}</code>\n"
-                                f"Entry: <code>${entry_price:,.4f}</code> | Qty: <code>{qty:.4f}</code>\n"
-                                f"SL: <code>${adopted.stop_loss:,.4f}</code> | TP: <code>${adopted.take_profit_1:,.4f}</code>\n"
-                                f"━━━━━━━━━━━━━━━━━━━\n"
-                                f"Orders placed: <code>{_adp_sl_count} SL + {_adp_tp_count} TP</code>"
-                            )
-                        except Exception:
-                            pass
-                    except Exception as e:
-                        logger.error("[verify] Failed to adopt %s: %s", symbol, e)
+                    # ── Position has SL but no TP (or vice versa) → place missing ──
+                    elif not has_sl and has_tp and trade.stop_loss > 0:
+                        cooldown_ok = now - getattr(trade, '_sl_last_placed', 0) > _ORDER_COOLDOWN
+                        if cooldown_ok:
+                            async with self._get_symbol_lock(symbol):
+                                sl_price = self._trading_client.round_price(trade.stop_loss, info)
+                                await self._place_sl_tp_order(trade, "SL", position_qty, sl_price, sl_side, pos_side, info, True, now)
+                            state_changed = True
+
+                    elif has_sl and not has_tp and trade.take_profit_1 > 0:
+                        cooldown_ok = now - getattr(trade, '_tp_last_placed', 0) > _ORDER_COOLDOWN
+                        if cooldown_ok:
+                            async with self._get_symbol_lock(symbol):
+                                min_notional = info.get("min_notional", 5.0)
+                                for tp_label, tp_price, tp_qty in self._build_tp_plan(trade, position_qty, info):
+                                    if tp_qty > 0 and tp_qty * tp_price >= min_notional:
+                                        await self._place_sl_tp_order(trade, tp_label, tp_qty, tp_price, sl_side, pos_side, info, False, now)
+                            state_changed = True
+
+                    # ── Excess orders → clean up ──
+                    elif has_sl and has_tp:
+                        expected_tp = sum(1 for v in (trade.take_profit_1, trade.take_profit_2, trade.take_profit_3) if v and v > 0)
+                        if len(sl_orders) > 1 or len(tp_orders) > max(expected_tp, 1):
+                            await self._cleanup_excess_orders(symbol, pos_side, sl_orders, tp_orders, max(expected_tp, 1))
+                            state_changed = True
+
+                # ── 3B: Orders WITHOUT position → CANCEL ──
+                for symbol, orders in all_orders.items():
+                    if not orders:
+                        continue
+                    if symbol in position_symbols:
+                        continue
+                    # This symbol has orders but NO position → cancel all
+                    try:
+                        c = await self._trading_client.cancel_all_symbol_orders(symbol)
+                        if c:
+                            logger.info("[reconcile] Cancelled %d orphan orders for %s (no position)", c, symbol)
+                    except Exception:
+                        pass
+
+                # ── 3C: Remove stale trades from state ──
+                stale = [t for t in self.state.active_trades
+                         if t.status == "open" and t.symbol not in position_symbols
+                         and t.status != "pending_hedge"]
+                for s in stale:
+                    self.state.active_trades.remove(s)
+                    logger.info("[reconcile] Removed stale trade %s (no position on exchange)", s.symbol)
+                    state_changed = True
 
                 if state_changed:
                     self.save_state()
-
-                # ── 4. Cancel orphan orders (orders for symbols with no position) ──
-                # Only run every 5 minutes to avoid excessive API calls
-                if now - getattr(self, '_last_orphan_cleanup', 0) > 300:
-                    self._last_orphan_cleanup = now
-                    try:
-                        # Get all symbols that have active positions
-                        position_symbols = {t.symbol for t in self.state.active_trades if t.status in ("open", "tp1_hit", "tp2_hit")}
-                        position_symbols.update(live_symbols)
-
-                        # Check all pending orders too
-                        pending_symbols = {p.symbol for p in self.state.pending_orders}
-                        all_valid_symbols = position_symbols | pending_symbols
-
-                        # Fetch ALL open regular orders (algo orders need per-symbol query)
-                        all_open = []
-                        try:
-                            all_open = await self._trading_client.get_open_orders()
-                        except Exception:
-                            pass
-                        orphan_symbols: set[str] = set()
-                        for o in all_open:
-                            sym = o.get("symbol", "")
-                            if sym and sym not in all_valid_symbols:
-                                orphan_symbols.add(sym)
-
-                        for orphan_sym in orphan_symbols:
-                            try:
-                                c = await self._trading_client.cancel_all_symbol_orders(orphan_sym)
-                                if c:
-                                    logger.info("[cleanup] Cancelled %d orphan orders for %s (no position)", c, orphan_sym)
-                            except Exception:
-                                pass
-                    except Exception as cleanup_err:
-                        logger.warning("[cleanup] Orphan order cleanup failed: %s", cleanup_err)
 
                 # Update wallet cache periodically (every 30s)
                 if live_positions and now - self._wallet_last_fetch > 30:
