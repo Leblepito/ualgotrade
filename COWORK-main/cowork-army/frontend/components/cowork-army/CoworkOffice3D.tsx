@@ -16,6 +16,7 @@ import CollaborationBeam from "./collaboration/CollaborationBeam";
 import { detectCollaborations } from "./collaboration/CollaborationDetector";
 import { useMovementSystem, type CollaborationPair } from "./movement/MovementSystem";
 import { TradeDepartment, MedicalDepartment, HotelDepartment, SoftwareDepartment, CargoHub } from "./departments";
+import { useInterval } from "../../hooks/useInterval";
 
 // ═══ STATUS LED ═══
 const StatusLED = memo(function StatusLED({ position, color, active }: { position: [number, number, number]; color: string; active: boolean }) {
@@ -164,7 +165,6 @@ function InnerScene({
   events: AutonomousEvent[];
 }) {
   const [collaborations, setCollaborations] = useState<CollaborationPair[]>([]);
-  const lastCollabTickRef = useRef(0);
 
   const baseAgents = useMemo(() => agents.filter(a => a.is_base !== false && DESK_POSITIONS[a.id]), [agents]);
   const dynamicAgents = useMemo(() => agents.filter(a => !DESK_POSITIONS[a.id]), [agents]);
@@ -179,16 +179,12 @@ function InnerScene({
   // Movement system
   const movementStates = useMovementSystem(agentIds, collaborations);
 
-  // Collaboration detection — runs every ~500ms via useFrame
-  useFrame(() => {
+  // Collaboration detection — runs every 500ms via useInterval
+  useInterval(() => {
     const now = Date.now();
-    if (now - lastCollabTickRef.current < 500) return;
-    lastCollabTickRef.current = now;
-    const updated = detectCollaborations(events, collaborations, agentTiers, now);
-    if (updated.length !== collaborations.length || updated.some((c, i) => c !== collaborations[i])) {
-      setCollaborations(updated);
-    }
-  });
+    const detected = detectCollaborations(events, collaborations, agentTiers, now);
+    setCollaborations(detected);
+  }, 500);
 
   // Build latest message map from events (most recent per agent)
   const latestMessages = useMemo(() => {
