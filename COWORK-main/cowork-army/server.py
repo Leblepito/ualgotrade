@@ -31,6 +31,7 @@ from exceptions import NotFoundError, ValidationError, AuthError
 from env_check import validate_env
 from schemas import DelegateRequest
 from sse import broadcaster
+from cache import app_cache
 
 logging.basicConfig(level=logging.INFO)
 logger = structlog.get_logger()
@@ -151,8 +152,13 @@ async def health_check():
 # ══════════════ AGENTS ══════════════
 @app.get("/api/agents")
 async def api_agents():
+    cached = app_cache.get("agents:all")
+    if cached is not None:
+        return cached
     db = get_db()
-    return await db.get_all_agents()
+    result = await db.get_all_agents()
+    app_cache.set("agents:all", result, ttl=300)
+    return result
 
 @app.get("/api/agents/{agent_id}")
 async def api_agent_detail(agent_id: str):
@@ -168,13 +174,15 @@ async def api_create_agent(
     skills: str = Form(""), rules: str = Form(""), triggers: str = Form(""),
     system_prompt: str = Form("")
 ):
-    return await create_dynamic_agent(
+    result = await create_dynamic_agent(
         agent_id, name, icon, domain, desc,
         [s.strip() for s in skills.split(",") if s.strip()],
         [r.strip() for r in rules.split(",") if r.strip()],
         [t.strip() for t in triggers.split(",") if t.strip()],
         system_prompt
     )
+    app_cache.delete("agents:all")
+    return result
 
 @app.put("/api/agents/{agent_id}")
 async def api_update_agent(agent_id: str, name: str = Form(""), icon: str = Form(""),
@@ -188,12 +196,14 @@ async def api_update_agent(agent_id: str, name: str = Form(""), icon: str = Form
     if desc: a["desc"] = desc
     if system_prompt: a["system_prompt"] = system_prompt
     await db.upsert_agent(a)
+    app_cache.delete("agents:all")
     return await db.get_agent(agent_id)
 
 @app.delete("/api/agents/{agent_id}")
 async def api_delete_agent(agent_id: str):
     db = get_db()
     ok = await db.delete_agent(agent_id)
+    app_cache.delete("agents:all")
     return {"deleted": ok, "agent_id": agent_id}
 
 # ══════════════ LIFECYCLE ══════════════
@@ -297,9 +307,14 @@ async def event_stream(request: Request):
 # ══════════════ SETTINGS ══════════════
 @app.get("/api/settings/api-key-status")
 async def api_key_status():
+    cached = app_cache.get("settings:provider_config")
+    if cached is not None:
+        return cached
     # load_dotenv() in lifespan already populated os.environ from .env
     key = os.environ.get("ANTHROPIC_API_KEY", "")
-    return {"set": bool(key), "preview": (key[:12] + "...") if key else ""}
+    result = {"set": bool(key), "preview": (key[:12] + "...") if key else ""}
+    app_cache.set("settings:provider_config", result, ttl=600)
+    return result
 
 @app.post("/api/settings/api-key")
 async def api_set_key(key: str = Form(...)):
@@ -310,6 +325,7 @@ async def api_set_key(key: str = Form(...)):
     lines.append(f"ANTHROPIC_API_KEY={key}")
     env.write_text("\n".join(lines) + "\n")
     os.environ["ANTHROPIC_API_KEY"] = key
+    app_cache.delete("settings:provider_config")
     return {"status": "saved", "preview": key[:12] + "..."}
 
 # ══════════════ WORKSPACE ══════════════

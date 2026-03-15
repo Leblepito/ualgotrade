@@ -17,6 +17,7 @@ from tools import read_file, write_file, list_dir, search_files, run_command
 from llm_providers import get_provider, TOOL_DEFS
 from exceptions import NotFoundError
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+from cache import app_cache
 
 logger = structlog.get_logger()
 
@@ -106,6 +107,11 @@ def _get_llm_config() -> tuple[str, str, str]:
 
 
 def _workspace_context(agent_id: str) -> str:
+    cache_key = f"workspace_ctx:{agent_id}"
+    cached = app_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     ws = WORKSPACE / agent_id
     parts = []
     for name in ["README.md", "gorevler.md"]:
@@ -125,7 +131,9 @@ def _workspace_context(agent_id: str) -> str:
                         logger.warning("workspace_file_read_error", file=str(f), error=str(e))
                         parts.append(f"  📄 {f.name}")
                 else: parts.append(f"  📄 {f.name} ({f.stat().st_size}b)")
-    return "\n".join(parts)
+    result = "\n".join(parts)
+    app_cache.set(cache_key, result, ttl=60)
+    return result
 
 
 def _execute_tool(agent_id: str, tool_name: str, tool_input: dict) -> str:
