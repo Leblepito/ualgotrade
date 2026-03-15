@@ -29,16 +29,18 @@ All endpoints in `ai-engine/src/api/endpoints/setups.py`, using existing `_bot_i
 ```
 
 **Flow:**
-1. Resolve symbol via `_resolve_best_pair()` (USDT vs USDC by volume)
-2. Get exchange info, calculate quantity = `amount_usdt / entry_price`
-3. If `entry_price` is null → place MARKET order via `create_market_order()`
-4. If `entry_price` is set → place LIMIT order via `create_limit_order()`
-5. On fill → create `ActiveTrade` with `setup_type="manual"`, add to `active_trades`
-6. If SL/TP not provided → call `_reanalyze_position()` for EW+SMC based SL/TP
-7. If analysis finds no setup → fallback: LONG SL=entry×0.97, TP=entry×1.04 / SHORT SL=entry×1.03, TP=entry×0.96
-8. If SL/TP provided → use user values directly
-9. Place SL/TP orders via `_replace_orders_for_trade()`
-10. Save state, persist to DB, send Telegram alert
+1. Validate bot is running and trading client exists
+2. Resolve symbol via `_resolve_best_pair()` (USDT vs USDC by volume)
+3. Set leverage + margin type via `set_leverage()` / `set_margin_type()` (futures only)
+4. Get exchange info, calculate quantity = `amount_usdt / entry_price`
+5. If `entry_price` is null → place MARKET order via `create_market_order()`
+6. If `entry_price` is set → place LIMIT order via `create_limit_order()` — **note: limit orders return immediately as "NEW", not "FILLED". Add to `pending_orders` and let `_check_pending_orders()` handle fill detection.**
+7. On MARKET fill → create `ActiveTrade` with `setup_type="manual"`, add to `active_trades`
+8. If SL/TP not provided → call `_reanalyze_position()` for EW+SMC based SL/TP
+9. **If `_reanalyze_position()` returns False (no setup found) → apply fallback: LONG SL=entry×0.97, TP1=entry×1.04 / SHORT SL=entry×1.03, TP1=entry×0.96. Set these on the trade object BEFORE calling `_replace_orders_for_trade()`.**
+10. If SL/TP provided by user → use user values directly, skip analysis
+11. Place SL/TP orders via `_replace_orders_for_trade()` (uses symbol lock, atomic cancel+place)
+12. Save state, persist to DB, send Telegram alert
 
 **Response:**
 ```json
