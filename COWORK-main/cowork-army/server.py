@@ -10,12 +10,14 @@ import uuid
 import uvicorn
 import logging
 import structlog
+import json as json_module
 from pathlib import Path
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from fastapi import FastAPI, UploadFile, File, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from sse_starlette.sse import EventSourceResponse
 
 from database import setup_db, get_db
 from database.connection import set_event_loop
@@ -25,9 +27,10 @@ from commander import delegate_task, create_dynamic_agent
 from autonomous import autonomous
 from logging_config import configure_logging
 from middleware.error_handler import add_error_handlers
-from exceptions import NotFoundError, ValidationError
+from exceptions import NotFoundError, ValidationError, AuthError
 from env_check import validate_env
 from schemas import DelegateRequest
+from sse import broadcaster
 
 logging.basicConfig(level=logging.INFO)
 logger = structlog.get_logger()
@@ -194,11 +197,15 @@ async def api_delete_agent(agent_id: str):
 @app.post("/api/agents/{agent_id}/spawn")
 @limiter.limit("10/minute")
 async def api_spawn(request: Request, agent_id: str, task: str = ""):
-    return await spawn_agent(agent_id, task)
+    result = await spawn_agent(agent_id, task)
+    await broadcaster.broadcast("agent_status", {"agent_id": agent_id, "status": "working"})
+    return result
 
 @app.post("/api/agents/{agent_id}/kill")
 async def api_kill(agent_id: str):
-    return kill_agent(agent_id)
+    result = kill_agent(agent_id)
+    await broadcaster.broadcast("agent_status", {"agent_id": agent_id, "status": "done"})
+    return result
 
 @app.get("/api/agents/{agent_id}/output")
 async def api_output(agent_id: str):
@@ -220,8 +227,12 @@ async def api_create_task(title: str = Form(...), description: str = Form(""),
     if assigned_to:
         db = get_db()
         tid = f"TASK-{uuid.uuid4().hex[:8].upper()}"
-        return await db.create_task(tid, title, description, assigned_to, priority, "user", "pending", [])
-    return await delegate_task(title, description, priority)
+        result = await db.create_task(tid, title, description, assigned_to, priority, "user", "pending", [])
+        await broadcaster.broadcast("task_update", {"status": "created"})
+        return result
+    result = await delegate_task(title, description, priority)
+    await broadcaster.broadcast("task_update", {"status": "created"})
+    return result
 
 # ══════════════ COMMANDER ══════════════
 @app.post("/api/commander/delegate")
@@ -248,6 +259,37 @@ async def api_auto_status():
 async def api_auto_events(limit: int = 50, since: str = ""):
     db = get_db()
     return await db.get_events(limit, since)
+
+# ══════════════ SSE EVENTS ══════════════
+@app.get("/api/events/stream")
+async def event_stream(request: Request):
+    # Optional auth via query param
+    token = request.query_params.get("token")
+    if token:
+        from middleware.auth import verify_token
+        if verify_token(token) is None:
+            raise AuthError("Invalid or expired token")
+
+    queue: asyncio.Queue = asyncio.Queue(maxsize=100)
+    if not broadcaster.subscribe(queue):
+        raise ValidationError("Too many SSE connections (max 100)")
+
+    async def generate():
+        try:
+            yield {"event": "connected", "data": json_module.dumps({"status": "connected"})}
+            while True:
+                try:
+                    msg = await asyncio.wait_for(queue.get(), timeout=15.0)
+                    yield {"event": msg["event"], "data": json_module.dumps(msg["data"])}
+                except asyncio.TimeoutError:
+                    yield {"event": "heartbeat", "data": json_module.dumps({"ts": 0})}
+        except asyncio.CancelledError:
+            pass
+        finally:
+            broadcaster.unsubscribe(queue)
+
+    return EventSourceResponse(generate())
+
 
 # ══════════════ SETTINGS ══════════════
 @app.get("/api/settings/api-key-status")
