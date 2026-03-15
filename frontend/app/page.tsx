@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
+const Footer = dynamic(() => import("@/components/Footer").then(m => m.Footer), { ssr: true });
 import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/Button";
 
@@ -120,7 +121,7 @@ function AgentPulse() {
   ];
 
   return (
-    <div className="flex items-center justify-center gap-3 sm:gap-4 mt-8">
+    <div className="flex items-center justify-center gap-3 sm:gap-4 mt-8" aria-label="AI agent status indicators" role="status">
       {agents.map((agent) => (
         <div key={agent.name} className="flex flex-col items-center gap-1.5">
           <div className="relative">

@@ -235,6 +235,7 @@ export const Navbar = () => {
                                 alt="U2Algo"
                                 width={40}
                                 height={40}
+                                priority
                                 className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg border relative"
                                 style={{ borderColor: 'var(--u2-border-default)', background: 'var(--u2-surface-raised)' }}
                                 draggable={false}

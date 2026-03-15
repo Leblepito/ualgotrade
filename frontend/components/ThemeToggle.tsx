@@ -49,6 +49,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
         color: 'var(--u2-text-muted)',
       }}
       title={dark ? "Switch to light mode" : "Switch to dark mode"}
+      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
     >
       {dark ? (
         /* Sun icon */

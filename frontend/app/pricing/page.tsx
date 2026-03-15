@@ -291,31 +291,41 @@ function PricingContent() {
                     <div className="text-xl font-bold font-display" style={{ color: "var(--u2-text-primary)" }}>{p.name}</div>
                     <div className="text-sm font-semibold" style={{ color: "var(--u2-text-muted)" }}>
                       <span className="font-mono-nums">{p.price}</span>
-                      {p.period && <span className="text-slate-600">{p.period}</span>}
+                      {p.period && <span style={{ color: "var(--u2-text-muted)" }}>{p.period}</span>}
                     </div>
                   </div>
-                  <div className="mt-2 text-sm text-slate-600">{p.subtitle}</div>
+                  <div className="mt-2 text-sm" style={{ color: "var(--u2-text-muted)" }}>{p.subtitle}</div>
 
                   <ul className="mt-5 space-y-2.5 text-sm" style={{ color: "var(--u2-text-muted)" }}>
                     {p.bullets.map((b) => (
                       <li key={b} className="flex gap-2">
-                        <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-600" />
+                        <span className="mt-1.5 h-1.5 w-1.5 rounded-full" style={{ background: "var(--u2-text-muted)" }} />
                         <span>{b}</span>
                       </li>
                     ))}
                   </ul>
 
                   <div className="mt-auto pt-6 space-y-2">
-                    {/* Free plan — disabled button */}
+                    {/* Free plan — Get Started or Current plan */}
                     {!isPaidPlan(p.code) && (
-                      <button
-                        type="button"
-                        disabled
-                        className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold cursor-not-allowed"
-                        style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" }}
-                      >
-                        {isCurrentPlan(p.code) ? "Current plan" : "Free tier"}
-                      </button>
+                      isCurrentPlan(p.code) ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold cursor-not-allowed"
+                          style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" }}
+                        >
+                          Current plan
+                        </button>
+                      ) : (
+                        <Link
+                          href="/auth"
+                          className="block w-full rounded-lg px-4 py-2.5 text-sm font-semibold text-center transition-colors hover:opacity-80"
+                          style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-primary)" }}
+                        >
+                          Get Started
+                        </Link>
+                      )
                     )}
 
                     {/* Paid plan — payment methods */}
@@ -339,7 +349,7 @@ function PricingContent() {
                           onClick={() => handleUpgrade(p.code, "card")}
                           className={`w-full rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors bg-[#00f0ff] text-black font-bold hover:bg-[#00f0ff]/80 ${loading?.startsWith(p.code) ? "opacity-50 cursor-wait" : ""}`}
                         >
-                          {loading?.startsWith(p.code) ? "Redirecting..." : "Upgrade with Card / Bank"}
+                          {loading?.startsWith(p.code) ? "Redirecting..." : "Subscribe with Card / Bank"}
                         </button>
 
                         {/* More payment options toggle */}
@@ -349,7 +359,8 @@ function PricingContent() {
                             e.stopPropagation();
                             setOpenPaymentMenu(openPaymentMenu === p.code ? null : p.code);
                           }}
-                          className="mt-1.5 w-full text-center text-[11px] text-slate-600 hover:text-slate-400 transition-colors py-1"
+                          className="mt-1.5 w-full text-center text-[11px] transition-colors py-1"
+                          style={{ color: "var(--u2-text-muted)" }}
                         >
                           {openPaymentMenu === p.code ? "Hide options" : "More payment options"}
                         </button>
@@ -366,7 +377,7 @@ function PricingContent() {
                             >
                               <svg className="w-3.5 h-3.5 text-[#00ff88] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" strokeWidth={1.5}/><path d="M2 12h20M12 2c2.5 3 4 6.5 4 10s-1.5 7-4 10c-2.5-3-4-6.5-4-10s1.5-7 4-10z" strokeWidth={1.5}/></svg>
                               Alipay / WeChat / GrabPay / FPX
-                              <span className="ml-auto text-[10px] text-slate-600">30 days</span>
+                              <span className="ml-auto text-[10px]" style={{ color: "var(--u2-text-muted)" }}>30 days</span>
                             </button>
                             <button
                               type="button"
@@ -376,7 +387,7 @@ function PricingContent() {
                             >
                               <svg className="w-3.5 h-3.5 text-[#ffaa00] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" strokeWidth={1.5}/></svg>
                               Pay with USDT (Crypto)
-                              <span className="ml-auto text-[10px] text-slate-600">30 days</span>
+                              <span className="ml-auto text-[10px]" style={{ color: "var(--u2-text-muted)" }}>30 days</span>
                             </button>
                             <button
                               type="button"
@@ -386,7 +397,7 @@ function PricingContent() {
                             >
                               <svg className="w-3.5 h-3.5 text-[#ff3366] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" strokeWidth={1.5}/></svg>
                               PayTR (TR Cards)
-                              <span className="ml-auto text-[10px] text-slate-600">30 days</span>
+                              <span className="ml-auto text-[10px]" style={{ color: "var(--u2-text-muted)" }}>30 days</span>
                             </button>
                             <button
                               type="button"
@@ -396,7 +407,7 @@ function PricingContent() {
                             >
                               <svg className="w-3.5 h-3.5 text-purple-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" strokeWidth={1.5}/></svg>
                               iyzico (TR Cards)
-                              <span className="ml-auto text-[10px] text-slate-600">30 days</span>
+                              <span className="ml-auto text-[10px]" style={{ color: "var(--u2-text-muted)" }}>30 days</span>
                             </button>
                           </div>
                         )}

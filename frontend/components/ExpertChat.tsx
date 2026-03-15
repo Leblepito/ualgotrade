@@ -377,6 +377,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
             <select
               value={ageGroup}
               onChange={(e) => setAgeGroup(e.target.value as AgeGroup)}
+              aria-label="Select age group"
               className="text-[10px] bg-white/[0.02] border border-white/[0.06] rounded px-2 py-1 text-slate-400 outline-none"
             >
               <option value="kids">{t("chat_age_kids")}</option>
@@ -403,6 +404,8 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
                 <button
                   key={style}
                   onClick={() => { setTradingStyle(style); setShowPrompts(true); }}
+                  aria-label={`Select ${style} trading style`}
+                  aria-pressed={tradingStyle === style}
                   className={`flex-1 rounded-lg px-2 py-1.5 text-center transition-all ${
                     active
                       ? `bg-gradient-to-r ${s.color} text-white shadow-lg shadow-${style === "scalper" ? "red" : style === "swing" ? "cyan" : "emerald"}-500/20`
@@ -527,12 +530,14 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={isGuest ? t("chat_guest_placeholder") : t(mentor.placeholderKey)}
+                aria-label="Chat message input"
                 className="flex-1 bg-white/[0.02] border border-white/[0.06] rounded-lg px-4 py-2.5 text-sm text-white placeholder-slate-600 outline-none focus:border-[#00f0ff]/30"
                 disabled={loading}
               />
               <button
                 onClick={sendMessage}
                 disabled={loading || !input.trim()}
+                aria-label="Send message"
                 className="rounded-lg bg-[#00f0ff] p-2.5 text-white hover:bg-[#00f0ff]/80 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

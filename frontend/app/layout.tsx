@@ -156,9 +156,17 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>
+        <link rel="preconnect" href="https://data-api.binance.vision" />
+        <link rel="preconnect" href="https://stream.binance.com" />
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('u2algo_theme');if(t==='light'){document.documentElement.classList.remove('dark');document.documentElement.classList.add('light')}}catch(e){}})()` }} />
       </head>
       <body className={`${inter.variable} ${spaceGrotesk.variable} font-sans antialiased`} style={{ background: 'var(--u2-surface-base)', color: 'var(--u2-text-primary)' }}>
+        <noscript>
+          <div style={{ padding: '2rem', textAlign: 'center', fontFamily: 'system-ui', color: '#94a3b8', background: '#0a0a0f' }}>
+            <h1 style={{ color: '#00f0ff', marginBottom: '1rem' }}>u2Algo</h1>
+            <p>JavaScript is required to use u2Algo. Please enable JavaScript in your browser settings.</p>
+          </div>
+        </noscript>
         {/* Skip to main content — a11y */}
         <a
           href="#main-content"
