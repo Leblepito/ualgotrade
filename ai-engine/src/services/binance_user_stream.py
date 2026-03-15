@@ -6,10 +6,13 @@ No file-based state needed — truth comes from Binance.
 """
 
 import asyncio
+import hashlib
+import hmac
 import json
 import logging
 import time
 from dataclasses import dataclass, field
+from urllib.parse import urlencode
 
 import httpx
 
@@ -307,10 +310,6 @@ class BinanceUserDataStream:
 
 
 # Singleton
-import hashlib
-import hmac
-from urllib.parse import urlencode
-
 _user_stream: BinanceUserDataStream | None = None
 
 

@@ -236,6 +236,7 @@ class EWSMCBot:
         self._hedge_agent = HedgeAgent()
         self._symbol_locks: dict[str, asyncio.Lock] = {}
         self._last_hedge_time: dict[str, float] = {}
+        self._user_stream = None
 
         # Initialize Binance trading client for live mode
         if self.config.mode == BotMode.LIVE:
@@ -629,19 +630,22 @@ class EWSMCBot:
         self._sltp_task = asyncio.create_task(self._verify_sl_tp_loop())
         self._hedge_task = asyncio.create_task(self._hedge_loop())
 
-        # Start User Data Stream for real-time position/order tracking
+        # Start Binance User Data Stream for real-time order/position updates
         if self.config.mode == BotMode.LIVE and self._trading_client:
             try:
                 from src.services.binance_user_stream import start_user_stream
-                from src.config import settings
-                await start_user_stream(
+                self._user_stream = await start_user_stream(
                     api_key=settings.binance_trade_api_key,
                     api_secret=settings.binance_trade_api_secret,
                     testnet=settings.binance_testnet,
                 )
-                logger.info("User Data Stream started for real-time order tracking")
+                # Register callbacks for real-time updates
+                self._user_stream._on_order_update.append(self._on_ws_order_update)
+                self._user_stream._on_position_update.append(self._on_ws_position_update)
+                logger.info("Binance User Data Stream started — real-time order tracking enabled")
             except Exception as e:
-                logger.warning("User Data Stream failed (will use REST fallback): %s", e)
+                logger.warning("User Data Stream failed to start: %s — falling back to polling", e)
+                self._user_stream = None
 
     async def stop(self):
         """Stop the bot gracefully."""
@@ -655,11 +659,10 @@ class EWSMCBot:
                     pass
 
         # Stop User Data Stream
-        try:
+        if self._user_stream:
             from src.services.binance_user_stream import stop_user_stream
             await stop_user_stream()
-        except Exception:
-            pass
+            self._user_stream = None
 
         # Cancel all open Binance orders on stop (active trades + pending orders)
         if self.config.mode == BotMode.LIVE and self._trading_client:
@@ -2647,6 +2650,51 @@ class EWSMCBot:
         if not self._top_volume_coins:
             return True  # If fetch failed, don't block trades
         return symbol in self._top_volume_coins
+
+    # ── WebSocket Callbacks ─────────────────────────────────────────
+
+    async def _on_ws_order_update(self, symbol: str, order):
+        """Handle real-time order update from Binance WebSocket."""
+        if order.status == "FILLED":
+            # SL or TP was filled — mark trade accordingly
+            for trade in self.state.active_trades:
+                if trade.symbol != symbol:
+                    continue
+                if order.order_id == trade.sl_order_id or order.algo_id == trade.sl_order_id:
+                    logger.info("[WS] SL FILLED for %s — closing trade", symbol)
+                    trade.status = "closed"
+                    trade.exit_time = time.time()
+                    self.state.active_trades.remove(trade)
+                    self.state.closed_trades.append(trade)
+                    self.save_state()
+                    break
+                elif order.order_id in (trade.tp1_order_id, trade.tp2_order_id, trade.tp3_order_id):
+                    logger.info("[WS] TP FILLED for %s (order %s)", symbol, order.order_id)
+                    # Don't close trade — partial TP, position still open
+                    break
+
+    async def _on_ws_position_update(self, symbol: str, position):
+        """Handle real-time position update from Binance WebSocket."""
+        if position is None:
+            # Position fully closed on exchange
+            stale = [t for t in self.state.active_trades if t.symbol == symbol and t.status == "open"]
+            for t in stale:
+                t.status = "closed"
+                t.exit_time = time.time()
+                self.state.active_trades.remove(t)
+                self.state.closed_trades.append(t)
+                logger.info("[WS] Position closed: %s", symbol)
+            if stale:
+                self.save_state()
+        else:
+            # Position qty changed — sync
+            for trade in self.state.active_trades:
+                if trade.symbol == symbol and trade.status == "open":
+                    if abs(trade.quantity - position.quantity) / max(trade.quantity, 0.0001) > 0.01:
+                        logger.info("[WS] Qty sync %s: %.6f → %.6f", symbol, trade.quantity, position.quantity)
+                        trade.quantity = position.quantity
+                        self.save_state()
+                    break
 
     # ── Trade Execution ────────────────────────────────────────────
 

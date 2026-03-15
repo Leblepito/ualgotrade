@@ -132,6 +132,24 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: "close-all failed", details: String(e) }, { status: 503 });
       }
     }
+    case "events": {
+      try {
+        const eventRes = await fetch(`${targetUrl}/events`, {
+          headers: { ...engineHeaders(), "Accept": "text/event-stream" },
+          signal: AbortSignal.timeout(60_000),
+        });
+
+        return new Response(eventRes.body as unknown as ReadableStream, {
+          headers: {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+          },
+        });
+      } catch (e) {
+        return NextResponse.json({ error: "SSE connection failed" }, { status: 503 });
+      }
+    }
     case "status":
     default:
       path = `${botPathPrefix}/status`;
