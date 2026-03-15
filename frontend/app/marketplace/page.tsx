@@ -235,7 +235,7 @@ export default function MarketplacePage() {
   ];
 
   return (
-    <div className="flex flex-col min-h-screen bg-black">
+    <div className="flex flex-col min-h-screen" style={{ backgroundColor: "var(--u2-surface-base)" }}>
       <Navbar />
 
       <main className="flex-grow">
@@ -246,25 +246,25 @@ export default function MarketplacePage() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6 mb-8">
               <div>
-                <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1 text-[11px] font-semibold text-slate-400">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-overlay)] px-3 py-1 text-[11px] font-semibold text-[var(--u2-text-secondary)]">
                   <span className="h-1.5 w-1.5 rounded-full bg-violet-400 animate-pulse" />
                   Marketplace
                 </div>
-                <h1 className="mt-4 text-3xl sm:text-4xl font-bold font-display text-white tracking-tight">
+                <h1 className="mt-4 text-3xl sm:text-4xl font-bold font-display text-[var(--u2-text-primary)] tracking-tight">
                   Digital Products Store
                 </h1>
-                <p className="mt-3 text-sm sm:text-base text-slate-400 max-w-xl">
+                <p className="mt-3 text-sm sm:text-base text-[var(--u2-text-secondary)] max-w-xl">
                   Purchase indicators, algorithmic trading bots, and education packs.
                   All products unlock based on your membership tier.
                 </p>
               </div>
               {user && (
-                <div className="flex items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 py-2">
-                  <span className="text-xs text-slate-400">Your plan:</span>
+                <div className="flex items-center gap-2 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-overlay)] px-4 py-2">
+                  <span className="text-xs text-[var(--u2-text-secondary)]">Your plan:</span>
                   <span className={`text-xs px-2 py-0.5 rounded-full font-bold ${
                     user.planCode === "premium" ? "bg-[#ffaa00]/20 text-amber-300" :
                     user.planCode === "pro" ? "bg-blue-500/20 text-blue-300" :
-                    "bg-white/[0.04] text-slate-400"
+                    "bg-[var(--u2-surface-hover)] text-[var(--u2-text-secondary)]"
                   }`}>
                     {user.planCode?.toUpperCase() || "FREE"}
                   </span>
@@ -281,11 +281,11 @@ export default function MarketplacePage() {
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
                     tab === t.id
                       ? "bg-violet-500/20 border border-violet-500/30 text-violet-300"
-                      : "bg-white/[0.02] border border-white/[0.06] text-slate-400 hover:text-white hover:bg-white/[0.04]"
+                      : "bg-[var(--u2-surface-overlay)] border border-[var(--u2-border-subtle)] text-[var(--u2-text-secondary)] hover:text-[var(--u2-text-primary)] hover:bg-[var(--u2-surface-hover)]"
                   }`}
                 >
                   {t.label}
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/[0.04]">{t.count}</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--u2-surface-hover)]">{t.count}</span>
                 </button>
               ))}
             </div>
@@ -294,21 +294,21 @@ export default function MarketplacePage() {
             {loading ? (
               <div className="text-center py-20">
                 <div className="animate-spin text-3xl mb-3">⏳</div>
-                <p className="text-slate-400">Loading products...</p>
+                <p className="text-[var(--u2-text-secondary)]">Loading products...</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {filtered.map((item) => (
                   <div
                     key={item.id || item.slug}
-                    className="flex flex-col rounded-lg border border-white/[0.06] bg-white/[0.02] p-5 hover:border-white/20 transition-colors"
+                    className="flex flex-col rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-overlay)] p-5 hover:border-[var(--u2-border-hover)] transition-colors"
                   >
                     {/* Header */}
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex items-center gap-3">
                         <span className="text-3xl">{item.iconEmoji}</span>
                         <div>
-                          <h3 className="text-sm font-bold text-white">{item.name}</h3>
+                          <h3 className="text-sm font-bold text-[var(--u2-text-primary)]">{item.name}</h3>
                           <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
                             item.category === "bot" ? "bg-[#ff3366]/20 text-[#ff3366]" :
                             item.category === "education" ? "bg-[#00ff88]/20 text-[#00ff88]" :
@@ -328,26 +328,26 @@ export default function MarketplacePage() {
                     </div>
 
                     {/* Description */}
-                    <p className="text-xs text-slate-400 mb-3 flex-1 line-clamp-3">
+                    <p className="text-xs text-[var(--u2-text-secondary)] mb-3 flex-1 line-clamp-3">
                       {item.description}
                     </p>
 
                     {/* Features */}
                     <div className="flex flex-wrap gap-1 mb-3">
                       {(item.features || []).slice(0, 4).map((f, i) => (
-                        <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.02] border border-white/[0.06] text-slate-400">
+                        <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--u2-surface-overlay)] border border-[var(--u2-border-subtle)] text-[var(--u2-text-secondary)]">
                           {f}
                         </span>
                       ))}
                       {(item.features || []).length > 4 && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.02] text-slate-600">
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--u2-surface-overlay)] text-[var(--u2-text-muted)]">
                           +{item.features.length - 4} more
                         </span>
                       )}
                     </div>
 
                     {/* Rating & Downloads */}
-                    <div className="flex items-center gap-4 mb-4 text-xs text-slate-400">
+                    <div className="flex items-center gap-4 mb-4 text-xs text-[var(--u2-text-secondary)]">
                       {item.ratingAvg > 0 && (
                         <span>{"⭐".repeat(Math.round(item.ratingAvg))} {item.ratingAvg}</span>
                       )}
@@ -362,15 +362,15 @@ export default function MarketplacePage() {
                     </div>
 
                     {/* Price & Action */}
-                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
+                    <div className="flex items-center justify-between pt-3 border-t border-[var(--u2-border-subtle)]">
                       <div>
                         {item.isFree ? (
                           <span className="text-lg font-bold font-mono-nums text-[#00ff88]">Free</span>
                         ) : (
                           <div>
-                            <span className="text-lg font-bold font-mono-nums text-white">${item.priceUsd}</span>
+                            <span className="text-lg font-bold font-mono-nums text-[var(--u2-text-primary)]">${item.priceUsd}</span>
                             {item.isSubscription && (
-                              <span className="text-[10px] text-slate-400 ml-1">/month</span>
+                              <span className="text-[10px] text-[var(--u2-text-secondary)] ml-1">/month</span>
                             )}
                           </div>
                         )}
@@ -378,7 +378,7 @@ export default function MarketplacePage() {
                       {item.isOwned ? (
                         <Link
                           href="/indicators"
-                          className="rounded-lg bg-white/[0.04] px-4 py-2 text-xs font-semibold text-white hover:bg-white/20 transition-colors"
+                          className="rounded-lg bg-[var(--u2-surface-hover)] px-4 py-2 text-xs font-semibold text-[var(--u2-text-primary)] hover:bg-[var(--u2-surface-hover)] transition-colors"
                         >
                           Use Now
                         </Link>
@@ -392,7 +392,7 @@ export default function MarketplacePage() {
                       ) : (
                         <button
                           onClick={() => handlePurchase(item)}
-                          className="rounded-lg bg-gradient-to-r from-violet-500 to-purple-600 px-4 py-2 text-xs font-semibold text-white hover:from-violet-400 hover:to-purple-500 transition-colors"
+                          className="rounded-lg bg-gradient-to-r from-violet-500 to-purple-600 px-4 py-2 text-xs font-semibold text-[var(--u2-text-primary)] hover:from-violet-400 hover:to-purple-500 transition-colors"
                         >
                           Purchase
                         </button>
@@ -404,23 +404,23 @@ export default function MarketplacePage() {
             )}
 
             {/* Membership Benefits */}
-            <div className="mt-12 rounded-lg border border-white/[0.06] bg-white/[0.02] p-6">
-              <h3 className="text-lg font-bold font-display text-white mb-4">Membership Benefits</h3>
+            <div className="mt-12 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-overlay)] p-6">
+              <h3 className="text-lg font-bold font-display text-[var(--u2-text-primary)] mb-4">Membership Benefits</h3>
               <div className="grid sm:grid-cols-3 gap-4">
-                <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-4">
-                  <div className="text-sm font-bold font-display text-white mb-2">Free</div>
-                  <ul className="text-xs text-slate-400 space-y-1">
+                <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-overlay)] p-4">
+                  <div className="text-sm font-bold font-display text-[var(--u2-text-primary)] mb-2">Free</div>
+                  <ul className="text-xs text-[var(--u2-text-secondary)] space-y-1">
                     <li>&#10003; S/R Indicator</li>
                     <li>&#10003; Candle Quiz game</li>
                     <li>&#10003; Explorer track (kids)</li>
-                    <li className="text-slate-600">&#10007; SMC/Elliott indicators</li>
-                    <li className="text-slate-600">&#10007; Algo bots</li>
-                    <li className="text-slate-600">&#10007; Daily analysis</li>
+                    <li className="text-[var(--u2-text-muted)]">&#10007; SMC/Elliott indicators</li>
+                    <li className="text-[var(--u2-text-muted)]">&#10007; Algo bots</li>
+                    <li className="text-[var(--u2-text-muted)]">&#10007; Daily analysis</li>
                   </ul>
                 </div>
                 <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 p-4 ring-1 ring-blue-500/20">
                   <div className="text-sm font-bold font-display text-blue-300 mb-2">Pro — <span className="font-mono-nums">$39.99</span>/mo</div>
-                  <ul className="text-xs text-slate-400 space-y-1">
+                  <ul className="text-xs text-[var(--u2-text-secondary)] space-y-1">
                     <li>&#10003; All Free features</li>
                     <li>&#10003; SMC + Elliott indicators</li>
                     <li>&#10003; All games & school</li>
@@ -431,7 +431,7 @@ export default function MarketplacePage() {
                 </div>
                 <div className="rounded-lg border border-[#ffaa00]/20 bg-[#ffaa00]/5 p-4 ring-1 ring-[#ffaa00]/20">
                   <div className="text-sm font-bold font-display text-amber-300 mb-2">Premium — <span className="font-mono-nums">$59.99</span>/mo</div>
-                  <ul className="text-xs text-slate-200 space-y-1">
+                  <ul className="text-xs text-[var(--u2-text-primary)] space-y-1">
                     <li>&#10003; All Pro features</li>
                     <li>&#10003; Confluence indicators</li>
                     <li>&#10003; All algo bots</li>
@@ -448,7 +448,7 @@ export default function MarketplacePage() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-lg border border-white/[0.06] bg-[#0d1117] px-5 py-3 text-sm text-white shadow-xl">
+        <div className="fixed bottom-6 right-6 z-50 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] px-5 py-3 text-sm text-[var(--u2-text-primary)] shadow-xl">
           {toast}
         </div>
       )}
