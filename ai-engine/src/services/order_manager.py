@@ -12,11 +12,29 @@ from src.services.db import db_pool
 logger = logging.getLogger(__name__)
 
 
+def _get_trading_client():
+    """Get trading client from the active bot instance (lazy resolution)."""
+    try:
+        from src.services.ew_smc_bot import _bot_instance
+        if _bot_instance and _bot_instance._trading_client:
+            return _bot_instance._trading_client
+    except Exception:
+        pass
+    return None
+
+
 class OrderManager:
     """Manages order lifecycle: create → place → fill/fail, with full audit trail."""
 
     def __init__(self, trading_client=None):
         self._client = trading_client
+
+    def _resolve_client(self):
+        """Get trading client — use injected or resolve from bot instance."""
+        if self._client:
+            return self._client
+        self._client = _get_trading_client()
+        return self._client
 
     async def place_entry_order(
         self,
@@ -37,8 +55,14 @@ class OrderManager:
             quantity=quantity,
         )
 
+        client = self._resolve_client()
+        if not client:
+            logger.error("Entry order failed for %s: no trading client available", trade_id)
+            await db_pool.update_order_status(order_id=order_id, status="failed", error_message="No trading client")
+            return order_id
+
         try:
-            result = await self._client.place_market_order(
+            result = await client.create_market_order(
                 symbol=symbol, side=side, quantity=quantity,
             )
             exchange_id = result.get("orderId")
@@ -100,12 +124,18 @@ class OrderManager:
             trigger_price=trigger_price,
         )
 
+        client = self._resolve_client()
+        if not client:
+            logger.error("Stop-loss order failed for %s: no trading client available", trade_id)
+            await db_pool.update_order_status(order_id=order_id, status="failed", error_message="No trading client")
+            return order_id
+
         try:
-            result = await self._client.place_algo_order(
+            result = await client.create_stop_loss_order(
                 symbol=symbol, side=side, quantity=quantity,
-                order_type="STOP_MARKET", stop_price=trigger_price,
+                stop_price=trigger_price,
             )
-            exchange_id = result.get("clientAlgoId")
+            exchange_id = result.get("algoId", result.get("orderId"))
             await db_pool.update_order_status(
                 order_id=order_id,
                 status="placed",
@@ -155,12 +185,18 @@ class OrderManager:
             trigger_price=trigger_price,
         )
 
+        client = self._resolve_client()
+        if not client:
+            logger.error("Take-profit order failed for %s: no trading client available", trade_id)
+            await db_pool.update_order_status(order_id=order_id, status="failed", error_message="No trading client")
+            return order_id
+
         try:
-            result = await self._client.place_algo_order(
+            result = await client.create_take_profit_order(
                 symbol=symbol, side=side, quantity=quantity,
-                order_type="TAKE_PROFIT_MARKET", stop_price=trigger_price,
+                stop_price=trigger_price,
             )
-            exchange_id = result.get("clientAlgoId")
+            exchange_id = result.get("algoId", result.get("orderId"))
             await db_pool.update_order_status(
                 order_id=order_id,
                 status="placed",
@@ -178,8 +214,12 @@ class OrderManager:
 
     async def cancel_order(self, order_id: int, exchange_order_id: int, symbol: str) -> bool:
         """Cancel an order on the exchange and update DB."""
+        client = self._resolve_client()
+        if not client:
+            logger.error("Cancel order %d failed: no trading client", order_id)
+            return False
         try:
-            await self._client.cancel_order(symbol=symbol, order_id=exchange_order_id)
+            await client.cancel_order(symbol=symbol, order_id=exchange_order_id)
             await db_pool.update_order_status(order_id=order_id, status="cancelled")
             return True
         except Exception as e:
