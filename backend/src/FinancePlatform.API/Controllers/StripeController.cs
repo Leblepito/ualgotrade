@@ -25,7 +25,7 @@ public sealed class StripeController : ControllerBase
     private readonly PostgresAuthRepository _repo;
     private readonly WalletService _wallet;
     private readonly ILogger<StripeController> _logger;
-    private readonly string _connectionString;
+    private readonly NpgsqlDataSource _db;
 
     public StripeController(
         StripeService stripe,
@@ -33,14 +33,14 @@ public sealed class StripeController : ControllerBase
         PostgresAuthRepository repo,
         WalletService wallet,
         ILogger<StripeController> logger,
-        IConfiguration config)
+        NpgsqlDataSource db)
     {
         _stripe = stripe;
         _opts = opts.Value;
         _repo = repo;
         _wallet = wallet;
         _logger = logger;
-        _connectionString = Helpers.ConnectionStringHelper.Resolve(config);
+        _db = db;
     }
 
     /// <summary>
@@ -148,8 +148,7 @@ public sealed class StripeController : ControllerBase
         }
 
         // Idempotency check — INSERT-first pattern prevents TOCTOU race
-        await using var idempConn = new NpgsqlConnection(_connectionString);
-        await idempConn.OpenAsync(ct);
+        await using var idempConn = await _db.OpenConnectionAsync(ct);
 
         if (!await WebhookIdempotencyHelper.TryClaimAsync(idempConn, stripeEvent.Id, "stripe", stripeEvent.Type, ct))
         {
@@ -192,6 +191,16 @@ public sealed class StripeController : ControllerBase
                     var subDeleted = stripeEvent.Data.Object as Subscription;
                     if (subDeleted is not null)
                         await _stripe.HandleSubscriptionDeleted(subDeleted, ct);
+                    break;
+
+                case EventTypes.InvoicePaymentFailed:
+                    var invoice = stripeEvent.Data.Object as Invoice;
+                    if (invoice is not null)
+                    {
+                        _logger.LogWarning("Stripe invoice payment failed for customer {CustomerId}, subscription {SubId}",
+                            invoice.CustomerId, invoice.SubscriptionId);
+                        // Subscription status will be updated via customer.subscription.updated event
+                    }
                     break;
 
                 default:

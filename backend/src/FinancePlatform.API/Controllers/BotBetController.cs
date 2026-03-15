@@ -1,7 +1,6 @@
 using System;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
 using FinancePlatform.API.Auth;
 using FinancePlatform.API.Services;
 using Npgsql;
@@ -16,13 +15,13 @@ public class BotBetController : ControllerBase
 {
     private readonly WalletService _wallet;
     private readonly AiSidecarClient _aiClient;
-    private readonly string _connectionString;
+    private readonly NpgsqlDataSource _db;
 
-    public BotBetController(WalletService wallet, AiSidecarClient aiClient, IConfiguration config)
+    public BotBetController(WalletService wallet, AiSidecarClient aiClient, NpgsqlDataSource db)
     {
         _wallet = wallet;
         _aiClient = aiClient;
-        _connectionString = Helpers.ConnectionStringHelper.Resolve(config);
+        _db = db;
     }
 
     /// <summary>Get active bot trades available for betting.</summary>
@@ -62,8 +61,7 @@ public class BotBetController : ControllerBase
             return Conflict(new { error = "Insufficient u2Coin balance." });
 
         // Insert bot bet
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -107,8 +105,7 @@ public class BotBetController : ControllerBase
     {
         var userId = AuthService.GetUserId(User);
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -146,8 +143,7 @@ public class BotBetController : ControllerBase
     {
         var userId = AuthService.GetUserId(User);
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """

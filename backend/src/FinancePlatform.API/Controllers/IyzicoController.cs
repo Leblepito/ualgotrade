@@ -17,16 +17,16 @@ public sealed class IyzicoController : ControllerBase
 {
     private readonly IyzicoService _iyzico;
     private readonly ILogger<IyzicoController> _logger;
-    private readonly string _connectionString;
+    private readonly NpgsqlDataSource _db;
 
     public IyzicoController(
         IyzicoService iyzico,
         ILogger<IyzicoController> logger,
-        IConfiguration config)
+        NpgsqlDataSource db)
     {
         _iyzico = iyzico;
         _logger = logger;
-        _connectionString = Helpers.ConnectionStringHelper.Resolve(config);
+        _db = db;
     }
 
     /// <summary>
@@ -77,8 +77,7 @@ public sealed class IyzicoController : ControllerBase
         }
 
         // Idempotency check
-        await using var idempConn = new NpgsqlConnection(_connectionString);
-        await idempConn.OpenAsync(ct);
+        await using var idempConn = await _db.OpenConnectionAsync(ct);
 
         if (!await Helpers.WebhookIdempotencyHelper.TryClaimAsync(idempConn, token, "iyzico", "callback", ct))
         {

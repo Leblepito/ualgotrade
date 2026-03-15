@@ -20,18 +20,18 @@ public sealed class CryptoPaymentController : ControllerBase
     private readonly NowPaymentsService _nowPayments;
     private readonly WalletService _wallet;
     private readonly ILogger<CryptoPaymentController> _logger;
-    private readonly string _connectionString;
+    private readonly NpgsqlDataSource _db;
 
     public CryptoPaymentController(
         NowPaymentsService nowPayments,
         WalletService wallet,
         ILogger<CryptoPaymentController> logger,
-        IConfiguration config)
+        NpgsqlDataSource db)
     {
         _nowPayments = nowPayments;
         _wallet = wallet;
         _logger = logger;
-        _connectionString = Helpers.ConnectionStringHelper.Resolve(config);
+        _db = db;
     }
 
     /// <summary>
@@ -97,8 +97,7 @@ public sealed class CryptoPaymentController : ControllerBase
 
             // Idempotency check
             var eventId = paymentId ?? $"now_{orderId}_{paymentStatus}";
-            await using var idempConn = new NpgsqlConnection(_connectionString);
-            await idempConn.OpenAsync(ct);
+            await using var idempConn = await _db.OpenConnectionAsync(ct);
 
             if (!await WebhookIdempotencyHelper.TryClaimAsync(idempConn, eventId, "nowpayments", paymentStatus ?? "unknown", ct))
             {

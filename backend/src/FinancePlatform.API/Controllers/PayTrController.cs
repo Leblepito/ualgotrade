@@ -17,16 +17,16 @@ public sealed class PayTrController : ControllerBase
 {
     private readonly PayTrService _paytr;
     private readonly ILogger<PayTrController> _logger;
-    private readonly string _connectionString;
+    private readonly NpgsqlDataSource _db;
 
     public PayTrController(
         PayTrService paytr,
         ILogger<PayTrController> logger,
-        IConfiguration config)
+        NpgsqlDataSource db)
     {
         _paytr = paytr;
         _logger = logger;
-        _connectionString = Helpers.ConnectionStringHelper.Resolve(config);
+        _db = db;
     }
 
     /// <summary>
@@ -88,8 +88,7 @@ public sealed class PayTrController : ControllerBase
         }
 
         // Idempotency check
-        await using var idempConn = new NpgsqlConnection(_connectionString);
-        await idempConn.OpenAsync(ct);
+        await using var idempConn = await _db.OpenConnectionAsync(ct);
 
         if (!await Helpers.WebhookIdempotencyHelper.TryClaimAsync(idempConn, merchantOid, "paytr", status, ct))
         {

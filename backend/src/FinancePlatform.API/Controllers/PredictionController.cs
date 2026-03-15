@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
 using FinancePlatform.API.Auth;
 using FinancePlatform.API.Services;
 using Npgsql;
@@ -17,7 +16,7 @@ namespace FinancePlatform.API.Controllers;
 public class PredictionController : ControllerBase
 {
     private readonly WalletService _wallet;
-    private readonly string _connectionString;
+    private readonly NpgsqlDataSource _db;
     private readonly IHttpClientFactory _httpClientFactory;
 
     private static readonly string[] AllowedSymbols = { "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT" };
@@ -29,10 +28,10 @@ public class PredictionController : ControllerBase
         "https://api1.binance.com",
     };
 
-    public PredictionController(WalletService wallet, IConfiguration config, IHttpClientFactory httpClientFactory)
+    public PredictionController(WalletService wallet, NpgsqlDataSource db, IHttpClientFactory httpClientFactory)
     {
         _wallet = wallet;
-        _connectionString = Helpers.ConnectionStringHelper.Resolve(config);
+        _db = db;
         _httpClientFactory = httpClientFactory;
     }
 
@@ -77,8 +76,7 @@ public class PredictionController : ControllerBase
         // Insert prediction
         var expiresAt = DateTimeOffset.UtcNow.AddMinutes(request.DurationMinutes);
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -128,8 +126,7 @@ public class PredictionController : ControllerBase
     {
         var userId = AuthService.GetUserId(User);
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -171,8 +168,7 @@ public class PredictionController : ControllerBase
     {
         var userId = AuthService.GetUserId(User);
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
