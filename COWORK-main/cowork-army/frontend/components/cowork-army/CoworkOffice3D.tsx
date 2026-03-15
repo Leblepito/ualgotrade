@@ -3,7 +3,7 @@
  * COWORK.ARMY — 3D Office Scene (v7)
  * 4 themed departments + cargo hub, 14 agents, collaboration beams
  */
-import { useRef, useMemo, useState, memo } from "react";
+import { useRef, useMemo, useState, useCallback, memo } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Text, ContactShadows, Grid } from "@react-three/drei";
 import * as THREE from "three";
@@ -17,6 +17,7 @@ import { detectCollaborations } from "./collaboration/CollaborationDetector";
 import { useMovementSystem, type CollaborationPair } from "./movement/MovementSystem";
 import { TradeDepartment, MedicalDepartment, HotelDepartment, SoftwareDepartment, CargoHub } from "./departments";
 import { useInterval } from "../../hooks/useInterval";
+import AgentTooltip from "./AgentTooltip";
 
 // ═══ STATUS LED ═══
 const StatusLED = memo(function StatusLED({ position, color, active }: { position: [number, number, number]; color: string; active: boolean }) {
@@ -165,6 +166,10 @@ function InnerScene({
   events: AutonomousEvent[];
 }) {
   const [collaborations, setCollaborations] = useState<CollaborationPair[]>([]);
+  const [hoveredAgent, setHoveredAgent] = useState<string | null>(null);
+
+  const handlePointerOver = useCallback((id: string) => setHoveredAgent(id), []);
+  const handlePointerOut = useCallback(() => setHoveredAgent(null), []);
 
   const baseAgents = useMemo(() => agents.filter(a => a.is_base !== false && DESK_POSITIONS[a.id]), [agents]);
   const dynamicAgents = useMemo(() => agents.filter(a => !DESK_POSITIONS[a.id]), [agents]);
@@ -238,17 +243,29 @@ function InnerScene({
       <CargoHub position={[0, 0, 0]} />
 
       {/* ══════ Base Agent Nodes ══════ */}
-      {baseAgents.map((a: CoworkAgent) => (
-        <group key={a.id}>
-          <AgentNode
-            agent={a}
-            status={statuses[a.id]}
-            movementState={movementStates[a.id] || null}
-            isCollaborating={collabAgents.has(a.id)}
-            latestMessage={latestMessages[a.id] || null}
-          />
-        </group>
-      ))}
+      {baseAgents.map((a: CoworkAgent) => {
+        const deskPos = DESK_POSITIONS[a.id] as [number, number, number] || [0, 0, 0];
+        return (
+          <group key={a.id}
+            onPointerOver={() => handlePointerOver(a.id)}
+            onPointerOut={handlePointerOut}>
+            <AgentNode
+              agent={a}
+              status={statuses[a.id]}
+              movementState={movementStates[a.id] || null}
+              isCollaborating={collabAgents.has(a.id)}
+              latestMessage={latestMessages[a.id] || null}
+            />
+            <AgentTooltip
+              name={a.name}
+              status={statuses[a.id]?.status || "idle"}
+              task={latestMessages[a.id] || undefined}
+              position={deskPos}
+              visible={hoveredAgent === a.id}
+            />
+          </group>
+        );
+      })}
 
       {/* Dynamic Agents */}
       <DynamicAgentZone agents={dynamicAgents} statuses={statuses} />
