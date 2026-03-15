@@ -31,6 +31,9 @@ logger = structlog.get_logger()
 BASE = Path(__file__).parent
 WORKSPACE = BASE / "workspace"
 
+MAX_UPLOAD_SIZE = 5 * 1024 * 1024  # 5MB
+ALLOWED_MIMES = {"text/plain", "application/json", "image/png", "image/jpeg", "image/gif"}
+
 
 @asynccontextmanager
 async def lifespan(app):
@@ -63,7 +66,17 @@ async def lifespan(app):
 app = FastAPI(title="COWORK.ARMY", version="5.0", lifespan=lifespan)
 configure_logging()
 add_error_handlers(app)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3333",
+        "https://ireska.com",
+        "https://www.ireska.com",
+        os.environ.get("FRONTEND_URL", ""),
+    ],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # ══════════════ INFO ══════════════
 @app.get("/api/info")
@@ -232,6 +245,12 @@ async def api_ws_file(agent_id: str, path: str = ""):
 # ══════════════ COURIER UPLOAD ══════════════
 @app.post("/api/courier/upload")
 async def api_upload(file: UploadFile = File(...)):
+    if file.content_type and file.content_type not in ALLOWED_MIMES:
+        raise ValidationError(f"File type '{file.content_type}' not allowed")
+    content = await file.read()
+    if len(content) > MAX_UPLOAD_SIZE:
+        raise ValidationError(f"File too large: {len(content)} bytes (max {MAX_UPLOAD_SIZE})")
+    await file.seek(0)
     inbox = WORKSPACE / "supervisor" / "inbox"
     inbox.mkdir(parents=True, exist_ok=True)
     dest = inbox / file.filename
