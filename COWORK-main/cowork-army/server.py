@@ -13,7 +13,7 @@ import structlog
 from pathlib import Path
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
-from fastapi import FastAPI, UploadFile, File, Form
+from fastapi import FastAPI, UploadFile, File, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -89,7 +89,7 @@ app = FastAPI(title="COWORK.ARMY", version="5.0", lifespan=lifespan)
 configure_logging()
 add_error_handlers(app)
 
-from middleware.rate_limit import add_rate_limiting
+from middleware.rate_limit import add_rate_limiting, limiter
 add_rate_limiting(app)
 app.add_middleware(
     CORSMiddleware,
@@ -191,7 +191,8 @@ async def api_delete_agent(agent_id: str):
 
 # ══════════════ LIFECYCLE ══════════════
 @app.post("/api/agents/{agent_id}/spawn")
-async def api_spawn(agent_id: str, task: str = ""):
+@limiter.limit("10/minute")
+async def api_spawn(request: Request, agent_id: str, task: str = ""):
     return await spawn_agent(agent_id, task)
 
 @app.post("/api/agents/{agent_id}/kill")
@@ -291,7 +292,8 @@ async def api_ws_file(agent_id: str, path: str = ""):
 
 # ══════════════ COURIER UPLOAD ══════════════
 @app.post("/api/courier/upload")
-async def api_upload(file: UploadFile = File(...)):
+@limiter.limit("5/minute")
+async def api_upload(request: Request, file: UploadFile = File(...)):
     if file.content_type and file.content_type not in ALLOWED_MIMES:
         raise ValidationError(f"File type '{file.content_type}' not allowed")
     content = await file.read()
