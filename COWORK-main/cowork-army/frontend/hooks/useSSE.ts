@@ -29,7 +29,7 @@ export function useSSE({ url, onEvent, enabled = true }: UseSSEOptions): { conne
       } catch {}
     }
 
-    for (const t of ["agent_event", "agent_status", "task_update", "system_health", "connected", "heartbeat"]) {
+    for (const t of ["agent_event", "agent_status", "task_update", "system_health", "budget_warning", "connected", "heartbeat"]) {
       es.addEventListener(t, handle)
     }
     return () => { es.close(); connectedRef.current = false }
