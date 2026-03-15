@@ -2141,6 +2141,18 @@ class EWSMCBot:
                 trade.quantity -= fill_qty
                 self.save_state()
 
+                # Sync SL/TP orders to new reduced quantity
+                new_qty = self._trading_client.round_quantity(trade.quantity, info)
+                if new_qty > 0:
+                    await self._replace_orders_for_trade(
+                        trade, new_qty, close_side, pos_side, info, time.time()
+                    )
+                else:
+                    # Position fully closed
+                    trade.status = "closed"
+                    trade.exit_time = time.time()
+                    self.save_state()
+
                 await send_alert(
                     f"🛡️ <b>HEDGE EXECUTED: {hs.symbol}</b>\n"
                     f"Reduced {fill_qty} ({hs.suggested_size_pct:.0f}%)\n"
@@ -2181,6 +2193,18 @@ class EWSMCBot:
                     fill_qty = float(order.get("executedQty", reduce_qty))
                     trade.quantity -= fill_qty
                     reduced += 1
+
+                    # Sync SL/TP orders to new reduced quantity
+                    new_qty = self._trading_client.round_quantity(trade.quantity, info)
+                    if new_qty > 0:
+                        sl_side = "SELL" if trade.direction == "LONG" else "BUY"
+                        pos_side_val = trade.position_side or None
+                        await self._replace_orders_for_trade(
+                            trade, new_qty, sl_side, pos_side_val, info, time.time()
+                        )
+                    else:
+                        trade.status = "closed"
+                        trade.exit_time = time.time()
 
             except Exception as e:
                 logger.error("[hedge] Reduce-all failed %s: %s", trade.symbol, e)
