@@ -65,7 +65,7 @@ public class PredictionController : ControllerBase
             return StatusCode(503, new { error = "Could not fetch current price. Try again." });
 
         // Debit wallet
-        var newBalance = await _wallet.DebitAsync(userId, request.Amount, "bet_place", null,
+        var (newBalance, txId) = await _wallet.DebitAsync(userId, request.Amount, "bet_place", null,
             $"Prediction: {symbol} {direction} {request.DurationMinutes}min ({request.Amount} u2Coin)", ct);
 
         if (newBalance == null)
@@ -96,17 +96,13 @@ public class PredictionController : ControllerBase
         var predictionId = reader.GetInt64(0);
         var placedAt = reader.GetDateTime(1);
 
-        // Update reference_id on transaction
+        // Update reference_id using exact transaction ID (no race condition)
         await reader.CloseAsync();
-        await using var updateTx = conn.CreateCommand();
-        updateTx.CommandText = """
-            UPDATE u2coin_transaction SET reference_id = @refId
-            WHERE user_id = @userId AND type = 'bet_place' AND reference_id IS NULL
-            ORDER BY created_at DESC LIMIT 1
-            """;
-        updateTx.Parameters.AddWithValue("refId", NpgsqlDbType.Text, predictionId.ToString());
-        updateTx.Parameters.AddWithValue("userId", NpgsqlDbType.Uuid, userId);
-        await updateTx.ExecuteNonQueryAsync(ct);
+        await using var updateTxCmd = conn.CreateCommand();
+        updateTxCmd.CommandText = "UPDATE u2coin_transaction SET reference_id = @refId WHERE id = @txId";
+        updateTxCmd.Parameters.AddWithValue("refId", NpgsqlDbType.Text, predictionId.ToString());
+        updateTxCmd.Parameters.AddWithValue("txId", NpgsqlDbType.Bigint, txId);
+        await updateTxCmd.ExecuteNonQueryAsync(ct);
 
         return Ok(new
         {

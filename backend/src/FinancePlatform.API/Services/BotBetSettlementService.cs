@@ -149,7 +149,7 @@ public sealed class BotBetSettlementService : BackgroundService
 
             if (rows > 0 && won)
             {
-                await walletService.CreditAsync(
+                var (_, _txId) = await walletService.CreditAsync(
                     bet.UserId, payoutAmount, "bet_win",
                     $"bot_{bet.Id}", $"Won bot bet on trade {tradeId} (+{payoutAmount} u2Coin)", ct);
             }

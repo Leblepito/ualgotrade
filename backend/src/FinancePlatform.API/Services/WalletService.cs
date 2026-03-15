@@ -169,8 +169,8 @@ public sealed class WalletService
         return new DailyBonusResult(true, newBalance, "Daily bonus claimed! +500 u2Coin");
     }
 
-    /// <summary>Debit balance for placing a bet. Returns new balance or null if insufficient.</summary>
-    public async Task<long?> DebitAsync(Guid userId, long amount, string type, string? referenceId, string? description, CancellationToken ct = default)
+    /// <summary>Debit balance for placing a bet. Returns (new balance, transaction ID) or (null, 0) if insufficient.</summary>
+    public async Task<(long? NewBalance, long TransactionId)> DebitAsync(Guid userId, long amount, string type, string? referenceId, string? description, CancellationToken ct = default)
     {
         if (amount <= 0) throw new ArgumentException("Amount must be positive.", nameof(amount));
 
@@ -187,14 +187,14 @@ public sealed class WalletService
         if (balanceObj == null)
         {
             await tx.RollbackAsync(ct);
-            return null;
+            return (null, 0);
         }
 
         var currentBalance = (long)balanceObj;
         if (currentBalance < amount)
         {
             await tx.RollbackAsync(ct);
-            return null;
+            return (null, 0);
         }
 
         var newBalance = currentBalance - amount;
@@ -211,14 +211,14 @@ public sealed class WalletService
         updateCmd.Parameters.AddWithValue("userId", NpgsqlDbType.Uuid, userId);
         await updateCmd.ExecuteNonQueryAsync(ct);
 
-        await LogTransactionAsync(conn, userId, type, -amount, newBalance, referenceId, description, ct, tx);
+        var txId = await LogTransactionAsync(conn, userId, type, -amount, newBalance, referenceId, description, ct, tx);
         await tx.CommitAsync(ct);
 
-        return newBalance;
+        return (newBalance, txId);
     }
 
-    /// <summary>Credit balance for winning a bet.</summary>
-    public async Task<long> CreditAsync(Guid userId, long amount, string type, string? referenceId, string? description, CancellationToken ct = default)
+    /// <summary>Credit balance for winning a bet. Returns (new balance, transaction ID).</summary>
+    public async Task<(long NewBalance, long TransactionId)> CreditAsync(Guid userId, long amount, string type, string? referenceId, string? description, CancellationToken ct = default)
     {
         if (amount <= 0) throw new ArgumentException("Amount must be positive.", nameof(amount));
 
@@ -247,10 +247,10 @@ public sealed class WalletService
         updateCmd.Parameters.AddWithValue("userId", NpgsqlDbType.Uuid, userId);
         await updateCmd.ExecuteNonQueryAsync(ct);
 
-        await LogTransactionAsync(conn, userId, type, amount, newBalance, referenceId, description, ct, tx);
+        var txId = await LogTransactionAsync(conn, userId, type, amount, newBalance, referenceId, description, ct, tx);
         await tx.CommitAsync(ct);
 
-        return newBalance;
+        return (newBalance, txId);
     }
 
     /// <summary>Get transaction history (paginated, newest first).</summary>
@@ -286,7 +286,7 @@ public sealed class WalletService
         return results;
     }
 
-    private static async Task LogTransactionAsync(
+    private static async Task<long> LogTransactionAsync(
         NpgsqlConnection conn, Guid userId, string type, long amount, long balanceAfter,
         string? referenceId, string? description, CancellationToken ct,
         NpgsqlTransaction? tx = null)
@@ -296,6 +296,7 @@ public sealed class WalletService
         cmd.CommandText = """
             INSERT INTO u2coin_transaction (user_id, type, amount, balance_after, reference_id, description)
             VALUES (@userId, @type, @amount, @balanceAfter, @refId, @desc)
+            RETURNING id
             """;
         cmd.Parameters.AddWithValue("userId", NpgsqlDbType.Uuid, userId);
         cmd.Parameters.AddWithValue("type", NpgsqlDbType.Text, type);
@@ -303,7 +304,7 @@ public sealed class WalletService
         cmd.Parameters.AddWithValue("balanceAfter", NpgsqlDbType.Bigint, balanceAfter);
         cmd.Parameters.AddWithValue("refId", NpgsqlDbType.Text, (object?)referenceId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("desc", NpgsqlDbType.Text, (object?)description ?? DBNull.Value);
-        await cmd.ExecuteNonQueryAsync(ct);
+        return (long)(await cmd.ExecuteScalarAsync(ct))!;
     }
 
     // ── u2Coin Purchase ──────────────────────────────────────────────────
@@ -409,7 +410,7 @@ public sealed class WalletService
         await tx.CommitAsync(ct);
 
         // Credit wallet (separate transaction inside CreditAsync)
-        await CreditAsync(userId, coinAmount, "token_purchase", purchaseId.ToString(),
+        var (_, _txId) = await CreditAsync(userId, coinAmount, "token_purchase", purchaseId.ToString(),
             $"Token Purchase: {coinAmount:N0} u2Coin", ct);
     }
 

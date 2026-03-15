@@ -141,7 +141,7 @@ public sealed class PredictionSettlementService : BackgroundService
 
                 if (rows > 0 && won)
                 {
-                    await walletService.CreditAsync(
+                    var (_, _txId) = await walletService.CreditAsync(
                         pred.UserId, payoutAmount, "bet_win",
                         pred.Id.ToString(), $"Won {pred.Symbol} {pred.Direction} prediction (+{payoutAmount} u2Coin)", ct);
                 }

@@ -53,7 +53,7 @@ public class BotBetController : ControllerBase
             return BadRequest(new { error = "Amount must be between 100 and 50,000 u2Coin." });
 
         // Debit wallet
-        var newBalance = await _wallet.DebitAsync(userId, request.Amount, "bet_place", null,
+        var (newBalance, txId) = await _wallet.DebitAsync(userId, request.Amount, "bet_place", null,
             $"Bot bet: {request.TradeId} → {prediction} ({request.Amount} u2Coin)", ct);
 
         if (newBalance == null)
@@ -80,15 +80,11 @@ public class BotBetController : ControllerBase
         var placedAt = reader.GetDateTime(1);
         await reader.CloseAsync();
 
-        // Update reference_id on transaction
+        // Update reference_id using exact transaction ID (no race condition)
         await using var updateTx = conn.CreateCommand();
-        updateTx.CommandText = """
-            UPDATE u2coin_transaction SET reference_id = @refId
-            WHERE user_id = @userId AND type = 'bet_place' AND reference_id IS NULL
-            ORDER BY created_at DESC LIMIT 1
-            """;
+        updateTx.CommandText = "UPDATE u2coin_transaction SET reference_id = @refId WHERE id = @txId";
         updateTx.Parameters.AddWithValue("refId", NpgsqlDbType.Text, $"bot_{betId}");
-        updateTx.Parameters.AddWithValue("userId", NpgsqlDbType.Uuid, userId);
+        updateTx.Parameters.AddWithValue("txId", NpgsqlDbType.Bigint, txId);
         await updateTx.ExecuteNonQueryAsync(ct);
 
         return Ok(new
