@@ -11,9 +11,10 @@ interface Props {
   agents: CoworkAgent[];
   statuses: Record<string, AgentStatus>;
   selected: string | null;
-  onSelect: (id: string) => void;
+  onSelect: (id: string | null) => void;
   onNewAgent: () => void;
   onRefresh: () => void;
+  loading?: boolean;
 }
 
 const DEPT_LABELS: Record<string, string> = {
@@ -26,7 +27,8 @@ const DEPT_LABELS: Record<string, string> = {
 
 const DEPTS = ["cargo", "trade", "medical", "hotel", "software"] as const;
 
-function AgentSidebar({ agents, statuses, selected, onSelect, onNewAgent, onRefresh }: Props) {
+function AgentSidebar({ agents, statuses, selected, onSelect, onNewAgent, onRefresh, loading }: Props) {
+  // Hooks must all run before any conditional return
   const agentsByDept = useMemo(() => {
     const map: Record<string, CoworkAgent[]> = {};
     for (const dept of DEPTS) {
@@ -39,6 +41,25 @@ function AgentSidebar({ agents, statuses, selected, onSelect, onNewAgent, onRefr
     () => agents.filter(a => !AGENT_DEPARTMENT[a.id]),
     [agents]
   );
+
+  // Task 11: loading skeleton (after all hooks)
+  if (loading) {
+    return (
+      <aside className="w-[200px] border-r border-[#1a1f30] flex flex-col flex-shrink-0 p-3">
+        <div className="h-3 bg-[#1e293b] rounded w-20 mb-4 animate-pulse" />
+        {[...Array(8)].map((_, i) => (
+          <div key={i} className="flex items-center gap-2 px-2 py-1.5 mb-1">
+            <div className="w-5 h-5 rounded bg-[#1e293b] animate-pulse flex-shrink-0" />
+            <div className="flex-1 space-y-1">
+              <div className="h-2.5 bg-[#1e293b] rounded animate-pulse" />
+              <div className="h-1.5 bg-[#1e293b] rounded w-2/3 animate-pulse" />
+            </div>
+            <div className="w-1.5 h-1.5 rounded-full bg-[#1e293b] animate-pulse flex-shrink-0" />
+          </div>
+        ))}
+      </aside>
+    );
+  }
 
   return (
     <aside className="w-[200px] border-r border-[#1a1f30] flex flex-col flex-shrink-0">

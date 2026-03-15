@@ -12,9 +12,10 @@ interface Props {
   info: ServerInfo | null;
   onRefresh: () => void;
   onOpenSettings: () => void;
+  loading?: boolean;
 }
 
-function EventPanel({ events, autoStatus, info, onRefresh, onOpenSettings }: Props) {
+function EventPanel({ events, autoStatus, info, onRefresh, onOpenSettings, loading }: Props) {
   const recentEvents = useMemo(() => events.slice(0, 30), [events]);
 
   const handleAutoToggle = async () => {
@@ -22,6 +23,22 @@ function EventPanel({ events, autoStatus, info, onRefresh, onOpenSettings }: Pro
     else await startAutonomousLoop();
     onRefresh();
   };
+
+  // Task 11: loading skeleton (after all hooks)
+  if (loading) {
+    return (
+      <aside className="w-[200px] border-l border-[#1a1f30] flex flex-col flex-shrink-0 p-3">
+        <div className="h-3 bg-[#1e293b] rounded w-24 mb-4 animate-pulse" />
+        <div className="h-8 bg-[#1e293b] rounded mb-3 animate-pulse" />
+        {[...Array(6)].map((_, i) => (
+          <div key={i} className="p-1.5 rounded border-l-2 border-[#1e293b] bg-white/[0.01] mb-1">
+            <div className="h-1.5 bg-[#1e293b] rounded w-1/2 mb-1 animate-pulse" />
+            <div className="h-2 bg-[#1e293b] rounded animate-pulse" />
+          </div>
+        ))}
+      </aside>
+    );
+  }
 
   return (
     <aside className="w-[200px] border-l border-[#1a1f30] flex flex-col flex-shrink-0">
