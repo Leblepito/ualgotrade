@@ -677,7 +677,8 @@ class BinanceTradingClient:
                     logger.warning("Failed to list algo orders for %s: %s %s", symbol, r.status_code, r.text[:100])
                     return cancelled
 
-                algo_orders = r.json().get("orders", [])
+                raw = r.json()
+                algo_orders = raw.get("orders", []) if isinstance(raw, dict) else raw if isinstance(raw, list) else []
                 if not algo_orders:
                     return cancelled
 
@@ -926,33 +927,50 @@ class BinanceTradingClient:
 
         await asyncio.sleep(1)  # Pause before closing positions
 
-        # Step 3: Close each position with market order (with retry + delay)
-        for pos in positions:
-            for attempt in range(3):
-                try:
-                    info = await self.get_exchange_info(pos["symbol"])
-                    qty = self.round_quantity(pos["position_amt"], info)
-                    if qty <= 0:
+        # Step 3: Close positions in batches of 3 with retry + delay
+        batch_size = 3
+        for batch_start in range(0, len(positions), batch_size):
+            batch = positions[batch_start:batch_start + batch_size]
+
+            for pos in batch:
+                pos_side = pos.get("position_side") or None
+                # Hedge mode: position_side must be set
+                if self._hedge_mode and not pos_side:
+                    pos_side = pos["side"]  # LONG or SHORT
+
+                for attempt in range(3):
+                    try:
+                        info = await self.get_exchange_info(pos["symbol"])
+                        qty = self.round_quantity(pos["position_amt"], info)
+                        if qty <= 0:
+                            break
+                        logger.info("Closing %s %s ps=%s qty=%s (attempt %d)",
+                                    pos["symbol"], pos["side"], pos_side, qty, attempt + 1)
+                        await self.close_position(
+                            symbol=pos["symbol"], side=pos["side"], quantity=qty,
+                            position_side=pos_side,
+                        )
+                        results.append({"symbol": pos["symbol"], "side": pos["side"], "status": "closed"})
+                        logger.info("Closed: %s %s", pos["symbol"], pos["side"])
                         break
-                    logger.info("Closing %s %s qty=%s (attempt %d)", pos["symbol"], pos["side"], qty, attempt + 1)
-                    await self.close_position(
-                        symbol=pos["symbol"], side=pos["side"], quantity=qty,
-                        position_side=pos.get("position_side") or None,
-                    )
-                    results.append({"symbol": pos["symbol"], "side": pos["side"], "status": "closed"})
-                    logger.info("Closed: %s %s", pos["symbol"], pos["side"])
-                    break  # Success
-                except Exception as e:
-                    error_str = str(e)
-                    if ("busy" in error_str.lower() or "503" in error_str) and attempt < 2:
-                        wait = 2 * (attempt + 1)  # 2s, 4s
-                        logger.warning("Server busy closing %s, retrying in %ds...", pos["symbol"], wait)
-                        await asyncio.sleep(wait)
-                        continue
-                    results.append({"symbol": pos["symbol"], "side": pos["side"], "status": "error", "error": error_str})
-                    logger.error("Failed to close %s: %s", pos["symbol"], e)
-                    break
-            await asyncio.sleep(0.5)  # 500ms between positions
+                    except Exception as e:
+                        error_str = str(e)
+                        if ("busy" in error_str.lower() or "503" in error_str or "traffic" in error_str.lower()) and attempt < 2:
+                            wait = 3 * (attempt + 1)  # 3s, 6s
+                            logger.warning("Rate limited closing %s, retrying in %ds...", pos["symbol"], wait)
+                            await asyncio.sleep(wait)
+                            continue
+                        results.append({"symbol": pos["symbol"], "side": pos["side"], "status": "error", "error": error_str})
+                        logger.error("Failed to close %s: %s", pos["symbol"], e)
+                        break
+                await asyncio.sleep(1)  # 1s between positions in batch
+
+            # Longer pause between batches
+            if batch_start + batch_size < len(positions):
+                logger.info("Batch %d/%d done, waiting 3s...",
+                            batch_start // batch_size + 1,
+                            (len(positions) + batch_size - 1) // batch_size)
+                await asyncio.sleep(3)
 
         return results
 
