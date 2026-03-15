@@ -6,6 +6,8 @@ Supports: Anthropic (Claude), Google (Gemini)
 DB calls from threads use _sync_db() to bridge async→sync via the main event loop.
 """
 import os, json, asyncio, threading
+import collections
+import time as _time
 import structlog
 from pathlib import Path
 from datetime import datetime
@@ -13,6 +15,7 @@ from database import get_db
 from database.connection import get_event_loop
 from tools import read_file, write_file, list_dir, search_files, run_command
 from llm_providers import get_provider, TOOL_DEFS
+from exceptions import NotFoundError
 
 logger = structlog.get_logger()
 
@@ -26,28 +29,45 @@ def _sync_db(coro):
     return future.result(timeout=30)
 
 
+AGENT_TIMEOUT_SECONDS = 300  # 5 minutes
+
+
 class AgentProc:
-    __slots__ = ("agent_id", "status", "lines", "started_at", "thread", "task_text")
+    __slots__ = ("agent_id", "status", "lines", "started_at", "thread", "task_text", "_finished_at")
     def __init__(self, agent_id):
         self.agent_id = agent_id
         self.status = "idle"
-        self.lines: list[str] = []
+        self.lines: collections.deque = collections.deque(maxlen=200)
         self.started_at = ""
         self.thread: threading.Thread | None = None
         self.task_text = ""
+        self._finished_at: float | None = None
     def log(self, msg):
         ts = datetime.now().strftime('%H:%M:%S')
         self.lines.append(f"[{ts}] {msg}")
-        self.lines = self.lines[-200:]
     @property
     def alive(self):
         return self.thread is not None and self.thread.is_alive()
     def to_dict(self):
-        return {"agent_id": self.agent_id, "status": self.status, "lines": self.lines[-50:],
+        return {"agent_id": self.agent_id, "status": self.status, "lines": list(self.lines)[-50:],
                 "alive": self.alive, "pid": 0, "started_at": self.started_at}
 
 
 PROCS: dict[str, AgentProc] = {}
+
+
+def cleanup_finished_agents(ttl_seconds: int = 300) -> None:
+    """Remove finished agents from PROCS after TTL expires."""
+    now = _time.time()
+    to_remove = []
+    for aid, proc in PROCS.items():
+        if not proc.alive and proc.status in ("done", "error"):
+            finished = getattr(proc, "_finished_at", None)
+            if finished and (now - finished) > ttl_seconds:
+                to_remove.append(aid)
+    for aid in to_remove:
+        del PROCS[aid]
+        logger.info("agent_cleaned_up", agent_id=aid)
 
 
 def _read_env_value(key: str) -> str:
@@ -122,7 +142,10 @@ def _run(proc: AgentProc, task: str):
     db = get_db()
     agent = _sync_db(db.get_agent(proc.agent_id))
     if not agent:
-        proc.status = "error"; proc.log("Agent not found"); return
+        proc.status = "error"
+        proc._finished_at = _time.time()
+        proc.log("Agent not found")
+        return
 
     proc.status = "thinking"
 
@@ -133,6 +156,7 @@ def _run(proc: AgentProc, task: str):
     if not api_key:
         key_name = "GEMINI_API_KEY" if provider_name == "gemini" else "ANTHROPIC_API_KEY"
         proc.status = "error"
+        proc._finished_at = _time.time()
         proc.log(f"{key_name} bulunamadi!")
         proc.log("Dashboard'dan API Key girin veya .env dosyasina ekleyin")
         return
@@ -197,10 +221,12 @@ Isini bitirdiginde sonucu ozetle."""
         proc.log("Cikti kaydediliyor...")
         _save_output(proc.agent_id, task, collected_text, proc)
         proc.status = "done"
+        proc._finished_at = _time.time()
         proc.log("Gorev tamamlandi!")
         _sync_db(db.add_event(proc.agent_id, f"Gorev tamamlandi: {task[:50]}", "info"))
     except Exception as e:
         proc.status = "error"
+        proc._finished_at = _time.time()
         proc.log(f"❌ Error: {type(e).__name__}: {e}")
         logger.error("agent_run_error", agent_id=proc.agent_id, error=str(e), error_type=type(e).__name__)
         _sync_db(db.add_event(proc.agent_id, f"Hata: {e}", "warning"))
@@ -232,7 +258,8 @@ def _save_output(agent_id: str, task: str, response: str, proc: AgentProc):
 async def spawn_agent(agent_id: str, task: str = "") -> dict:
     db = get_db()
     agent = await db.get_agent(agent_id)
-    if not agent: return {"error": f"Unknown agent: {agent_id}"}
+    if not agent:
+        raise NotFoundError("agent", agent_id)
     if agent_id in PROCS and PROCS[agent_id].alive:
         return {"error": "Already running", **PROCS[agent_id].to_dict()}
 
@@ -259,6 +286,16 @@ async def spawn_agent(agent_id: str, task: str = "") -> dict:
     proc.thread = t
     PROCS[agent_id] = proc
     t.start()
+
+    async def _timeout_kill():
+        await asyncio.sleep(AGENT_TIMEOUT_SECONDS)
+        if proc.alive:
+            proc.status = "error"
+            proc.log(f"⏰ Timeout after {AGENT_TIMEOUT_SECONDS}s")
+            proc._finished_at = _time.time()
+            logger.warning("agent_timeout", agent_id=agent_id, timeout=AGENT_TIMEOUT_SECONDS)
+
+    asyncio.create_task(_timeout_kill())
     return proc.to_dict()
 
 

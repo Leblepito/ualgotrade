@@ -7,7 +7,7 @@ import structlog
 from datetime import datetime
 from pathlib import Path
 from database import get_db
-from runner import spawn_agent, PROCS
+from runner import spawn_agent, PROCS, cleanup_finished_agents
 
 logger = structlog.get_logger()
 
@@ -49,6 +49,7 @@ class AutonomousLoop:
             await asyncio.sleep(30)
 
     async def _tick(self):
+        cleanup_finished_agents(ttl_seconds=300)
         db = get_db()
         self.tick_count += 1
         self.last_tick = datetime.now().isoformat()
