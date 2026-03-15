@@ -56,6 +56,17 @@ class AutonomousLoop:
         db = get_db()
         self.tick_count += 1
         self.last_tick = datetime.now().isoformat()
+
+        # Purge old events every 100 ticks
+        if self.tick_count % 100 == 0:
+            try:
+                purged = await db.purge_old_events(days=7)
+                if purged:
+                    logger.info("events_purged", count=purged, tick=self.tick_count)
+                    await db.add_event("system", f"Eski event temizlendi: {purged} kayıt", "info")
+            except Exception as e:
+                logger.error("event_purge_error", error=str(e))
+
         agents = await db.get_all_agents()
 
         for agent in agents:

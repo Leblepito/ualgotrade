@@ -4,6 +4,7 @@
  * Left: AgentSidebar | Center: 3D Canvas | Right: EventPanel
  */
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useSSE, SSEEvent } from "../hooks/useSSE";
 import dynamic from "next/dynamic";
 import type { CoworkAgent, AgentStatus, AutonomousEvent, AutonomousStatus, ServerInfo } from "@/lib/cowork-api";
 import { getCoworkAgents, getAgentStatuses, getAutonomousEvents, getAutonomousStatus,
@@ -80,6 +81,17 @@ export default function Home() {
       }
     }
   }, []);
+
+  // ── SSE real-time updates (alongside polling fallback) ──
+  const sseUrl = `${process.env.NEXT_PUBLIC_COWORK_API_URL || "/cowork-api"}/events/stream`
+
+  const handleSSEEvent = useCallback((event: SSEEvent) => {
+    if (event.event === "agent_event" || event.event === "agent_status" || event.event === "task_update") {
+      fetchAll()
+    }
+  }, [fetchAll])
+
+  useSSE({ url: sseUrl, onEvent: handleSSEEvent, enabled: true })
 
   // Task 10: dynamic interval driven by pollInterval state
   useEffect(() => {

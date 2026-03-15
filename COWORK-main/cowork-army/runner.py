@@ -16,6 +16,8 @@ from database.connection import get_event_loop
 from tools import read_file, write_file, list_dir, search_files, run_command
 from llm_providers import get_provider, TOOL_DEFS
 from exceptions import NotFoundError
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+from cache import app_cache
 
 logger = structlog.get_logger()
 
@@ -54,6 +56,16 @@ class AgentProc:
 
 
 PROCS: dict[str, AgentProc] = {}
+
+
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=1, min=1, max=8),
+    retry=retry_if_exception_type((ConnectionError, TimeoutError, OSError)),
+    reraise=True,
+)
+def _llm_chat_with_retry(provider, sys_prompt, messages, tool_defs):
+    return provider.chat(sys_prompt, messages, tool_defs)
 
 
 def cleanup_finished_agents(ttl_seconds: int = 300) -> None:
@@ -95,6 +107,11 @@ def _get_llm_config() -> tuple[str, str, str]:
 
 
 def _workspace_context(agent_id: str) -> str:
+    cache_key = f"workspace_ctx:{agent_id}"
+    cached = app_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     ws = WORKSPACE / agent_id
     parts = []
     for name in ["README.md", "gorevler.md"]:
@@ -114,7 +131,9 @@ def _workspace_context(agent_id: str) -> str:
                         logger.warning("workspace_file_read_error", file=str(f), error=str(e))
                         parts.append(f"  📄 {f.name}")
                 else: parts.append(f"  📄 {f.name} ({f.stat().st_size}b)")
-    return "\n".join(parts)
+    result = "\n".join(parts)
+    app_cache.set(cache_key, result, ttl=60)
+    return result
 
 
 def _execute_tool(agent_id: str, tool_name: str, tool_input: dict) -> str:
@@ -185,7 +204,7 @@ Isini bitirdiginde sonucu ozetle."""
             if proc.status == "done":
                 break  # killed externally
 
-            text, tool_calls = provider.chat(sys_prompt, messages, TOOL_DEFS)
+            text, tool_calls = _llm_chat_with_retry(provider, sys_prompt, messages, TOOL_DEFS)
 
             if text:
                 collected_text += text

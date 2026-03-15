@@ -10,24 +10,28 @@ import uuid
 import uvicorn
 import logging
 import structlog
+import json as json_module
 from pathlib import Path
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from fastapi import FastAPI, UploadFile, File, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from sse_starlette.sse import EventSourceResponse
 
 from database import setup_db, get_db
 from database.connection import set_event_loop
 from registry import BASE_AGENTS
 from runner import spawn_agent, kill_agent, get_statuses, get_output, PROCS
-from commander import delegate_task, create_dynamic_agent
+from commander import delegate_task, create_dynamic_agent, init_router
 from autonomous import autonomous
 from logging_config import configure_logging
 from middleware.error_handler import add_error_handlers
-from exceptions import NotFoundError, ValidationError
+from exceptions import NotFoundError, ValidationError, AuthError
 from env_check import validate_env
 from schemas import DelegateRequest
+from sse import broadcaster
+from cache import app_cache
 
 logging.basicConfig(level=logging.INFO)
 logger = structlog.get_logger()
@@ -36,6 +40,28 @@ BASE = Path(__file__).parent
 WORKSPACE = BASE / "workspace"
 
 MAX_UPLOAD_SIZE = 5 * 1024 * 1024  # 5MB
+
+VALID_PROVIDERS = {"anthropic", "gemini"}
+
+
+def _read_env_file() -> dict:
+    """Read .env file and return as a dict."""
+    env_path = BASE / ".env"
+    result = {}
+    if env_path.exists():
+        for line in env_path.read_text().splitlines():
+            if "=" in line and not line.startswith("#"):
+                k, _, v = line.partition("=")
+                result[k.strip()] = v.strip().strip('"')
+    return result
+
+
+def _write_env_file(updates: dict) -> None:
+    """Write key-value updates to .env file (merge with existing)."""
+    env_path = BASE / ".env"
+    current = _read_env_file()
+    current.update(updates)
+    env_path.write_text("\n".join(f"{k}={v}" for k, v in current.items()) + "\n")
 ALLOWED_MIMES = {"text/plain", "application/json", "image/png", "image/jpeg", "image/gif"}
 _start_time = time.time()
 
@@ -56,6 +82,9 @@ async def lifespan(app):
 
     # Seed base agents
     await db.seed_base_agents(BASE_AGENTS)
+
+    # Fit smart router with all agents
+    await init_router()
 
     # Setup workspace directories
     agents = await db.get_all_agents()
@@ -86,7 +115,7 @@ async def lifespan(app):
     logger.info("server_shutdown_complete")
 
 
-app = FastAPI(title="COWORK.ARMY", version="5.0", lifespan=lifespan)
+app = FastAPI(title="COWORK.ARMY", version="7.0", lifespan=lifespan)
 configure_logging()
 add_error_handlers(app)
 
@@ -110,7 +139,7 @@ async def api_info():
     db = get_db()
     agents = await db.get_all_agents()
     return {
-        "name": "COWORK.ARMY", "version": "5.0", "mode": "production",
+        "name": "COWORK.ARMY", "version": "7.0", "mode": "production",
         "agents": len(agents), "bridge_connected": False, "bridge_count": 0,
         "autonomous": autonomous.running, "autonomous_ticks": autonomous.tick_count,
     }
@@ -145,8 +174,13 @@ async def health_check():
 # ══════════════ AGENTS ══════════════
 @app.get("/api/agents")
 async def api_agents():
+    cached = app_cache.get("agents:all")
+    if cached is not None:
+        return cached
     db = get_db()
-    return await db.get_all_agents()
+    result = await db.get_all_agents()
+    app_cache.set("agents:all", result, ttl=300)
+    return result
 
 @app.get("/api/agents/{agent_id}")
 async def api_agent_detail(agent_id: str):
@@ -162,13 +196,15 @@ async def api_create_agent(
     skills: str = Form(""), rules: str = Form(""), triggers: str = Form(""),
     system_prompt: str = Form("")
 ):
-    return await create_dynamic_agent(
+    result = await create_dynamic_agent(
         agent_id, name, icon, domain, desc,
         [s.strip() for s in skills.split(",") if s.strip()],
         [r.strip() for r in rules.split(",") if r.strip()],
         [t.strip() for t in triggers.split(",") if t.strip()],
         system_prompt
     )
+    app_cache.delete("agents:all")
+    return result
 
 @app.put("/api/agents/{agent_id}")
 async def api_update_agent(agent_id: str, name: str = Form(""), icon: str = Form(""),
@@ -182,23 +218,29 @@ async def api_update_agent(agent_id: str, name: str = Form(""), icon: str = Form
     if desc: a["desc"] = desc
     if system_prompt: a["system_prompt"] = system_prompt
     await db.upsert_agent(a)
+    app_cache.delete("agents:all")
     return await db.get_agent(agent_id)
 
 @app.delete("/api/agents/{agent_id}")
 async def api_delete_agent(agent_id: str):
     db = get_db()
     ok = await db.delete_agent(agent_id)
+    app_cache.delete("agents:all")
     return {"deleted": ok, "agent_id": agent_id}
 
 # ══════════════ LIFECYCLE ══════════════
 @app.post("/api/agents/{agent_id}/spawn")
 @limiter.limit("10/minute")
 async def api_spawn(request: Request, agent_id: str, task: str = ""):
-    return await spawn_agent(agent_id, task)
+    result = await spawn_agent(agent_id, task)
+    await broadcaster.broadcast("agent_status", {"agent_id": agent_id, "status": "working"})
+    return result
 
 @app.post("/api/agents/{agent_id}/kill")
 async def api_kill(agent_id: str):
-    return kill_agent(agent_id)
+    result = kill_agent(agent_id)
+    await broadcaster.broadcast("agent_status", {"agent_id": agent_id, "status": "done"})
+    return result
 
 @app.get("/api/agents/{agent_id}/output")
 async def api_output(agent_id: str):
@@ -220,8 +262,29 @@ async def api_create_task(title: str = Form(...), description: str = Form(""),
     if assigned_to:
         db = get_db()
         tid = f"TASK-{uuid.uuid4().hex[:8].upper()}"
-        return await db.create_task(tid, title, description, assigned_to, priority, "user", "pending", [])
-    return await delegate_task(title, description, priority)
+        result = await db.create_task(tid, title, description, assigned_to, priority, "user", "pending", [])
+        await broadcaster.broadcast("task_update", {"status": "created"})
+        return result
+    result = await delegate_task(title, description, priority)
+    await broadcaster.broadcast("task_update", {"status": "created"})
+    return result
+
+@app.put("/api/tasks/{task_id}")
+async def api_update_task(task_id: str, status: str = Form(""), log_message: str = Form("")):
+    db = get_db()
+    t = await db.get_task(task_id)
+    if not t:
+        raise NotFoundError("task", task_id)
+    updates = {}
+    if status:
+        updates["status"] = status
+    if log_message:
+        log = t.get("log", []) or []
+        log.append(log_message)
+        updates["log"] = log
+    if updates:
+        await db.update_task(task_id, **updates)
+    return await db.get_task(task_id)
 
 # ══════════════ COMMANDER ══════════════
 @app.post("/api/commander/delegate")
@@ -249,23 +312,78 @@ async def api_auto_events(limit: int = 50, since: str = ""):
     db = get_db()
     return await db.get_events(limit, since)
 
+# ══════════════ SSE EVENTS ══════════════
+@app.get("/api/events/stream")
+async def event_stream(request: Request):
+    # Optional auth via query param
+    token = request.query_params.get("token")
+    if token:
+        from middleware.auth import verify_token
+        if verify_token(token) is None:
+            raise AuthError("Invalid or expired token")
+
+    queue: asyncio.Queue = asyncio.Queue(maxsize=100)
+    if not broadcaster.subscribe(queue):
+        raise ValidationError("Too many SSE connections (max 100)")
+
+    async def generate():
+        try:
+            yield {"event": "connected", "data": json_module.dumps({"status": "connected"})}
+            while True:
+                try:
+                    msg = await asyncio.wait_for(queue.get(), timeout=15.0)
+                    yield {"event": msg["event"], "data": json_module.dumps(msg["data"])}
+                except asyncio.TimeoutError:
+                    yield {"event": "heartbeat", "data": json_module.dumps({"ts": 0})}
+        except asyncio.CancelledError:
+            pass
+        finally:
+            broadcaster.unsubscribe(queue)
+
+    return EventSourceResponse(generate())
+
+
 # ══════════════ SETTINGS ══════════════
 @app.get("/api/settings/api-key-status")
 async def api_key_status():
-    # load_dotenv() in lifespan already populated os.environ from .env
-    key = os.environ.get("ANTHROPIC_API_KEY", "")
-    return {"set": bool(key), "preview": (key[:12] + "...") if key else ""}
+    cached = app_cache.get("settings:provider_config")
+    if cached is not None:
+        return cached
+    active_provider = os.environ.get("LLM_PROVIDER", "anthropic")
+    ant_key = os.environ.get("ANTHROPIC_API_KEY", "")
+    gem_key = os.environ.get("GEMINI_API_KEY", "")
+    result = {
+        "active_provider": active_provider,
+        "set": bool(ant_key if active_provider == "anthropic" else gem_key),
+        "preview": (ant_key[:12] + "...") if ant_key else "",
+        "anthropic": {"set": bool(ant_key), "preview": (ant_key[:12] + "...") if ant_key else ""},
+        "gemini": {"set": bool(gem_key), "preview": (gem_key[:12] + "...") if gem_key else ""},
+    }
+    app_cache.set("settings:provider_config", result, ttl=600)
+    return result
 
 @app.post("/api/settings/api-key")
-async def api_set_key(key: str = Form(...)):
-    env = BASE / ".env"
-    lines = []
-    if env.exists():
-        lines = [l for l in env.read_text().splitlines() if not l.startswith("ANTHROPIC_API_KEY=")]
-    lines.append(f"ANTHROPIC_API_KEY={key}")
-    env.write_text("\n".join(lines) + "\n")
-    os.environ["ANTHROPIC_API_KEY"] = key
-    return {"status": "saved", "preview": key[:12] + "..."}
+async def api_set_key(key: str = Form(...), provider: str = Form("anthropic")):
+    env_key = "GEMINI_API_KEY" if provider == "gemini" else "ANTHROPIC_API_KEY"
+    _write_env_file({env_key: key})
+    os.environ[env_key] = key
+    app_cache.delete("settings:provider_config")
+    return {"status": "saved", "preview": key[:12] + "...", "provider": provider}
+
+@app.get("/api/settings/llm-provider")
+async def api_get_llm_provider():
+    provider = os.environ.get("LLM_PROVIDER", "anthropic")
+    return {"provider": provider}
+
+@app.post("/api/settings/llm-provider")
+async def api_set_llm_provider(provider: str = Form(...)):
+    if provider not in VALID_PROVIDERS:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=400, detail=f"Invalid provider '{provider}'. Valid: {', '.join(VALID_PROVIDERS)}")
+    _write_env_file({"LLM_PROVIDER": provider})
+    os.environ["LLM_PROVIDER"] = provider
+    app_cache.delete("settings:provider_config")
+    return {"provider": provider, "status": "saved"}
 
 # ══════════════ WORKSPACE ══════════════
 @app.get("/api/workspace/{agent_id}")
