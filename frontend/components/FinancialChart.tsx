@@ -260,8 +260,11 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
           `/api/Indicators/elliott-wave/${sym}?timeframe=${encodeURIComponent(int)}&limit=${Math.max(limit, 1000)}&length1=${length1}&length2=${length2}&length3=${length3}&useLength1=${useLength1}&useLength2=${useLength2}&useLength3=${useLength3}`,
           { signal }
         ).then((data) => {
-          if (!onCancelled()) ewRef.current = data;
-        }).catch(() => { })
+          if (!onCancelled()) {
+            ewRef.current = data;
+            console.log(`[EW] Loaded: ${data.zigZagPoints?.length ?? 0} zigzag, ${data.wavePatterns?.length ?? 0} patterns`);
+          }
+        }).catch((e) => { console.warn("[EW] Fetch failed:", e); })
       );
     }
 
@@ -563,6 +566,10 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     }
 
     if (enabledIndicatorsRef.current["elliott-wave"] && ewRef.current) {
+      // Determine visible candle time range for filtering
+      const chartFirstTime = candleTimesRef.current[0] ?? 0;
+      const chartLastTime = candleTimesRef.current[candleTimesRef.current.length - 1] ?? Infinity;
+
       for (const pattern of ewRef.current.wavePatterns ?? []) {
         const pts = [...(pattern.points ?? [])]
           .map((p) => ({ t: parseApiDateToUnixSeconds(p.date), price: p.price, label: p.label }))
@@ -570,6 +577,11 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
           .sort((a, b) => a.t - b.t);
 
         if (pts.length < 2) continue;
+
+        // Skip patterns entirely outside the chart's candle range
+        const patternEnd = pts[pts.length - 1].t;
+        const patternStart = pts[0].t;
+        if (patternEnd < chartFirstTime || patternStart > chartLastTime) continue;
 
         const color = pattern.direction === "Bullish" ? "rgba(34, 211, 238, 0.65)" : "rgba(251, 113, 133, 0.65)";
 
