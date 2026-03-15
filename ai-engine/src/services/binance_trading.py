@@ -293,14 +293,24 @@ class BinanceTradingClient:
         position_side: "LONG" or "SHORT" for hedge mode, None for one-way.
         """
         await self._ensure_connectivity()
+
+        # Auto-round quantity to exchange precision
+        try:
+            info = await self.get_exchange_info(symbol)
+            quantity = self.round_quantity(quantity, info)
+        except Exception:
+            pass
+
         order_params: dict = {
             "symbol": symbol,
             "side": side.upper(),
             "type": "MARKET",
             "quantity": f"{quantity}",
         }
-        if position_side and self._hedge_mode and self.market_type == "futures":
-            order_params["positionSide"] = position_side.upper()
+        # Hedge mode: must send positionSide. If not provided, infer from side.
+        if self._hedge_mode and self.market_type == "futures":
+            ps = position_side.upper() if position_side else ("LONG" if side.upper() == "BUY" else "SHORT")
+            order_params["positionSide"] = ps
         params = self._sign(order_params)
         async with httpx.AsyncClient(timeout=10) as c:
             r = await c.post(
