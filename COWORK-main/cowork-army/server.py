@@ -25,6 +25,7 @@ from autonomous import autonomous
 from logging_config import configure_logging
 from middleware.error_handler import add_error_handlers
 from exceptions import NotFoundError, ValidationError
+from env_check import validate_env
 
 logging.basicConfig(level=logging.INFO)
 logger = structlog.get_logger()
@@ -39,6 +40,9 @@ _start_time = time.time()
 
 @asynccontextmanager
 async def lifespan(app):
+    # Validate environment variables on startup
+    validate_env()
+
     # Store event loop for sync thread access (runner threads)
     set_event_loop(asyncio.get_event_loop())
 
