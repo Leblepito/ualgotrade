@@ -69,6 +69,16 @@ class RiskSentinelAgent(BaseAgent):
         self._daily_trade_count: int = 0
         self._daily_trade_reset_date: str = ""
 
+    def reset(self):
+        """Reset all counters — call when bot restarts or close-all is triggered."""
+        self.kill_switch_active = False
+        self.kill_switch_reason = None
+        self.kill_switch_activated_at = None
+        self._last_loss_at = None
+        self._daily_trade_count = 0
+        self._daily_trade_reset_date = ""
+        self._daily_trade_reset_date: str = ""
+
     async def analyze(self, symbol: str, **kwargs) -> dict:
         """Evaluate risk for a proposed signal or current portfolio state.
 

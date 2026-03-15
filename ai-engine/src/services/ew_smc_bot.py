@@ -610,6 +610,14 @@ class EWSMCBot:
                 logger.error("Failed to sync wallet on start: %s (testnet=%s, keys_set=%s)",
                              e, settings.binance_testnet, bool(settings.binance_trade_api_key))
 
+        # Reset risk sentinel counters on fresh start
+        try:
+            from src.agents.risk_sentinel import risk_sentinel
+            risk_sentinel.reset()
+            logger.info("Risk sentinel counters reset")
+        except Exception:
+            pass
+
         logger.info(
             "EW+SMC Bot started: mode=%s portfolio=$%.2f symbols=%s timeframes=%s hedge=%s",
             self.config.mode.value, self.state.portfolio_usdt,
@@ -4008,6 +4016,13 @@ async def bot_close_all() -> dict:
         _bot_instance.save_state()
         if _bot_instance.state.is_running:
             await _bot_instance.stop()
+
+    # Reset risk sentinel counters
+    try:
+        from src.agents.risk_sentinel import risk_sentinel
+        risk_sentinel.reset()
+    except Exception:
+        pass
 
     closed_count = len([r for r in results if r.get('status') == 'closed'])
     error_count = len([r for r in results if r.get('status') == 'error'])
