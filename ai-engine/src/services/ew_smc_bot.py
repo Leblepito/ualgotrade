@@ -64,6 +64,7 @@ class BotConfig:
     min_risk_reward: float = 1.0
     max_risk_per_trade_pct: float = 5.0    # 5% of portfolio per trade
     max_position_pct: float = 10.0        # Max position size as % of available balance
+    reserved_balance_pct: float = 50.0    # Reserve this % of balance for hedge bot (not used for new positions)
     max_daily_trades: int = 999            # effectively unlimited
     max_open_positions: int = 20           # effectively unlimited
     max_drawdown_pct: float = 100.0        # disabled (100% = never trigger)
@@ -691,6 +692,7 @@ class EWSMCBot:
             "min_risk_reward": self.config.min_risk_reward,
             "max_risk_per_trade_pct": self.config.max_risk_per_trade_pct,
             "max_position_pct": self.config.max_position_pct,
+            "reserved_balance_pct": self.config.reserved_balance_pct,
             "max_daily_trades": self.config.max_daily_trades,
             "max_open_positions": self.config.max_open_positions,
             "max_drawdown_pct": self.config.max_drawdown_pct,
@@ -718,7 +720,8 @@ class EWSMCBot:
         ALLOWED_FIELDS = {
             "symbols", "timeframes", "scan_interval_seconds",
             "min_confidence", "min_risk_reward",
-            "max_risk_per_trade_pct", "max_position_pct", "max_daily_trades", "max_open_positions",
+            "max_risk_per_trade_pct", "max_position_pct", "reserved_balance_pct",
+            "max_daily_trades", "max_open_positions",
             "max_drawdown_pct", "cooldown_after_loss_seconds", "monthly_target_pct",
             "leverage", "market_type", "hedge_mode", "auto_quote_select",
             "max_hedge_positions", "hedge_sl_pct", "hedge_tp_pct", "hedge_cooldown_seconds",
@@ -2440,13 +2443,14 @@ class EWSMCBot:
         try:
             info = await self._trading_client.get_exchange_info(symbol)
 
-            # Position sizing: same as initial — max_position_pct% of available balance
+            # Position sizing: same as initial — max_position_pct% of usable balance
             available_balance = self.state.portfolio_usdt
             if self._wallet_cache and self._wallet_cache.get("available_balance"):
                 available_balance = self._wallet_cache["available_balance"]
+            usable_balance = available_balance * (1 - self.config.reserved_balance_pct / 100.0)
 
             entry_price = setup["entry_price"]
-            max_position_usdt = available_balance * (self.config.max_position_pct / 100.0)
+            max_position_usdt = usable_balance * (self.config.max_position_pct / 100.0)
             sl_distance = abs(entry_price - setup["stop_loss"])
             sl_pct = sl_distance / entry_price if entry_price > 0 else 0.05
             max_risk_pct = self.config.max_risk_per_trade_pct / 100.0
@@ -2642,9 +2646,11 @@ class EWSMCBot:
         # If SL distance implies more than 5% risk, reduce position size accordingly
 
         # Get available balance from wallet cache (real-time)
+        # Reserve a portion of balance for hedge bot operations
         available_balance = self.state.portfolio_usdt
         if self._wallet_cache and self._wallet_cache.get("available_balance"):
             available_balance = self._wallet_cache["available_balance"]
+        usable_balance = available_balance * (1 - self.config.reserved_balance_pct / 100.0)
 
         entry_price = setup["entry_price"]
         sl_distance = abs(entry_price - setup["stop_loss"])
@@ -2654,8 +2660,8 @@ class EWSMCBot:
 
         sl_pct = sl_distance / entry_price  # SL as fraction of entry (e.g. 0.03 = 3%)
 
-        # Step 1: Base position size = max_position_pct% of available balance
-        max_position_usdt = available_balance * (self.config.max_position_pct / 100.0)
+        # Step 1: Base position size = max_position_pct% of usable balance
+        max_position_usdt = usable_balance * (self.config.max_position_pct / 100.0)
 
         # Step 2: Max risk = 5% of position notional → if SL% > 5%, shrink position
         max_risk_pct = self.config.max_risk_per_trade_pct / 100.0  # 0.05
