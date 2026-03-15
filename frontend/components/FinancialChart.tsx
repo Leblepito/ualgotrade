@@ -165,6 +165,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
   const lastCandleTimeRef = useRef<Time | null>(null);
 
   const [ohlcData, setOhlcData] = useState<OHLCData>(null);
+  const [chartError, setChartError] = useState<string | null>(null);
 
   const allCandlesRef = useRef<Array<{ time: Time; open: number; high: number; low: number; close: number }>>([]);
   const isLoadingHistoryRef = useRef(false);
@@ -1074,10 +1075,15 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
             scheduleDraw();
           } catch { }
         }, CANDLE_POLL_MS);
-      } catch {
+      } catch (err) {
+        if (!cancelled) {
+          console.error("Chart data fetch failed:", err);
+          setChartError("Failed to load chart data. Check your connection and try again.");
+        }
       }
     };
 
+    setChartError(null);
     fetchAll();
 
     return () => {
@@ -1206,6 +1212,19 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
 
   return (
     <div className="w-full h-full relative">
+      {chartError && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center z-30 rounded-lg" style={{ background: "var(--u2-surface-base, #0a0a0f)" }}>
+          <div className="text-3xl mb-3">📊</div>
+          <p className="text-sm font-medium mb-2" style={{ color: "var(--u2-text-primary, #fff)" }}>Chart Unavailable</p>
+          <p className="text-xs mb-4 max-w-xs text-center" style={{ color: "var(--u2-text-muted, #64748b)" }}>{chartError}</p>
+          <button
+            onClick={() => setChartError(null)}
+            className="px-4 py-2 rounded-lg text-xs font-bold bg-[#00f0ff] text-black hover:bg-[#00d4e0] transition-colors"
+          >
+            Retry
+          </button>
+        </div>
+      )}
       <div ref={chartHostRef} className="w-full h-full" />
       <canvas
         ref={overlayCanvasRef}

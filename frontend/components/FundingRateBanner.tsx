@@ -19,6 +19,7 @@ type FundingState = {
 
 export function FundingRateBanner() {
   const { isPro: isPaid } = useUser();
+  const [retryKey, setRetryKey] = useState(0);
   const [state, setState] = useState<FundingState>({
     status: "loading",
     current: 0,
@@ -26,20 +27,38 @@ export function FundingRateBanner() {
   });
 
   useEffect(() => {
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let attempt = 0;
+
     const fetchFunding = async () => {
       try {
-        const res = await fetch(`${apiBaseUrl()}/api/FundingRate/btc`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
-        if (!res.ok) throw new Error(`API error: ${res.status}`);
+        const res = await fetch(`${apiBaseUrl()}/api/FundingRate/btc`, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+        if (!res.ok) throw new Error(`${res.status}`);
         const data = await res.json() as { current: number; predicted: number; fetchedAt: number };
-        setState({ status: "success", current: data.current, predicted: data.predicted });
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : "Unknown error";
-        setState({ status: "error", current: 0, predicted: 0, error: msg });
+        if (!cancelled) {
+          setState({ status: "success", current: data.current, predicted: data.predicted });
+          attempt = 0;
+        }
+      } catch {
+        if (!cancelled) {
+          attempt++;
+          if (attempt < 3) {
+            // Retry silently after delay
+            retryTimer = setTimeout(fetchFunding, 3000 * attempt);
+          } else {
+            setState({ status: "error", current: 0, predicted: 0, error: "Funding rate unavailable" });
+          }
+        }
       }
     };
-    const timer = setTimeout(fetchFunding, 1000);
-    return () => clearTimeout(timer);
-  }, []);
+    const timer = setTimeout(fetchFunding, retryKey === 0 ? 1000 : 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [retryKey]);
 
   if (state.status === "loading") {
     return (
@@ -58,9 +77,17 @@ export function FundingRateBanner() {
 
   if (state.status === "error") {
     return (
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 mb-4 rounded-lg border border-white/[0.06] bg-[#0d1117] px-3 py-2">
-        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest font-display">BTC Funding Rate</span>
-        <span className="text-[10px] text-[#ff3366] font-mono-nums">{state.error}</span>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 mb-4 rounded-lg border border-[var(--u2-border-subtle)] px-3 py-2" style={{ background: "var(--u2-surface-raised)" }}>
+        <span className="text-[10px] font-bold uppercase tracking-widest font-display" style={{ color: "var(--u2-text-muted)" }}>BTC Funding Rate</span>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-mono-nums" style={{ color: "var(--u2-text-muted)" }}>Unavailable</span>
+          <button
+            onClick={() => { setState({ status: "loading", current: 0, predicted: 0 }); setRetryKey(k => k + 1); }}
+            className="text-[10px] text-[#00f0ff] hover:underline font-display"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     );
   }

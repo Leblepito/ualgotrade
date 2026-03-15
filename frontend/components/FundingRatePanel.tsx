@@ -67,7 +67,7 @@ export default function FundingRatePanel() {
   const fetchData = async () => {
     try {
       const base = apiBaseUrl();
-      const res = await fetch(`${base}/api/FundingRate/btc/debug`, { signal: AbortSignal.timeout(8000) });
+      const res = await fetch(`${base}/api/FundingRate/btc/debug`, { signal: AbortSignal.timeout(15000) });
       if (!res.ok) throw new Error("Failed to fetch");
       const json = await res.json();
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -99,8 +99,11 @@ export default function FundingRatePanel() {
 
   if (error) {
     return (
-      <div className="bg-[#0d0d1a] rounded-lg p-4 mb-4 border border-[#ff3366]/20">
-        <div className="text-center py-4 text-[#ff3366]">{error}</div>
+      <div className="rounded-lg p-4 mb-4 border border-[var(--u2-border-subtle)]" style={{ background: "var(--u2-surface-raised)" }}>
+        <div className="text-center py-4 flex flex-col items-center gap-2">
+          <span className="text-sm" style={{ color: "var(--u2-text-muted)" }}>Funding rate data unavailable</span>
+          <button onClick={fetchData} className="text-xs text-[#00f0ff] hover:underline font-display">Retry</button>
+        </div>
       </div>
     );
   }

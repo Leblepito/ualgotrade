@@ -20,8 +20,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...((init?.headers as Record<string, string>) || {}),
   };
 
-  // Use caller's signal if provided, otherwise create a 10s timeout
-  const signal = init?.signal ?? AbortSignal.timeout(10_000);
+  // Use caller's signal if provided, otherwise create a 15s timeout
+  const signal = init?.signal ?? AbortSignal.timeout(15_000);
 
   const res = await fetch(`${base}${path}`, {
     ...init,
