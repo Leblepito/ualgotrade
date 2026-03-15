@@ -1119,12 +1119,14 @@ class EWSMCBot:
             sym = pos.get("symbol", "")
             ps = pos.get("position_side", pos.get("positionSide", ""))
             binance_keys.add((sym, ps))
-            binance_keys.add((sym, ""))  # Also match one-way mode trades
+            # In one-way mode, also add wildcard so trades without position_side match
+            if not self.config.hedge_mode:
+                binance_keys.add((sym, ""))
 
         stale_trades = []
         for t in self.state.active_trades:
             t_key = (t.symbol, t.position_side) if t.position_side else (t.symbol, "")
-            if t_key not in binance_keys and (t.symbol, "") not in binance_keys:
+            if t_key not in binance_keys:
                 stale_trades.append(t)
         for stale in stale_trades:
             self.state.active_trades.remove(stale)
@@ -1261,13 +1263,14 @@ class EWSMCBot:
         for p in (live_positions or []):
             ps = p.get("position_side", p.get("positionSide", ""))
             live_pos_keys.add((p["symbol"], ps))
-            live_pos_keys.add((p["symbol"], ""))  # Also match one-way mode trades
+            if not self.config.hedge_mode:
+                live_pos_keys.add((p["symbol"], ""))
 
         # Remove stale trades that have no Binance position
         stale_trades = []
         for t in self.state.active_trades:
             key = (t.symbol, t.position_side) if t.position_side else (t.symbol, "")
-            if key not in live_pos_keys and (t.symbol, "") not in live_pos_keys:
+            if key not in live_pos_keys:
                 stale_trades.append(t)
         for s in stale_trades:
             self.state.active_trades.remove(s)
