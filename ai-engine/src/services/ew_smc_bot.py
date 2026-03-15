@@ -2126,7 +2126,8 @@ class EWSMCBot:
         from src.agents.hedge_agent import HedgeSignal
         try:
             trade = next((t for t in self.state.active_trades
-                          if t.symbol == hs.symbol and t.status == "open"), None)
+                          if t.symbol == hs.symbol and t.status == "open"
+                          and not t._is_hedge), None)
             if not trade or not self._trading_client:
                 return
 
