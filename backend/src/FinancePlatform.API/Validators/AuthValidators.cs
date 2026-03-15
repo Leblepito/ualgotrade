@@ -14,16 +14,20 @@ public sealed class SignUpRequestValidator : AbstractValidator<SignUpRequest>
 
         RuleFor(x => x.Password)
             .NotEmpty().WithMessage("Password is required.")
-            .MinimumLength(8).WithMessage("Password must be at least 8 characters.")
-            .MaximumLength(128).WithMessage("Password must not exceed 128 characters.");
+            .MinimumLength(12).WithMessage("Password must be at least 12 characters.")
+            .MaximumLength(128).WithMessage("Password must not exceed 128 characters.")
+            .Matches("[a-z]").WithMessage("Password must contain at least one lowercase letter.")
+            .Matches("[A-Z]").WithMessage("Password must contain at least one uppercase letter.")
+            .Matches("[0-9]").WithMessage("Password must contain at least one digit.")
+            .Matches("[^a-zA-Z0-9]").WithMessage("Password must contain at least one special character.");
 
         RuleFor(x => x.DisplayName)
             .MaximumLength(100).WithMessage("Display name must not exceed 100 characters.")
             .When(x => x.DisplayName is not null);
 
         RuleFor(x => x.PreferredLanguage)
-            .Must(lang => lang is null or "tr" or "en")
-            .WithMessage("Preferred language must be 'tr' or 'en'.");
+            .Must(lang => lang is null or "en" or "tr" or "th" or "ar" or "ru" or "zh")
+            .WithMessage("Preferred language must be one of: en, tr, th, ar, ru, zh.");
     }
 }
 

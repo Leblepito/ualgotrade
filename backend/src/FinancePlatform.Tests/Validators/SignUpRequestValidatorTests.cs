@@ -76,4 +76,29 @@ public class SignUpRequestValidatorTests
         result.IsValid.Should().BeFalse();
         result.Errors.Should().Contain(e => e.PropertyName == "DisplayName");
     }
+
+    [Theory]
+    [InlineData("nouppercase1!")] // no uppercase
+    [InlineData("NOLOWERCASE1!")] // no lowercase
+    [InlineData("NoDigitsHere!!")] // no digit
+    [InlineData("NoSymbol12345a")] // no symbol
+    public void PasswordMissingComplexity_Fails(string password)
+    {
+        var request = new SignUpRequest("a@b.com", password, null, null);
+        var result = _validator.Validate(request);
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.PropertyName == "Password");
+    }
+
+    [Theory]
+    [InlineData("th")]
+    [InlineData("ar")]
+    [InlineData("ru")]
+    [InlineData("zh")]
+    public void SupportedLanguage_Passes(string lang)
+    {
+        var request = new SignUpRequest("a@b.com", "ValidPass123!", null, lang);
+        var result = _validator.Validate(request);
+        result.IsValid.Should().BeTrue();
+    }
 }
