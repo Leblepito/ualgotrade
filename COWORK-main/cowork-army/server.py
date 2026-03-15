@@ -68,6 +68,9 @@ async def lifespan(app):
 app = FastAPI(title="COWORK.ARMY", version="5.0", lifespan=lifespan)
 configure_logging()
 add_error_handlers(app)
+
+from middleware.rate_limit import add_rate_limiting
+add_rate_limiting(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[

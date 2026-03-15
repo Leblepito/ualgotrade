@@ -5,7 +5,6 @@ from typing import Optional
 from fastapi import Depends, Request, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
-from exceptions import AuthError
 
 JWT_SECRET = os.environ.get("COWORK_JWT_SECRET", "change-me-in-production")
 JWT_ALGORITHM = "HS256"
