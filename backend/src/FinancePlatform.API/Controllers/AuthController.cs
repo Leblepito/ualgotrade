@@ -25,6 +25,10 @@ public sealed class AuthController : ControllerBase
     }
 
     [HttpPost("signup")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(409)]
+    [ProducesResponseType(429)]
     public async Task<IActionResult> SignUp([FromBody] SignUpRequest request, CancellationToken ct)
     {
         if (request is null || string.IsNullOrWhiteSpace(request.Email))
@@ -48,6 +52,10 @@ public sealed class AuthController : ControllerBase
     }
 
     [HttpPost("signin")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(429)]
     public async Task<IActionResult> SignIn([FromBody] SignInRequest request, CancellationToken ct)
     {
         try

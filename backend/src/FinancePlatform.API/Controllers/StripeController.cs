@@ -50,6 +50,10 @@ public sealed class StripeController : ControllerBase
     /// </summary>
     [Authorize]
     [HttpPost("checkout")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(500)]
     public async Task<IActionResult> CreateCheckout(
         [FromBody] CheckoutRequest request,
         CancellationToken ct)

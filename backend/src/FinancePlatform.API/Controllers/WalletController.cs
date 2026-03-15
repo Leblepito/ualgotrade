@@ -25,6 +25,8 @@ public class WalletController : ControllerBase
 
     /// <summary>Get wallet balance and recent transactions.</summary>
     [HttpGet("balance")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(401)]
     public async Task<IActionResult> GetBalance(CancellationToken ct)
     {
         var userId = AuthService.GetUserId(User);
@@ -50,6 +52,9 @@ public class WalletController : ControllerBase
 
     /// <summary>Claim daily bonus (500 u2Coin, once per day).</summary>
     [HttpPost("daily-bonus")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(409)]
     public async Task<IActionResult> ClaimDailyBonus(CancellationToken ct)
     {
         var userId = AuthService.GetUserId(User);

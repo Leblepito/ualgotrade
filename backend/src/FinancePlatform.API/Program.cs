@@ -64,6 +64,7 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+builder.Services.AddMemoryCache();
 builder.Services.AddInfrastructure();
 builder.Services.AddSingleton<FinancePlatform.API.Services.CoinalyzeFundingScraper>();
 builder.Services.AddSingleton<FinancePlatform.API.Services.FundingRateService>();

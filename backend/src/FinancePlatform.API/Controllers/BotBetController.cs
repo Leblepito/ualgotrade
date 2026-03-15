@@ -38,6 +38,10 @@ public class BotBetController : ControllerBase
 
     /// <summary>Place a bet on a bot trade outcome.</summary>
     [HttpPost("place")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(409)]
     public async Task<IActionResult> PlaceBet([FromBody] PlaceBotBetRequest request, CancellationToken ct)
     {
         var userId = AuthService.GetUserId(User);

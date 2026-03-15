@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using FinancePlatform.Application.Interfaces;
 using FinancePlatform.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace FinancePlatform.API.Controllers
 {
@@ -17,15 +18,18 @@ namespace FinancePlatform.API.Controllers
         private readonly IMarketDataProvider _marketDataProvider;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly CoinGeckoMarketDataProvider _coinGecko;
+        private readonly IMemoryCache _cache;
 
         public MarketDataController(
             IMarketDataProvider marketDataProvider,
             IHttpClientFactory httpClientFactory,
-            CoinGeckoMarketDataProvider coinGecko)
+            CoinGeckoMarketDataProvider coinGecko,
+            IMemoryCache cache)
         {
             _marketDataProvider = marketDataProvider;
             _httpClientFactory = httpClientFactory;
             _coinGecko = coinGecko;
+            _cache = cache;
         }
 
         [HttpGet("{symbol}")]
@@ -83,11 +87,23 @@ namespace FinancePlatform.API.Controllers
             "https://api1.binance.com",
         };
 
+        /// <summary>Get latest price for a symbol (cached 5 seconds).</summary>
         [HttpGet("price/{symbol}")]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(502)]
         public async Task<IActionResult> GetLatestPrice(string symbol)
         {
-            var httpClient = _httpClientFactory.CreateClient();
             var upperSymbol = symbol.ToUpperInvariant();
+            var cacheKey = $"price:{upperSymbol}";
+
+            // Return cached price if available (5-second TTL reduces external API load)
+            if (_cache.TryGetValue(cacheKey, out object? cached) && cached != null)
+            {
+                Response.Headers["X-Data-Source"] = "cache";
+                return Ok(cached);
+            }
+
+            var httpClient = _httpClientFactory.CreateClient();
 
             // Try Binance mirrors (data-api.binance.vision first — no geo-restriction)
             foreach (var mirror in PriceMirrors)
@@ -106,15 +122,16 @@ namespace FinancePlatform.API.Controllers
                     if (priceString != null)
                     {
                         var price = decimal.Parse(priceString, CultureInfo.InvariantCulture);
-                        Response.Headers["Cache-Control"] = "no-store";
-                        Response.Headers["X-Data-Source"] = mirror;
-                        return Ok(new
+                        var result = new
                         {
                             symbol = upperSymbol,
                             price,
                             time = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                             source = "binance"
-                        });
+                        };
+                        _cache.Set(cacheKey, result, TimeSpan.FromSeconds(5));
+                        Response.Headers["X-Data-Source"] = mirror;
+                        return Ok(result);
                     }
                 }
                 catch
@@ -123,19 +140,20 @@ namespace FinancePlatform.API.Controllers
                 }
             }
 
-            // All Binance mirrors failed — try CoinGecko
+            // All Binance mirrors failed — try CoinGecko (cache longer — 30 seconds)
             var cgPrice = await _coinGecko.GetLatestPriceAsync(upperSymbol);
             if (cgPrice.HasValue)
             {
-                Response.Headers["Cache-Control"] = "no-store";
-                Response.Headers["X-Data-Source"] = "coingecko";
-                return Ok(new
+                var result = new
                 {
                     symbol = upperSymbol,
                     price = cgPrice.Value,
                     time = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                     source = "coingecko"
-                });
+                };
+                _cache.Set(cacheKey, result, TimeSpan.FromSeconds(30));
+                Response.Headers["X-Data-Source"] = "coingecko";
+                return Ok(result);
             }
 
             return Problem("Unable to fetch price from any data source.");

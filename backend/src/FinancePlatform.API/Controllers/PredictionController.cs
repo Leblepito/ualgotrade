@@ -40,6 +40,11 @@ public class PredictionController : ControllerBase
 
     /// <summary>Place a new price prediction.</summary>
     [HttpPost("place")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(409)]
+    [ProducesResponseType(503)]
     public async Task<IActionResult> PlacePrediction([FromBody] PlacePredictionRequest request, CancellationToken ct)
     {
         var userId = AuthService.GetUserId(User);

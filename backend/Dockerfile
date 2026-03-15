@@ -23,9 +23,16 @@ RUN dotnet publish "FinancePlatform.API.csproj" -c Release -o /app/publish /p:Us
 
 # Final stage/image
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
+
+# Run as non-root user for security
+RUN groupadd -r appuser && useradd -r -g appuser -s /sbin/nologin appuser
 WORKDIR /app
 COPY --from=build /app/publish .
+RUN chown -R appuser:appuser /app
+USER appuser
+
 # Railway sets PORT dynamically; Program.cs reads it. Default to 8080 for local dev.
 ENV ASPNETCORE_URLS=http://+:${PORT:-8080}
 EXPOSE 8080
+
 ENTRYPOINT ["dotnet", "FinancePlatform.API.dll"]
