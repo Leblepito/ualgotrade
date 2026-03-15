@@ -46,6 +46,26 @@ jobs:
           python-version: '3.12'
       - name: Install dependencies
         run: cd ai-engine && pip install -e .
-      - name: Lint
-        run: cd ai-engine && pip install flake8 && python -m flake8 src/ --max-line-length=120 --ignore=E501,W503,E402,F401 --count
-        continue-on-error: true
+      - name: Syntax check
+        run: python -c "import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('ai-engine/src').rglob('*.py')]"
+
+  deploy:
+    needs: [build-backend, build-frontend, build-ai-engine]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli
+      - name: Deploy Backend
+        run: railway up --service backend --detach
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      - name: Deploy AI Engine
+        run: railway up --service ai-engine --detach
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      - name: Deploy Frontend
+        run: railway up --service frontend --detach
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
