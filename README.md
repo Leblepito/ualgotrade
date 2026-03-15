@@ -1,38 +1,43 @@
-# u2ALGO — AI-Powered Trading Platform
+# u2ALGO — AI-Powered Algorithmic Trading Platform
 
-A polyglot monorepo combining a .NET trading backend, Next.js frontend, Python AI agent swarm, and automated trading bots for algorithmic cryptocurrency trading.
+A polyglot monorepo combining a .NET trading backend, Next.js frontend, Python AI agent swarm, automated trading bots, and a mobile app for algorithmic cryptocurrency trading.
 
 ## Architecture
 
 ```
-Browser → Next.js Frontend (u2algo.com)
-              ↓  (API proxy routes)
-         .NET Backend (api.u2algo.com)
-           ↓              ↓
-    PostgreSQL     Python AI Engine (internal)
-   (shared DB)       ↓         ↓         ↓
-                 Alpha     Technical   Risk
-                 Scout     Analyst    Sentinel
-                    ↘        ↓        ↙
-                   PrimeOrchestrator
-                        ↓
-                    Quant Lab (nightly optimization)
-                        ↓
-                  Trading Bots (automated execution)
+Browser / Mobile App
+        ↓
+  Next.js Frontend (u2algo.com)
+        ↓  (API proxy routes)
+  .NET Backend (api.u2algo.com)
+     ↓              ↓
+PostgreSQL    Python AI Engine (internal)
+(shared DB)     ↓         ↓         ↓
+            Alpha     Technical   Risk
+            Scout     Analyst    Sentinel
+               ↘        ↓        ↙
+              PrimeOrchestrator
+                   ↓
+             Quant Lab (nightly optimization)
+                   ↓
+           Trading Bots (automated execution)
+              ↓         ↓         ↓
+          Arbitrage   EW-SMC    Hedge
 ```
 
 ## Services
 
 | Service | Tech | Port | Description |
 |---------|------|------|-------------|
-| **backend** | .NET 9.0 (C#) | 8080 | Trading API, auth, indicators, backtesting, market data |
-| **frontend** | Next.js 16 | 3000 | Trading dashboard, charts, AI chat |
-| **ai-engine** | Python 3.12 (FastAPI) | 8000 | AI agent swarm, signals, orchestration |
+| **backend** | .NET 9.0 (C#) | 8080 | Trading API, auth, indicators, backtesting, market data, payments |
+| **frontend** | Next.js 16 | 3000 | Trading dashboard, charts, AI chat, signal feed |
+| **ai-engine** | Python 3.12 (FastAPI) | 8000 | AI agent swarm, signals, orchestration, trade execution |
 | **school** | Next.js 15 | 3001 | Trading education platform |
-| **games** | Next.js | 3002 | Interactive trading games |
-| **cockpit** | Next.js | 3003 | Admin/operations dashboard |
+| **games** | Next.js 15 | 3002 | Interactive trading games |
+| **cockpit** | Next.js 15 | 3003 | Admin/operations dashboard |
+| **mobile** | React Native (Expo) | — | iOS & Android trading app |
 | **bots** | Python | — | Automated trading bots (arbitrage, EW-SMC, hedge) |
-| **PostgreSQL** | PostgreSQL 15+ | 5432 | Shared database |
+| **PostgreSQL** | PostgreSQL 15+ | 5432 | Shared database (27 migrations) |
 
 ## Quick Start
 
@@ -52,6 +57,28 @@ docker compose up
 ./scripts/run-migrations.sh
 ```
 
+### Local Development
+
+```bash
+# Backend (requires .NET 9 SDK)
+cd backend && dotnet run --project src/FinancePlatform.API
+
+# Frontend (requires Node 20+)
+cd frontend && npm install && npm run dev
+
+# AI Engine (requires Python 3.12+)
+cd ai-engine && pip install -e . && uvicorn src.main:app --reload
+
+# School
+cd school && npm install && npm run dev
+
+# Games
+cd games && npm install && npm run dev
+
+# Mobile (requires Expo CLI)
+cd mobile && npx expo start
+```
+
 ### Environment Variables
 
 | Variable | Required | Description |
@@ -60,55 +87,132 @@ docker compose up
 | `GEMINI_API_KEY` | No | Google Gemini fallback |
 | `AUTH_SIGNING_KEY` | Prod | JWT signing key (auto-generated in dev) |
 | `DATABASE_URL` | No | PostgreSQL connection string |
-| `BINANCE_API_KEY` | No | Binance API (for bots only) |
+| `BINANCE_API_KEY` | No | Binance API for market data |
+| `BINANCE_TRADE_API_KEY` | No | Binance API for bot trading |
 | `TELEGRAM_BOT_TOKEN` | No | Telegram alert integration |
-| `STRIPE_SECRET_KEY` | No | Payment processing |
+| `STRIPE_SECRET_KEY` | No | Stripe payment processing |
+| `PAYTR_*` | No | PayTR Turkish payment integration |
+| `IYZICO_*` | No | Iyzico Turkish payment integration |
+| `RESEND_API_KEY` | No | Email notifications |
 
 ## Project Structure
 
 ```
 u2Algo/
-├── backend/              → .NET 9.0 Clean Architecture API
+├── backend/                → .NET 9.0 Clean Architecture API
 │   └── src/
-│       ├── FinancePlatform.API/           → Controllers, filters, middleware
-│       ├── FinancePlatform.Application/   → Services, interfaces
-│       ├── FinancePlatform.Domain/        → Entities, value objects
-│       └── FinancePlatform.Infrastructure/→ Binance/CoinGecko providers, DB
-├── frontend/             → Next.js 16 Trading Dashboard
-│   ├── app/api/          → API proxy routes (eliminates CORS issues)
-│   └── cockpit/          → Admin operations dashboard
-├── ai-engine/            → Python AI Agent Swarm (FastAPI)
-├── school/               → Next.js Education Platform
-├── games/                → Next.js Interactive Trading Games
-├── bots/                 → Automated Trading Bots
-│   ├── arbitrage-bot/    → Cross-exchange arbitrage
-│   ├── ew-smc-trader/    → Elliott Wave + SMC strategy
-│   └── hedge-bot/        → Hedging strategy
-├── database/             → PostgreSQL migration files
-├── docs/                 → Architecture & deployment docs
-└── scripts/              → Setup and utility scripts
+│       ├── FinancePlatform.API/           → Controllers (24), filters, middleware, auth
+│       ├── FinancePlatform.Application/   → Services, interfaces (12)
+│       ├── FinancePlatform.Domain/        → Entities (60+), value objects
+│       ├── FinancePlatform.Infrastructure/→ Binance/CoinGecko providers, DB access
+│       └── FinancePlatform.Tests/         → Unit & integration tests
+├── frontend/               → Next.js 16 Trading Dashboard
+│   ├── app/                → App Router pages
+│   │   ├── api/            → API proxy routes (eliminates CORS)
+│   │   ├── analysis/       → Technical analysis
+│   │   ├── backtest/       → Strategy backtesting
+│   │   ├── bot/            → Bot management
+│   │   ├── education/      → Education hub & games
+│   │   ├── indicators/     → Indicator library
+│   │   ├── marketplace/    → Strategy marketplace
+│   │   ├── performance/    → Performance analytics
+│   │   ├── portfolio/      → Portfolio tracking
+│   │   ├── pricing/        → Subscription plans
+│   │   ├── signals/        → Signal feed
+│   │   └── swarm/          → AI swarm dashboard
+│   ├── components/         → 47 UI components
+│   ├── contexts/           → React contexts
+│   ├── hooks/              → Custom hooks
+│   ├── lib/                → Utilities (auth, fetcher, schemas, etc.)
+│   └── types/              → TypeScript definitions
+├── ai-engine/              → Python AI Agent Swarm (FastAPI)
+│   └── src/
+│       ├── agents/         → 5 AI agents (orchestrator, analyst, scout, sentinel, quant)
+│       ├── api/endpoints/  → REST + WebSocket endpoints
+│       ├── core/           → Decision engine, memory, message bus
+│       ├── indicators/     → RSI, Bollinger, Elliott Wave, SMC, S/R
+│       ├── services/       → Trade execution pipeline
+│       └── tasks/          → Scheduled tasks (nightly optimization)
+├── school/                 → Next.js 15 Education Platform
+├── games/                  → Next.js 15 Interactive Trading Games
+├── cockpit/                → Next.js 15 Admin Dashboard
+├── mobile/                 → React Native (Expo) Mobile App
+│   └── app/(tabs)/        → Home, analysis, signals, settings
+├── bots/                   → Automated Trading Bots
+│   ├── arbitrage-bot/      → Cross-exchange arbitrage
+│   ├── ew-smc-trader/      → Elliott Wave + SMC strategy
+│   └── hedge-bot/          → Hedging strategy
+├── database/postgres/      → 27 PostgreSQL migration files
+├── agents/                 → Agent specification docs
+├── docs/                   → Architecture & deployment docs
+├── scripts/                → Setup and utility scripts
+├── docker-compose.yml      → 7-service orchestration
+└── deploy.sh               → Railway deployment automation
 ```
 
 ## AI Agent Swarm
 
-The platform uses a hierarchical multi-agent system:
+The platform uses a hierarchical multi-agent system with consensus voting:
 
-- **Alpha Scout** — Sentiment analysis via RSS feeds and NLP
-- **Technical Analyst** — SMC (Order Blocks, FVG), Elliott Wave, S/R, RSI, Bollinger
-- **Risk Sentinel** — Portfolio protection, kill switch, volatility monitoring
-- **PrimeOrchestrator** — Consensus voting, signal aggregation, final decision
-- **Quant Lab** — Nightly performance optimization (AutoML)
+| Agent | Role | Cycle |
+|-------|------|-------|
+| **Alpha Scout** | Sentiment analysis via 50+ RSS feeds and NLP | 60s |
+| **Technical Analyst** | SMC (Order Blocks, FVG), Elliott Wave, S/R, RSI, Bollinger | 60s |
+| **Risk Sentinel** | Portfolio protection, kill switch, volatility monitoring | 5s |
+| **PrimeOrchestrator** | Consensus voting, signal aggregation, final decision | 60s |
+| **Quant Lab** | Nightly performance optimization and parameter tuning | Daily 00:00 UTC |
+
+### Risk Management
+
+- Per-trade max risk: 2%
+- Portfolio max drawdown: 15%
+- Max daily trades: 10
+- Max single asset allocation: 25%
+- Cool-down after loss: 1+ hour
+- Kill switch veto authority on Risk Sentinel
 
 ## Key Features
 
-- Real-time crypto charting with TradingView-style indicators
-- Multi-source market data with automatic failover (Binance mirror rotation + CoinGecko fallback)
-- Backtesting engine with strategy simulation
-- JWT authentication with subscription tiers (Free/Pro/Premium)
+### Trading & Analysis
+- Real-time crypto charting with TradingView-style indicators (lightweight-charts)
+- Multi-timeframe analysis (1m, 5m, 15m, 1h, 4h, 1d, 1w)
+- Smart Money Concepts (Order Blocks, Fair Value Gaps, Breaker Blocks)
+- Elliott Wave pattern detection
+- Support/Resistance identification
+- Strategy backtesting with historical simulation
+- Multi-indicator composite alerts
+- Drawing tools (trend lines, rectangles)
+- Portfolio performance analytics (Sharpe, Sortino, Max Drawdown)
+
+### AI & Automation
+- 5-agent hierarchical swarm with consensus voting
+- Real-time signal generation (60-second scan cycle)
+- Event-driven trade execution pipeline
+- Agent memory system (persistent learning via PostgreSQL)
+- Claude AI-powered chat and analysis
+- Automated trading bots (arbitrage, EW-SMC, hedge)
+
+### Marketplace & Payments
+- Indicator and bot marketplace with reviews
+- Subscription tiers: Free / Pro / Premium
+- Stripe payment integration
+- Turkish payment methods (PayTR, Iyzico)
+- Cryptocurrency payments
+- U2Coin virtual currency system
+
+### Education
+- 7+ interactive trading games (Block Master, Bollinger Storm, Market Pacman, Shinobi Temple, etc.)
+- Kids-focused trading curriculum
+- AI-powered tutoring (Dr. Wave)
+- Lesson progress tracking
+
+### Platform
+- Multi-language support (next-intl)
+- Dark/light theme
+- Mobile app (iOS & Android)
+- WebSocket real-time updates
 - Telegram alert integration
-- Claude AI-powered trading education and chat
-- Multi-agent signal generation and risk management
-- Automated trading bots (arbitrage, EW-SMC, hedging)
+- Admin cockpit dashboard
 
 ## Market Data Resilience
 
@@ -118,7 +222,7 @@ The backend uses a multi-endpoint rotation strategy to handle Binance geo-blocki
 2. `api1.binance.com` through `api4.binance.com` — fallbacks
 3. CoinGecko — last resort with volume estimation
 
-All API controllers are protected by a global exception filter that returns structured JSON errors instead of unhandled 500s.
+All API controllers are protected by a global exception filter that returns structured JSON errors.
 
 ## Deployment
 
@@ -134,21 +238,20 @@ Deployed on **Railway** with subdomain routing:
 
 Each service has its own `railway.toml` and `Dockerfile` for independent deployment.
 
-## Development
+## Tech Stack
 
-```bash
-# Backend (requires .NET 9 SDK)
-cd backend && dotnet run --project src/FinancePlatform.API
-
-# Frontend (requires Node 20+)
-cd frontend && npm install && npm run dev
-
-# AI Engine (requires Python 3.12+)
-cd ai-engine && pip install -r requirements.txt && uvicorn src.main:app --reload
-
-# School
-cd school && npm install && npm run dev
-```
+| Layer | Technology |
+|-------|-----------|
+| **Frontend** | Next.js 16, React 19, TypeScript 5.9, TailwindCSS 4 |
+| **Backend** | .NET 9.0, ASP.NET Core, C# |
+| **AI Engine** | Python 3.12, FastAPI, asyncpg, APScheduler |
+| **Mobile** | React Native, Expo |
+| **Database** | PostgreSQL 15+ |
+| **Charting** | lightweight-charts 5.1 |
+| **AI** | Anthropic Claude SDK, Google Gemini |
+| **Payments** | Stripe, PayTR, Iyzico, Crypto |
+| **Deployment** | Railway, Docker |
+| **Testing** | Jest, React Testing Library, pytest, xUnit |
 
 ## License
 
