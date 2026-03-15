@@ -252,9 +252,12 @@ async def api_statuses():
 
 # ══════════════ TASKS ══════════════
 @app.get("/api/tasks")
-async def api_tasks():
+async def api_tasks(agent: str = "", status: str = "", date_from: str = "", date_to: str = ""):
     db = get_db()
-    return await db.list_tasks()
+    return await db.list_tasks(
+        agent=agent or None, status=status or None,
+        date_from=date_from or None, date_to=date_to or None,
+    )
 
 @app.post("/api/tasks")
 async def api_create_task(title: str = Form(...), description: str = Form(""),

@@ -117,12 +117,28 @@ class Database:
             await session.commit()
         return await self.get_task(task_id)
 
-    async def list_tasks(self, limit: int = 100) -> list[dict]:
-        """List tasks ordered by creation date."""
+    async def list_tasks(self, limit: int = 100, agent: str | None = None,
+                         status: str | None = None, date_from: str | None = None,
+                         date_to: str | None = None) -> list[dict]:
+        """List tasks ordered by creation date, with optional filters."""
         async with self._sf() as session:
-            result = await session.execute(
-                select(Task).order_by(Task.created_at.desc()).limit(limit)
-            )
+            query = select(Task)
+            if agent:
+                query = query.where(Task.assigned_to == agent)
+            if status:
+                query = query.where(Task.status == status)
+            if date_from:
+                try:
+                    query = query.where(Task.created_at >= datetime.fromisoformat(date_from))
+                except ValueError:
+                    pass
+            if date_to:
+                try:
+                    query = query.where(Task.created_at <= datetime.fromisoformat(date_to))
+                except ValueError:
+                    pass
+            query = query.order_by(Task.created_at.desc()).limit(limit)
+            result = await session.execute(query)
             return [self._task_to_dict(t) for t in result.scalars().all()]
 
     async def get_task(self, task_id: str) -> dict | None:
