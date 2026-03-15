@@ -72,6 +72,18 @@ async def lifespan(app):
     logger.info(f"{len(agents)} agents ready")
     yield
 
+    # Shutdown — kill all active agents
+    logger.info("server_shutdown_started", active_agents=len(PROCS))
+    for agent_id, proc in list(PROCS.items()):
+        if proc.alive:
+            proc.status = "error"
+            proc.log("🛑 Server shutting down")
+            import time as _time
+            proc._finished_at = _time.time()
+            logger.info("agent_killed_on_shutdown", agent_id=agent_id)
+    PROCS.clear()
+    logger.info("server_shutdown_complete")
+
 
 app = FastAPI(title="COWORK.ARMY", version="5.0", lifespan=lifespan)
 configure_logging()
