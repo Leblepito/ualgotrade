@@ -69,6 +69,7 @@ const ALLOWED_PREFIXES = [
   "/api/swarm",
   "/api/TradeSetup",
   "/api/wallet",
+  "/api/admin",
 ];
 
 async function proxy(
