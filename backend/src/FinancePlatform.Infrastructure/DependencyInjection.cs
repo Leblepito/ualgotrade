@@ -9,11 +9,20 @@ namespace FinancePlatform.Infrastructure
     {
         public static IServiceCollection AddInfrastructure(this IServiceCollection services)
         {
-            // CoinGecko provider registered as singleton with its own HttpClient
-            services.AddHttpClient<CoinGeckoMarketDataProvider>();
-            // Binance provider — primary market data, falls back to CoinGecko automatically
-            services.AddHttpClient<IMarketDataProvider, BinanceMarketDataProvider>();
-            services.AddHttpClient<ICryptoService, CryptoService>();
+            // CoinGecko provider — 10s timeout to prevent thread starvation
+            services.AddHttpClient<CoinGeckoMarketDataProvider>(client =>
+            {
+                client.Timeout = System.TimeSpan.FromSeconds(10);
+            });
+            // Binance provider — primary market data, 10s timeout
+            services.AddHttpClient<IMarketDataProvider, BinanceMarketDataProvider>(client =>
+            {
+                client.Timeout = System.TimeSpan.FromSeconds(10);
+            });
+            services.AddHttpClient<ICryptoService, CryptoService>(client =>
+            {
+                client.Timeout = System.TimeSpan.FromSeconds(10);
+            });
             
             services.AddScoped<ISupportResistanceService, SupportResistanceService>();
             services.AddScoped<IElliottWaveService, ElliottWaveService>();
