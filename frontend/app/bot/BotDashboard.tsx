@@ -695,7 +695,7 @@ export default function BotDashboard() {
   const handleStart = async () => {
     setStarting(true);
     const walletBalance = wallet?.total_wallet_balance || parseFloat(portfolio) || 5000;
-    // Use user-configured values (from Settings tab) — not hardcoded defaults
+    // ALL values come from Settings panel (cfg* state) — single source of truth
     const startSymbols = cfgSymbols.length > 0 ? cfgSymbols : symbols;
     const startTimeframes = cfgTimeframes.length > 0 ? cfgTimeframes : timeframes;
     const ok = await startBot({
@@ -703,20 +703,20 @@ export default function BotDashboard() {
       mode,
       symbols: startSymbols,
       timeframes: startTimeframes,
-      leverage: parseInt(leverage) || 1,
-      market_type: marketType,
-      auto_quote_select: autoQuoteSelect,
-      hedge_mode: hedgeMode && marketType === "futures",
+      leverage: parseInt(cfgLeverage) || 1,
+      market_type: cfgMarketType || marketType,
+      auto_quote_select: cfgAutoQuoteSelect,
+      hedge_mode: hedgeMode && (cfgMarketType || marketType) === "futures",
       min_confidence: parseFloat(cfgMinConfidence) || 0.50,
       min_risk_reward: parseFloat(cfgMinRR) || 1.0,
-      max_open_positions: 20,
-      max_daily_trades: 999,
+      max_open_positions: parseInt(cfgMaxPositions) || 20,
+      max_daily_trades: parseInt(cfgMaxDaily) || 999,
       scan_interval_seconds: parseInt(cfgScanInterval) || 60,
-      confluence_mode: "OR",
+      confluence_mode: cfgConfluenceMode || "OR",
       min_confluence: parseInt(cfgMinConfluence) || 1,
-      max_drawdown_pct: 100,
-      cooldown_after_loss_seconds: 0,
-      monthly_target_pct: 0,
+      max_drawdown_pct: parseFloat(cfgMaxDrawdown) || 100,
+      cooldown_after_loss_seconds: parseInt(cfgCooldown) || 0,
+      monthly_target_pct: parseFloat(cfgMonthlyTarget) || 0,
       max_risk_per_trade_pct: parseFloat(cfgRiskPct) || 2.0,
     });
     if (ok) await refresh();

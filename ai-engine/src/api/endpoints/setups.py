@@ -281,6 +281,8 @@ class StartBotRequest(BaseModel):
     confluence_mode: str = Field(default="OR", pattern="^(AND|OR|THRESHOLD)$")
     min_confluence: int = Field(default=1, ge=1, le=10)
     max_risk_per_trade_pct: float = Field(default=2.0, ge=0.1, le=10.0)
+    max_position_pct: float = Field(default=10.0, ge=1.0, le=100.0)
+    reserved_balance_pct: float = Field(default=50.0, ge=0.0, le=90.0)
     max_drawdown_pct: float = Field(default=100.0, ge=1.0, le=100.0)
     cooldown_after_loss_seconds: int = Field(default=0, ge=0, le=86400)
     monthly_target_pct: float = Field(default=0.0, ge=0.0, le=100.0)
@@ -312,6 +314,8 @@ async def start_trading_bot(request: StartBotRequest):
             confluence_mode=request.confluence_mode,
             min_confluence=request.min_confluence,
             max_risk_per_trade_pct=request.max_risk_per_trade_pct,
+            max_position_pct=request.max_position_pct,
+            reserved_balance_pct=request.reserved_balance_pct,
             max_drawdown_pct=request.max_drawdown_pct,
             cooldown_after_loss_seconds=request.cooldown_after_loss_seconds,
             monthly_target_pct=request.monthly_target_pct,
