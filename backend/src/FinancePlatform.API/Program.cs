@@ -258,46 +258,28 @@ if (string.IsNullOrEmpty(stripeOpts?.WebhookSecret))
 app.UseMiddleware<FinancePlatform.API.Middleware.ExceptionHandlerMiddleware>();
 app.UseMiddleware<FinancePlatform.API.Middleware.SecurityHeadersMiddleware>();
 
-// Ensure wallet + purchase tables exist on startup
+// Run database migrations
+{
+    var dataSource = app.Services.GetService<Npgsql.NpgsqlDataSource>();
+    if (dataSource != null)
+    {
+        var migrationsPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "postgres");
+        // Also check relative to working directory (Railway)
+        if (!Directory.Exists(migrationsPath))
+            migrationsPath = Path.Combine(Directory.GetCurrentDirectory(), "database", "postgres");
+        if (!Directory.Exists(migrationsPath))
+            migrationsPath = "/app/database/postgres"; // Docker/Railway path
+
+        await FinancePlatform.API.Helpers.MigrationRunner.RunMigrationsAsync(dataSource, migrationsPath);
+    }
+}
+
+// Ensure wallet + purchase tables exist on startup (fallback — uses CREATE TABLE IF NOT EXISTS)
 using (var scope = app.Services.CreateScope())
 {
     var wallet = scope.ServiceProvider.GetRequiredService<FinancePlatform.API.Services.WalletService>();
     await wallet.EnsureTablesAsync();
     await wallet.EnsurePurchaseTableAsync();
-
-    // Ensure webhook idempotency table exists
-    var dataSource = scope.ServiceProvider.GetService<Npgsql.NpgsqlDataSource>();
-    if (dataSource != null)
-    {
-        await using var idempConn = await dataSource.OpenConnectionAsync();
-        await using var cmd = idempConn.CreateCommand();
-        cmd.CommandText = @"
-            CREATE TABLE IF NOT EXISTS payment_webhook_events (
-                event_id TEXT PRIMARY KEY,
-                provider TEXT NOT NULL,
-                event_type TEXT,
-                status TEXT NOT NULL DEFAULT 'processing',
-                created_at TIMESTAMPTZ DEFAULT NOW(),
-                completed_at TIMESTAMPTZ
-            );
-        ";
-        await cmd.ExecuteNonQueryAsync();
-
-        // Ensure guest AI question tracking table exists
-        {
-            await using var guestCmd = idempConn.CreateCommand();
-            guestCmd.CommandText = @"
-                CREATE TABLE IF NOT EXISTS guest_ai_question (
-                    id BIGSERIAL PRIMARY KEY,
-                    ip_address TEXT NOT NULL,
-                    asked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                );
-                CREATE INDEX IF NOT EXISTS idx_guest_ai_ip_date
-                    ON guest_ai_question (ip_address, asked_at);
-            ";
-            await guestCmd.ExecuteNonQueryAsync();
-        }
-    }
 }
 
 if (app.Environment.IsDevelopment())
