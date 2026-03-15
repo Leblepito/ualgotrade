@@ -618,6 +618,17 @@ class EWSMCBot:
         except Exception:
             pass
 
+        # Mark stale DB trades as closed (from previous runs)
+        if not self.state.active_trades:
+            try:
+                from src.services.db import db_pool
+                result = await db_pool.execute(
+                    "UPDATE bot_trade SET status = 'closed', closed_at = NOW() WHERE status = 'open'"
+                )
+                logger.info("Cleaned stale DB trades: %s", result)
+            except Exception:
+                pass
+
         logger.info(
             "EW+SMC Bot started: mode=%s portfolio=$%.2f symbols=%s timeframes=%s hedge=%s",
             self.config.mode.value, self.state.portfolio_usdt,
@@ -4023,6 +4034,16 @@ async def bot_close_all() -> dict:
         risk_sentinel.reset()
     except Exception:
         pass
+
+    # Mark all open trades as closed in DB
+    try:
+        from src.services.db import db_pool
+        await db_pool.execute(
+            "UPDATE bot_trade SET status = 'closed', closed_at = NOW() WHERE status = 'open'"
+        )
+        logger.info("Marked all open trades as closed in DB")
+    except Exception as e:
+        logger.warning("Failed to update DB trades: %s", e)
 
     closed_count = len([r for r in results if r.get('status') == 'closed'])
     error_count = len([r for r in results if r.get('status') == 'error'])
