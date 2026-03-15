@@ -220,6 +220,15 @@ class Database:
             ))
             await session.commit()
 
+    async def get_daily_spend(self) -> float:
+        """Return total LLM spend (USD) for today."""
+        today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        async with self._sf() as session:
+            result = await session.execute(
+                select(func.coalesce(func.sum(LlmUsage.cost_usd), 0)).where(LlmUsage.timestamp >= today_start)
+            )
+            return float(result.scalar())
+
     async def get_usage_summary(self, period="day"):
         delta = {"day": 1, "week": 7, "month": 30}.get(period, 1)
         cutoff = datetime.now(timezone.utc) - timedelta(days=delta)
