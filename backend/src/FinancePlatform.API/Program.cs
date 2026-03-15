@@ -211,13 +211,30 @@ builder.Services.AddRateLimiter(options =>
     });
 
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+    {
+        // Authenticated users get higher limits (keyed by userId)
+        var userId = context.User?.FindFirst("sub")?.Value;
+        if (!string.IsNullOrEmpty(userId))
+        {
+            return RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: $"user:{userId}",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 300,  // 300 req/min for authenticated users
+                    Window = TimeSpan.FromMinutes(1)
+                });
+        }
+
+        // Anonymous users: lower limit, keyed by IP
+        var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: $"ip:{ip}",
             factory: _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 100,
+                PermitLimit = 60,  // 60 req/min for anonymous
                 Window = TimeSpan.FromMinutes(1)
-            }));
+            });
+    });
 });
 
 builder.Services.AddCors(options =>
