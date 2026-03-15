@@ -215,6 +215,15 @@ export async function POST(request: NextRequest) {
     case "config":
       path = `${postBotPrefix}/config`;
       break;
+    case "manual-order":
+      path = `${postBotPrefix}/manual-order`;
+      break;
+    case "close-position":
+      path = `${postBotPrefix}/close-position`;
+      break;
+    case "close-partial":
+      path = `${postBotPrefix}/close-partial`;
+      break;
     case "start":
     default:
       path = `${postBotPrefix}/start`;

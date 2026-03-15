@@ -3451,6 +3451,325 @@ class EWSMCBot:
         except Exception:
             pass
 
+    # ── Manual Trading ───────────────────────────────────────────────
+
+    async def manual_open_trade(
+        self, symbol: str, direction: str, amount_usdt: float,
+        entry_price: float | None = None,
+        stop_loss: float | None = None,
+        take_profit: float | None = None,
+    ) -> dict:
+        """Open a manual trade from the web UI.
+
+        - entry_price=None → MARKET order (immediate fill)
+        - entry_price set → LIMIT order (added to pending_orders)
+        - stop_loss/take_profit=None → bot auto-calculates via EW+SMC analysis
+        """
+        if not self._trading_client:
+            raise Exception("Trading client not initialized")
+        if not self.state.is_running:
+            raise Exception("Bot must be running")
+
+        # Resolve symbol (USDT vs USDC by volume)
+        symbol = await self._resolve_best_pair(symbol)
+
+        # Set leverage + margin type for futures
+        if self._trading_client.market_type == "futures" and self.config.leverage >= 1:
+            try:
+                await self._trading_client.set_margin_type(symbol, "ISOLATED")
+            except Exception:
+                pass  # Already set
+            await self._trading_client.set_leverage(symbol, self.config.leverage)
+
+        info = await self._trading_client.get_exchange_info(symbol)
+        side = "BUY" if direction.upper() == "LONG" else "SELL"
+        pos_side = direction.upper() if (self.config.hedge_mode and self.config.market_type == "futures") else ""
+
+        # Calculate quantity
+        if entry_price is None:
+            ticker = await self._trading_client.get_mark_price(symbol)
+            if ticker <= 0:
+                raise Exception(f"Cannot get price for {symbol}")
+            calc_price = ticker
+        else:
+            calc_price = entry_price
+
+        effective_usdt = amount_usdt * max(1, self.config.leverage)
+        qty = self._trading_client.round_quantity(effective_usdt / calc_price, info)
+        if qty <= 0:
+            raise Exception(f"Quantity too small for {symbol}")
+
+        self._trade_counter += 1
+        trade_id = f"MANUAL_{self._trade_counter}_{symbol}_{int(time.time())}"
+
+        # ── LIMIT ORDER → pending ──
+        if entry_price is not None:
+            rounded_price = self._trading_client.round_price(entry_price, info)
+            order = await self._trading_client.create_limit_order(
+                symbol=symbol, side=side, quantity=qty,
+                price=rounded_price, position_side=pos_side or None,
+            )
+            order_id = order.get("orderId", 0)
+
+            pending = PendingOrder(
+                order_id=order_id, symbol=symbol, direction=direction.upper(),
+                entry_price=rounded_price, stop_loss=stop_loss or 0,
+                take_profit_1=take_profit or 0, take_profit_2=0, take_profit_3=0,
+                position_size_usdt=amount_usdt, quantity=qty,
+                setup_type="manual", confidence=1.0, score=100,
+                timeframe="1h", created_at=time.time(),
+                position_side=pos_side,
+            )
+            self.state.pending_orders.append(pending)
+            self.save_state()
+            logger.info("MANUAL LIMIT order: %s %s %s qty=%.6f price=%.4f",
+                         trade_id, direction, symbol, qty, rounded_price)
+            return {
+                "ok": True, "trade_id": trade_id, "symbol": symbol,
+                "direction": direction.upper(), "order_type": "LIMIT",
+                "entry_price": rounded_price, "quantity": qty,
+                "status": "PENDING",
+            }
+
+        # ── MARKET ORDER → immediate fill ──
+        order = await self._trading_client.create_market_order(
+            symbol=symbol, side=side, quantity=qty,
+            position_side=pos_side or None,
+        )
+        order_status = order.get("status", "")
+        if order_status not in ("FILLED", "PARTIALLY_FILLED"):
+            raise Exception(f"Market order not filled: {order_status}")
+
+        # Extract fill price
+        fills = order.get("fills", [])
+        if fills:
+            total_qty = sum(float(f["qty"]) for f in fills)
+            total_cost = sum(float(f["price"]) * float(f["qty"]) for f in fills)
+            actual_price = total_cost / total_qty if total_qty else calc_price
+            actual_qty = total_qty
+        else:
+            actual_price = float(order.get("avgPrice", 0)) or calc_price
+            actual_qty = float(order.get("executedQty", 0)) or qty
+
+        trade = ActiveTrade(
+            trade_id=trade_id, symbol=symbol, direction=direction.upper(),
+            entry_price=actual_price, stop_loss=stop_loss or 0,
+            take_profit_1=take_profit or 0, take_profit_2=0, take_profit_3=0,
+            position_size_usdt=round(amount_usdt, 2),
+            setup_type="manual", confidence=1.0, score=100,
+            entry_time=time.time(), status="open",
+            order_id=order.get("orderId", 0), quantity=actual_qty,
+            position_side=pos_side, timeframe="1h",
+        )
+        trade.entries = [TradeEntry(
+            timeframe="1h", entry_price=actual_price,
+            quantity=actual_qty, stop_loss=stop_loss or 0,
+            take_profit=take_profit or 0, entry_time=time.time(),
+        )]
+
+        self.state.active_trades.append(trade)
+        self.state.daily_trades += 1
+        self.save_state()
+
+        # ── Auto SL/TP ──
+        sl_auto = stop_loss is None
+        tp_auto = take_profit is None
+        sl_side = "SELL" if direction.upper() == "LONG" else "BUY"
+        _pos_side = pos_side or None
+
+        if sl_auto or tp_auto:
+            # Try EW+SMC analysis first
+            analysis_ok = await self._reanalyze_position(
+                trade, actual_qty, sl_side, _pos_side, info, time.time(),
+            )
+            # If analysis didn't set SL/TP, use fallback percentages
+            if not analysis_ok or trade.stop_loss <= 0:
+                if direction.upper() == "LONG":
+                    trade.stop_loss = trade.stop_loss or actual_price * 0.97
+                    trade.take_profit_1 = trade.take_profit_1 or actual_price * 1.04
+                else:
+                    trade.stop_loss = trade.stop_loss or actual_price * 1.03
+                    trade.take_profit_1 = trade.take_profit_1 or actual_price * 0.96
+            # If user provided one but not the other, keep user's value
+            if not sl_auto:
+                trade.stop_loss = stop_loss
+            if not tp_auto:
+                trade.take_profit_1 = take_profit
+        else:
+            trade.stop_loss = stop_loss
+            trade.take_profit_1 = take_profit
+
+        # Place SL/TP orders
+        await self._replace_orders_for_trade(
+            trade, actual_qty, sl_side, _pos_side, info, time.time(),
+        )
+
+        # Persist to DB
+        try:
+            await self._save_trade_to_db(trade)
+        except Exception as e:
+            logger.warning("DB persist failed for manual %s: %s", symbol, e)
+
+        # Telegram alert
+        try:
+            de = "📈" if direction.upper() == "LONG" else "📉"
+            await send_alert(
+                f"{de} <b>MANUAL {direction.upper()} {symbol}</b>\n"
+                f"Entry: <code>${actual_price:,.4f}</code>\n"
+                f"Size: <code>{actual_qty:.4f} (${amount_usdt:,.2f})</code>\n"
+                f"SL: <code>${trade.stop_loss:,.4f}</code> {'(auto)' if sl_auto else ''}\n"
+                f"TP: <code>${trade.take_profit_1:,.4f}</code> {'(auto)' if tp_auto else ''}"
+            )
+        except Exception:
+            pass
+
+        self.save_state()
+        return {
+            "ok": True, "trade_id": trade_id, "symbol": symbol,
+            "direction": direction.upper(), "order_type": "MARKET",
+            "entry_price": actual_price, "quantity": actual_qty,
+            "stop_loss": trade.stop_loss, "take_profit_1": trade.take_profit_1,
+            "sl_auto": sl_auto, "tp_auto": tp_auto,
+        }
+
+    async def close_trade(self, symbol: str, position_side: str = "") -> dict:
+        """Close an entire position via market order. Cancel all SL/TP."""
+        if not self._trading_client:
+            raise Exception("Trading client not initialized")
+
+        # Find matching trade
+        trade = next(
+            (t for t in self.state.active_trades
+             if t.symbol == symbol and t.status in ("open", "tp1_hit", "tp2_hit")
+             and (not position_side or t.position_side == position_side)),
+            None,
+        )
+        if not trade:
+            raise Exception(f"No open position for {symbol}")
+
+        info = await self._trading_client.get_exchange_info(symbol)
+        close_side = "SELL" if trade.direction == "LONG" else "BUY"
+        pos_side = trade.position_side or None
+        qty = self._trading_client.round_quantity(trade.quantity, info)
+
+        # Cancel all SL/TP orders first
+        try:
+            if pos_side and self.config.hedge_mode:
+                await self._trading_client.cancel_orders_for_position_side(symbol, pos_side)
+            else:
+                await self._trading_client.cancel_all_symbol_orders(symbol)
+        except Exception as e:
+            logger.warning("Cancel orders failed for %s: %s", symbol, e)
+
+        # Place market close order
+        order = await self._trading_client.create_market_order(
+            symbol=symbol, side=close_side, quantity=qty,
+            position_side=pos_side,
+        )
+
+        fill_price = float(order.get("avgPrice", 0))
+        if not fill_price:
+            fills = order.get("fills", [])
+            if fills:
+                total_cost = sum(float(f["price"]) * float(f["qty"]) for f in fills)
+                total_qty = sum(float(f["qty"]) for f in fills)
+                fill_price = total_cost / total_qty if total_qty else trade.entry_price
+            else:
+                fill_price = trade.entry_price
+
+        # Update trade
+        trade.exit_price = fill_price
+        trade.exit_time = time.time()
+        trade.status = "closed"
+        self._calculate_pnl(trade)
+
+        self.state.active_trades.remove(trade)
+        self.state.closed_trades.append(trade)
+        self._update_portfolio(trade)
+        self.save_state()
+
+        # Telegram
+        try:
+            pnl_icon = "🟢" if trade.pnl_usdt >= 0 else "🔴"
+            await send_alert(
+                f"{pnl_icon} <b>MANUAL CLOSE {trade.direction} {symbol}</b>\n"
+                f"Entry: <code>${trade.entry_price:,.4f}</code> → Exit: <code>${fill_price:,.4f}</code>\n"
+                f"P&L: <code>${trade.pnl_usdt:+,.2f} ({trade.pnl_pct:+.2f}%)</code>"
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True, "symbol": symbol,
+            "exit_price": fill_price,
+            "pnl_usdt": round(trade.pnl_usdt, 2),
+            "pnl_pct": round(trade.pnl_pct, 2),
+        }
+
+    async def close_partial(self, symbol: str, percent: int, position_side: str = "") -> dict:
+        """Close a percentage of a position. Update SL/TP for remaining qty."""
+        if not self._trading_client:
+            raise Exception("Trading client not initialized")
+        if percent not in (25, 50, 75):
+            raise Exception("Percent must be 25, 50, or 75")
+
+        trade = next(
+            (t for t in self.state.active_trades
+             if t.symbol == symbol and t.status in ("open", "tp1_hit", "tp2_hit")
+             and (not position_side or t.position_side == position_side)),
+            None,
+        )
+        if not trade:
+            raise Exception(f"No open position for {symbol}")
+
+        info = await self._trading_client.get_exchange_info(symbol)
+        close_side = "SELL" if trade.direction == "LONG" else "BUY"
+        pos_side = trade.position_side or None
+
+        close_qty = self._trading_client.round_quantity(trade.quantity * percent / 100, info)
+        if close_qty <= 0:
+            raise Exception("Close quantity too small")
+
+        # Place partial close market order
+        order = await self._trading_client.create_market_order(
+            symbol=symbol, side=close_side, quantity=close_qty,
+            position_side=pos_side,
+        )
+
+        if order.get("status") not in ("FILLED", "PARTIALLY_FILLED"):
+            raise Exception(f"Partial close not filled: {order.get('status')}")
+
+        filled_qty = float(order.get("executedQty", close_qty))
+        trade.quantity -= filled_qty
+        remaining_qty = self._trading_client.round_quantity(trade.quantity, info)
+
+        # Update SL/TP orders for remaining quantity
+        if remaining_qty > 0:
+            sl_side = close_side  # Same side for SL/TP
+            await self._replace_orders_for_trade(
+                trade, remaining_qty, sl_side, pos_side, info, time.time(),
+            )
+        else:
+            trade.status = "closed"
+            trade.exit_time = time.time()
+
+        self.save_state()
+
+        try:
+            await send_alert(
+                f"📊 <b>PARTIAL CLOSE {trade.direction} {symbol} ({percent}%)</b>\n"
+                f"Closed: <code>{filled_qty:.4f}</code> | Remaining: <code>{remaining_qty:.4f}</code>"
+            )
+        except Exception:
+            pass
+
+        return {
+            "ok": True, "symbol": symbol,
+            "closed_quantity": filled_qty,
+            "remaining_quantity": remaining_qty,
+            "percent": percent,
+        }
+
     # ── Pending Order Management ─────────────────────────────────────
 
     async def _check_pending_orders(self):

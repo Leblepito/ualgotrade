@@ -647,6 +647,20 @@ export default function BotDashboard() {
   const [tradeFilter, setTradeFilter] = useState("");
   const [signalFilter, setSignalFilter] = useState<string>("all");
 
+  // Manual order form
+  const [showOrderForm, setShowOrderForm] = useState(false);
+  const [orderSymbol, setOrderSymbol] = useState("BTCUSDT");
+  const [orderDirection, setOrderDirection] = useState<"LONG" | "SHORT">("LONG");
+  const [orderAmount, setOrderAmount] = useState("");
+  const [orderEntry, setOrderEntry] = useState("");
+  const [orderSL, setOrderSL] = useState("");
+  const [orderTP, setOrderTP] = useState("");
+  const [orderSubmitting, setOrderSubmitting] = useState(false);
+  const [orderResult, setOrderResult] = useState<string | null>(null);
+  // Close position
+  const [closingSymbol, setClosingSymbol] = useState<string | null>(null);
+  const [closeConfirm, setCloseConfirm] = useState<{ symbol: string; side: string } | null>(null);
+
   // Settings panel
   const [savingConfig, setSavingConfig] = useState(false);
   const [configSaved, setConfigSaved] = useState(false);
@@ -764,6 +778,84 @@ export default function BotDashboard() {
     await stopBot();
     await refresh();
     setStopping(false);
+  };
+
+  const submitManualOrder = async () => {
+    setOrderSubmitting(true);
+    setOrderResult(null);
+    try {
+      const body: Record<string, unknown> = {
+        symbol: orderSymbol,
+        direction: orderDirection,
+        amount_usdt: parseFloat(orderAmount),
+      };
+      if (orderEntry) body.entry_price = parseFloat(orderEntry);
+      if (orderSL) body.stop_loss = parseFloat(orderSL);
+      if (orderTP) body.take_profit = parseFloat(orderTP);
+
+      const res = await fetch("/api/bot?action=manual-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setOrderResult(`Order filled: ${data.direction} ${data.symbol} @ $${data.entry_price?.toFixed(2)} qty=${data.quantity}`);
+        setOrderAmount(""); setOrderEntry(""); setOrderSL(""); setOrderTP("");
+        refresh();
+      } else {
+        setOrderResult(`Error: ${data.detail || data.error || "Failed"}`);
+      }
+    } catch (e) {
+      setOrderResult(`Error: ${e}`);
+    } finally {
+      setOrderSubmitting(false);
+    }
+  };
+
+  const closePosition = async (symbol: string, positionSide: string) => {
+    setClosingSymbol(symbol);
+    try {
+      const res = await fetch("/api/bot?action=close-position", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ symbol, position_side: positionSide }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setOrderResult(`Closed ${symbol} — P&L: $${data.pnl_usdt?.toFixed(2)}`);
+      } else {
+        setOrderResult(`Error: ${data.detail || "Failed"}`);
+      }
+      refresh();
+    } catch (e) {
+      setOrderResult(`Error: ${e}`);
+    } finally {
+      setClosingSymbol(null);
+      setCloseConfirm(null);
+    }
+  };
+
+  const closePartial = async (symbol: string, positionSide: string, percent: number) => {
+    setClosingSymbol(symbol);
+    try {
+      const res = await fetch("/api/bot?action=close-partial", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ symbol, position_side: positionSide, percent }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setOrderResult(`Closed ${percent}% of ${symbol} — remaining: ${data.remaining_quantity}`);
+      } else {
+        setOrderResult(`Error: ${data.detail || "Failed"}`);
+      }
+      refresh();
+    } catch (e) {
+      setOrderResult(`Error: ${e}`);
+    } finally {
+      setClosingSymbol(null);
+    }
   };
 
   const handleScan = async () => {
@@ -1048,6 +1140,7 @@ export default function BotDashboard() {
                             <th className="px-4 py-2.5 text-right">PnL</th>
                             <th className="px-4 py-2.5 text-right">ROE%</th>
                             <th className="px-4 py-2.5 text-center">Lev</th>
+                            <th className="px-4 py-2.5 text-right">Actions</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1071,6 +1164,28 @@ export default function BotDashboard() {
                               </td>
                               <td className="px-4 py-2.5 text-center">
                                 <span className="text-[10px] font-bold text-[#ffaa00] font-mono-nums">{p.leverage}x</span>
+                              </td>
+                              <td className="px-4 py-2.5 text-right">
+                                <div className="flex items-center justify-end gap-1">
+                                  <button
+                                    onClick={() => setCloseConfirm({ symbol: p.symbol, side: p.side })}
+                                    disabled={closingSymbol === p.symbol}
+                                    className="text-[9px] font-bold px-2 py-1 rounded bg-[#ff3366]/10 text-[#ff3366] hover:bg-[#ff3366]/20 transition-colors disabled:opacity-30"
+                                  >
+                                    {closingSymbol === p.symbol ? "..." : "Close"}
+                                  </button>
+                                  <div className="relative group">
+                                    <button className="text-[9px] text-slate-500 hover:text-white px-1 py-1">{"\u22EF"}</button>
+                                    <div className="hidden group-hover:block absolute right-0 top-full z-10 bg-[#1a1f2e] border border-white/[0.08] rounded-lg shadow-xl py-1 min-w-[100px]">
+                                      {[25, 50, 75].map((pct) => (
+                                        <button key={pct} onClick={() => closePartial(p.symbol, p.side, pct)}
+                                          className="block w-full text-left px-3 py-1.5 text-[10px] text-slate-400 hover:text-white hover:bg-white/[0.04]">
+                                          Close {pct}%
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                </div>
                               </td>
                             </tr>
                           ))}
@@ -1169,6 +1284,119 @@ export default function BotDashboard() {
             {/* ══════════════════════════════════════════════════ */}
             {tab === "positions" && (
               <div className="space-y-5 animate-fade-in">
+                {/* New Order Form */}
+                <div className="bg-[#0d1117] rounded-xl border border-[#00f0ff]/15 overflow-hidden">
+                  <button
+                    onClick={() => setShowOrderForm(!showOrderForm)}
+                    className="w-full px-4 py-3 flex items-center justify-between hover:bg-white/[0.02] transition-colors"
+                  >
+                    <h2 className="text-sm font-bold text-[#00f0ff] font-display">New Order</h2>
+                    <span className="text-[10px] text-slate-500">{showOrderForm ? "\u25BC" : "\u25B6"}</span>
+                  </button>
+
+                  {showOrderForm && (
+                    <div className="px-4 pb-4 space-y-3 border-t border-white/[0.04]">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3">
+                        {/* Symbol */}
+                        <div>
+                          <label className="text-[9px] text-slate-600 uppercase tracking-widest">Symbol</label>
+                          <select
+                            value={orderSymbol}
+                            onChange={(e) => setOrderSymbol(e.target.value)}
+                            className="w-full mt-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-xs font-mono-nums text-white"
+                          >
+                            {(status?.symbols || ["BTCUSDT", "ETHUSDT", "SOLUSDT"]).map((s) => (
+                              <option key={s} value={s}>{s.replace("USDT", "")}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {/* Direction */}
+                        <div>
+                          <label className="text-[9px] text-slate-600 uppercase tracking-widest">Direction</label>
+                          <div className="flex gap-1 mt-1">
+                            <button
+                              onClick={() => setOrderDirection("LONG")}
+                              className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors ${
+                                orderDirection === "LONG" ? "bg-[#00ff88]/20 text-[#00ff88] border border-[#00ff88]/30" : "bg-white/[0.04] text-slate-500 border border-white/[0.08]"
+                              }`}
+                            >LONG</button>
+                            <button
+                              onClick={() => setOrderDirection("SHORT")}
+                              className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors ${
+                                orderDirection === "SHORT" ? "bg-[#ff3366]/20 text-[#ff3366] border border-[#ff3366]/30" : "bg-white/[0.04] text-slate-500 border border-white/[0.08]"
+                              }`}
+                            >SHORT</button>
+                          </div>
+                        </div>
+
+                        {/* Amount USDT */}
+                        <div>
+                          <label className="text-[9px] text-slate-600 uppercase tracking-widest">Amount (USDT)</label>
+                          <input
+                            type="number" value={orderAmount} onChange={(e) => setOrderAmount(e.target.value)}
+                            placeholder="500" min="10"
+                            className="w-full mt-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-xs font-mono-nums text-white placeholder:text-slate-700"
+                          />
+                        </div>
+
+                        {/* Entry Price */}
+                        <div>
+                          <label className="text-[9px] text-slate-600 uppercase tracking-widest">Entry Price</label>
+                          <input
+                            type="number" value={orderEntry} onChange={(e) => setOrderEntry(e.target.value)}
+                            placeholder="Market Price"
+                            className="w-full mt-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-xs font-mono-nums text-white placeholder:text-slate-700"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {/* Stop Loss */}
+                        <div>
+                          <label className="text-[9px] text-slate-600 uppercase tracking-widest">Stop Loss</label>
+                          <input
+                            type="number" value={orderSL} onChange={(e) => setOrderSL(e.target.value)}
+                            placeholder="Auto (bot)"
+                            className="w-full mt-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-xs font-mono-nums text-white placeholder:text-slate-700"
+                          />
+                        </div>
+
+                        {/* Take Profit */}
+                        <div>
+                          <label className="text-[9px] text-slate-600 uppercase tracking-widest">Take Profit</label>
+                          <input
+                            type="number" value={orderTP} onChange={(e) => setOrderTP(e.target.value)}
+                            placeholder="Auto (bot)"
+                            className="w-full mt-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-xs font-mono-nums text-white placeholder:text-slate-700"
+                          />
+                        </div>
+
+                        {/* Submit */}
+                        <div className="flex items-end">
+                          <button
+                            onClick={submitManualOrder}
+                            disabled={orderSubmitting || !orderAmount}
+                            className={`w-full py-2 rounded-lg text-xs font-bold transition-all ${
+                              orderDirection === "LONG"
+                                ? "bg-[#00ff88]/20 text-[#00ff88] hover:bg-[#00ff88]/30 border border-[#00ff88]/30"
+                                : "bg-[#ff3366]/20 text-[#ff3366] hover:bg-[#ff3366]/30 border border-[#ff3366]/30"
+                            } disabled:opacity-30`}
+                          >
+                            {orderSubmitting ? "Placing..." : `Open ${orderDirection}`}
+                          </button>
+                        </div>
+                      </div>
+
+                      {orderResult && (
+                        <div className={`text-xs px-3 py-2 rounded-lg ${orderResult.startsWith("Order filled") || orderResult.startsWith("Closed") ? "bg-[#00ff88]/10 text-[#00ff88]" : "bg-[#ff3366]/10 text-[#ff3366]"}`}>
+                          {orderResult}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 {/* Asset Balances */}
                 {wallet?.balances && wallet.balances.length > 0 && (
                   <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
@@ -1207,6 +1435,7 @@ export default function BotDashboard() {
                             <th className="px-4 py-2.5 text-right">ROE%</th>
                             <th className="px-4 py-2.5 text-center">Lev</th>
                             <th className="px-4 py-2.5 text-right">Liq. Price</th>
+                            <th className="px-4 py-2.5 text-right">Actions</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1239,6 +1468,28 @@ export default function BotDashboard() {
                                 <span className="text-[10px] font-bold text-[#ffaa00] bg-[#ffaa00]/10 px-1.5 py-0.5 rounded-sm font-mono-nums">{p.leverage}x</span>
                               </td>
                               <td className="px-4 py-2.5 text-right text-xs font-mono-nums text-[#ff3366]/60">${fmtUsd(p.liquidation_price)}</td>
+                              <td className="px-4 py-2.5 text-right">
+                                <div className="flex items-center justify-end gap-1">
+                                  <button
+                                    onClick={() => setCloseConfirm({ symbol: p.symbol, side: p.side })}
+                                    disabled={closingSymbol === p.symbol}
+                                    className="text-[9px] font-bold px-2 py-1 rounded bg-[#ff3366]/10 text-[#ff3366] hover:bg-[#ff3366]/20 transition-colors disabled:opacity-30"
+                                  >
+                                    {closingSymbol === p.symbol ? "..." : "Close"}
+                                  </button>
+                                  <div className="relative group">
+                                    <button className="text-[9px] text-slate-500 hover:text-white px-1 py-1">{"\u22EF"}</button>
+                                    <div className="hidden group-hover:block absolute right-0 top-full z-10 bg-[#1a1f2e] border border-white/[0.08] rounded-lg shadow-xl py-1 min-w-[100px]">
+                                      {[25, 50, 75].map((pct) => (
+                                        <button key={pct} onClick={() => closePartial(p.symbol, p.side, pct)}
+                                          className="block w-full text-left px-3 py-1.5 text-[10px] text-slate-400 hover:text-white hover:bg-white/[0.04]">
+                                          Close {pct}%
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -1712,6 +1963,26 @@ export default function BotDashboard() {
               </div>
             )}
           </>
+        )}
+
+        {/* Close Confirmation Modal */}
+        {closeConfirm && (
+          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center" onClick={() => setCloseConfirm(null)}>
+            <div className="bg-[#0d1117] border border-white/[0.08] rounded-xl p-6 max-w-sm mx-4" onClick={(e) => e.stopPropagation()}>
+              <h3 className="text-sm font-bold mb-3">Close Position</h3>
+              <p className="text-xs text-slate-400 mb-4">
+                Close entire <span className="text-white font-bold">{closeConfirm.symbol}</span>{" "}
+                <span className={closeConfirm.side === "LONG" ? "text-[#00ff88]" : "text-[#ff3366]"}>{closeConfirm.side}</span> position?
+              </p>
+              <div className="flex gap-2">
+                <button onClick={() => setCloseConfirm(null)} className="flex-1 py-2 rounded-lg text-xs bg-white/[0.04] text-slate-400 hover:bg-white/[0.08]">Cancel</button>
+                <button onClick={() => closePosition(closeConfirm.symbol, closeConfirm.side)}
+                  className="flex-1 py-2 rounded-lg text-xs font-bold bg-[#ff3366]/20 text-[#ff3366] hover:bg-[#ff3366]/30">
+                  Close Position
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* ── Status Bar ──────────────────────────────────── */}

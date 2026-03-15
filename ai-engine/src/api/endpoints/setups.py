@@ -355,6 +355,91 @@ async def close_all_positions():
         raise HTTPException(status_code=500, detail=str(e))
 
 
+class ManualOrderRequest(BaseModel):
+    """Request to open a manual trade."""
+    symbol: str
+    direction: str = Field(pattern="^(LONG|SHORT)$")
+    amount_usdt: float = Field(ge=10, le=100000)
+    entry_price: float | None = None
+    stop_loss: float | None = None
+    take_profit: float | None = None
+
+
+class ClosePositionRequest(BaseModel):
+    """Request to close a position."""
+    symbol: str
+    position_side: str = ""
+
+
+class ClosePartialRequest(BaseModel):
+    """Request to partially close a position."""
+    symbol: str
+    position_side: str = ""
+    percent: int = Field(ge=25, le=75)
+
+
+@router.post("/bot/manual-order")
+async def manual_order(req: ManualOrderRequest):
+    """Open a manual trade — market or limit, with optional auto SL/TP."""
+    from src.services.ew_smc_bot import _bot_instance
+
+    if not _bot_instance:
+        raise HTTPException(status_code=400, detail="Bot not initialized")
+
+    try:
+        result = await _bot_instance.manual_open_trade(
+            symbol=req.symbol,
+            direction=req.direction,
+            amount_usdt=req.amount_usdt,
+            entry_price=req.entry_price,
+            stop_loss=req.stop_loss,
+            take_profit=req.take_profit,
+        )
+        return result
+    except Exception as e:
+        logger.error("Manual order failed: %s", e)
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/bot/close-position")
+async def close_position(req: ClosePositionRequest):
+    """Close an entire position via market order."""
+    from src.services.ew_smc_bot import _bot_instance
+
+    if not _bot_instance:
+        raise HTTPException(status_code=400, detail="Bot not initialized")
+
+    try:
+        result = await _bot_instance.close_trade(
+            symbol=req.symbol,
+            position_side=req.position_side,
+        )
+        return result
+    except Exception as e:
+        logger.error("Close position failed: %s", e)
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/bot/close-partial")
+async def close_partial(req: ClosePartialRequest):
+    """Partially close a position by percentage."""
+    from src.services.ew_smc_bot import _bot_instance
+
+    if not _bot_instance:
+        raise HTTPException(status_code=400, detail="Bot not initialized")
+
+    try:
+        result = await _bot_instance.close_partial(
+            symbol=req.symbol,
+            percent=req.percent,
+            position_side=req.position_side,
+        )
+        return result
+    except Exception as e:
+        logger.error("Close partial failed: %s", e)
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 @router.get("/bot/trades")
 async def get_bot_trades():
     """Get trade history from the EW+SMC trading bot."""
