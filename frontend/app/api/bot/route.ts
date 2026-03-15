@@ -22,12 +22,20 @@ const isRailway = !!(
   process.env.RAILWAY_PROJECT_ID
 );
 
-const AI_ENGINE_URL =
-  process.env.AI_ENGINE_URL ||
-  process.env.NEXT_PUBLIC_ENGINE_API_BASE_URL ||
-  (isRailway
-    ? "http://ai-engine.railway.internal:8000"
-    : "http://localhost:8000");
+function resolveEngineUrl(): string {
+  // Validate URL is not empty/incomplete (e.g. "http://" without host)
+  const candidates = [
+    process.env.AI_ENGINE_URL,
+    process.env.NEXT_PUBLIC_ENGINE_API_BASE_URL,
+  ];
+  for (const url of candidates) {
+    if (url && url.length > 10 && !url.endsWith("://")) return url;
+  }
+  return isRailway
+    ? "http://ualgotradeai.railway.internal:8000"
+    : "http://localhost:8000";
+}
+const AI_ENGINE_URL = resolveEngineUrl();
 
 const BOT_SERVICES: Record<string, string> = {
   "ew-smc": process.env.EW_SMC_BOT_URL || AI_ENGINE_URL,
