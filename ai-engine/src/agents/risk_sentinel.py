@@ -62,7 +62,7 @@ class RiskSentinelAgent(BaseAgent):
         self.volatility_threshold: float = 0.30      # Signal confidence std dev threshold
 
         # Extended risk controls (from AAnti Trading Agent spec)
-        self.max_daily_trades: int = getattr(settings, "max_daily_trades", 10)
+        self.max_daily_trades: int = getattr(settings, "max_daily_trades", 100)
         self.cool_down_after_loss_seconds: int = getattr(settings, "cool_down_after_loss_seconds", 3600)
         self.max_single_asset_ratio: float = getattr(settings, "max_single_asset_ratio", 0.25)
         self._last_loss_at: datetime | None = None
