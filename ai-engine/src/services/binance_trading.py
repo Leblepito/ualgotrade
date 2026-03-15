@@ -62,7 +62,7 @@ class BinanceTradingClient:
             self._api_prefix = "/api/v3"
 
     async def _ensure_connectivity(self):
-        """Test connectivity and switch to working endpoint if needed."""
+        """Test connectivity, detect hedge mode, switch to working endpoint if needed."""
         if self._base_tested:
             return
 
@@ -73,6 +73,21 @@ class BinanceTradingClient:
                 if r.status_code == 200:
                     self._base_tested = True
                     logger.info("Binance connectivity OK: %s", self.base_url)
+                    # Auto-detect hedge mode from Binance account
+                    if self.market_type == "futures":
+                        try:
+                            params = self._sign({})
+                            r2 = await c.get(
+                                f"{self.base_url}/fapi/v1/positionSide/dual",
+                                params=params, headers=self._headers(),
+                            )
+                            if r2.is_success:
+                                dual = r2.json().get("dualSidePosition", False)
+                                if dual != self._hedge_mode:
+                                    logger.info("Auto-detected hedge mode: %s (was %s)", dual, self._hedge_mode)
+                                    self._hedge_mode = dual
+                        except Exception as e:
+                            logger.debug("Hedge mode detection failed: %s", e)
                     return
             except Exception:
                 pass
