@@ -881,10 +881,13 @@ class EWSMCBot:
                 # _execute_trade handles DCA logic — if same direction, it adds to position
                 # If same timeframe already entered, _execute_trade will skip
 
-                # Check position limits
-                active_count = len(self.state.active_trades) + len(self.state.pending_orders)
-                if active_count >= self.config.max_open_positions:
-                    break
+                # Check balance limit: stop if available balance < 50% of portfolio
+                if self._wallet_cache and self._wallet_cache.get("total_wallet_balance", 0) > 0:
+                    avail = self._wallet_cache.get("available_balance", 0)
+                    total = self._wallet_cache.get("total_wallet_balance", 1)
+                    if avail < total * 0.50:
+                        logger.info("Available balance %.0f%% < 50%% — pausing new positions", avail / total * 100)
+                        break
                 if self.state.daily_trades >= self.config.max_daily_trades:
                     break
 

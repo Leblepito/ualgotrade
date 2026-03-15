@@ -120,11 +120,8 @@ class RiskSentinelAgent(BaseAgent):
             risk_score = max(risk_score, 0.95)
             await self._activate_kill_switch(f"Max drawdown exceeded: {max_dd:.2%}")
 
-        # --- SEVERITY 4: Position count ---
-        open_positions = portfolio.get("open_positions", 0)
-        if open_positions >= self.max_open_positions:
-            risk_flags.append(f"MAX_POSITIONS_REACHED ({open_positions}/{self.max_open_positions})")
-            risk_score = max(risk_score, 0.75)
+        # --- SEVERITY 4: Position count (disabled — using balance-based limit instead) ---
+        # No hard position limit. Positions are allowed as long as available balance > 50%.
 
         # --- SEVERITY 4a: Daily trade limit ---
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")

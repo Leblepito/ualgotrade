@@ -60,14 +60,20 @@ class TradeExecutionService:
             logger.warning("[TradeExecution] Kill switch active — skipping %s", symbol)
             return
 
-        # Guard: max open positions
-        open_positions = self._tracker.get_open_positions()
-        if len(open_positions) >= self._max_open_positions:
-            logger.warning(
-                "[TradeExecution] Max positions reached (%d/%d) — skipping %s",
-                len(open_positions), self._max_open_positions, symbol,
-            )
-            return
+        # Guard: available balance must be > 50% of portfolio
+        try:
+            from src.services.ew_smc_bot import _bot_instance
+            if _bot_instance and _bot_instance._wallet_cache:
+                wallet_balance = _bot_instance._wallet_cache.get("total_wallet_balance", 0)
+                available = _bot_instance._wallet_cache.get("available_balance", 0)
+                if wallet_balance > 0 and available < wallet_balance * 0.50:
+                    logger.warning(
+                        "[TradeExecution] Available balance too low (%.2f/%.2f = %.0f%%) — skipping %s",
+                        available, wallet_balance, (available / wallet_balance * 100), symbol,
+                    )
+                    return
+        except Exception:
+            pass
 
         # Validate required fields
         entry_price = p.get("entry_price")
