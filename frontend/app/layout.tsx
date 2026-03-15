@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import { getSiteOrigin, getSiteUrl, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
+import { getSiteOrigin, getSiteUrl, OG_IMAGE_PATH, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 import { I18nProvider } from "@/lib/i18n/context";
 import { ExpertChatWrapper } from "@/components/ExpertChatWrapper";
 import { SwarmProvider } from "@/contexts/SwarmWebSocketContext";
@@ -62,11 +62,20 @@ export const metadata: Metadata = {
     url: "/",
     locale: "en_US",
     alternateLocale: ["tr_TR", "th_TH", "ar_AE", "ru_RU", "zh_CN"],
+    images: [
+      {
+        url: OG_IMAGE_PATH,
+        width: 1200,
+        height: 630,
+        alt: SITE_NAME,
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: SITE_NAME,
     description: SITE_DESCRIPTION,
+    images: [OG_IMAGE_PATH],
   },
   manifest: "/manifest.json",
   icons: {
@@ -84,7 +93,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: "#000000",
-  colorScheme: "dark",
+  colorScheme: "dark light",
 };
 
 export default function RootLayout({
@@ -100,6 +109,7 @@ export default function RootLayout({
     applicationCategory: "FinanceApplication",
     operatingSystem: "Web",
     description: SITE_DESCRIPTION,
+    image: `${siteUrl.origin}${OG_IMAGE_PATH}`,
     inLanguage: LOCALES.map((l) => l),
     offers: [
       {
@@ -138,12 +148,17 @@ export default function RootLayout({
     "@type": "Organization",
     name: SITE_NAME,
     url: siteUrl.origin,
+    logo: `${siteUrl.origin}/brand/logo-mark.svg`,
+    description: SITE_DESCRIPTION,
     sameAs: [],
   };
 
   return (
-    <html lang="en" className="dark">
-      <body className={`${inter.variable} ${spaceGrotesk.variable} font-sans bg-black text-slate-200 antialiased selection:bg-[#00f0ff]/30 selection:text-[#00f0ff]`}>
+    <html lang="en" className="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('u2algo_theme');if(t==='light'){document.documentElement.classList.remove('dark');document.documentElement.classList.add('light')}}catch(e){}})()` }} />
+      </head>
+      <body className={`${inter.variable} ${spaceGrotesk.variable} font-sans antialiased`} style={{ background: 'var(--u2-surface-base)', color: 'var(--u2-text-primary)' }}>
         {/* Skip to main content — a11y */}
         <a
           href="#main-content"
@@ -151,7 +166,7 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        <div className="fixed inset-0 z-[-1] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-black via-black to-black opacity-100 pointer-events-none"></div>
+        <div className="fixed inset-0 z-[-1] opacity-100 pointer-events-none" style={{ background: 'radial-gradient(ellipse at top, var(--u2-surface-base), var(--u2-surface-base))' }}></div>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }} />
         <I18nProvider>

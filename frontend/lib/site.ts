@@ -10,9 +10,10 @@ export function getSiteOrigin(): URL {
   return new URL(getSiteUrl());
 }
 
-export const SITE_NAME = "U2Algo";
+export const SITE_NAME = "u2Algo - AI-Powered Algorithmic Trading";
 export const SITE_DESCRIPTION =
-  "Crypto indicators workbench with backend-calculated signals and modern charting.";
+  "Trade smarter with AI analysis. Elliott Wave, Smart Money Concepts, backtesting, and automated trading bots for crypto.";
+export const OG_IMAGE_PATH = "/og-image.png";
 
 /** Per-locale meta descriptions for SEO */
 export const LOCALE_META: Record<string, { description: string; title: string }> = {
