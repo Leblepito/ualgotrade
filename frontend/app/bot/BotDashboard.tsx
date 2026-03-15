@@ -44,6 +44,7 @@ interface BotStatus {
   >;
   is_testnet?: boolean;
   has_api_keys?: boolean;
+  wallet_error?: string | null;
   config?: BotConfig;
   wallet?: {
     balances: { asset: string; free: number; locked: number; total: number }[];
@@ -853,6 +854,21 @@ export default function BotDashboard() {
           </div>
         ) : (
           <>
+            {/* ── Wallet Error Banner ──────────────────────── */}
+            {status?.wallet_error && (
+              <div className="mt-4 mb-3 rounded-lg border border-[#ffaa00]/30 bg-[#ffaa00]/10 px-4 py-3 flex items-start gap-3 animate-stagger-in">
+                <span className="text-lg mt-0.5">⚠️</span>
+                <div>
+                  <p className="text-sm font-bold text-[#ffaa00] font-display mb-1">Binance Wallet Sync Failed</p>
+                  <p className="text-xs text-slate-400">{status.wallet_error}</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Make sure your <code className="text-[#00f0ff]">BINANCE_TRADE_API_KEY</code> and <code className="text-[#00f0ff]">BINANCE_TRADE_API_SECRET</code> are
+                    {status.is_testnet ? " testnet keys (from testnet.binancefuture.com)" : " live Binance keys"}.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* ── Hero Wallet Card ──────────────────────────── */}
             <div className="mt-4 mb-5 rounded-xl border border-white/[0.06] bg-gradient-to-br from-[#0d1117] via-[#0a0e17] to-[#0d1117] p-5 sm:p-6 animate-stagger-in animate-glow-border" style={{ animationDelay: "100ms" }}>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">

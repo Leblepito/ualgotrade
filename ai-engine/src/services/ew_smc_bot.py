@@ -221,6 +221,7 @@ class EWSMCBot:
         self._task: asyncio.Task | None = None
         self._trading_client = None
         self._wallet_cache: dict | None = None
+        self._wallet_error: str | None = None
         self._last_funding_rate: dict | None = None
         self._funding_rates: dict[str, dict] = {}  # Per-symbol FR cache
         self._wallet_last_fetch: float = 0
@@ -562,6 +563,7 @@ class EWSMCBot:
                 logger.warning("Failed to set hedge mode: %s", e)
 
         # Sync portfolio from Binance wallet (live mode)
+        self._wallet_error: str | None = None
         if self.config.mode == BotMode.LIVE and self._trading_client:
             try:
                 wallet = await self._trading_client.get_wallet_summary()
@@ -577,6 +579,9 @@ class EWSMCBot:
                     if real_balance > self.state.max_portfolio:
                         self.state.max_portfolio = real_balance
                     logger.info("Portfolio synced from Binance wallet: $%.2f", real_balance)
+                else:
+                    self._wallet_error = "Wallet returned zero balance — check API keys match the correct environment (testnet vs live)"
+                    logger.warning(self._wallet_error)
 
                 # Load trades from PostgreSQL first (survives deploys)
                 if not self.state.active_trades:
@@ -595,7 +600,9 @@ class EWSMCBot:
                 # This guarantees: positions count × orders-per-position, no duplicates.
                 await self._reset_all_orders()
             except Exception as e:
-                logger.warning("Failed to sync wallet on start: %s", e)
+                self._wallet_error = f"Binance wallet sync failed: {e}"
+                logger.error("Failed to sync wallet on start: %s (testnet=%s, keys_set=%s)",
+                             e, settings.binance_testnet, bool(settings.binance_trade_api_key))
 
         logger.info(
             "EW+SMC Bot started: mode=%s portfolio=$%.2f symbols=%s timeframes=%s hedge=%s",
@@ -779,6 +786,7 @@ class EWSMCBot:
             "has_api_keys": bool(settings.binance_trade_api_key),
             "config": self.get_config(),
             "wallet": self._wallet_cache,
+            "wallet_error": getattr(self, '_wallet_error', None),
             "funding_rate": self._last_funding_rate,
             "funding_rates": self._funding_rates,
             "pending_orders": [
@@ -1205,6 +1213,7 @@ class EWSMCBot:
         try:
             self._wallet_cache = await self._trading_client.get_wallet_summary()
             self._wallet_last_fetch = now
+            self._wallet_error = None  # Clear error on success
 
             # Periodic reconciliation: remove stale trades not on Binance
             if self._wallet_cache:
@@ -1223,7 +1232,8 @@ class EWSMCBot:
                     except Exception:
                         pass
         except Exception as e:
-            logger.warning("Wallet fetch failed: %s", e)
+            self._wallet_error = f"Wallet fetch failed: {e}"
+            logger.warning("Wallet fetch failed: %s (testnet=%s)", e, settings.binance_testnet)
 
     async def _scan_loop(self):
         """Main scanning loop — checks markets at configured interval."""
