@@ -291,3 +291,16 @@ CREATE INDEX ix_task_history_ts ON task_history(changed_at);
 | Component split breaks 3D state | Extract state first, then split components |
 | Migration data loss | Additive-only migrations, no column drops |
 | scikit-learn binary size | ~30MB, acceptable for backend container |
+| SSE + JWT auth incompatibility | SSE cannot send headers — use query-param token (`?token=...`) for SSE auth |
+| JWT secret key confusion | Use dedicated `COWORK_JWT_SECRET` env var, separate from ThaiTurk's `API_SECRET_KEY` |
+| LLM cost pricing source | Hardcode per-model pricing table in config, update manually per provider changelog |
+| Phase rollback | Feature flags for major changes (SSE, smart routing), gradual rollout via env toggle |
+
+---
+
+## Implementation Notes (from Spec Review)
+
+1. **SSE Auth**: `EventSource` API cannot send custom headers. Phase 3 SSE endpoint must accept auth via query param `?token=<jwt>` instead of Bearer header.
+2. **DB Pool Config**: Consolidate pool tuning to Phase 1.4 only — Phase 3.5 references same values, apply once.
+3. **Phase 4.5 Decomposition**: Split 3D enhancements into 4 independent sub-tasks during planning (tooltip, click-detail, dept-zoom, mini-map).
+4. **Cost Tracking Pricing**: Maintain a `PRICING` dict in config: `{"claude-sonnet-4-20250514": {"input": 3.0, "output": 15.0}, "gemini-2.5-pro": {"input": 1.25, "output": 10.0}}` per 1M tokens.
