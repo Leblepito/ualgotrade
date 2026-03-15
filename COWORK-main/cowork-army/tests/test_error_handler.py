@@ -46,7 +46,9 @@ def test_not_found_returns_404_json():
     assert r.status_code == 404
     body = r.json()
     assert "error" in body
+    assert "detail" in body
     assert "request_id" in body
+    assert "timestamp" in body
 
 
 def test_validation_returns_422():
@@ -64,4 +66,6 @@ def test_unhandled_returns_500_json():
     assert r.status_code == 500
     body = r.json()
     assert "error" in body
+    assert "detail" in body
     assert "request_id" in body
+    assert "timestamp" in body
