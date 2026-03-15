@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
-using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using FinancePlatform.API.Services;
 using FinancePlatform.API.Auth;
 using Microsoft.AspNetCore.RateLimiting;
+using Npgsql;
 
 namespace FinancePlatform.API.Controllers
 {
@@ -16,9 +16,9 @@ namespace FinancePlatform.API.Controllers
         private readonly IAIAgentService _aiService;
         private readonly TradingExpertService _expertService;
         private readonly FundingRateService _fundingService;
+        private readonly NpgsqlDataSource _db;
 
-        /// <summary>In-memory IP tracker for guest question limit (1 per IP).</summary>
-        private static readonly ConcurrentDictionary<string, DateTime> _guestQuestions = new();
+        private static volatile bool _guestTableEnsured;
 
         /// <summary>Blocked trading/analysis topics for guest users.</summary>
         private static readonly string[] _blockedGuestTopics = new[]
@@ -36,11 +36,13 @@ namespace FinancePlatform.API.Controllers
         public AIController(
             IAIAgentService aiService,
             TradingExpertService expertService,
-            FundingRateService fundingService)
+            FundingRateService fundingService,
+            NpgsqlDataSource db)
         {
             _aiService = aiService;
             _expertService = expertService;
             _fundingService = fundingService;
+            _db = db;
         }
 
         /// <summary>Get client IP, considering X-Forwarded-For for reverse proxies.</summary>
@@ -59,26 +61,15 @@ namespace FinancePlatform.API.Controllers
         }
 
         /// <summary>
-        /// Enforce guest limit: 1 question per IP, only plan/pricing topics allowed.
+        /// Enforce guest limit: 1 question per IP per day, only plan/pricing topics allowed.
+        /// Persisted to PostgreSQL so limits survive restarts.
         /// Returns null if allowed, or an IActionResult to return immediately.
         /// </summary>
-        private IActionResult? EnforceGuestLimit(string message)
+        private async Task<IActionResult?> EnforceGuestLimitAsync(string message, CancellationToken ct)
         {
             if (IsAuthenticated()) return null; // Authenticated users → no limit
 
             var ip = GetClientIp();
-
-            // Check if IP already used their free question
-            if (_guestQuestions.ContainsKey(ip))
-            {
-                return StatusCode(429, new
-                {
-                    error = "guest_limit_reached",
-                    message = "You've used your free question. Sign up for unlimited access!",
-                    messagetr = "Ucretsiz soru hakkinizi kullandiniz. Sinirsiz erisim icin uye olun!",
-                    signupUrl = "/auth"
-                });
-            }
 
             // Topic filter — block trading/analysis topics for guests
             var msgLower = message.ToLowerInvariant();
@@ -95,9 +86,53 @@ namespace FinancePlatform.API.Controllers
                 });
             }
 
-            // Record IP — this is their 1 free question
-            _guestQuestions[ip] = DateTime.UtcNow;
+            await using var conn = await _db.OpenConnectionAsync(ct);
+            await EnsureGuestTableAsync(conn, ct);
+
+            // Try to claim the free question (INSERT fails if IP already used today)
+            const string claimSql = """
+                INSERT INTO guest_ai_question (ip_address)
+                SELECT @ip
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM guest_ai_question
+                    WHERE ip_address = @ip AND asked_at >= CURRENT_DATE
+                )
+                RETURNING id
+                """;
+            await using var cmd = new NpgsqlCommand(claimSql, conn);
+            cmd.Parameters.AddWithValue("ip", ip);
+            var result = await cmd.ExecuteScalarAsync(ct);
+
+            if (result is null)
+            {
+                return StatusCode(429, new
+                {
+                    error = "guest_limit_reached",
+                    message = "You've used your free question. Sign up for unlimited access!",
+                    messagetr = "Ucretsiz soru hakkinizi kullandiniz. Sinirsiz erisim icin uye olun!",
+                    signupUrl = "/auth"
+                });
+            }
+
             return null;
+        }
+
+        private static async Task EnsureGuestTableAsync(NpgsqlConnection conn, CancellationToken ct)
+        {
+            if (_guestTableEnsured) return;
+
+            const string ddl = """
+                CREATE TABLE IF NOT EXISTS guest_ai_question (
+                    id BIGSERIAL PRIMARY KEY,
+                    ip_address TEXT NOT NULL,
+                    asked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+                CREATE INDEX IF NOT EXISTS idx_guest_ai_ip_date
+                    ON guest_ai_question (ip_address, asked_at);
+                """;
+            await using var cmd = new NpgsqlCommand(ddl, conn);
+            await cmd.ExecuteNonQueryAsync(ct);
+            _guestTableEnsured = true;
         }
 
         /// <summary>Kids chat — "Grandmaster Owl" for children's education.</summary>
@@ -108,7 +143,7 @@ namespace FinancePlatform.API.Controllers
                 return BadRequest("Message cannot be empty.");
 
             // Guest limit enforcement
-            var guestBlock = EnforceGuestLimit(request.Message);
+            var guestBlock = await EnforceGuestLimitAsync(request.Message, default);
             if (guestBlock != null) return guestBlock;
 
             var marketSummary = await _fundingService.GetRecentMarketSummary();
@@ -129,7 +164,7 @@ namespace FinancePlatform.API.Controllers
                 return BadRequest(new { error = "Message cannot be empty." });
 
             // Guest limit enforcement
-            var guestBlock = EnforceGuestLimit(request.Message);
+            var guestBlock = await EnforceGuestLimitAsync(request.Message, default);
             if (guestBlock != null) return guestBlock;
 
             var validAgeGroups = new[] { "kids", "teens", "adults" };
