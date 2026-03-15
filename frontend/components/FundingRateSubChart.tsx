@@ -52,6 +52,14 @@ function computeSMA(data: { time: Time; value: number }[], period: number) {
   return result;
 }
 
+/** Gradient opacity: more intense color for higher absolute values */
+function fundingBarColor(value: number): string {
+  const opacity = Math.min(1, 0.3 + Math.min(0.7, Math.abs(value) * 10));
+  return value >= 0
+    ? `rgba(0, 255, 136, ${opacity.toFixed(2)})`
+    : `rgba(255, 51, 102, ${opacity.toFixed(2)})`;
+}
+
 /**
  * Align 8h funding rate data to candle timestamps (Coinalyze-style).
  * Each candle inherits the funding rate of its enclosing 8h period.
@@ -81,9 +89,7 @@ function alignFundingToCandles(
       return {
         time: ct as unknown as Time,
         value,
-        color: value >= 0
-          ? `rgba(34,197,94,${Math.min(0.9, 0.3 + Math.abs(value) * 8)})`
-          : `rgba(239,68,68,${Math.min(0.9, 0.3 + Math.abs(value) * 8)})`,
+        color: fundingBarColor(value),
       };
     });
   }
@@ -96,9 +102,7 @@ function alignFundingToCandles(
     return {
       time: ct as unknown as Time,
       value,
-      color: value >= 0
-        ? `rgba(34,197,94,${Math.min(0.9, 0.3 + Math.abs(value) * 8)})`
-        : `rgba(239,68,68,${Math.min(0.9, 0.3 + Math.abs(value) * 8)})`,
+      color: fundingBarColor(value),
     };
   });
 }
@@ -123,6 +127,10 @@ function rateColor(v: number): string {
   return "text-slate-400";
 }
 
+const CHART_HEIGHT = 180;
+const MAX_RETRIES = 2;
+const RETRY_DELAY_MS = 3000;
+
 export default function FundingRateSubChart({
   symbol,
   interval,
@@ -143,6 +151,7 @@ export default function FundingRateSubChart({
   const [exchangeCount, setExchangeCount] = useState(0);
   const [dataError, setDataError] = useState<string | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
+  const [emptyData, setEmptyData] = useState(false);
 
   // Create chart
   useEffect(() => {
@@ -150,15 +159,15 @@ export default function FundingRateSubChart({
 
     const chart = createChart(containerRef.current, {
       layout: {
-        background: { type: ColorType.Solid, color: "#0a0a0a" },
+        background: { type: ColorType.Solid, color: "var(--u2-surface-base, #0a0a0a)" as string },
         textColor: "#94a3b8",
         fontSize: 10,
       },
       width: containerRef.current.clientWidth,
-      height: 150,
+      height: CHART_HEIGHT,
       grid: {
         vertLines: { visible: false },
-        horzLines: { color: "rgba(148,163,184,0.04)", style: 1 },
+        horzLines: { color: "rgba(148,163,184,0.06)", style: 1 },
       },
       timeScale: {
         timeVisible: true,
@@ -189,8 +198,8 @@ export default function FundingRateSubChart({
     histogramSeriesRef.current = histogramSeries;
 
     const smaSeries = chart.addSeries(LineSeries, {
-      color: "#f59e0b",
-      lineWidth: 2,
+      color: "#00f0ff",
+      lineWidth: 1.5 as any,
       priceLineVisible: false,
       lastValueVisible: false,
       crosshairMarkerVisible: false,
@@ -200,7 +209,7 @@ export default function FundingRateSubChart({
     // Zero baseline
     histogramSeries.createPriceLine({
       price: 0,
-      color: "rgba(148,163,184,0.15)",
+      color: "rgba(148, 163, 184, 0.25)",
       lineWidth: 1,
       lineStyle: 2,
       axisLabelVisible: false,
@@ -259,40 +268,61 @@ export default function FundingRateSubChart({
     };
   }, [visible, mainChart]);
 
-  // Fetch funding rate history
+  // Fetch funding rate history with retry
   useEffect(() => {
     if (!visible) return;
     let cancelled = false;
     const ac = new AbortController();
 
     const fetchData = async (isInitial = false) => {
-      try {
-        if (isInitial) setDataLoading(true);
-        const base = apiBaseUrl();
-        const normalizedSymbol = symbol.replace(/USDT$/, "").replace(/BUSD$/, "") + "USDT";
-        const res = await fetch(
-          `${base}/api/FundingRate/btc/history?symbol=${normalizedSymbol}&limit=200`,
-          { signal: ac.signal, cache: "no-store" },
-        );
+      let lastError: string | null = null;
+      const attempts = isInitial ? MAX_RETRIES + 1 : 1;
+
+      for (let attempt = 0; attempt < attempts; attempt++) {
         if (cancelled) return;
-        if (!res.ok) {
-          if (isInitial) setDataError(`Funding rate API error: ${res.status}`);
-          return;
+        // Wait before retry (skip first attempt)
+        if (attempt > 0) {
+          await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+          if (cancelled) return;
         }
-        const data = (await res.json()) as FundingRateHistoryItem[];
-        if (cancelled) return;
-        if (!data.length) {
-          if (isInitial) setDataError("No funding rate history available for this symbol");
-          return;
+
+        try {
+          if (isInitial && attempt === 0) setDataLoading(true);
+          const base = apiBaseUrl();
+          const normalizedSymbol = symbol.replace(/USDT$/, "").replace(/BUSD$/, "") + "USDT";
+          const res = await fetch(
+            `${base}/api/FundingRate/btc/history?symbol=${normalizedSymbol}&limit=200`,
+            { signal: ac.signal, cache: "no-store" },
+          );
+          if (cancelled) return;
+          if (!res.ok) {
+            lastError = `Funding rate API error: ${res.status}`;
+            continue; // retry
+          }
+          const data = (await res.json()) as FundingRateHistoryItem[];
+          if (cancelled) return;
+          if (!data.length) {
+            setEmptyData(true);
+            setDataError(null);
+            rawFundingRef.current = [];
+            if (isInitial) setDataLoading(false);
+            return;
+          }
+          rawFundingRef.current = [...data].sort((a, b) => a.time - b.time);
+          setDataError(null);
+          setEmptyData(false);
+          if (isInitial) setDataLoading(false);
+          return; // success, stop retrying
+        } catch (e) {
+          if (cancelled) return;
+          lastError = "Failed to load funding rate data";
         }
-        rawFundingRef.current = [...data].sort((a, b) => a.time - b.time);
-        setDataError(null);
-      } catch (e) {
-        if (!cancelled && isInitial) {
-          setDataError("Failed to load funding rate data");
-        }
-      } finally {
-        if (!cancelled && isInitial) setDataLoading(false);
+      }
+
+      // All retries exhausted
+      if (!cancelled && isInitial) {
+        setDataError(lastError);
+        setDataLoading(false);
       }
     };
 
@@ -353,33 +383,41 @@ export default function FundingRateSubChart({
 
   const currentRate = aggregated?.oiWeightedCurrent ?? 0;
   const predictedRate = aggregated?.oiWeightedPredicted ?? 0;
+  const displaySymbol = symbol.replace(/USDT$/, "").replace(/BUSD$/, "");
 
   return (
-    <div className="w-full border-t border-white/[0.06]">
-      {/* Loading / Error overlay */}
+    <div className="w-full" style={{ borderTop: "1px solid var(--u2-border-subtle, rgba(255,255,255,0.06))" }}>
+      {/* Loading overlay */}
       {dataLoading && (
-        <div className="flex items-center justify-center h-[150px]" style={{ background: "var(--u2-surface-base, #0a0a0a)" }}>
+        <div className="flex items-center justify-center gap-2" style={{ height: CHART_HEIGHT, background: "var(--u2-surface-base, #0a0a0a)" }}>
           <span className="text-xs" style={{ color: "var(--u2-text-muted)" }}>Loading funding rate data...</span>
         </div>
       )}
+      {/* Error overlay */}
       {dataError && !dataLoading && (
-        <div className="flex items-center justify-center h-[150px] gap-2" style={{ background: "var(--u2-surface-base, #0a0a0a)" }}>
+        <div className="flex items-center justify-center gap-2" style={{ height: CHART_HEIGHT, background: "var(--u2-surface-base, #0a0a0a)" }}>
           <span className="text-xs" style={{ color: "var(--u2-text-muted)" }}>{dataError}</span>
           <button onClick={() => { setDataError(null); setDataLoading(true); }} className="text-xs text-[#00f0ff] hover:underline">Retry</button>
         </div>
       )}
+      {/* Empty data overlay */}
+      {emptyData && !dataLoading && !dataError && (
+        <div className="flex items-center justify-center gap-2" style={{ height: CHART_HEIGHT, background: "var(--u2-surface-base, #0a0a0a)" }}>
+          <span className="text-xs" style={{ color: "var(--u2-text-muted)" }}>No funding rate data available for {displaySymbol}</span>
+        </div>
+      )}
       {/* Coinalyze-style header */}
-      <div className="flex items-center justify-between px-3 py-1.5 bg-[#0a0a0a]">
+      <div className="flex items-center justify-between px-3 py-1.5" style={{ background: "var(--u2-surface-base, #0a0a0a)" }}>
         <div className="flex items-center gap-3">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
             Aggregated Funding Rate
           </span>
           <span className="text-[10px] text-slate-600">|</span>
-          <span className="text-[10px] text-[#ffaa00]/80 font-medium">SMA({smaPeriod})</span>
+          <span className="text-[10px] text-[#00f0ff]/80 font-medium">SMA({smaPeriod})</span>
           {exchangeCount > 0 && (
             <>
               <span className="text-[10px] text-slate-600">|</span>
-              <span className="text-[10px] text-slate-600">{exchangeCount} exchanges</span>
+              <span className="text-[10px] text-slate-500 font-medium">{exchangeCount} exchanges</span>
             </>
           )}
         </div>
@@ -397,11 +435,21 @@ export default function FundingRateSubChart({
                 {predictedRate >= 0 ? "+" : ""}{predictedRate.toFixed(4)}%
               </span>
             </div>
-            <span className="text-[8px] text-slate-600 italic">OI-weighted</span>
+            <span className="text-[9px] text-slate-600 italic">OI-Weighted</span>
+            <span className="text-[10px] text-slate-600">|</span>
+            {currentRate >= 0 ? (
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#00ff88]/10 text-[#00ff88] uppercase tracking-wide">
+                Bullish
+              </span>
+            ) : (
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#ff3366]/10 text-[#ff3366] uppercase tracking-wide">
+                Bearish
+              </span>
+            )}
           </div>
         )}
       </div>
-      <div ref={containerRef} className="w-full" style={{ height: 150, display: dataLoading || dataError ? "none" : "block" }} />
+      <div ref={containerRef} className="w-full" style={{ height: CHART_HEIGHT, display: dataLoading || dataError || emptyData ? "none" : "block" }} />
     </div>
   );
 }
