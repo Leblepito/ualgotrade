@@ -12,6 +12,7 @@ import logging
 import structlog
 from pathlib import Path
 from contextlib import asynccontextmanager
+from dotenv import load_dotenv
 from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -40,6 +41,9 @@ _start_time = time.time()
 
 @asynccontextmanager
 async def lifespan(app):
+    # Load .env file into os.environ before anything else
+    load_dotenv(BASE / ".env", override=False)
+
     # Validate environment variables on startup
     validate_env()
 
@@ -233,13 +237,8 @@ async def api_auto_events(limit: int = 50, since: str = ""):
 # ══════════════ SETTINGS ══════════════
 @app.get("/api/settings/api-key-status")
 async def api_key_status():
+    # load_dotenv() in lifespan already populated os.environ from .env
     key = os.environ.get("ANTHROPIC_API_KEY", "")
-    if not key:
-        env = BASE / ".env"
-        if env.exists():
-            for line in env.read_text().splitlines():
-                if line.startswith("ANTHROPIC_API_KEY=") and line.split("=", 1)[1].strip():
-                    key = line.split("=", 1)[1].strip()
     return {"set": bool(key), "preview": (key[:12] + "...") if key else ""}
 
 @app.post("/api/settings/api-key")
