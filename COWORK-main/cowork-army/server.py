@@ -5,6 +5,7 @@ FastAPI backend matching CLAUDE.md spec exactly.
 """
 import asyncio
 import os
+import time
 import uuid
 import uvicorn
 import logging
@@ -18,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from database import setup_db, get_db
 from database.connection import set_event_loop
 from registry import BASE_AGENTS
-from runner import spawn_agent, kill_agent, get_statuses, get_output
+from runner import spawn_agent, kill_agent, get_statuses, get_output, PROCS
 from commander import delegate_task, create_dynamic_agent
 from autonomous import autonomous
 from logging_config import configure_logging
@@ -33,6 +34,7 @@ WORKSPACE = BASE / "workspace"
 
 MAX_UPLOAD_SIZE = 5 * 1024 * 1024  # 5MB
 ALLOWED_MIMES = {"text/plain", "application/json", "image/png", "image/jpeg", "image/gif"}
+_start_time = time.time()
 
 
 @asynccontextmanager
@@ -88,6 +90,33 @@ async def api_info():
         "agents": len(agents), "bridge_connected": False, "bridge_count": 0,
         "autonomous": autonomous.running, "autonomous_ticks": autonomous.tick_count,
     }
+
+
+# ══════════════ HEALTH ══════════════
+@app.get("/health")
+async def health_simple():
+    """Simple health check for load balancers and legacy clients."""
+    return {"status": "ok", "version": "7.0"}
+
+
+@app.get("/api/health")
+async def health_check():
+    db = get_db()
+    db_ok = False
+    try:
+        count = await db.get_event_count()
+        db_ok = True
+    except Exception:
+        db_ok = False
+    provider = os.environ.get("LLM_PROVIDER", "anthropic")
+    return {
+        "status": "healthy" if db_ok else "degraded",
+        "uptime_seconds": round(time.time() - _start_time, 1),
+        "database": "connected" if db_ok else "disconnected",
+        "llm_provider": provider,
+        "active_agents": len([p for p in PROCS.values() if p.alive]),
+    }
+
 
 # ══════════════ AGENTS ══════════════
 @app.get("/api/agents")
