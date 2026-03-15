@@ -1889,10 +1889,17 @@ class EWSMCBot:
                     await asyncio.sleep(5)
                     continue
 
+                # Collect active hedges for duplicate prevention
+                active_hedges = [
+                    t for t in self.state.active_trades
+                    if t._is_hedge and t.status in ("open", "pending_hedge")
+                ]
+
                 hedge_signals = await self._hedge_agent.analyze_positions(
                     self.state.active_trades,
                     self._wallet_cache,
                     self._funding_rates,
+                    active_hedges=active_hedges,
                 )
 
                 for hs in hedge_signals:
@@ -1902,7 +1909,10 @@ class EWSMCBot:
                             f"Action: {hs.action}\n"
                             f"{hs.reason}"
                         )
-                        if hs.action == "reduce" and hs.suggested_size_pct > 0:
+
+                        if hs.action == "hedge" and hs.suggested_size_pct > 0:
+                            await self._execute_hedge_open(hs)
+                        elif hs.action == "reduce" and hs.suggested_size_pct > 0:
                             await self._execute_hedge_reduce(hs)
                         elif hs.action == "reduce_all":
                             await self._execute_hedge_reduce_all(hs)
