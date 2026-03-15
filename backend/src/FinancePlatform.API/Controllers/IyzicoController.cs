@@ -61,6 +61,7 @@ public sealed class IyzicoController : ControllerBase
     /// </summary>
     [HttpPost("callback")]
     [AllowAnonymous]
+    [RequestSizeLimit(1_048_576)] // 1 MB
     public async Task<IActionResult> Callback(CancellationToken ct)
     {
         var token = Request.Form["token"].ToString();

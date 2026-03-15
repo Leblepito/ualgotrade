@@ -20,6 +20,11 @@ if (int.TryParse(portEnv, out var port) && port > 0)
     builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 }
 
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 10 * 1024 * 1024; // 10 MB
+});
+
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
@@ -238,6 +243,10 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// Global exception handler — must be first middleware
+app.UseMiddleware<FinancePlatform.API.Middleware.ExceptionHandlerMiddleware>();
+app.UseMiddleware<FinancePlatform.API.Middleware.SecurityHeadersMiddleware>();
 
 // Ensure wallet + purchase tables exist on startup
 using (var scope = app.Services.CreateScope())

@@ -64,6 +64,7 @@ public sealed class CryptoPaymentController : ControllerBase
     /// </summary>
     [HttpPost("webhook")]
     [AllowAnonymous]
+    [RequestSizeLimit(1_048_576)] // 1 MB
     public async Task<IActionResult> Webhook(CancellationToken ct)
     {
         var body = await new StreamReader(HttpContext.Request.Body).ReadToEndAsync(ct);
