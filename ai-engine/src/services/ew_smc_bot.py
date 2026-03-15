@@ -226,6 +226,11 @@ class EWSMCBot:
         self._funding_rates: dict[str, dict] = {}  # Per-symbol FR cache
         self._wallet_last_fetch: float = 0
 
+        # Volume filter: top N coins by 24h volume (refreshed every 5 min)
+        self._top_volume_coins: list[str] = []
+        self._top_volume_last_fetch: float = 0
+        self._top_volume_count: int = 10  # Only trade top 10
+
         # Hedge agent for position protection
         from src.agents.hedge_agent import HedgeAgent
         self._hedge_agent = HedgeAgent()
@@ -2596,8 +2601,67 @@ class EWSMCBot:
 
     # ── Trade Execution ───────────────────────────────────────────────
 
+    # ── Volume Filter ─────────────────────────────────────────────
+
+    async def _refresh_top_volume_coins(self):
+        """Fetch 24h ticker from Binance and pick top N USDT coins by volume."""
+        now = time.time()
+        if now - self._top_volume_last_fetch < 300:  # Cache 5 min
+            return
+
+        try:
+            import httpx
+            mirrors = [
+                "https://data-api.binance.vision",
+                "https://api1.binance.com",
+                "https://api.binance.com",
+            ]
+            for mirror in mirrors:
+                try:
+                    async with httpx.AsyncClient(timeout=10) as client:
+                        r = await client.get(f"{mirror}/api/v3/ticker/24hr")
+                        if r.status_code != 200:
+                            continue
+                        tickers = r.json()
+                        # Filter USDT pairs that are in our config symbols
+                        usdt_tickers = [
+                            t for t in tickers
+                            if t["symbol"].endswith("USDT")
+                            and t["symbol"] in self.config.symbols
+                        ]
+                        # Sort by 24h quote volume descending
+                        usdt_tickers.sort(key=lambda t: float(t.get("quoteVolume", 0)), reverse=True)
+                        self._top_volume_coins = [t["symbol"] for t in usdt_tickers[:self._top_volume_count]]
+                        self._top_volume_last_fetch = now
+                        logger.info("Top %d volume coins: %s", self._top_volume_count,
+                                    ", ".join(self._top_volume_coins))
+                        return
+                except Exception:
+                    continue
+        except Exception as e:
+            logger.warning("Failed to fetch volume data: %s", e)
+
+    async def _is_top_volume_coin(self, symbol: str) -> bool:
+        """Check if symbol is in the top N coins by 24h volume."""
+        await self._refresh_top_volume_coins()
+        if not self._top_volume_coins:
+            return True  # If fetch failed, don't block trades
+        return symbol in self._top_volume_coins
+
+    # ── Trade Execution ────────────────────────────────────────────
+
     async def _execute_trade(self, setup: dict, symbol: str, timeframe: str):
-        """Execute a trade from a validated setup. If position already exists in same direction, add to it (DCA)."""
+        """Execute a trade from a validated setup. If position already exists in same direction, add to it (DCA).
+
+        Only opens positions for top 10 coins by 24h volume. Analysis/signals
+        still run on all configured symbols — this filter only applies to
+        actual position opening.
+        """
+        # ── VOLUME FILTER: only trade top 10 by 24h volume ──────────
+        if not await self._is_top_volume_coin(symbol):
+            logger.info("SKIP %s — not in top 10 volume coins (analysis continues)", symbol)
+            return
+
         # ── CHECK EXISTING POSITION ───────────────────────────────────
         existing_trade = next(
             (t for t in self.state.active_trades
