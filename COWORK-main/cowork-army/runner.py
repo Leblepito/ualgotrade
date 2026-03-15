@@ -19,6 +19,7 @@ from exceptions import NotFoundError
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from cache import app_cache
 from cost_tracking import calculate_cost
+from sse import broadcaster
 
 logger = structlog.get_logger()
 
@@ -227,6 +228,18 @@ Isini bitirdiginde sonucu ozetle."""
                     ))
             except Exception as e:
                 logger.warning("cost_tracking_failed", error=str(e))
+
+            # Budget check after cost recording
+            try:
+                from cost_tracking import get_budget_status
+                daily = _sync_db(db.get_daily_spend())
+                budget = get_budget_status(daily)
+                if budget["warning"]:
+                    asyncio.run_coroutine_threadsafe(
+                        broadcaster.broadcast("budget_warning", budget), get_event_loop()
+                    )
+            except Exception as e:
+                logger.warning("budget_check_failed", error=str(e))
 
             if text:
                 collected_text += text
