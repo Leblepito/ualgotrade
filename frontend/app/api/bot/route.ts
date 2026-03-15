@@ -29,6 +29,11 @@ const AI_ENGINE_URL =
     ? "http://ai-engine.railway.internal:8000"
     : "http://localhost:8000");
 
+const BOT_SERVICES: Record<string, string> = {
+  "ew-smc": process.env.EW_SMC_BOT_URL || AI_ENGINE_URL,
+  "hedge": process.env.HEDGE_BOT_URL || (isRailway ? "http://hedge-bot.railway.internal:8081" : "http://localhost:8081"),
+};
+
 const AI_ENGINE_SECRET = process.env.AI_ENGINE_SECRET || "";
 
 function engineHeaders(): Record<string, string> {
@@ -45,6 +50,33 @@ export async function GET(request: NextRequest) {
   }
 
   const action = request.nextUrl.searchParams.get("action") || "status";
+
+  // --- Multi-bot list action ---
+  if (action === "list") {
+    const results = await Promise.allSettled(
+      Object.entries(BOT_SERVICES).map(async ([botId, baseUrl]) => {
+        const res = await fetch(`${baseUrl}/setups/bot/status`, {
+          headers: engineHeaders(),
+          signal: AbortSignal.timeout(5_000),
+        });
+        if (!res.ok) throw new Error(`${res.status}`);
+        const data = await res.json();
+        return { botId, ...data, status: "running" };
+      })
+    );
+
+    const bots = Object.keys(BOT_SERVICES).map((botId, i) => {
+      const result = results[i];
+      if (result.status === "fulfilled") return result.value;
+      return { botId, status: "error", is_running: false };
+    });
+
+    return NextResponse.json({ bots });
+  }
+
+  // --- Route to specific bot service if botId is provided ---
+  const botId = request.nextUrl.searchParams.get("botId");
+  const targetUrl = botId ? (BOT_SERVICES[botId] || AI_ENGINE_URL) : AI_ENGINE_URL;
 
   let path: string;
   switch (action) {
@@ -78,8 +110,8 @@ export async function GET(request: NextRequest) {
     case "close-all": {
       // Proxy close-all as POST to backend (even though this is a GET handler)
       try {
-        console.log(`[api/bot] GET close-all → POST ${AI_ENGINE_URL}/setups/bot/close-all`);
-        const closeRes = await fetch(`${AI_ENGINE_URL}/setups/bot/close-all`, {
+        console.log(`[api/bot] GET close-all → POST ${targetUrl}/setups/bot/close-all`);
+        const closeRes = await fetch(`${targetUrl}/setups/bot/close-all`, {
           method: "POST",
           headers: engineHeaders(),
           body: "{}",
@@ -98,8 +130,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    console.log(`[api/bot] GET → ${AI_ENGINE_URL}${path}`);
-    const res = await fetch(`${AI_ENGINE_URL}${path}`, {
+    console.log(`[api/bot] GET → ${targetUrl}${path}`);
+    const res = await fetch(`${targetUrl}${path}`, {
       headers: engineHeaders(),
       signal: AbortSignal.timeout(10_000),
     });
@@ -114,9 +146,9 @@ export async function GET(request: NextRequest) {
     const data = await res.json();
     return NextResponse.json(data);
   } catch (e) {
-    console.error(`[api/bot] GET ${AI_ENGINE_URL}${path} failed:`, e);
+    console.error(`[api/bot] GET ${targetUrl}${path} failed:`, e);
     return NextResponse.json(
-      { error: "AI Engine unreachable", target: `${AI_ENGINE_URL}${path}`, details: String(e) },
+      { error: "AI Engine unreachable", target: `${targetUrl}${path}`, details: String(e) },
       { status: 503 },
     );
   }
@@ -130,6 +162,8 @@ export async function POST(request: NextRequest) {
   }
 
   const action = request.nextUrl.searchParams.get("action") || "start";
+  const postBotId = request.nextUrl.searchParams.get("botId");
+  const postTargetUrl = postBotId ? (BOT_SERVICES[postBotId] || AI_ENGINE_URL) : AI_ENGINE_URL;
 
   let path: string;
   switch (action) {
@@ -154,8 +188,8 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
     const method = action === "config" ? "PATCH" : "POST";
-    console.log(`[api/bot] ${method} → ${AI_ENGINE_URL}${path}`);
-    const res = await fetch(`${AI_ENGINE_URL}${path}`, {
+    console.log(`[api/bot] ${method} → ${postTargetUrl}${path}`);
+    const res = await fetch(`${postTargetUrl}${path}`, {
       method,
       headers: engineHeaders(),
       body: JSON.stringify(body),
@@ -172,9 +206,9 @@ export async function POST(request: NextRequest) {
     const data = await res.json();
     return NextResponse.json(data);
   } catch (e) {
-    console.error(`[api/bot] POST ${AI_ENGINE_URL}${path} failed:`, e);
+    console.error(`[api/bot] POST ${postTargetUrl}${path} failed:`, e);
     return NextResponse.json(
-      { error: "AI Engine unreachable", target: `${AI_ENGINE_URL}${path}`, details: String(e) },
+      { error: "AI Engine unreachable", target: `${postTargetUrl}${path}`, details: String(e) },
       { status: 503 },
     );
   }

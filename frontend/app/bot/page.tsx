@@ -4,9 +4,9 @@ import BotPageClient from "./BotPageClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "EW+SMC Trading Bot | U2Algo",
+  title: "Trading Bots | u2Algo",
   description:
-    "Elliott Wave + Smart Money Concepts algorithmic trading bot. Paper and live trading with optimized parameters.",
+    "AI-powered trading bots. EW-SMC Trader and Hedge Bot with real-time performance tracking.",
 };
 
 export default function BotPage() {
