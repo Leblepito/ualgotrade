@@ -619,3 +619,72 @@ async def get_bot_wallet():
             "testnet": settings.binance_testnet,
             "error": str(e),
         }
+
+
+# ══════════════════════════════════════════════════════════════════════
+#  Hedge Bot Endpoints — range-based hedge (LONG at support, SHORT at resistance)
+#  Routes mirror EW-SMC pattern so frontend proxy works with botId=hedge
+# ══════════════════════════════════════════════════════════════════════
+
+from src.services.hedge_bot import (
+    hedge_bot_status, start_hedge_bot, stop_hedge_bot,
+    hedge_bot_trades, hedge_bot_config, update_hedge_bot_config,
+    _hedge_bot,
+)
+
+hedge_router = APIRouter()
+
+
+@hedge_router.get("/bot/status")
+async def get_hedge_status():
+    return await hedge_bot_status()
+
+
+@hedge_router.post("/bot/start")
+async def start_hedge(config: dict = {}):
+    await start_hedge_bot(config)
+    return {"ok": True, "status": "started"}
+
+
+@hedge_router.post("/bot/stop")
+async def stop_hedge():
+    result = await stop_hedge_bot()
+    return {"ok": True, **result}
+
+
+@hedge_router.get("/bot/trades")
+async def get_hedge_trades():
+    trades = await hedge_bot_trades()
+    return {"trades": trades, "count": len(trades)}
+
+
+@hedge_router.get("/bot/config")
+async def get_hedge_config():
+    return await hedge_bot_config()
+
+
+@hedge_router.patch("/bot/config")
+async def patch_hedge_config(request: dict):
+    updated = await update_hedge_bot_config(request)
+    return {"updated": True, "config": updated}
+
+
+@hedge_router.get("/bot/balance")
+async def get_hedge_balance():
+    return _hedge_bot.get_balance()
+
+
+@hedge_router.get("/bot/wallet")
+async def get_hedge_wallet():
+    return _hedge_bot.get_wallet()
+
+
+@hedge_router.get("/bot/positions")
+async def get_hedge_positions():
+    positions = _hedge_bot.get_positions()
+    return {"positions": positions, "count": len(positions)}
+
+
+@hedge_router.get("/bot/open-orders")
+async def get_hedge_open_orders():
+    return {"orders": [], "count": 0}

@@ -33,6 +33,7 @@ interface HedgeBotStatus {
   config?: {
     max_positions: number;
     min_funding_rate: number;
+    position_pct: number;
     sl_pct: number;
     tp_pct: number;
   };
@@ -216,6 +217,7 @@ export default function HedgeBotDetail({ isAdmin }: HedgeBotDetailProps) {
   const config = s.config ?? {
     max_positions: 5,
     min_funding_rate: 0.01,
+    position_pct: 10,
     sl_pct: 3,
     tp_pct: 2,
   };
@@ -236,7 +238,7 @@ export default function HedgeBotDetail({ isAdmin }: HedgeBotDetailProps) {
             className="text-lg font-bold font-display flex items-center gap-2"
             style={{ color: "var(--u2-text-primary)" }}
           >
-            {"\uD83D\uDEE1\uFE0F"} Hedge Bot &mdash; Funding Rate Arbitrage
+            {"\uD83D\uDEE1\uFE0F"} Hedge Bot &mdash; Range Hedge
           </h2>
           <div className="flex items-center gap-3 mt-1 text-xs">
             <span className="flex items-center gap-1.5">
@@ -314,18 +316,18 @@ export default function HedgeBotDetail({ isAdmin }: HedgeBotDetailProps) {
           className="text-sm font-bold font-display mb-1"
           style={{ color: "var(--u2-primary-light)" }}
         >
-          Strategy: Spot Long + Perp Short
+          Strategy: Range-Based Hedge (Long + Short)
         </h3>
         <p className="text-xs mb-3" style={{ color: "var(--u2-text-muted)" }}>
-          Earn funding rate payments while maintaining a delta-neutral hedge.
+          Open simultaneous LONG and SHORT positions at key support/resistance levels using Binance Futures hedge mode.
         </p>
         <div className="space-y-1.5">
           {[
-            "Find coins with high funding rate",
-            "Buy spot (long)",
-            "Short perpetual futures (same qty)",
-            "Collect funding payments every 8h",
-            "Close both when rate normalizes",
+            "Detect support/resistance range for each symbol",
+            "Price at support zone → open LONG position",
+            "Price at resistance zone → open SHORT position",
+            "Both positions can be open simultaneously (hedge mode)",
+            "SL/TP placed independently for each direction",
           ].map((step, i) => (
             <div
               key={i}
@@ -454,7 +456,7 @@ export default function HedgeBotDetail({ isAdmin }: HedgeBotDetailProps) {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               { label: "Max Positions", value: String(config.max_positions) },
-              { label: "Min Funding Rate", value: `${config.min_funding_rate}%` },
+              { label: "Position Size", value: `${config.position_pct || 10}%` },
               { label: "Stop Loss", value: `${config.sl_pct}%` },
               { label: "Take Profit", value: `${config.tp_pct}%` },
             ].map((item) => (

@@ -31,7 +31,7 @@ const AI_ENGINE_URL =
 
 const BOT_SERVICES: Record<string, string> = {
   "ew-smc": process.env.EW_SMC_BOT_URL || AI_ENGINE_URL,
-  "hedge": process.env.HEDGE_BOT_URL || (isRailway ? "http://hedge-bot.railway.internal:8081" : "http://localhost:8081"),
+  "hedge": process.env.HEDGE_BOT_URL || AI_ENGINE_URL, // Hedge runs inside AI Engine (no separate service)
 };
 
 const AI_ENGINE_SECRET = process.env.AI_ENGINE_SECRET || "";
@@ -53,15 +53,22 @@ export async function GET(request: NextRequest) {
 
   // --- Multi-bot list action ---
   if (action === "list") {
+    // Bot path prefixes: ew-smc uses /setups/bot, hedge uses /setups/hedge/bot
+    const BOT_PATH_PREFIX: Record<string, string> = {
+      "ew-smc": "/setups/bot",
+      "hedge": "/setups/hedge/bot",
+    };
+
     const results = await Promise.allSettled(
       Object.entries(BOT_SERVICES).map(async ([botId, baseUrl]) => {
-        const res = await fetch(`${baseUrl}/setups/bot/status`, {
+        const prefix = BOT_PATH_PREFIX[botId] || "/setups/bot";
+        const res = await fetch(`${baseUrl}${prefix}/status`, {
           headers: engineHeaders(),
           signal: AbortSignal.timeout(5_000),
         });
         if (!res.ok) throw new Error(`${res.status}`);
         const data = await res.json();
-        return { botId, ...data, status: "running" };
+        return { botId, ...data, status: data.is_running ? "running" : "stopped" };
       })
     );
 
@@ -77,11 +84,13 @@ export async function GET(request: NextRequest) {
   // --- Route to specific bot service if botId is provided ---
   const botId = request.nextUrl.searchParams.get("botId");
   const targetUrl = botId ? (BOT_SERVICES[botId] || AI_ENGINE_URL) : AI_ENGINE_URL;
+  // Hedge bot uses /setups/hedge/bot/* prefix, EW-SMC uses /setups/bot/*
+  const botPathPrefix = botId === "hedge" ? "/setups/hedge/bot" : "/setups/bot";
 
   let path: string;
   switch (action) {
     case "trades":
-      path = "/setups/bot/trades";
+      path = `${botPathPrefix}/trades`;
       break;
     case "scan": {
       const symbol = request.nextUrl.searchParams.get("symbol") || "BTCUSDT";
@@ -93,25 +102,25 @@ export async function GET(request: NextRequest) {
       path = "/setups/top";
       break;
     case "balance":
-      path = "/setups/bot/balance";
+      path = `${botPathPrefix}/balance`;
       break;
     case "wallet":
-      path = "/setups/bot/wallet";
+      path = `${botPathPrefix}/wallet`;
       break;
     case "config":
-      path = "/setups/bot/config";
+      path = `${botPathPrefix}/config`;
       break;
     case "positions":
-      path = "/setups/bot/positions";
+      path = `${botPathPrefix}/positions`;
       break;
     case "open-orders":
-      path = "/setups/bot/open-orders";
+      path = `${botPathPrefix}/open-orders`;
       break;
     case "close-all": {
       // Proxy close-all as POST to backend (even though this is a GET handler)
       try {
-        console.log(`[api/bot] GET close-all → POST ${targetUrl}/setups/bot/close-all`);
-        const closeRes = await fetch(`${targetUrl}/setups/bot/close-all`, {
+        console.log(`[api/bot] GET close-all → POST ${targetUrl}${botPathPrefix}/close-all`);
+        const closeRes = await fetch(`${targetUrl}${botPathPrefix}/close-all`, {
           method: "POST",
           headers: engineHeaders(),
           body: "{}",
@@ -125,7 +134,7 @@ export async function GET(request: NextRequest) {
     }
     case "status":
     default:
-      path = "/setups/bot/status";
+      path = `${botPathPrefix}/status`;
       break;
   }
 
@@ -164,24 +173,25 @@ export async function POST(request: NextRequest) {
   const action = request.nextUrl.searchParams.get("action") || "start";
   const postBotId = request.nextUrl.searchParams.get("botId");
   const postTargetUrl = postBotId ? (BOT_SERVICES[postBotId] || AI_ENGINE_URL) : AI_ENGINE_URL;
+  const postBotPrefix = postBotId === "hedge" ? "/setups/hedge/bot" : "/setups/bot";
 
   let path: string;
   switch (action) {
     case "stop":
-      path = "/setups/bot/stop";
+      path = `${postBotPrefix}/stop`;
       break;
     case "close-all":
-      path = "/setups/bot/close-all";
+      path = `${postBotPrefix}/close-all`;
       break;
     case "scan":
       path = "/setups/scan";
       break;
     case "config":
-      path = "/setups/bot/config";
+      path = `${postBotPrefix}/config`;
       break;
     case "start":
     default:
-      path = "/setups/bot/start";
+      path = `${postBotPrefix}/start`;
       break;
   }
 

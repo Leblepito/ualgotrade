@@ -14,8 +14,8 @@ const BOTS = [
   {
     id: "hedge",
     name: "Hedge Bot",
-    description: "Funding rate arbitrage \u2014 spot long + perp short",
-    market: "Spot + USDT-M Futures",
+    description: "Range-based hedge \u2014 long at support, short at resistance",
+    market: "USDT-M Futures (Hedge Mode)",
     icon: "\uD83D\uDEE1\uFE0F",
   },
 ];
