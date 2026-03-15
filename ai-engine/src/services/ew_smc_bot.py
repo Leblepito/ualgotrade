@@ -1316,7 +1316,7 @@ class EWSMCBot:
         On startup, _reset_all_orders already placed initial orders.
         """
         await asyncio.sleep(15)  # Let _reset_all_orders finish first
-        _ORDER_COOLDOWN = 60  # Don't re-create within 60s of last placement
+        _ORDER_COOLDOWN = 120  # Don't re-create within 120s of last placement
 
         while self.state.is_running:
             try:
@@ -1497,12 +1497,39 @@ class EWSMCBot:
                                 continue
 
                         # ── Verify existing SL/TP orders by stored ID ──
+                        # First check: do we have ALL expected order IDs?
+                        # If any ID is 0 and cooldown has passed, do a full replacement instead
+                        # of placing individual orders (prevents partial order sets)
+                        tp_plan = self._build_tp_plan(trade, position_qty, info)
+                        expected_ids = [("SL", trade.sl_order_id)]
+                        for tp_label, _, _ in tp_plan:
+                            if "2" in tp_label:
+                                expected_ids.append((tp_label, trade.tp2_order_id))
+                            elif "3" in tp_label:
+                                expected_ids.append((tp_label, trade.tp3_order_id))
+                            else:
+                                expected_ids.append((tp_label, trade.tp1_order_id))
+
+                        missing_ids = [(lbl, oid) for lbl, oid in expected_ids if not oid or oid <= 0]
+                        sl_cooldown_key = "_sl_last_placed"
+                        sl_last = getattr(trade, sl_cooldown_key, 0) or 0
+
+                        if missing_ids and (now - sl_last >= _ORDER_COOLDOWN):
+                            # Some orders missing and cooldown passed — do full replacement
+                            logger.info("[verify] %s missing orders %s — full replacement",
+                                        trade.symbol, [m[0] for m in missing_ids])
+                            await self._replace_orders_for_trade(
+                                trade, position_qty, sl_side, pos_side, info, now,
+                            )
+                            state_changed = True
+                            continue
+
+                        # All order IDs present — verify each individually
                         await self._verify_order_by_id(
                             trade, "SL", trade.sl_order_id, position_qty,
                             trade.stop_loss, sl_side, pos_side, info, True, now, _ORDER_COOLDOWN,
                         )
 
-                        tp_plan = self._build_tp_plan(trade, position_qty, info)
                         for tp_label, tp_price, tp_qty in tp_plan:
                             if "2" in tp_label:
                                 oid = trade.tp2_order_id
@@ -1757,15 +1784,24 @@ class EWSMCBot:
         side: str, pos_side: str | None, info: dict,
         is_sl: bool, now: float, cooldown: int,
     ):
-        """Verify a single order by its stored ID. Re-create if gone."""
+        """Verify a single order by its stored ID. Re-create ONLY if confirmed gone.
+
+        Critical invariant: sum(TP quantities) + SL quantity must equal position quantity.
+        Never place duplicate orders — if in doubt, skip and check again next cycle.
+        """
         if expected_price <= 0 or expected_qty <= 0:
             return
 
-        last_placed_attr = "_sl_last_placed" if is_sl else "_tp_last_placed"
-        last_placed = getattr(trade, last_placed_attr, 0) or 0
+        # Per-order cooldown: use label-specific tracking to avoid TP1 cooldown blocking TP2
+        cooldown_key = f"_{label.lower().replace(' ', '_')}_last_placed"
+        last_placed = getattr(trade, cooldown_key, None)
+        if last_placed is None:
+            # Fall back to generic SL/TP cooldown
+            last_placed_attr = "_sl_last_placed" if is_sl else "_tp_last_placed"
+            last_placed = getattr(trade, last_placed_attr, 0) or 0
 
         if stored_id and stored_id > 0:
-            # Trust recently placed orders
+            # Trust recently placed orders — don't even query
             if now - last_placed < cooldown:
                 return
             try:
@@ -1776,29 +1812,56 @@ class EWSMCBot:
                     order_qty = float(order_data.get("origQty", order_data.get("quantity", 0)))
                     qty_precision = info.get("quantity_precision", 3)
                     if order_qty > 0 and abs(order_qty - expected_qty) > 10 ** (-qty_precision):
-                        # Qty mismatch — cancel and re-create
-                        logger.warning("[verify] %s QTY MISMATCH %s: order=%.6f expected=%.6f",
+                        # Qty mismatch — cancel and re-create via _replace_orders_for_trade
+                        # DON'T place individual order here — let full replacement handle it
+                        logger.warning("[verify] %s QTY MISMATCH %s: order=%.6f expected=%.6f — scheduling full replacement",
                                        label, trade.symbol, order_qty, expected_qty)
-                        try:
-                            await self._trading_client.cancel_order(trade.symbol, stored_id)
-                        except Exception:
-                            pass
+                        position_qty = self._trading_client.round_quantity(trade.quantity, info)
+                        sl_side = "SELL" if trade.direction == "LONG" else "BUY"
+                        p_side = trade.position_side or None
+                        await self._replace_orders_for_trade(trade, position_qty, sl_side, p_side, info, now)
+                        return  # Full replacement done — don't process remaining individual orders
                     else:
-                        return  # Order is correct
+                        return  # Order is correct — qty matches
                 elif status == "FILLED":
                     logger.info("[verify] %s FILLED for %s", label, trade.symbol)
-                    return  # Don't re-create — position closing
-                else:
+                    # Clear stored ID so we don't keep querying a filled order
+                    if is_sl:
+                        trade.sl_order_id = 0
+                    elif "2" in label:
+                        trade.tp2_order_id = 0
+                    elif "3" in label:
+                        trade.tp3_order_id = 0
+                    else:
+                        trade.tp1_order_id = 0
+                    return  # Don't re-create — position is closing/closed
+                elif status in ("CANCELED", "EXPIRED", "REJECTED"):
                     logger.warning("[verify] %s status=%s for %s — will re-create",
                                    label, status, trade.symbol)
+                    # Clear the stale ID before re-creating
+                    if is_sl:
+                        trade.sl_order_id = 0
+                    elif "2" in label:
+                        trade.tp2_order_id = 0
+                    elif "3" in label:
+                        trade.tp3_order_id = 0
+                    else:
+                        trade.tp1_order_id = 0
+                else:
+                    # Unknown status — skip, don't create duplicates
+                    logger.warning("[verify] %s unknown status=%s for %s — skipping", label, status, trade.symbol)
+                    return
             except Exception as e:
-                logger.warning("[verify] %s get_order failed %s: %s — skipping", label, trade.symbol, e)
+                # Can't verify order — DON'T re-create (would cause duplicates)
+                # Skip this cycle and try again next time
+                logger.warning("[verify] %s get_order failed %s: %s — skipping (no duplicate risk)", label, trade.symbol, e)
                 return
         else:
+            # No stored order ID — respect cooldown before creating
             if now - last_placed < cooldown:
                 return
 
-        # Re-create order
+        # Re-create order (only reached if order confirmed CANCELED/EXPIRED/REJECTED or never existed)
         rounded_price = self._trading_client.round_price(expected_price, info)
         min_notional = info.get("min_notional", 5.0)
         if expected_qty * expected_price < min_notional:
@@ -1884,12 +1947,21 @@ class EWSMCBot:
                 else:
                     trade.tp1_order_id = oid
                 trade._tp_last_placed = now
+
+            # Set per-label cooldown to prevent duplicate creation
+            cooldown_key = f"_{label.lower().replace(' ', '_')}_last_placed"
+            setattr(trade, cooldown_key, now)
+
             self.save_state()
-            logger.warning("[verify] %s PLACED %s: qty=%.6f price=%.4f id=%s",
-                           label, trade.symbol, qty, price,
-                           trade.sl_order_id if is_sl else trade.tp1_order_id)
+            oid_display = trade.sl_order_id if is_sl else (
+                trade.tp2_order_id if "2" in label else
+                trade.tp3_order_id if "3" in label else
+                trade.tp1_order_id
+            )
+            logger.info("[orders] %s PLACED %s: qty=%.6f price=%.4f id=%s",
+                        label, trade.symbol, qty, price, oid_display)
         except Exception as e:
-            logger.error("[verify] %s place failed %s: %s", label, trade.symbol, e)
+            logger.error("[orders] %s place failed %s: %s", label, trade.symbol, e)
 
     async def _hedge_loop(self):
         """Every 5s: analyze positions for hedge signals and auto-execute."""
