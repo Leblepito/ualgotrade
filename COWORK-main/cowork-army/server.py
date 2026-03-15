@@ -40,6 +40,28 @@ BASE = Path(__file__).parent
 WORKSPACE = BASE / "workspace"
 
 MAX_UPLOAD_SIZE = 5 * 1024 * 1024  # 5MB
+
+VALID_PROVIDERS = {"anthropic", "gemini"}
+
+
+def _read_env_file() -> dict:
+    """Read .env file and return as a dict."""
+    env_path = BASE / ".env"
+    result = {}
+    if env_path.exists():
+        for line in env_path.read_text().splitlines():
+            if "=" in line and not line.startswith("#"):
+                k, _, v = line.partition("=")
+                result[k.strip()] = v.strip().strip('"')
+    return result
+
+
+def _write_env_file(updates: dict) -> None:
+    """Write key-value updates to .env file (merge with existing)."""
+    env_path = BASE / ".env"
+    current = _read_env_file()
+    current.update(updates)
+    env_path.write_text("\n".join(f"{k}={v}" for k, v in current.items()) + "\n")
 ALLOWED_MIMES = {"text/plain", "application/json", "image/png", "image/jpeg", "image/gif"}
 _start_time = time.time()
 
@@ -93,7 +115,7 @@ async def lifespan(app):
     logger.info("server_shutdown_complete")
 
 
-app = FastAPI(title="COWORK.ARMY", version="5.0", lifespan=lifespan)
+app = FastAPI(title="COWORK.ARMY", version="7.0", lifespan=lifespan)
 configure_logging()
 add_error_handlers(app)
 
@@ -117,7 +139,7 @@ async def api_info():
     db = get_db()
     agents = await db.get_all_agents()
     return {
-        "name": "COWORK.ARMY", "version": "5.0", "mode": "production",
+        "name": "COWORK.ARMY", "version": "7.0", "mode": "production",
         "agents": len(agents), "bridge_connected": False, "bridge_count": 0,
         "autonomous": autonomous.running, "autonomous_ticks": autonomous.tick_count,
     }
@@ -247,6 +269,23 @@ async def api_create_task(title: str = Form(...), description: str = Form(""),
     await broadcaster.broadcast("task_update", {"status": "created"})
     return result
 
+@app.put("/api/tasks/{task_id}")
+async def api_update_task(task_id: str, status: str = Form(""), log_message: str = Form("")):
+    db = get_db()
+    t = await db.get_task(task_id)
+    if not t:
+        raise NotFoundError("task", task_id)
+    updates = {}
+    if status:
+        updates["status"] = status
+    if log_message:
+        log = t.get("log", []) or []
+        log.append(log_message)
+        updates["log"] = log
+    if updates:
+        await db.update_task(task_id, **updates)
+    return await db.get_task(task_id)
+
 # ══════════════ COMMANDER ══════════════
 @app.post("/api/commander/delegate")
 async def api_delegate(body: DelegateRequest):
@@ -310,23 +349,41 @@ async def api_key_status():
     cached = app_cache.get("settings:provider_config")
     if cached is not None:
         return cached
-    # load_dotenv() in lifespan already populated os.environ from .env
-    key = os.environ.get("ANTHROPIC_API_KEY", "")
-    result = {"set": bool(key), "preview": (key[:12] + "...") if key else ""}
+    active_provider = os.environ.get("LLM_PROVIDER", "anthropic")
+    ant_key = os.environ.get("ANTHROPIC_API_KEY", "")
+    gem_key = os.environ.get("GEMINI_API_KEY", "")
+    result = {
+        "active_provider": active_provider,
+        "set": bool(ant_key if active_provider == "anthropic" else gem_key),
+        "preview": (ant_key[:12] + "...") if ant_key else "",
+        "anthropic": {"set": bool(ant_key), "preview": (ant_key[:12] + "...") if ant_key else ""},
+        "gemini": {"set": bool(gem_key), "preview": (gem_key[:12] + "...") if gem_key else ""},
+    }
     app_cache.set("settings:provider_config", result, ttl=600)
     return result
 
 @app.post("/api/settings/api-key")
-async def api_set_key(key: str = Form(...)):
-    env = BASE / ".env"
-    lines = []
-    if env.exists():
-        lines = [l for l in env.read_text().splitlines() if not l.startswith("ANTHROPIC_API_KEY=")]
-    lines.append(f"ANTHROPIC_API_KEY={key}")
-    env.write_text("\n".join(lines) + "\n")
-    os.environ["ANTHROPIC_API_KEY"] = key
+async def api_set_key(key: str = Form(...), provider: str = Form("anthropic")):
+    env_key = "GEMINI_API_KEY" if provider == "gemini" else "ANTHROPIC_API_KEY"
+    _write_env_file({env_key: key})
+    os.environ[env_key] = key
     app_cache.delete("settings:provider_config")
-    return {"status": "saved", "preview": key[:12] + "..."}
+    return {"status": "saved", "preview": key[:12] + "...", "provider": provider}
+
+@app.get("/api/settings/llm-provider")
+async def api_get_llm_provider():
+    provider = os.environ.get("LLM_PROVIDER", "anthropic")
+    return {"provider": provider}
+
+@app.post("/api/settings/llm-provider")
+async def api_set_llm_provider(provider: str = Form(...)):
+    if provider not in VALID_PROVIDERS:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=400, detail=f"Invalid provider '{provider}'. Valid: {', '.join(VALID_PROVIDERS)}")
+    _write_env_file({"LLM_PROVIDER": provider})
+    os.environ["LLM_PROVIDER"] = provider
+    app_cache.delete("settings:provider_config")
+    return {"provider": provider, "status": "saved"}
 
 # ══════════════ WORKSPACE ══════════════
 @app.get("/api/workspace/{agent_id}")
