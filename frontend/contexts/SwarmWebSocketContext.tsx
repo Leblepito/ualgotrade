@@ -73,7 +73,7 @@ interface SwarmContextValue {
   /** Kill switch active */
   killSwitch: boolean;
   /** WebSocket connection state */
-  wsStatus: "connecting" | "connected" | "disconnected" | "error";
+  wsStatus: "connecting" | "connected" | "reconnecting" | "disconnected" | "error";
   /** New signal toast queue */
   signalToasts: SignalToast[];
   /** Risk/alert toast queue */

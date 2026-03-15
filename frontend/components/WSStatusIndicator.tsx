@@ -5,6 +5,7 @@ import type { WSStatus } from "@/hooks/useWebSocket";
 const STATUS_CONFIG: Record<WSStatus, { color: string; label: string; pulse: boolean }> = {
   connected: { color: "#22c55e", label: "Live", pulse: true },
   connecting: { color: "#f59e0b", label: "Connecting", pulse: true },
+  reconnecting: { color: "#f97316", label: "Reconnecting", pulse: true },
   disconnected: { color: "#6b7280", label: "Offline", pulse: false },
   error: { color: "#ef4444", label: "Error", pulse: false },
 };
