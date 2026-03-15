@@ -23,7 +23,7 @@ from database import setup_db, get_db
 from database.connection import set_event_loop
 from registry import BASE_AGENTS
 from runner import spawn_agent, kill_agent, get_statuses, get_output, PROCS
-from commander import delegate_task, create_dynamic_agent
+from commander import delegate_task, create_dynamic_agent, init_router
 from autonomous import autonomous
 from logging_config import configure_logging
 from middleware.error_handler import add_error_handlers
@@ -59,6 +59,9 @@ async def lifespan(app):
 
     # Seed base agents
     await db.seed_base_agents(BASE_AGENTS)
+
+    # Fit smart router with all agents
+    await init_router()
 
     # Setup workspace directories
     agents = await db.get_all_agents()
