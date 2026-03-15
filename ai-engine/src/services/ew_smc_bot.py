@@ -1358,10 +1358,13 @@ class EWSMCBot:
                                     info = await self._trading_client.get_exchange_info(child.symbol)
                                     qty = self._trading_client.round_quantity(child.quantity, info)
                                     if qty > 0:
-                                        await self._trading_client.create_market_order(
+                                        order = await self._trading_client.create_market_order(
                                             symbol=child.symbol, side=close_side,
                                             quantity=qty, position_side=pos_side,
                                         )
+                                        if not order or order.get("status") not in ("FILLED", "PARTIALLY_FILLED", "NEW"):
+                                            logger.warning("[verify] Hedge child close order not filled %s", child.symbol)
+                                            continue
                                     child.status = "closed"
                                     child.exit_time = time.time()
                                     logger.info("[verify] Closed hedge child %s (parent %s stale)",
