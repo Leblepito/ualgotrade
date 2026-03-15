@@ -8,9 +8,11 @@ from src.core.message_bus import TOPIC_ORDER_PLACED, TOPIC_ORDER_FAILED
 @pytest.fixture
 def mock_trading_client():
     client = MagicMock()
-    client.place_market_order = AsyncMock(return_value={"orderId": 99001, "status": "FILLED"})
-    client.place_algo_order = AsyncMock(return_value={"clientAlgoId": "algo_001"})
-    client.cancel_order = AsyncMock(return_value=True)
+    client.create_market_order = AsyncMock(return_value={"orderId": 99001, "status": "FILLED"})
+    client.create_stop_loss_order = AsyncMock(return_value={"algoId": 99002})
+    client.create_take_profit_order = AsyncMock(return_value={"algoId": 99003})
+    client.cancel_order = AsyncMock(return_value={})
+    client.get_order = AsyncMock(return_value={"status": "CANCELED"})
     return client
 
 
@@ -55,7 +57,7 @@ async def test_place_entry_order_emits_event(order_manager):
 async def test_place_entry_order_handles_failure(order_manager):
     mgr, mock_db, mock_bus = order_manager
     mock_db.insert_order.return_value = 1
-    mgr._client.place_market_order = AsyncMock(side_effect=Exception("API error"))
+    mgr._client.create_market_order = AsyncMock(side_effect=Exception("API error"))
     with patch("src.services.order_manager.db_pool", mock_db):
         order_id = await mgr.place_entry_order(
             trade_id="T001", signal_id=10, symbol="BTCUSDT",

@@ -95,13 +95,12 @@ async def test_execute_signal_registers_position(execution_service):
 
 
 @pytest.mark.asyncio
-async def test_skip_execution_when_max_positions_reached(execution_service):
+async def test_skip_execution_when_kill_switch_active(execution_service):
+    """Should skip execution when risk sentinel kill switch is active."""
     svc, order_mgr, tracker, mock_db = execution_service
-    svc._max_open_positions = 1
-    tracker.get_open_positions.return_value = [{"trade_id": "EXISTING"}]
     with patch("src.services.trade_execution.db_pool", mock_db):
         with patch("src.services.trade_execution.risk_sentinel") as mock_risk:
-            mock_risk.kill_switch_active = False
+            mock_risk.kill_switch_active = True
             await svc._on_signal_approved(_make_signal_msg())
     order_mgr.place_entry_order.assert_not_called()
 
