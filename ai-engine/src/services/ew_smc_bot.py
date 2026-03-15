@@ -62,8 +62,8 @@ class BotConfig:
     scan_interval_seconds: int = 60        # 1 minute
     min_confidence: float = 0.50
     min_risk_reward: float = 1.0
-    max_risk_per_trade_pct: float = 5.0    # 5% of portfolio per trade
-    max_position_pct: float = 10.0        # Max position size as % of available balance
+    max_risk_per_trade_pct: float = 2.0    # 2% of total balance max loss per trade (when SL hits)
+    max_position_pct: float = 10.0        # Position size as % of available balance
     reserved_balance_pct: float = 50.0    # Reserve this % of balance for hedge bot (not used for new positions)
     max_daily_trades: int = 999            # effectively unlimited
     max_open_positions: int = 20           # effectively unlimited
@@ -2525,7 +2525,7 @@ class EWSMCBot:
         try:
             info = await self._trading_client.get_exchange_info(symbol)
 
-            # Position sizing: same as initial — max_position_pct% of usable balance
+            # Position sizing: risk-based — max loss at SL = max_risk_per_trade_pct% of balance
             available_balance = self.state.portfolio_usdt
             if self._wallet_cache and self._wallet_cache.get("available_balance"):
                 available_balance = self._wallet_cache["available_balance"]
@@ -2535,13 +2535,9 @@ class EWSMCBot:
             max_position_usdt = usable_balance * (self.config.max_position_pct / 100.0)
             sl_distance = abs(entry_price - setup["stop_loss"])
             sl_pct = sl_distance / entry_price if entry_price > 0 else 0.05
-            max_risk_pct = self.config.max_risk_per_trade_pct / 100.0
-
-            if sl_pct > max_risk_pct and sl_pct > 0:
-                position_size_usdt = max_position_usdt * (max_risk_pct / sl_pct)
-            else:
-                position_size_usdt = max_position_usdt
-            position_size_usdt = min(position_size_usdt, max_position_usdt)
+            max_loss_usdt = usable_balance * (self.config.max_risk_per_trade_pct / 100.0)
+            risk_based_size = max_loss_usdt / sl_pct if sl_pct > 0 else max_position_usdt
+            position_size_usdt = min(max_position_usdt, risk_based_size)
 
             if position_size_usdt < 50:
                 logger.info("DCA size too small ($%.2f) for %s", position_size_usdt, symbol)
@@ -2742,19 +2738,23 @@ class EWSMCBot:
 
         sl_pct = sl_distance / entry_price  # SL as fraction of entry (e.g. 0.03 = 3%)
 
-        # Step 1: Base position size = max_position_pct% of usable balance
+        # Step 1: Base position size = max_position_pct% of usable balance (e.g. 10%)
         max_position_usdt = usable_balance * (self.config.max_position_pct / 100.0)
 
-        # Step 2: Max risk = 5% of position notional → if SL% > 5%, shrink position
-        max_risk_pct = self.config.max_risk_per_trade_pct / 100.0  # 0.05
-        if sl_pct > max_risk_pct:
-            # SL is wider than 5% → reduce position so loss stays within 5% of position
-            position_size_usdt = max_position_usdt * (max_risk_pct / sl_pct)
+        # Step 2: Risk-based sizing — max loss when SL hits = max_risk_per_trade_pct% of TOTAL balance
+        # Example: balance=$10k, max_risk=2%, max_position=10%
+        #   max_loss = $10k × 2% = $200
+        #   position = $10k × 10% = $1000
+        #   If SL distance = 5%, loss = $1000 × 5% = $50 < $200 → OK, use $1000
+        #   If SL distance = 30%, loss = $1000 × 30% = $300 > $200 → shrink to $200/30% = $667
+        max_loss_usdt = usable_balance * (self.config.max_risk_per_trade_pct / 100.0)
+        if sl_pct > 0:
+            risk_based_size = max_loss_usdt / sl_pct  # position that would lose exactly max_loss at SL
         else:
-            position_size_usdt = max_position_usdt
+            risk_based_size = max_position_usdt
 
-        # Hard cap: never exceed max_position_pct% of available balance
-        position_size_usdt = min(position_size_usdt, max_position_usdt)
+        # Take the smaller of position cap and risk-based size
+        position_size_usdt = min(max_position_usdt, risk_based_size)
 
         # Floor: minimum $50 notional to be worth trading
         if position_size_usdt < 50:
