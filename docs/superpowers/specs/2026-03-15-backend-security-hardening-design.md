@@ -1,41 +1,18 @@
 # Faz 1 — Backend Security Hardening
 
 **Date**: 2026-03-15
-**Status**: Approved
+**Status**: Approved (rev.2 — post spec-review fixes)
 **Scope**: Critical security fixes for the .NET 9 backend
 
 ## Overview
 
-Six security improvements addressing critical vulnerabilities in the backend: JWT key enforcement, global error handling, webhook idempotency, transaction race conditions, security headers, and request size limits.
+Five security improvements addressing critical vulnerabilities in the backend: global error handling, webhook idempotency (all 4 payment providers), transaction race conditions, security headers, and request size limits.
 
-## 1. JWT Signing Key Enforcement
+## 1. JWT Signing Key Enforcement — ALREADY IMPLEMENTED
 
-**File**: `backend/src/FinancePlatform.API/Program.cs` (lines 149-151)
+**Status**: Verified complete. `Program.cs` already throws `InvalidOperationException` in non-development environments when `Auth:SigningKey` is missing.
 
-**Problem**: Production can start without `AUTH__SIGNINGKEY`, generating a random key on each restart. This invalidates all existing JWT tokens and creates unpredictable authentication behavior.
-
-**Solution**:
-- In production (`!IsDevelopment()`): throw `InvalidOperationException` if signing key is missing. App must not start.
-- In development: keep current behavior (random key + console warning).
-
-**Changes**:
-```csharp
-if (string.IsNullOrEmpty(signingKey))
-{
-    if (builder.Environment.IsDevelopment())
-    {
-        signingKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        Console.WriteLine("WARNING: Using random JWT signing key. Tokens will not survive restarts.");
-    }
-    else
-    {
-        throw new InvalidOperationException(
-            "AUTH__SIGNINGKEY must be configured in production. Application cannot start without it.");
-    }
-}
-```
-
-**Files affected**: `Program.cs`
+**No changes needed.**
 
 ## 2. Global Exception Handler Middleware
 
@@ -53,10 +30,16 @@ if (string.IsNullOrEmpty(signingKey))
 
 **New file**: `backend/src/FinancePlatform.API/Middleware/ExceptionHandlerMiddleware.cs`
 
-**Registration in Program.cs**:
+**Registration in Program.cs** — must be the **very first middleware**, before `UseForwardedHeaders`, `UseCors`, `UseAuthentication`, etc.:
+
 ```csharp
-// Add early in the pipeline, before routing
+var app = builder.Build();
+
+// First middleware — catches all exceptions from entire pipeline
 app.UseMiddleware<ExceptionHandlerMiddleware>();
+
+app.UseForwardedHeaders(...);
+// ... rest of pipeline
 ```
 
 **Response format**:
@@ -67,102 +50,131 @@ app.UseMiddleware<ExceptionHandlerMiddleware>();
 }
 ```
 
-## 3. Stripe Webhook Idempotency
+## 3. Payment Webhook Idempotency (All 4 Providers)
 
-**Problem**: Stripe retries failed webhook deliveries. Without idempotency tracking, the same event can be processed multiple times, causing double credits to wallets or duplicate subscription activations.
+**Problem**: All 4 payment providers can retry webhook deliveries. Without idempotency tracking, the same event can be processed multiple times, causing double credits to wallets or duplicate subscription activations.
 
-**Solution**:
+**Affected endpoints**:
+- `StripeController.Webhook` — Stripe retries failed deliveries
+- `CryptoPaymentController.Webhook` — NOWPayments callbacks
+- `PayTrController.Callback` — PayTR explicitly retries until "OK" response
+- `IyzicoController.Callback` — Iyzico callbacks
 
 ### 3a. New migration
-**New file**: `database/postgres/028_stripe_webhook_idempotency.sql`
+**New file**: `database/postgres/028_payment_webhook_idempotency.sql`
 
 ```sql
-CREATE TABLE IF NOT EXISTS stripe_webhook_events (
-    event_id    TEXT PRIMARY KEY,
-    event_type  TEXT NOT NULL,
-    processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE IF NOT EXISTS payment_webhook_events (
+    event_id     TEXT PRIMARY KEY,
+    provider     TEXT NOT NULL,  -- 'stripe', 'nowpayments', 'paytr', 'iyzico'
+    event_type   TEXT NOT NULL,
+    status       TEXT NOT NULL DEFAULT 'processing',  -- 'processing', 'completed', 'failed'
+    processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    completed_at TIMESTAMPTZ
 );
 
-CREATE INDEX idx_stripe_webhook_events_type ON stripe_webhook_events(event_type);
+CREATE INDEX idx_payment_webhook_provider ON payment_webhook_events(provider);
+CREATE INDEX idx_payment_webhook_status ON payment_webhook_events(status)
+    WHERE status = 'processing';
 ```
 
-### 3b. Idempotency check in StripeController
+### 3b. INSERT-first idempotency pattern (prevents TOCTOU race condition)
 
-At the top of the webhook handler, before any business logic:
+The spec uses INSERT-first, NOT SELECT-then-INSERT. This atomically claims ownership:
 
 ```csharp
-// Check if already processed
 await using var conn = new NpgsqlConnection(connectionString);
 await conn.OpenAsync();
 
-var exists = await conn.ExecuteScalarAsync<bool>(
-    "SELECT EXISTS(SELECT 1 FROM stripe_webhook_events WHERE event_id = @id)",
-    new { id = stripeEvent.Id });
+// Atomically claim this event — if another request already inserted, rowsAffected = 0
+await using var claimCmd = conn.CreateCommand();
+claimCmd.CommandText = @"
+    INSERT INTO payment_webhook_events (event_id, provider, event_type, status)
+    VALUES (@id, @provider, @type, 'processing')
+    ON CONFLICT (event_id) DO NOTHING";
+claimCmd.Parameters.AddWithValue("id", eventId);
+claimCmd.Parameters.AddWithValue("provider", "stripe");
+claimCmd.Parameters.AddWithValue("type", eventType);
+var rowsAffected = await claimCmd.ExecuteNonQueryAsync();
 
-if (exists)
+if (rowsAffected == 0)
 {
-    _logger.LogInformation("Webhook {EventId} already processed, skipping", stripeEvent.Id);
+    _logger.LogInformation("Webhook {EventId} already claimed, skipping", eventId);
     return Ok();
 }
 
-// ... process event ...
-
-// Mark as processed (at the end, after successful processing)
-await conn.ExecuteAsync(
-    "INSERT INTO stripe_webhook_events (event_id, event_type) VALUES (@id, @type) ON CONFLICT DO NOTHING",
-    new { id = stripeEvent.Id, type = stripeEvent.Type });
-```
-
-**Files affected**: `StripeController.cs`, new migration file
-
-## 4. Transaction Race Condition Fix
-
-**Problem**: In `BotBetController` and `PredictionController`, after calling `WalletService.DebitAsync`, the code updates the "last" transaction's `reference_id` using a separate query. Under concurrent requests, this can update the wrong transaction.
-
-**Solution**:
-
-### 4a. WalletService changes
-Modify `DebitAsync` and `CreditAsync` to return the inserted transaction ID using PostgreSQL `RETURNING` clause:
-
-```csharp
-// Current: INSERT INTO wallet_transactions (...) VALUES (...)
-// New:     INSERT INTO wallet_transactions (...) VALUES (...) RETURNING id
-
-public async Task<long> DebitAsync(int userId, long amount, string type, string description)
+try
 {
-    // ... existing logic ...
-    var transactionId = await cmd.ExecuteScalarAsync<long>();
-    return transactionId;
+    // ... process event ...
+
+    // Mark completed
+    await MarkWebhookCompleted(conn, eventId);
+}
+catch (Exception ex)
+{
+    // Mark failed so cleanup job can retry
+    await MarkWebhookFailed(conn, eventId);
+    throw;
 }
 ```
 
-Return type changes from `Task` to `Task<long>`.
+### 3c. Cleanup consideration
 
-### 4b. Controller changes
-Use the returned transaction ID directly:
+Events with `status = 'processing'` older than 15 minutes can be retried by a future background job. Events older than 90 days can be pruned. This is out of scope for Faz 1 but documented for future work.
+
+### 3d. Shared helper
+
+Create a `WebhookIdempotencyHelper` static class or extension method to avoid duplicating the pattern across 4 controllers.
+
+**Files affected**: `StripeController.cs`, `CryptoPaymentController.cs`, `PayTrController.cs`, `IyzicoController.cs`, new migration file, new helper class
+
+## 4. Transaction Race Condition Fix
+
+**Problem**: In `BotBetController` and `PredictionController`, after calling `WalletService.DebitAsync`, the code updates the "last" `u2coin_transaction` row's `reference_id`. Under concurrent requests from the same user, this `ORDER BY created_at DESC LIMIT 1` query can match the wrong transaction.
+
+**Solution**:
+
+### 4a. WalletService.LogTransactionAsync changes
+
+The internal `LogTransactionAsync` method inserts into `u2coin_transaction`. Add `RETURNING id` to return the inserted transaction ID:
 
 ```csharp
-// BotBetController - before:
-await _walletService.DebitAsync(userId, amount, "bet_place", "...");
-// then UPDATE wallet_transactions SET reference_id = @ref WHERE user_id = @uid ORDER BY created_at DESC LIMIT 1
+// Inside LogTransactionAsync:
+cmd.CommandText = @"
+    INSERT INTO u2coin_transaction (user_id, type, amount, description, reference_id)
+    VALUES (@userId, @type, @amount, @desc, @refId)
+    RETURNING id";
 
-// BotBetController - after:
-var txId = await _walletService.DebitAsync(userId, amount, "bet_place", "...");
-await UpdateTransactionReference(txId, $"bot_bet:{betId}");
+var transactionId = (long)await cmd.ExecuteScalarAsync();
+return transactionId;
+```
+
+`LogTransactionAsync` return type changes from `Task` to `Task<long>`.
+
+`DebitAsync` currently returns `Task<long?>` (new balance or null). Change to return a tuple `Task<(long? newBalance, long transactionId)>` so callers can access both.
+
+### 4b. Controller changes
+
+```csharp
+// BotBetController — before:
+var newBalance = await _walletService.DebitAsync(userId, amount, "bet_place", description);
+// then: UPDATE u2coin_transaction SET reference_id = ... WHERE user_id = ... ORDER BY created_at DESC LIMIT 1
+
+// BotBetController — after:
+var (newBalance, txId) = await _walletService.DebitAsync(userId, amount, "bet_place", description);
+if (newBalance == null) return BadRequest("Insufficient balance");
+await UpdateTransactionReference(conn, txId, $"bot_bet:{betId}");
 ```
 
 Same pattern for `PredictionController`.
 
 ### 4c. Helper method
-Add a private helper in each controller (or a shared base/service):
 
 ```csharp
-private async Task UpdateTransactionReference(long transactionId, string referenceId)
+private static async Task UpdateTransactionReference(NpgsqlConnection conn, long transactionId, string referenceId)
 {
-    await using var conn = new NpgsqlConnection(_connectionString);
-    await conn.OpenAsync();
     await using var cmd = conn.CreateCommand();
-    cmd.CommandText = "UPDATE wallet_transactions SET reference_id = @ref WHERE id = @id";
+    cmd.CommandText = "UPDATE u2coin_transaction SET reference_id = @ref WHERE id = @id";
     cmd.Parameters.AddWithValue("ref", referenceId);
     cmd.Parameters.AddWithValue("id", transactionId);
     await cmd.ExecuteNonQueryAsync();
@@ -173,7 +185,7 @@ private async Task UpdateTransactionReference(long transactionId, string referen
 
 ## 5. Security Headers Middleware
 
-**Problem**: API responses lack standard security headers, leaving the application vulnerable to clickjacking, MIME-sniffing, and other common attacks.
+**Problem**: API responses lack standard security headers.
 
 **Solution**: Create `SecurityHeadersMiddleware` that adds headers to every response:
 
@@ -185,10 +197,14 @@ private async Task UpdateTransactionReference(long transactionId, string referen
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | Control referrer leakage |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` | Restrict browser features |
 | `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` | API-appropriate CSP |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | Force HTTPS (production only) |
+| `Cache-Control` | `no-store` | Prevent caching of financial data |
 
 **New file**: `backend/src/FinancePlatform.API/Middleware/SecurityHeadersMiddleware.cs`
 
-**Registration in Program.cs**:
+**Note**: HSTS header only added when `!env.IsDevelopment()` to avoid issues with local HTTP dev servers. `Cache-Control: no-store` applied as default; individual endpoints can override if needed.
+
+**Registration in Program.cs** — after exception handler, before routing:
 ```csharp
 app.UseMiddleware<SecurityHeadersMiddleware>();
 ```
@@ -206,41 +222,40 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 ```
 
-For the Stripe webhook endpoint, which may receive larger payloads, use the `[RequestSizeLimit]` attribute:
+For all 4 webhook endpoints, apply a 1 MB limit (webhooks are typically <100KB):
 
 ```csharp
-[HttpPost("webhook")]
-[AllowAnonymous]
-[RequestSizeLimit(5 * 1024 * 1024)] // 5 MB for webhooks
-public async Task<IActionResult> Webhook() { ... }
+[RequestSizeLimit(1 * 1024 * 1024)] // 1 MB — webhook payloads are small
 ```
 
-**Files affected**: `Program.cs`, `StripeController.cs`
+**Files affected**: `Program.cs`, `StripeController.cs`, `CryptoPaymentController.cs`, `PayTrController.cs`, `IyzicoController.cs`
 
 ## Summary of All Changes
 
 | # | Change | New Files | Modified Files |
 |---|--------|-----------|----------------|
-| 1 | JWT key enforcement | — | `Program.cs` |
+| 1 | JWT key enforcement | — | *(already implemented)* |
 | 2 | Exception handler middleware | `Middleware/ExceptionHandlerMiddleware.cs` | `Program.cs` |
-| 3 | Webhook idempotency | `028_stripe_webhook_idempotency.sql` | `StripeController.cs` |
+| 3 | Payment webhook idempotency | `028_payment_webhook_idempotency.sql`, `Helpers/WebhookIdempotencyHelper.cs` | `StripeController.cs`, `CryptoPaymentController.cs`, `PayTrController.cs`, `IyzicoController.cs` |
 | 4 | Transaction race condition fix | — | `WalletService.cs`, `BotBetController.cs`, `PredictionController.cs` |
 | 5 | Security headers middleware | `Middleware/SecurityHeadersMiddleware.cs` | `Program.cs` |
-| 6 | Request body size limit | — | `Program.cs`, `StripeController.cs` |
+| 6 | Request body size limit | — | `Program.cs`, `StripeController.cs`, `CryptoPaymentController.cs`, `PayTrController.cs`, `IyzicoController.cs` |
 
-**Total**: 2 new files, 1 new migration, 6 modified files
+**Total**: 4 new files, 1 new migration, 9 modified files
 
 ## Testing Strategy
 
-- JWT: verify app crashes without key in non-dev, starts fine in dev
-- Exception handler: throw from a test endpoint, verify JSON response
-- Webhook idempotency: send same event_id twice, verify second is no-op
-- Race condition: concurrent debit calls, verify correct transaction references
-- Security headers: curl any endpoint, verify all 6 headers present
+- Exception handler: throw from a test endpoint, verify JSON response with traceId
+- Webhook idempotency: send same event_id twice, verify second returns 200 with no side effects
+- Webhook race: send same event_id concurrently, verify only one processes
+- Race condition: concurrent debit calls for same user, verify correct transaction references
+- Security headers: curl any endpoint, verify all 8 headers present
+- HSTS: verify only present in non-development
 - Request size: send >10MB body, verify 413 response
+- Request size: send >1MB to webhook, verify 413 response
 
 ## Dependencies
 
 - No new NuGet packages required
-- PostgreSQL migration must run before deploying StripeController changes
+- PostgreSQL migration `028` must run before deploying webhook idempotency changes
 - All changes are backward-compatible
