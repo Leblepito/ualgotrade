@@ -1,56 +1,42 @@
 # u2Algo — TODO List
 
-Last updated: 2026-03-15
+Last updated: 2026-03-16
 
-## Completed (2026-03-15 Session) ✅
+## Completed ✅
 
-### Backend
-- [x] DB unification — NpgsqlDataSource singleton (11 services migrated)
-- [x] Structured error handling (5 exception types, error codes)
-- [x] Stripe webhook — invoice.payment_failed handler
-- [x] Guest AI tracking — PostgreSQL-backed (was in-memory)
-- [x] Bugfixes: WalletService null safety, PredictionSettlement tx order, PayTR collision, AlertService bounds check
-- [x] Security: CSP fix, startup config validation, webhook table creation
-- [x] Risk Sentinel max_open_positions 5→20
+### Session 1 (2026-03-15) — Platform Improvement
+- [x] DB unification, structured error handling, Stripe webhook, guest tracking
+- [x] SEO, i18n (43 keys), WebSocket reconnection, full light mode
+- [x] Homepage redesign, multi-bot dashboard, hedge bot dashboard
+- [x] Error boundaries, 404 page, OG image, accessibility, performance
+- [x] Bot trading: order dedup, position sizing, volume filter, settings propagation
 
-### Frontend
-- [x] SEO: OG image, Twitter Card, JSON-LD schema
-- [x] i18n: 43 keys, 6 locales, ExpertChat fully translated
-- [x] WebSocket reconnection with exponential backoff
-- [x] Light mode: ALL pages + ALL components migrated to CSS variables
-- [x] Homepage redesign: animated chart, trust bar
-- [x] Multi-bot dashboard: BotCard, BotGrid, API routing
-- [x] Hedge bot detail dashboard
-- [x] Error boundaries + 404 page
-- [x] Accessibility: ARIA labels, noscript fallback
-- [x] Performance: preconnect, priority loading, dynamic imports
-- [x] Pricing CTA fix, Skeleton/Watchlist light mode
-
-### Bot Trading
-- [x] Duplicate SL/TP order prevention (once-only placement)
-- [x] Position sizing: 10% position, 2% max portfolio loss
-- [x] Volume filter: top 10 coins only for position opening
-- [x] Bot settings propagation from UI to Binance
-- [x] Close-all: batch processing with rate limit handling
-- [x] Hedge mode position_side fix
-- [x] Binance User Data Stream integration (real-time order/position tracking)
-- [x] Frontend SSE for push events
+### Session 2 (2026-03-15-16) — Bot Fixes + P0 + P1
+- [x] Binance User Data Stream + frontend SSE
+- [x] Close-all batch processing with rate limit handling
+- [x] Risk sentinel reset on start/close-all + DB trade cleanup
+- [x] Hedge bot integrated into AI Engine (range-based strategy)
+- [x] Frontend → AI Engine URL fix (public URL)
+- [x] Auto-detect Binance hedge mode
+- [x] Auto-round quantity precision + auto-infer positionSide
+- [x] Symbol validation before order placement
+- [x] Position limit removed → balance-based guard (>50%)
+- [x] Auto-restart uses saved user config (symbols, timeframes, all settings)
+- [x] P0: Telegram bot commands (12 commands including /signals, /uptime)
+- [x] P0: CI/CD pipeline (GitHub Actions: lint+test+build → auto-deploy)
+- [x] P0: Uptime monitoring (self-hosted, Telegram alerts)
+- [x] P1: Controller integration tests (124 total, 20 new)
+- [x] P1: Database migration runner (MigrationRunner + 29 migrations)
+- [x] P1: Per-user rate limiting (auth 300/min, anon 60/min)
+- [x] P1: Mobile app sync (SecureStore, auto refresh, auth gate)
+- [x] P1: Push notifications (Expo notifications hook + Android channel)
+- [x] Backend bugfixes: WalletService, PredictionSettlement, PayTR, AlertService, OrderManager
+- [x] Admin grant-premium endpoint
+- [x] Code review fixes: CSP, Cache-Control, i18n regression, WebSocket offline
 
 ---
 
 ## Upcoming — Priority Order
-
-### P0 — Critical (Do Next)
-- [ ] Telegram bot commands — start/stop bot, check status, get signals, close-all from Telegram
-- [ ] CI/CD pipeline — GitHub Actions: lint, test on PR, auto-deploy to Railway on merge
-- [ ] Uptime monitoring — Better Stack or Uptime Robot for u2algo.com + API + AI Engine
-
-### P1 — High Priority
-- [ ] Controller integration tests (auth, payment, bot endpoints)
-- [ ] Database migration system (replace runtime CREATE TABLE IF NOT EXISTS with proper migrations)
-- [ ] API rate limiting per-user (currently per-IP only — logged-in users should have higher limits)
-- [ ] Mobile app sync — update React Native app with latest API changes
-- [ ] Push notifications for signals (mobile + web)
 
 ### P2 — Medium Priority
 - [ ] Analytics/telemetry — Plausible or PostHog for user behavior tracking
@@ -79,9 +65,10 @@ Last updated: 2026-03-15
 
 | Metric | Value |
 |---|---|
-| Total commits | 65+ |
-| Files changed | 85+ |
-| Lines added | ~4500 |
-| Lines removed | ~1300 |
-| Backend tests | 104 passed |
+| Total commits | 85+ |
+| Files changed | 100+ |
+| Lines added | ~6000 |
+| Lines removed | ~1800 |
+| Backend tests | 124 passed |
 | Frontend build | Clean, 0 errors |
+| Python files | 63 syntax OK |
