@@ -119,10 +119,36 @@ async def _execute_hedge_reduce(self, hs):
             )
 ```
 
+### `_execute_hedge_reduce_all` da aynı fix'i alır
+`_execute_hedge_reduce_all` (satır 2072) aynı SL/TP-stale-orders sorunu var. Her pozisyon reduce edildikten sonra `_replace_orders_for_trade` çağrılır:
+
+```python
+async def _execute_hedge_reduce_all(self, hs):
+    for trade in self.state.active_trades:
+        if trade.status != "open":
+            continue
+        # ... mevcut reduce logic ...
+        if order.get("status") in ("FILLED", "PARTIALLY_FILLED"):
+            fill_qty = float(order.get("executedQty", reduce_qty))
+            trade.quantity -= fill_qty
+            # NEW: Her trade için SL/TP güncelle
+            new_qty = self._trading_client.round_quantity(trade.quantity, info)
+            if new_qty > 0:
+                sl_side = "SELL" if trade.direction == "LONG" else "BUY"
+                pos_side = trade.position_side or None
+                await self._replace_orders_for_trade(
+                    trade, new_qty, sl_side, pos_side, info, time.time()
+                )
+    self.save_state()
+```
+
 ### Edge Cases
 - `new_qty == 0` → Pozisyon tamamen kapanmış, SL/TP yerleştirme yok, trade.status = "closed"
 - `new_qty * price < min_notional` → SL/TP yerleştirilemez, trade'i kapat
-- Reduce sırasında `_verify_sl_tp_loop` da çalışıyor → quantity sync zaten mevcut, çakışma yok çünkü verify loop cooldown (60s) uygular
+- **Concurrency:** `_replace_orders_for_trade` çağrıldığında `_sl_last_placed` / `_tp_last_placed` timestamp güncellenir. Bu, verify loop'un 60s cooldown'unu tetikler ve duplicate placement önlenir. Ancak trailing-profit path ve timeframe re-analysis path cooldown kontrolü yapmaz — bu nedenle per-symbol `asyncio.Lock` eklenir (Module 6)
+
+### Dependency
+**Module 2 bu module'den önce deploy edilmeli.** Çünkü `_replace_orders_for_trade` mevcut haliyle `cancel_all_symbol_orders` çağırır ve hedge mode'da karşı tarafın order'larını siler.
 
 ---
 
@@ -147,10 +173,24 @@ async def cancel_orders_for_position_side(
 3. Sadece eşleşenleri iptal et
 4. Algo order'lar için aynı filtreleme: `GET /fapi/v1/openAlgoOrders?symbol=X` → `positionSide` filtrele
 
+**Not:** Algo order list endpoint'i `positionSide`'ı response'ta döner ama query parametresi olarak kabul etmez. Filtreleme client-side yapılır (tüm algo order'ları çek, kod içinde `positionSide` eşleşmeyenleri atla).
+
 **Entegrasyon:**
-`_replace_orders_for_trade` içinde:
-- `pos_side` varsa → `cancel_orders_for_position_side(symbol, pos_side)` kullan
-- `pos_side` yoksa (one-way mode) → mevcut `cancel_all_symbol_orders` kullan
+`_replace_orders_for_trade` içinde **iki cancel çağrısı da** güncellenir:
+
+```python
+# Satır 1724-1734 — stored ID cancel + bulk cancel
+# Eski:
+await self._trading_client.cancel_all_symbol_orders(trade.symbol)
+
+# Yeni:
+if pos_side:
+    await self._trading_client.cancel_orders_for_position_side(trade.symbol, pos_side)
+else:
+    await self._trading_client.cancel_all_symbol_orders(trade.symbol)
+```
+
+Hem per-ID cancel (satır 1724) hem de bulk fallback (satır 1732) değişir. One-way mode'da mevcut davranış korunur.
 
 ---
 
@@ -194,6 +234,56 @@ _is_hedge: bool = False       # Hedge pozisyon flag'i
 - Aynı symbol+direction'da zaten hedge varsa yeni hedge açılmaz
 - `_hedge_loop` içinde duplicate kontrolü: `any(t._is_hedge and t.symbol == hs.symbol and t.direction == hs.direction for t in active_trades)`
 
+### Race Condition: Orphan Adoption vs Hedge Open
+**Problem:** `_execute_hedge_open` market order açıp fill aldıktan sonra, `ActiveTrade` oluşturmadan önce `_verify_sl_tp_loop` çalışırsa, yeni pozisyonu "orphan" olarak adopt eder → aynı pozisyon için 2 trade objesi oluşur.
+
+**Çözüm: Sentinel pattern.** Market order açmadan ÖNCE `active_trades`'e bir "pending_hedge" sentinel ekle:
+
+```python
+async def _execute_hedge_open(self, hs):
+    # 1. Sentinel ekle — orphan adoption bunu atlayacak
+    sentinel = ActiveTrade(
+        trade_id=f"HEDGE_PENDING_{hs.symbol}_{int(time.time())}",
+        symbol=hs.symbol,
+        direction=hs.direction,
+        position_side=hs.direction,
+        entry_price=0,
+        stop_loss=0, take_profit_1=0, take_profit_2=0, take_profit_3=0,
+        position_size_usdt=0,
+        setup_type="hedge_defense",
+        confidence=0, score=0, entry_time=time.time(),
+        status="pending_hedge",  # Özel status — verify loop atlar
+        quantity=0,
+        _is_hedge=True,
+        _hedge_parent_id=parent_trade.trade_id,
+    )
+    self.state.active_trades.append(sentinel)
+    self.save_state()
+
+    # 2. Market order aç
+    order = await self._trading_client.create_market_order(...)
+
+    # 3. Sentinel'i gerçek trade'e dönüştür
+    sentinel.entry_price = fill_price
+    sentinel.quantity = fill_qty
+    sentinel.status = "open"
+    sentinel.order_id = order.get("orderId", 0)
+    # ... SL/TP hesapla ve yerleştir ...
+```
+
+Orphan adoption'da bu sentinel'i atlama:
+```python
+# Satır 1432 (orphan adoption) — pending_hedge status'ü atla
+trade_symbols = {
+    (t.symbol, t.position_side or "")
+    for t in self.state.active_trades
+    if t.status in ("open", "pending_hedge")
+}
+```
+
+### SL/TP Ratio Açıklaması
+Hedge SL %3, TP %2 — risk/reward negatif görünür ama bu bilinçli bir seçim. Hedge'in amacı kâr etmek değil, ana pozisyonu korumak. Hedge kaybetse bile ana pozisyonun korunması net pozitif sonuç verir. TP düşük tutulur çünkü hedge kısa ömürlüdür — koruma sağladıktan sonra hızla kapanmalıdır.
+
 ---
 
 ## Module 4: Hedge Lifecycle Management
@@ -205,13 +295,14 @@ Hedge pozisyonu açıldıktan sonra ne olacağı tanımsız.
 `_verify_sl_tp_loop` ve `_hedge_loop` içinde lifecycle kuralları:
 
 ### Rule 1: Ana Pozisyon Kapandığında Hedge Kapansın
-`_verify_sl_tp_loop` stale trade removal bölümünde:
+Module 0'daki yeni stale detection ile çalışır. Stale detection artık `(symbol, positionSide)` bazlı olduğu için, ana LONG pozisyon kapandığında (SL hit veya likidasyon) hedge SHORT hâlâ exchange'de kalsa bile ana trade stale olarak tespit edilir:
+
 ```python
-# Mevcut: stale = [t for t in active_trades if t.symbol not in live_symbols]
-# Yeni: ana pozisyon kapandığında ilişkili hedge'leri de kapat
+# Stale trade'ler tespit edildikten sonra:
 for trade in stale:
+    self.state.active_trades.remove(trade)
+    # Bu ana trade kapandıysa, hedge child'larını da kapat
     if not trade._is_hedge:
-        # Bu ana trade kapandı — hedge child'larını bul ve kapat
         hedge_children = [
             t for t in self.state.active_trades
             if t._hedge_parent_id == trade.trade_id and t.status == "open"
@@ -222,6 +313,17 @@ for trade in stale:
 
 ### Rule 2: Hedge Kendi SL/TP'sine Ulaşırsa Bağımsız Kapansın
 Mevcut `_verify_sl_tp_loop` SL/TP doğrulaması hedge trade'lere de uygulanır (aynı akış). Fark yok — hedge trade de `ActiveTrade` olduğu için verify loop otomatik handle eder.
+
+### Rule 2b: Hedge Likidasyon Tespiti
+Hedge pozisyonu exchange tarafından likidasyona uğrarsa, `position_amt == 0` olur ama `ActiveTrade` `status="open"` kalır. Module 0'daki stale detection bunu yakalar: `(symbol, positionSide)` key artık `live_pos_map`'te yoktur → trade stale olarak kaldırılır ve alert gönderilir:
+
+```python
+if trade._is_hedge and trade in stale:
+    await send_alert(
+        f"⚠️ <b>HEDGE CLOSED: {trade.symbol}</b>\n"
+        f"Hedge position no longer exists on exchange (SL/TP hit or liquidated)"
+    )
+```
 
 ### Rule 3: Hedge Cooldown
 Aynı symbol için ardışık hedge açılmaması:
@@ -262,6 +364,35 @@ async def _hedge_loop(self):
 
 ---
 
+## Module 6: Per-Symbol Concurrency Lock
+
+### Problem
+3 async task (`_scan_loop`, `_verify_sl_tp_loop`, `_hedge_loop`) aynı anda aynı symbol'ün order'larına dokunabilir. Özellikle:
+- Trailing-profit path ve timeframe re-analysis path, `_ORDER_COOLDOWN` kontrolü yapmadan `_replace_orders_for_trade` çağırır
+- `_execute_hedge_reduce` ile `_verify_sl_tp_loop` aynı anda aynı trade'in order'larını güncelleyebilir
+
+### Solution
+Per-symbol `asyncio.Lock`:
+
+```python
+# __init__ veya start içinde:
+self._symbol_locks: dict[str, asyncio.Lock] = {}
+
+def _get_symbol_lock(self, symbol: str) -> asyncio.Lock:
+    if symbol not in self._symbol_locks:
+        self._symbol_locks[symbol] = asyncio.Lock()
+    return self._symbol_locks[symbol]
+```
+
+Lock kullanılan yerler:
+1. `_replace_orders_for_trade` → method başında `async with self._get_symbol_lock(trade.symbol):`
+2. `_execute_hedge_reduce` → market order + SL/TP update bloğunda
+3. `_execute_hedge_open` → market order + trade creation bloğunda
+
+Bu lock'lar **symbol bazlı** — farklı symbol'lerin order'ları birbirini bloklamaz. Aynı symbol'de eş zamanlı order işlemi yapılmaz.
+
+---
+
 ## HedgeAgent İyileştirmeleri
 
 Mevcut `hedge_agent.py` sinyal üretimi büyük ölçüde doğru. Küçük değişiklikler:
@@ -286,11 +417,15 @@ async def analyze_positions(
 
 | Senaryo | Risk | Çözüm |
 |---------|------|-------|
-| Reduce sırasında verify loop SL/TP kontrol ediyor | Düşük | Verify loop cooldown (60s) zaten mevcut. Reduce sonrası `_replace_orders` çalıştığı için cooldown sıfırlanır |
-| LONG hedge ve SHORT ana aynı symbol | Yüksek | `cancel_orders_for_position_side` ile ayrı ayrı iptal |
-| Hedge açılırken ana pozisyon kapanıyor | Orta | Hedge open öncesi `trade.status == "open"` kontrolü. Race condition için: hedge açıldıktan sonra lifecycle rule 1 otomatik temizler |
+| Reduce sırasında verify loop SL/TP kontrol ediyor | Düşük → Yok | Per-symbol asyncio.Lock (Module 6) çakışmayı önler |
+| LONG hedge ve SHORT ana aynı symbol | Yüksek → Yok | `cancel_orders_for_position_side` (Module 2) + `live_pos_map` fix (Module 0) |
+| Hedge açılırken ana pozisyon kapanıyor | Orta → Düşük | Sentinel pattern (Module 3) + lifecycle rule 1 otomatik temizler |
+| Orphan adoption hedge pozisyonu adopt ediyor | Yüksek → Yok | Sentinel `pending_hedge` status (Module 3) — adoption atlar |
 | Ana pozisyon trailing SL güncellerken hedge'in SL'ini de değiştiriyor | Yok | Trailing sadece `trade` objesinin `stop_loss`'unu değiştirir. Hedge ayrı `ActiveTrade` objesi |
 | Hem reduce hem hedge sinyali aynı anda | Düşük | `_hedge_loop` sıralı çalışır, paralel execution yok |
+| Trailing-profit + reduce aynı anda aynı symbol | Orta → Yok | Per-symbol asyncio.Lock (Module 6) |
+| Hedge pozisyonu exchange'de likidasyon | Orta → Düşük | Stale detection (Module 0) `(symbol, positionSide)` bazlı yakalayıp temizler |
+| Ana pozisyon tek tarafı kapanıyor, diğer taraf hâlâ exchange'de | Yüksek → Yok | `live_pos_map` artık `(symbol, positionSide)` keyli (Module 0), tek taraf silinebilir |
 
 ---
 
@@ -311,7 +446,7 @@ hedge_cooldown_seconds: int = 300     # Aynı symbol için hedge arası bekleme 
 
 | Dosya | Değişiklik |
 |-------|-----------|
-| `ai-engine/src/services/ew_smc_bot.py` | Module 1-5: reduce fix, hedge open, lifecycle, loop update, config |
+| `ai-engine/src/services/ew_smc_bot.py` | Module 0, 1, 3-6: live_pos_map fix, reduce fix, hedge open, lifecycle, loop update, config, concurrency lock |
 | `ai-engine/src/services/binance_trading.py` | Module 2: `cancel_orders_for_position_side` method |
 | `ai-engine/src/agents/hedge_agent.py` | Arbitraj sinyalleri kaldır, active_hedges parametresi ekle |
 
