@@ -26,10 +26,14 @@
       "permissions": ["NOTIFICATIONS"]
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      ["expo-notifications", {
+        "icon": "./assets/icon.png",
+        "color": "#00f0ff"
+      }]
     ],
     "extra": {
-      "apiBaseUrl": "https://u2algo.com",
+      "apiBaseUrl": "https://u2algo.com/api",
       "router": {
         "origin": "https://u2algo.com"
       }

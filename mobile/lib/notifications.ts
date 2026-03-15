@@ -36,6 +36,12 @@ export async function registerForPushNotifications(): Promise<string | null> {
       vibrationPattern: [0, 250, 250, 250],
       lightColor: "#06b6d4",
     });
+    await Notifications.setNotificationChannelAsync("signals", {
+      name: "Trading Signals",
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: "#00f0ff",
+    });
   }
 
   const token = await Notifications.getExpoPushTokenAsync();

@@ -35,6 +35,7 @@ export function SignalCard({ signal: s }: { signal: Signal }) {
 
       <View style={st.prices}>
         <Text style={st.conf}>Conf: {(s.confidence * 100).toFixed(0)}%</Text>
+        {s.timeframe && <Text style={st.tf}>{s.timeframe}</Text>}
         {s.entry_price && <Text style={st.price}>Entry: <Text style={st.mono}>${s.entry_price.toLocaleString()}</Text></Text>}
         {s.stop_loss && <Text style={st.price}>SL: <Text style={[st.mono, { color: colors.red }]}>${s.stop_loss.toLocaleString()}</Text></Text>}
         {s.take_profit && <Text style={st.price}>TP: <Text style={[st.mono, { color: colors.green }]}>${s.take_profit.toLocaleString()}</Text></Text>}
@@ -58,6 +59,7 @@ const st = StyleSheet.create({
   time: { fontSize: 9, color: colors.textMuted, marginTop: 2 },
   prices: { flexDirection: "row", gap: 12, marginTop: 8, flexWrap: "wrap" },
   conf: { fontSize: 10, color: colors.amber, fontWeight: "700" },
+  tf: { fontSize: 10, color: colors.purple, fontWeight: "700" },
   price: { fontSize: 10, color: colors.textMuted },
   mono: { fontFamily: mono },
 });

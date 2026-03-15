@@ -4,7 +4,7 @@ import {
   StyleSheet, ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { api, Signal } from "@/lib/api";
+import { api, Signal, getAuthToken } from "@/lib/api";
 import { usePolling } from "@/hooks/usePolling";
 import { colors } from "@/lib/theme";
 import { SignalCard } from "@/components/SignalCard";
@@ -12,8 +12,9 @@ import { SignalCard } from "@/components/SignalCard";
 const FILTERS = ["all", "approved", "executed", "rejected"] as const;
 
 export default function SignalsTab() {
-  const { data, loading, refresh } = usePolling(() => api.signals(50), 10000);
-  const { data: agents } = usePolling(api.agentStatus, 30000);
+  const isAuthenticated = !!getAuthToken();
+  const { data, loading, refresh } = usePolling(() => api.signals(20), 10000, isAuthenticated);
+  const { data: agents } = usePolling(api.agentStatus, 30000, isAuthenticated);
   const [filter, setFilter] = useState<string>("all");
   const [refreshing, setRefreshing] = useState(false);
 
@@ -32,6 +33,20 @@ export default function SignalsTab() {
     executed: signals.filter((s) => s.status === "executed").length,
     rejected: signals.filter((s) => s.status === "rejected").length,
   };
+
+  if (!isAuthenticated) {
+    return (
+      <SafeAreaView style={s.safe}>
+        <View style={s.authPrompt}>
+          <Text style={s.authIcon}>🔒</Text>
+          <Text style={s.authTitle}>Sign in to view signals</Text>
+          <Text style={s.authSubtitle}>
+            Authenticate to access real-time trading signals from the swarm agents.
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={s.safe}>
@@ -90,4 +105,8 @@ const s = StyleSheet.create({
   filterTextActive: { color: colors.cyan },
   empty: { alignItems: "center", paddingVertical: 40 },
   emptyText: { color: colors.textMuted, fontSize: 14 },
+  authPrompt: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 32 },
+  authIcon: { fontSize: 48, marginBottom: 16 },
+  authTitle: { fontSize: 20, fontWeight: "700", color: colors.text, marginBottom: 8, textAlign: "center" },
+  authSubtitle: { fontSize: 14, color: colors.textMuted, textAlign: "center", lineHeight: 20 },
 });
