@@ -387,8 +387,9 @@ class BinanceTradingClient:
                 "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
                 "triggerPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
             }
-            if position_side and self._hedge_mode:
-                order_params["positionSide"] = position_side.upper()
+            if self._hedge_mode:
+                ps = position_side.upper() if position_side else ("LONG" if side.upper() == "BUY" else "SHORT")
+                order_params["positionSide"] = ps
             params = self._sign(order_params)
 
             async with httpx.AsyncClient(timeout=10) as c:
@@ -452,8 +453,9 @@ class BinanceTradingClient:
                 "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
                 "triggerPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
             }
-            if position_side and self._hedge_mode:
-                order_params["positionSide"] = position_side.upper()
+            if self._hedge_mode:
+                ps = position_side.upper() if position_side else ("LONG" if side.upper() == "BUY" else "SHORT")
+                order_params["positionSide"] = ps
             params = self._sign(order_params)
 
             async with httpx.AsyncClient(timeout=10) as c:
