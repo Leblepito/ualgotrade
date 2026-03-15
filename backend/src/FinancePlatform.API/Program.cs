@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using FinancePlatform.Infrastructure;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -245,6 +246,13 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Validate payment provider configuration on startup
+var stripeOpts = app.Services.GetService<IOptions<FinancePlatform.API.Services.StripeOptions>>()?.Value;
+if (string.IsNullOrEmpty(stripeOpts?.SecretKey))
+    Console.WriteLine("⚠️  WARNING: Stripe:SecretKey not configured. Payment processing will fail.");
+if (string.IsNullOrEmpty(stripeOpts?.WebhookSecret))
+    Console.WriteLine("⚠️  WARNING: Stripe:WebhookSecret not configured. Webhook verification disabled.");
+
 // Global exception handler — must be first middleware
 app.UseMiddleware<FinancePlatform.API.Middleware.ExceptionHandlerMiddleware>();
 app.UseMiddleware<FinancePlatform.API.Middleware.SecurityHeadersMiddleware>();
@@ -255,6 +263,40 @@ using (var scope = app.Services.CreateScope())
     var wallet = scope.ServiceProvider.GetRequiredService<FinancePlatform.API.Services.WalletService>();
     await wallet.EnsureTablesAsync();
     await wallet.EnsurePurchaseTableAsync();
+
+    // Ensure webhook idempotency table exists
+    var dataSource = scope.ServiceProvider.GetService<Npgsql.NpgsqlDataSource>();
+    if (dataSource != null)
+    {
+        await using var idempConn = await dataSource.OpenConnectionAsync();
+        await using var cmd = idempConn.CreateCommand();
+        cmd.CommandText = @"
+            CREATE TABLE IF NOT EXISTS payment_webhook_events (
+                event_id TEXT PRIMARY KEY,
+                provider TEXT NOT NULL,
+                event_type TEXT,
+                status TEXT NOT NULL DEFAULT 'processing',
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                completed_at TIMESTAMPTZ
+            );
+        ";
+        await cmd.ExecuteNonQueryAsync();
+
+        // Ensure guest AI question tracking table exists
+        {
+            await using var guestCmd = idempConn.CreateCommand();
+            guestCmd.CommandText = @"
+                CREATE TABLE IF NOT EXISTS guest_ai_question (
+                    id BIGSERIAL PRIMARY KEY,
+                    ip_address TEXT NOT NULL,
+                    asked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+                CREATE INDEX IF NOT EXISTS idx_guest_ai_ip_date
+                    ON guest_ai_question (ip_address, asked_at);
+            ";
+            await guestCmd.ExecuteNonQueryAsync();
+        }
+    }
 }
 
 if (app.Environment.IsDevelopment())

@@ -380,7 +380,9 @@ public sealed class AlertBackgroundService : BackgroundService
                 continue;
             }
 
+            if (candles.Count < 3) continue; // Need at least 3 candles for previous access
             var currentCandle = candles.Last();
+            var previousCandle = candles[candles.Count - 2];
 
             foreach (var (id, userId, sym, tf, settings, createdAt, condition, frequency, expiration, lastTriggeredBar) in group)
             {
@@ -408,12 +410,12 @@ public sealed class AlertBackgroundService : BackgroundService
                         switch (strategy.IndicatorType.ToLower())
                         {
                             case "support-resistance":
-                                var (srBuy, srSell) = EvaluateSupportResistance(candles, currentCandle, candles[candles.Count - 2]);
+                                var (srBuy, srSell) = EvaluateSupportResistance(candles, currentCandle, previousCandle);
                                 hasBuy = srBuy;
                                 hasSell = srSell;
                                 break;
                             case "market-structure":
-                                var (msBuy, msSell) = EvaluateOrderBlockTouch(candles, currentCandle, candles[candles.Count - 2]);
+                                var (msBuy, msSell) = EvaluateOrderBlockTouch(candles, currentCandle, previousCandle);
                                 hasBuy = msBuy;
                                 hasSell = msSell;
                                 break;

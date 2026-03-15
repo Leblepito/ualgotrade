@@ -201,7 +201,11 @@ namespace FinancePlatform.API.Controllers
                     var (fundingRate, fetchedAt) = await _fundingService.GetSymbolFundingRateAsync(sym, default);
                     enrichedContext += $"\nFUNDING RATE ({sym}): {fundingRate:P4} (fetched: {fetchedAt:u})";
                 }
-                catch { /* Symbol funding not available — proceed without */ }
+                catch (Exception ex)
+                {
+                    // Symbol funding not available — non-critical, proceed without it
+                    System.Diagnostics.Debug.WriteLine($"Funding rate fetch failed for {sym}: {ex.Message}");
+                }
             }
 
             var response = await _expertService.GetExpertResponseAsync(

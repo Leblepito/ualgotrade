@@ -56,7 +56,7 @@ public sealed class PayTrService
         string userIp,
         CancellationToken ct)
     {
-        var merchantOid = $"{userId}|{planCode}|{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        var merchantOid = $"{userId}|{planCode}|{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
         var paymentAmount = GetPlanAmountCents(planCode).ToString();
         var priceStr = GetPlanPriceStr(planCode);
 
@@ -98,7 +98,7 @@ public sealed class PayTrService
             ["payment_amount"] = paymentAmount,
             ["paytr_token"] = paytrToken,
             ["user_basket"] = userBasket,
-            ["debug_on"] = "1",
+            ["debug_on"] = "0",
             ["no_installment"] = noInstallment,
             ["max_installment"] = maxInstallment,
             ["currency"] = currency,

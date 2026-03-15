@@ -47,8 +47,9 @@ namespace FinancePlatform.API.Controllers
                 {
                     authRepo = HttpContext.RequestServices.GetRequiredService<PostgresAuthRepository>();
                 }
-                catch
+                catch (Exception ex)
                 {
+                    _logger.LogWarning(ex, "PostgresAuthRepository not available for backtest entitlement check");
                     return StatusCode(503, new
                     {
                         error = "Backtest entitlement tracking is unavailable. Configure Postgres to enable plan-based limits.",
@@ -121,8 +122,9 @@ namespace FinancePlatform.API.Controllers
             {
                 authRepo = HttpContext.RequestServices.GetRequiredService<PostgresAuthRepository>();
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "PostgresAuthRepository not available for top-setups query");
                 return StatusCode(503, new { error = "Database unavailable." });
             }
 
@@ -216,7 +218,7 @@ namespace FinancePlatform.API.Controllers
         private static object? TryParseJson(string json)
         {
             try { return JsonSerializer.Deserialize<object>(json); }
-            catch { return json; }
+            catch { return json; } // Safe to swallow: returns raw string as fallback when JSON is malformed
         }
 
         // ── Existing endpoints ─────────────────────────────────────

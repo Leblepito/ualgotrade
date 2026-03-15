@@ -294,7 +294,8 @@ public sealed class WalletService
         cmd.Parameters.AddWithValue("balanceAfter", NpgsqlDbType.Bigint, balanceAfter);
         cmd.Parameters.AddWithValue("refId", NpgsqlDbType.Text, (object?)referenceId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("desc", NpgsqlDbType.Text, (object?)description ?? DBNull.Value);
-        return (long)(await cmd.ExecuteScalarAsync(ct))!;
+        var result = await cmd.ExecuteScalarAsync(ct);
+        return result is long id ? id : 0;
     }
 
     // ── u2Coin Purchase ──────────────────────────────────────────────────
@@ -340,7 +341,9 @@ public sealed class WalletService
         cmd.Parameters.AddWithValue("cents", NpgsqlDbType.Bigint, fiatCents);
         cmd.Parameters.AddWithValue("method", NpgsqlDbType.Text, paymentMethod);
         cmd.Parameters.AddWithValue("provider", NpgsqlDbType.Text, (object?)providerId ?? DBNull.Value);
-        return (Guid)(await cmd.ExecuteScalarAsync(ct))!;
+        var result = await cmd.ExecuteScalarAsync(ct);
+        if (result is not Guid id) throw new InvalidOperationException("Failed to create purchase.");
+        return id;
     }
 
     public async Task UpdatePurchaseProviderIdAsync(Guid purchaseId, string providerId, CancellationToken ct = default)

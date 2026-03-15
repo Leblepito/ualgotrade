@@ -224,7 +224,10 @@ public class PredictionController : ControllerBase
                 if (priceString != null)
                     return decimal.Parse(priceString, CultureInfo.InvariantCulture);
             }
-            catch { }
+            catch (Exception)
+            {
+                // Expected: mirror may be unreachable or return non-JSON — try next mirror
+            }
         }
         return null;
     }

@@ -121,7 +121,24 @@ public sealed class PredictionSettlementService : BackgroundService
                 var payoutAmount = won ? (long)(pred.Amount * pred.PayoutMultiplier) : 0;
                 var status = won ? "won" : "lost";
 
-                // Update prediction
+                if (won)
+                {
+                    // Credit wallet BEFORE updating prediction status to avoid
+                    // marking as settled when the payout fails.
+                    try
+                    {
+                        await walletService.CreditAsync(
+                            pred.UserId, payoutAmount, "bet_win",
+                            pred.Id.ToString(), $"Won {pred.Symbol} {pred.Direction} prediction (+{payoutAmount} u2Coin)", ct);
+                    }
+                    catch (Exception creditEx)
+                    {
+                        _logger.LogError(creditEx, "Failed to credit wallet for prediction {Id}, skipping settlement.", pred.Id);
+                        continue;
+                    }
+                }
+
+                // Update prediction status only after wallet credit succeeds (or for losses)
                 await using var updateCmd = conn.CreateCommand();
                 updateCmd.CommandText = """
                     UPDATE u2coin_prediction
@@ -132,14 +149,7 @@ public sealed class PredictionSettlementService : BackgroundService
                 updateCmd.Parameters.AddWithValue("exitPrice", NpgsqlDbType.Numeric, exitPrice);
                 updateCmd.Parameters.AddWithValue("payout", NpgsqlDbType.Bigint, payoutAmount);
                 updateCmd.Parameters.AddWithValue("id", NpgsqlDbType.Bigint, pred.Id);
-                var rows = await updateCmd.ExecuteNonQueryAsync(ct);
-
-                if (rows > 0 && won)
-                {
-                    var (_, _txId) = await walletService.CreditAsync(
-                        pred.UserId, payoutAmount, "bet_win",
-                        pred.Id.ToString(), $"Won {pred.Symbol} {pred.Direction} prediction (+{payoutAmount} u2Coin)", ct);
-                }
+                await updateCmd.ExecuteNonQueryAsync(ct);
 
                 _logger.LogInformation("Prediction {Id} settled: {Status} (entry={Entry}, exit={Exit}).",
                     pred.Id, status, pred.EntryPrice, exitPrice);

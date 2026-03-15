@@ -79,7 +79,8 @@ public sealed class IyzicoService
             RegistrationAddress = "N/A",
             City = "Istanbul",
             Country = "Turkey",
-            IdentityNumber = "00000000000", // required placeholder
+            // NOTE: Using placeholder identity for testing. Production should require real KYC data.
+            IdentityNumber = "00000000000",
         };
         request.Buyer = buyer;
 
