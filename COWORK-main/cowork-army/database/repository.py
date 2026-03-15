@@ -180,6 +180,36 @@ class Database:
             await session.commit()
             return result.rowcount
 
+    async def get_agent_ids_and_status(self) -> list[dict]:
+        """Selective query: return only id, name, is_base for all agents (lightweight)."""
+        async with self._sf() as session:
+            result = await session.execute(
+                select(Agent.id, Agent.name, Agent.is_base).order_by(Agent.is_base.desc(), Agent.created_at)
+            )
+            return [{"id": row.id, "name": row.name, "is_base": row.is_base} for row in result.all()]
+
+    async def create_task_with_event(self, task_id: str, title: str, desc: str, assigned_to: str,
+                                     priority: str, created_by: str, status: str, log: list) -> dict:
+        """Create task + matching event atomically in a single transaction."""
+        async with self._sf() as session:
+            async with session.begin():
+                now = datetime.now(timezone.utc)
+                task = Task(
+                    id=task_id, title=title, description=desc,
+                    assigned_to=assigned_to, priority=priority,
+                    status=status, created_by=created_by,
+                    created_at=now, updated_at=now, log=log,
+                )
+                session.add(task)
+                event = Event(
+                    agent_id=assigned_to,
+                    message=f"Görev oluşturuldu: {title[:60]}",
+                    type="task_created",
+                    timestamp=now,
+                )
+                session.add(event)
+        return await self.get_task(task_id)
+
     # ── Seed ──
 
     async def seed_base_agents(self, agents: list[dict]):
