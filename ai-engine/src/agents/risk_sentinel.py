@@ -56,7 +56,7 @@ class RiskSentinelAgent(BaseAgent):
         # Risk thresholds (sourced from settings, with safe defaults)
         self.max_drawdown_pct: float = getattr(settings, "kill_switch_drawdown", 0.10)
         self.max_risk_per_trade: float = getattr(settings, "max_risk_per_trade", 0.02)
-        self.max_open_positions: int = 5
+        self.max_open_positions: int = 20
         self.max_daily_loss_pct: float = 0.03        # 3% daily loss limit
         self.max_concentration_pct: float = 0.40     # Max 40% of positions in one symbol
         self.volatility_threshold: float = 0.30      # Signal confidence std dev threshold
