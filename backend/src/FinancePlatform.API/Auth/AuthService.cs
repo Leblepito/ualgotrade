@@ -15,12 +15,12 @@ using Microsoft.Extensions.Options;
 
 namespace FinancePlatform.API.Auth;
 
-public sealed class AuthService
+public sealed class AuthService : IAuthService
 {
     private const int MaxFailedAttempts = 5;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
-    private readonly PostgresAuthRepository _repo;
+    private readonly IAuthRepository _repo;
     private readonly JwtTokenService _jwt;
     private readonly IPasswordHasher<PasswordHasherUser> _passwordHasher;
     private readonly AuthOptions _options;
@@ -29,7 +29,7 @@ public sealed class AuthService
     private readonly ILogger<AuthService> _logger;
 
     public AuthService(
-        PostgresAuthRepository repo,
+        IAuthRepository repo,
         JwtTokenService jwt,
         IPasswordHasher<PasswordHasherUser> passwordHasher,
         IOptions<AuthOptions> options,

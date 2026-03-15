@@ -7,7 +7,7 @@ using NpgsqlTypes;
 
 namespace FinancePlatform.API.Services;
 
-public sealed class WalletService
+public class WalletService
 {
     private readonly NpgsqlDataSource _db;
 
@@ -15,6 +15,9 @@ public sealed class WalletService
     {
         _db = db;
     }
+
+    /// <summary>For Moq proxy generation only.</summary>
+    protected WalletService() => _db = null!;
 
     /// <summary>Ensure wallet tables exist.</summary>
     public async Task EnsureTablesAsync(CancellationToken ct = default)
@@ -357,7 +360,7 @@ public sealed class WalletService
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    public async Task CompletePurchaseAsync(Guid purchaseId, CancellationToken ct = default)
+    public virtual async Task CompletePurchaseAsync(Guid purchaseId, CancellationToken ct = default)
     {
         await using var conn = await _db.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);

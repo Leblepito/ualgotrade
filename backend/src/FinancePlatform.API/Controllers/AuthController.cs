@@ -13,12 +13,12 @@ namespace FinancePlatform.API.Controllers;
 [ApiController]
 [Route("api/auth")]
 [EnableRateLimiting("auth")]
-public sealed class AuthController : ControllerBase
+public class AuthController : ControllerBase
 {
-    private readonly AuthService _auth;
+    private readonly IAuthService _auth;
     private readonly AuthOptions _options;
 
-    public AuthController(AuthService auth, IOptions<AuthOptions> options)
+    public AuthController(IAuthService auth, IOptions<AuthOptions> options)
     {
         _auth = auth;
         _options = options.Value;
@@ -29,7 +29,7 @@ public sealed class AuthController : ControllerBase
     [ProducesResponseType(400)]
     [ProducesResponseType(409)]
     [ProducesResponseType(429)]
-    public async Task<IActionResult> SignUp([FromBody] SignUpRequest request, CancellationToken ct)
+    public virtual async Task<IActionResult> SignUp([FromBody] SignUpRequest request, CancellationToken ct)
     {
         if (request is null || string.IsNullOrWhiteSpace(request.Email))
             return BadRequest(new { error = "Email is required." });
@@ -56,7 +56,7 @@ public sealed class AuthController : ControllerBase
     [ProducesResponseType(400)]
     [ProducesResponseType(401)]
     [ProducesResponseType(429)]
-    public async Task<IActionResult> SignIn([FromBody] SignInRequest request, CancellationToken ct)
+    public virtual async Task<IActionResult> SignIn([FromBody] SignInRequest request, CancellationToken ct)
     {
         try
         {

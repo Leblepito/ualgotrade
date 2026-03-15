@@ -12,9 +12,9 @@ namespace FinancePlatform.API.Controllers;
 [Route("api/account")]
 public sealed class AccountController : ControllerBase
 {
-    private readonly PostgresAuthRepository _repo;
+    private readonly IAuthRepository _repo;
 
-    public AccountController(PostgresAuthRepository repo)
+    public AccountController(IAuthRepository repo)
     {
         _repo = repo;
     }

@@ -75,9 +75,10 @@ builder.Services.AddScoped<FinancePlatform.API.Services.FundingMsbSetupService>(
 
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection("Auth"));
 builder.Services.AddSingleton<PostgresAuthRepository>();
+builder.Services.AddSingleton<IAuthRepository>(sp => sp.GetRequiredService<PostgresAuthRepository>());
 builder.Services.AddSingleton<AlertRepository>();
 builder.Services.AddSingleton<JwtTokenService>();
-builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<IPasswordHasher<AuthService.PasswordHasherUser>, PasswordHasher<AuthService.PasswordHasherUser>>();
 builder.Services.AddHttpClient<FinancePlatform.API.Services.ResendEmailService>();
 builder.Services.AddScoped<FinancePlatform.API.Services.IEmailService, FinancePlatform.API.Services.ResendEmailService>();

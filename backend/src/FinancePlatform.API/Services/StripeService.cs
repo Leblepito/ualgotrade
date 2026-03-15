@@ -7,7 +7,7 @@ using Stripe.Checkout;
 
 namespace FinancePlatform.API.Services;
 
-public sealed class StripeService
+public class StripeService
 {
     private readonly StripeOptions _opts;
     private readonly Auth.PostgresAuthRepository _repo;
@@ -19,6 +19,9 @@ public sealed class StripeService
         StripeConfiguration.ApiKey = _opts.SecretKey;
     }
 
+    /// <summary>For Moq proxy generation only.</summary>
+    protected StripeService() { _opts = null!; _repo = null!; }
+
     public string GetPriceId(string planCode) => planCode switch
     {
         "pro" => _opts.ProPriceId,
@@ -26,7 +29,7 @@ public sealed class StripeService
         _ => throw new ArgumentException($"Unknown plan: {planCode}")
     };
 
-    public async Task<Session> CreateCheckoutSessionAsync(
+    public virtual async Task<Session> CreateCheckoutSessionAsync(
         Guid userId,
         string email,
         string planCode,

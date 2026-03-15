@@ -8,7 +8,7 @@ using NpgsqlTypes;
 
 namespace FinancePlatform.API.Auth;
 
-public sealed class PostgresAuthRepository
+public class PostgresAuthRepository : IAuthRepository
 {
     private readonly NpgsqlDataSource _db;
 
@@ -17,7 +17,10 @@ public sealed class PostgresAuthRepository
         _db = db ?? throw new ArgumentNullException(nameof(db));
     }
 
-    public async Task<DbUser?> FindUserByEmailAsync(string email, CancellationToken ct)
+    /// <summary>For Moq proxy generation only.</summary>
+    protected PostgresAuthRepository() => _db = null!;
+
+    public virtual async Task<DbUser?> FindUserByEmailAsync(string email, CancellationToken ct)
     {
         const string sql = """
                            SELECT id, email, password_hash, display_name, is_email_verified, status,
@@ -369,7 +372,7 @@ public sealed class PostgresAuthRepository
 
     // ─── Stripe subscription helpers ───────────────────────────────────
 
-    public async Task<string?> GetStripeCustomerIdAsync(Guid userId, CancellationToken ct)
+    public virtual async Task<string?> GetStripeCustomerIdAsync(Guid userId, CancellationToken ct)
     {
         const string sql = """
                            SELECT provider_customer_id
@@ -423,7 +426,7 @@ public sealed class PostgresAuthRepository
         return result is Guid id ? id : Guid.Empty;
     }
 
-    public async Task UpsertSubscriptionAsync(
+    public virtual async Task UpsertSubscriptionAsync(
         Guid userId,
         string planCode,
         string status,
