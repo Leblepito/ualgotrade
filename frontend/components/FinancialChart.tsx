@@ -963,7 +963,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     const fetchAll = async () => {
       try {
         const candles = await fetcher<CandleDto[]>(
-          `/api/MarketData/${symbol}?interval=${encodeURIComponent(interval)}&limit=500`,
+          `/api/MarketData/${symbol}?interval=${encodeURIComponent(interval)}&limit=200`,
           { signal: abortController.signal }
         );
 

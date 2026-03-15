@@ -61,8 +61,8 @@ export default function FundingMsbSetupPanel({
     try {
       const base = apiBaseUrl();
       const res = await fetch(
-        `${base}/api/TradeSetup/funding-msb?symbol=${symbol}&htf=${htf}&ltf=${ltf}&lookback=500`,
-        { cache: "no-store" }
+        `${base}/api/TradeSetup/funding-msb?symbol=${symbol}&htf=${htf}&ltf=${ltf}&lookback=200`,
+        { cache: "no-store", signal: AbortSignal.timeout(10000) }
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as ScanResponse;

@@ -28,7 +28,7 @@ export function FundingRateBanner() {
   useEffect(() => {
     const fetchFunding = async () => {
       try {
-        const res = await fetch(`${apiBaseUrl()}/api/FundingRate/btc`, { cache: "no-store" });
+        const res = await fetch(`${apiBaseUrl()}/api/FundingRate/btc`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
         if (!res.ok) throw new Error(`API error: ${res.status}`);
         const data = await res.json() as { current: number; predicted: number; fetchedAt: number };
         setState({ status: "success", current: data.current, predicted: data.predicted });

@@ -268,7 +268,7 @@ export default function FundingRateSubChart({
         const base = apiBaseUrl();
         const normalizedSymbol = symbol.replace(/USDT$/, "").replace(/BUSD$/, "") + "USDT";
         const res = await fetch(
-          `${base}/api/FundingRate/btc/history?symbol=${normalizedSymbol}&limit=500`,
+          `${base}/api/FundingRate/btc/history?symbol=${normalizedSymbol}&limit=200`,
           { signal: ac.signal, cache: "no-store" },
         );
         if (!res.ok || cancelled) return;

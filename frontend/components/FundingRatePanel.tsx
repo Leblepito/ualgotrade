@@ -67,7 +67,7 @@ export default function FundingRatePanel() {
   const fetchData = async () => {
     try {
       const base = apiBaseUrl();
-      const res = await fetch(`${base}/api/FundingRate/btc/debug`);
+      const res = await fetch(`${base}/api/FundingRate/btc/debug`, { signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw new Error("Failed to fetch");
       const json = await res.json();
       // eslint-disable-next-line react-hooks/set-state-in-effect
