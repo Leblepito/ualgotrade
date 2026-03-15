@@ -1633,7 +1633,7 @@ class EWSMCBot:
             except Exception as e:
                 logger.error("Verify loop error: %s", e)
 
-            await asyncio.sleep(5)
+            await asyncio.sleep(15)  # Check every 15s (was 5s — reduced to prevent order spam)
 
     async def _reanalyze_position(
         self, trade: "ActiveTrade", position_qty: float,
@@ -1876,17 +1876,23 @@ class EWSMCBot:
         self, trade: "ActiveTrade", position_qty: float,
         sl_side: str, pos_side: str | None, info: dict, now: float,
     ):
-        """Cancel all orders for a symbol/positionSide, then place correct SL/TP."""
+        """Cancel all orders for a symbol/positionSide, then place correct SL/TP.
+
+        Atomic: cancel ALL first, verify clean slate, then place new orders.
+        Prevents duplicates by checking open orders after cancel.
+        """
         async with self._get_symbol_lock(trade.symbol):
             min_notional = info.get("min_notional", 5.0)
-            # Cancel by stored IDs first (testnet algo listing often returns empty)
+
+            # Step 1: Cancel ALL existing orders for this symbol
+            # Cancel by stored IDs first
             for oid in [trade.sl_order_id, trade.tp1_order_id, trade.tp2_order_id, trade.tp3_order_id]:
                 if oid and oid > 0:
                     try:
                         await self._trading_client.cancel_order(trade.symbol, oid)
                     except Exception:
                         pass
-            # Bulk cancel — hedge-aware: only cancel orders for this positionSide
+            # Bulk cancel — hedge-aware
             try:
                 if pos_side:
                     await self._trading_client.cancel_orders_for_position_side(trade.symbol, pos_side)
@@ -1894,22 +1900,47 @@ class EWSMCBot:
                     await self._trading_client.cancel_all_symbol_orders(trade.symbol)
             except Exception:
                 pass
-            await asyncio.sleep(0.5)
 
-            # Place SL
+            # Clear all stored order IDs
+            trade.sl_order_id = 0
+            trade.tp1_order_id = 0
+            trade.tp2_order_id = 0
+            trade.tp3_order_id = 0
+
+            await asyncio.sleep(1)  # Wait for Binance to process cancellations
+
+            # Step 2: Verify no orders remain (prevent duplicates)
+            try:
+                remaining = await self._trading_client.get_all_open_orders(trade.symbol)
+                if remaining:
+                    logger.warning("[orders] %s still has %d open orders after cancel — retrying bulk cancel",
+                                   trade.symbol, len(remaining))
+                    try:
+                        await self._trading_client.cancel_all_symbol_orders(trade.symbol)
+                    except Exception:
+                        pass
+                    await asyncio.sleep(0.5)
+            except Exception:
+                pass
+
+            # Step 3: Place new SL (full position qty)
             if trade.stop_loss > 0 and position_qty > 0:
                 sl_price = self._trading_client.round_price(trade.stop_loss, info)
                 await self._place_sl_tp_order(
                     trade, "SL", position_qty, sl_price,
                     sl_side, pos_side, info, True, now,
                 )
-            # Place TPs
+            # Step 4: Place TPs (qty split, total = position qty)
             for tp_label, tp_price, tp_qty in self._build_tp_plan(trade, position_qty, info):
                 if tp_qty > 0 and tp_qty * tp_price >= min_notional:
                     await self._place_sl_tp_order(
                         trade, tp_label, tp_qty, tp_price,
                         sl_side, pos_side, info, False, now,
                     )
+
+            logger.info("[orders] %s replacement complete: SL=%s TP1=%s TP2=%s TP3=%s",
+                        trade.symbol, trade.sl_order_id, trade.tp1_order_id,
+                        trade.tp2_order_id, trade.tp3_order_id)
             self.save_state()
 
     async def _place_sl_tp_order(
