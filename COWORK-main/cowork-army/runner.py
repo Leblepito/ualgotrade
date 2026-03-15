@@ -202,7 +202,7 @@ Isini bitirdiginde sonucu ozetle."""
     except Exception as e:
         proc.status = "error"
         proc.log(f"❌ Error: {type(e).__name__}: {e}")
-        logger.error("agent_run_error", agent_id=agent_id, error=str(e), error_type=type(e).__name__)
+        logger.error("agent_run_error", agent_id=proc.agent_id, error=str(e), error_type=type(e).__name__)
         _sync_db(db.add_event(proc.agent_id, f"Hata: {e}", "warning"))
 
 
