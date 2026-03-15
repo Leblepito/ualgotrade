@@ -181,6 +181,7 @@ interface BotConfig {
   min_confidence: number;
   min_risk_reward: number;
   max_risk_per_trade_pct: number;
+  max_position_pct: number;
   max_daily_trades: number;
   max_open_positions: number;
   max_drawdown_pct: number;
@@ -619,6 +620,7 @@ export default function BotDashboard() {
   const [cfgMinConfidence, setCfgMinConfidence] = useState("0.60");
   const [cfgMinRR, setCfgMinRR] = useState("1.8");
   const [cfgRiskPct, setCfgRiskPct] = useState("2.0");
+  const [cfgMaxPosPct, setCfgMaxPosPct] = useState("10");
   const [cfgMaxDaily, setCfgMaxDaily] = useState("8");
   const [cfgMaxPositions, setCfgMaxPositions] = useState("3");
   const [cfgMaxDrawdown, setCfgMaxDrawdown] = useState("5.0");
@@ -643,6 +645,7 @@ export default function BotDashboard() {
     setCfgMinConfidence(String(cfg.min_confidence));
     setCfgMinRR(String(cfg.min_risk_reward));
     setCfgRiskPct(String(cfg.max_risk_per_trade_pct));
+    setCfgMaxPosPct(String(cfg.max_position_pct ?? 10));
     setCfgMaxDaily(String(cfg.max_daily_trades));
     setCfgMaxPositions(String(cfg.max_open_positions));
     setCfgMaxDrawdown(String(cfg.max_drawdown_pct));
@@ -725,6 +728,7 @@ export default function BotDashboard() {
       min_confidence: parseFloat(cfgMinConfidence) || 0.6,
       min_risk_reward: parseFloat(cfgMinRR) || 1.8,
       max_risk_per_trade_pct: parseFloat(cfgRiskPct) || 2.0,
+      max_position_pct: parseFloat(cfgMaxPosPct) || 10,
       max_daily_trades: parseInt(cfgMaxDaily) || 8,
       max_open_positions: parseInt(cfgMaxPositions) || 3,
       max_drawdown_pct: parseFloat(cfgMaxDrawdown) || 5.0,
@@ -1560,6 +1564,7 @@ export default function BotDashboard() {
                             { label: "Min Confidence", value: cfgMinConfidence, set: setCfgMinConfidence, step: "0.05", min: "0", max: "1" },
                             { label: "Min R:R", value: cfgMinRR, set: setCfgMinRR, step: "0.1", min: "0.5" },
                             { label: "Risk %/Trade", value: cfgRiskPct, set: setCfgRiskPct, step: "0.5", min: "0.1", max: "10" },
+                            { label: "Position %", value: cfgMaxPosPct, set: setCfgMaxPosPct, step: "1", min: "1", max: "50" },
                             { label: "Scan Interval (s)", value: cfgScanInterval, set: setCfgScanInterval, step: "60", min: "60" },
                             { label: "Max Daily", value: cfgMaxDaily, set: setCfgMaxDaily, min: "1", max: "50" },
                             { label: "Max Positions", value: cfgMaxPositions, set: setCfgMaxPositions, min: "1", max: "200" },
