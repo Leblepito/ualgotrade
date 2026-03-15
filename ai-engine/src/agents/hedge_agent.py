@@ -1,20 +1,16 @@
-"""Hedge Agent — Protects open positions and captures funding rate arbitrage.
+"""Hedge Agent — Protects open positions from funding rate drag and drawdown.
 
 Integrated into EW+SMC bot as a defensive layer:
 
 1. Funding Rate Protection:
    - If LONG position open and funding > +0.05% → warn (paying funding)
-   - If funding > +0.10% → suggest reduce or hedge
-   
+   - If funding > +0.10% → suggest hedge (downgraded to warn if already hedged)
+
 2. Drawdown Protection:
    - If unrealized PnL < -3% of position → suggest partial close
    - If portfolio drawdown > 5% → suggest hedge opposite positions
 
-3. Funding Rate Arbitrage (passive income):
-   - Scan all coins for extreme funding rates
-   - If funding > +0.08% (shorts paying longs) → LONG opportunity
-   - If funding < -0.05% (longs paying shorts) → SHORT opportunity
-   - Only when no directional signal exists
+Note: Funding rate arbitrage signals are handled separately by the arbitrage bot.
 """
 
 import logging
@@ -48,6 +44,7 @@ class HedgeAgent:
         active_trades: list,
         wallet_cache: dict | None,
         funding_rates: dict,
+        active_hedges: list | None = None,
     ) -> list[HedgeSignal]:
         """Analyze all open positions for hedge opportunities. Runs every call — no delay."""
         signals: list[HedgeSignal] = []
@@ -77,10 +74,22 @@ class HedgeAgent:
             # ── Check 1: Funding Rate Drag ──────────────────────────
             if side == "LONG" and fr > 0.05:
                 urgency = "high" if fr > 0.10 else "medium"
+                action = "hedge" if fr > 0.10 else "warn"
+
+                # Downgrade to warn if already hedged on this symbol
+                if action == "hedge" and active_hedges:
+                    already_hedged = any(
+                        h.symbol == symbol and h.direction == "SHORT"
+                        for h in active_hedges
+                        if hasattr(h, 'symbol')
+                    )
+                    if already_hedged:
+                        action = "warn"
+
                 signals.append(HedgeSignal(
                     symbol=symbol,
-                    action="hedge" if fr > 0.10 else "warn",
-                    direction="SHORT",  # Hedge direction
+                    action=action,
+                    direction="SHORT",
                     reason=f"LONG paying {fr:.4f}% funding — costly to hold",
                     urgency=urgency,
                     suggested_size_pct=50 if fr > 0.10 else 0,
@@ -90,9 +99,20 @@ class HedgeAgent:
 
             elif side == "SHORT" and fr < -0.05:
                 urgency = "high" if fr < -0.10 else "medium"
+                action = "hedge" if fr < -0.10 else "warn"
+
+                if action == "hedge" and active_hedges:
+                    already_hedged = any(
+                        h.symbol == symbol and h.direction == "LONG"
+                        for h in active_hedges
+                        if hasattr(h, 'symbol')
+                    )
+                    if already_hedged:
+                        action = "warn"
+
                 signals.append(HedgeSignal(
                     symbol=symbol,
-                    action="hedge" if fr < -0.10 else "warn",
+                    action=action,
                     direction="LONG",
                     reason=f"SHORT paying {abs(fr):.4f}% funding — costly to hold",
                     urgency=urgency,
@@ -140,37 +160,7 @@ class HedgeAgent:
                     unrealized_pnl_pct=portfolio_dd,
                 ))
 
-        # ── Check 4: Funding Rate Arbitrage ─────────────────────────
-        active_symbols = {t.symbol for t in active_trades}
-        for symbol, fr_data in funding_rates.items():
-            if symbol in active_symbols:
-                continue  # Already have position
-
-            fr = fr_data.get("rate_pct", 0)
-
-            # Extreme positive funding → longs get paid
-            if fr > 0.08:
-                signals.append(HedgeSignal(
-                    symbol=symbol,
-                    action="funding_arb",
-                    direction="LONG",
-                    reason=f"Funding {fr:.4f}% — shorts paying longs, arb opportunity",
-                    urgency="low",
-                    suggested_size_pct=5,  # Small size for arb
-                    funding_rate=fr,
-                ))
-
-            # Extreme negative funding → shorts get paid
-            elif fr < -0.05:
-                signals.append(HedgeSignal(
-                    symbol=symbol,
-                    action="funding_arb",
-                    direction="SHORT",
-                    reason=f"Funding {fr:.4f}% — longs paying shorts, arb opportunity",
-                    urgency="low",
-                    suggested_size_pct=5,
-                    funding_rate=fr,
-                ))
+        # Funding rate arbitrage disabled — arbitrage bot handles this separately
 
         self.signals = signals
         if signals:
