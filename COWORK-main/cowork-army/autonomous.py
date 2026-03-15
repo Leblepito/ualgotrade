@@ -21,22 +21,25 @@ class AutonomousLoop:
         self._task: asyncio.Task | None = None
         self.last_tick = None
 
-    async def start(self):
-        if self.running: return
+    async def start(self) -> dict:
+        if self.running:
+            return {"status": "already_running"}
         self.running = True
         self._task = asyncio.create_task(self._loop())
         db = get_db()
         await db.add_event("system", "Otonom döngü başlatıldı", "info")
+        return {"status": "started"}
 
-    async def stop(self):
+    async def stop(self) -> dict:
         self.running = False
         if self._task:
             self._task.cancel()
             self._task = None
         db = get_db()
         await db.add_event("system", "Otonom döngü durduruldu", "info")
+        return {"status": "stopped"}
 
-    async def _loop(self):
+    async def _loop(self) -> None:
         while self.running:
             try:
                 await self._tick()
@@ -48,7 +51,7 @@ class AutonomousLoop:
                 await db.add_event("autonomous", f"⚠️ Loop error: {type(e).__name__}: {e}", "warning")
             await asyncio.sleep(30)
 
-    async def _tick(self):
+    async def _tick(self) -> None:
         cleanup_finished_agents(ttl_seconds=300)
         db = get_db()
         self.tick_count += 1

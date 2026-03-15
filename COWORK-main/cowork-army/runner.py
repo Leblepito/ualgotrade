@@ -23,7 +23,7 @@ MAX_TOOL_ROUNDS = 10
 WORKSPACE = Path(__file__).parent / "workspace"
 
 
-def _sync_db(coro):
+def _sync_db(coro) -> object:
     """Run an async DB coroutine from a sync thread context."""
     future = asyncio.run_coroutine_threadsafe(coro, get_event_loop())
     return future.result(timeout=30)
@@ -137,7 +137,7 @@ def _execute_tool(agent_id: str, tool_name: str, tool_input: dict) -> str:
         return json.dumps({"error": str(e)})
 
 
-def _run(proc: AgentProc, task: str):
+def _run(proc: AgentProc, task: str) -> None:
     """Run agent in a thread with tool_use support. Uses _sync_db() for async DB calls."""
     db = get_db()
     agent = _sync_db(db.get_agent(proc.agent_id))
@@ -232,7 +232,7 @@ Isini bitirdiginde sonucu ozetle."""
         _sync_db(db.add_event(proc.agent_id, f"Hata: {e}", "warning"))
 
 
-def _save_output(agent_id: str, task: str, response: str, proc: AgentProc):
+def _save_output(agent_id: str, task: str, response: str, proc: AgentProc) -> None:
     ws = WORKSPACE / agent_id / "output"
     ws.mkdir(parents=True, exist_ok=True)
     ts = datetime.now().strftime('%Y%m%d_%H%M%S')
