@@ -141,6 +141,8 @@ export default function FundingRateSubChart({
 
   const [aggregated, setAggregated] = useState<AggregatedData | null>(null);
   const [exchangeCount, setExchangeCount] = useState(0);
+  const [dataError, setDataError] = useState<string | null>(null);
+  const [dataLoading, setDataLoading] = useState(true);
 
   // Create chart
   useEffect(() => {
@@ -263,23 +265,39 @@ export default function FundingRateSubChart({
     let cancelled = false;
     const ac = new AbortController();
 
-    const fetchData = async () => {
+    const fetchData = async (isInitial = false) => {
       try {
+        if (isInitial) setDataLoading(true);
         const base = apiBaseUrl();
         const normalizedSymbol = symbol.replace(/USDT$/, "").replace(/BUSD$/, "") + "USDT";
         const res = await fetch(
           `${base}/api/FundingRate/btc/history?symbol=${normalizedSymbol}&limit=200`,
           { signal: ac.signal, cache: "no-store" },
         );
-        if (!res.ok || cancelled) return;
+        if (cancelled) return;
+        if (!res.ok) {
+          if (isInitial) setDataError(`Funding rate API error: ${res.status}`);
+          return;
+        }
         const data = (await res.json()) as FundingRateHistoryItem[];
-        if (cancelled || !data.length) return;
+        if (cancelled) return;
+        if (!data.length) {
+          if (isInitial) setDataError("No funding rate history available for this symbol");
+          return;
+        }
         rawFundingRef.current = [...data].sort((a, b) => a.time - b.time);
-      } catch {}
+        setDataError(null);
+      } catch (e) {
+        if (!cancelled && isInitial) {
+          setDataError("Failed to load funding rate data");
+        }
+      } finally {
+        if (!cancelled && isInitial) setDataLoading(false);
+      }
     };
 
-    fetchData();
-    const pollId = window.setInterval(fetchData, 5 * 60 * 1000);
+    fetchData(true);
+    const pollId = window.setInterval(() => fetchData(false), 5 * 60 * 1000);
     return () => { cancelled = true; ac.abort(); window.clearInterval(pollId); };
   }, [visible, symbol]);
 
@@ -338,6 +356,18 @@ export default function FundingRateSubChart({
 
   return (
     <div className="w-full border-t border-white/[0.06]">
+      {/* Loading / Error overlay */}
+      {dataLoading && (
+        <div className="flex items-center justify-center h-[150px]" style={{ background: "var(--u2-surface-base, #0a0a0a)" }}>
+          <span className="text-xs" style={{ color: "var(--u2-text-muted)" }}>Loading funding rate data...</span>
+        </div>
+      )}
+      {dataError && !dataLoading && (
+        <div className="flex items-center justify-center h-[150px] gap-2" style={{ background: "var(--u2-surface-base, #0a0a0a)" }}>
+          <span className="text-xs" style={{ color: "var(--u2-text-muted)" }}>{dataError}</span>
+          <button onClick={() => { setDataError(null); setDataLoading(true); }} className="text-xs text-[#00f0ff] hover:underline">Retry</button>
+        </div>
+      )}
       {/* Coinalyze-style header */}
       <div className="flex items-center justify-between px-3 py-1.5 bg-[#0a0a0a]">
         <div className="flex items-center gap-3">
@@ -371,7 +401,7 @@ export default function FundingRateSubChart({
           </div>
         )}
       </div>
-      <div ref={containerRef} className="w-full" style={{ height: 150 }} />
+      <div ref={containerRef} className="w-full" style={{ height: 150, display: dataLoading || dataError ? "none" : "block" }} />
     </div>
   );
 }
