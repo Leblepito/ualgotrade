@@ -6,7 +6,7 @@ namespace FinancePlatform.API.Controllers
 {
     [ApiController]
     [Route("api/swarm")]
-    [Authorize]
+    [Authorize(Roles = "admin")]
     public class AgentSwarmController : ControllerBase
     {
         private readonly AiSidecarClient _aiClient;

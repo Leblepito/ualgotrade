@@ -31,5 +31,6 @@ export function useUser() {
     planCode: data?.planCode || "free",
     isPro: data?.planCode === "pro" || data?.planCode === "premium",
     isPremium: data?.planCode === "premium",
+    isAdmin: data?.roles?.includes("admin") ?? false,
   };
 }

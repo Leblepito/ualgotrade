@@ -143,7 +143,7 @@ export const Navbar = () => {
     const router = useRouter();
     const { t } = useI18n();
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-    const [user, setUser] = useState<{ displayName: string | null; email: string | null } | null>(null);
+    const [user, setUser] = useState<{ displayName: string | null; email: string | null; isAdmin: boolean } | null>(null);
     const [signingOut, setSigningOut] = useState(false);
 
     useEffect(() => {
@@ -151,10 +151,13 @@ export const Navbar = () => {
         if (token) {
             try {
                 const payload = JSON.parse(atob(token.split(".")[1]));
+                const roleClaim = payload["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"];
+                const roles: string[] = Array.isArray(roleClaim) ? roleClaim : roleClaim ? [roleClaim] : [];
                 setTimeout(() => {
                     setUser({
                         displayName: payload.display_name || null,
                         email: payload.email || null,
+                        isAdmin: roles.includes("admin"),
                     });
                 }, 0);
             } catch {
@@ -171,9 +174,12 @@ export const Navbar = () => {
             }
             try {
                 const payload = JSON.parse(atob(token.split(".")[1]));
+                const roleClaim = payload["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"];
+                const roles: string[] = Array.isArray(roleClaim) ? roleClaim : roleClaim ? [roleClaim] : [];
                 setUser({
                     displayName: payload.display_name || null,
                     email: payload.email || null,
+                    isAdmin: roles.includes("admin"),
                 });
             } catch {
                 setUser(null);
@@ -246,12 +252,14 @@ export const Navbar = () => {
                         <Link href="/education" className={linkDefault}>
                             {t("nav_education")}
                         </Link>
-                        <Link
-                            href="/swarm"
-                            className={`${linkBase} text-[#00f0ff] hover:text-white hover:bg-[#00f0ff]/10`}
-                        >
-                            {t("nav_ai_swarm")}
-                        </Link>
+                        {user?.isAdmin && (
+                            <Link
+                                href="/swarm"
+                                className={`${linkBase} text-[#00f0ff] hover:text-white hover:bg-[#00f0ff]/10`}
+                            >
+                                {t("nav_ai_swarm")}
+                            </Link>
+                        )}
                         <Link
                             href="/marketplace"
                             className={`${linkBase} text-purple-400 hover:text-white hover:bg-purple-500/10`}
@@ -267,12 +275,14 @@ export const Navbar = () => {
                         <Link href="/signals" className={linkDefault}>
                             {t("nav_signals")}
                         </Link>
-                        <Link
-                            href="/bot"
-                            className={`${linkBase} text-[#00ff88] hover:text-white hover:bg-[#00ff88]/10`}
-                        >
-                            Trading Bot
-                        </Link>
+                        {user?.isAdmin && (
+                            <Link
+                                href="/bot"
+                                className={`${linkBase} text-[#00ff88] hover:text-white hover:bg-[#00ff88]/10`}
+                            >
+                                Trading Bot
+                            </Link>
+                        )}
                         <Link href="/pricing" className={linkDefault}>
                             {t("nav_pricing")}
                         </Link>
@@ -350,9 +360,11 @@ export const Navbar = () => {
                         <Link href="/education" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-slate-400 hover:text-white hover:bg-white/[0.04] rounded-lg transition-all font-display">
                             {t("nav_education")}
                         </Link>
-                        <Link href="/swarm" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-[#00f0ff] hover:text-white hover:bg-[#00f0ff]/10 rounded-lg transition-all font-display">
-                            {t("nav_ai_swarm")}
-                        </Link>
+                        {user?.isAdmin && (
+                            <Link href="/swarm" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-[#00f0ff] hover:text-white hover:bg-[#00f0ff]/10 rounded-lg transition-all font-display">
+                                {t("nav_ai_swarm")}
+                            </Link>
+                        )}
                         <Link href="/marketplace" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-purple-400 hover:text-white hover:bg-purple-500/10 rounded-lg transition-all font-display">
                             {t("nav_store")}
                         </Link>
@@ -362,9 +374,11 @@ export const Navbar = () => {
                         <Link href="/signals" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-slate-400 hover:text-white hover:bg-white/[0.04] rounded-lg transition-all font-display">
                             {t("nav_signals")}
                         </Link>
-                        <Link href="/bot" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-[#00ff88] hover:text-white hover:bg-[#00ff88]/10 rounded-lg transition-all font-display">
-                            Trading Bot
-                        </Link>
+                        {user?.isAdmin && (
+                            <Link href="/bot" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-[#00ff88] hover:text-white hover:bg-[#00ff88]/10 rounded-lg transition-all font-display">
+                                Trading Bot
+                            </Link>
+                        )}
                         <Link href="/pricing" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-slate-400 hover:text-white hover:bg-white/[0.04] rounded-lg transition-all font-display">
                             {t("nav_pricing")}
                         </Link>

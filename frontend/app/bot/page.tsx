@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import BotDashboard from "./BotDashboard";
+import BotPageClient from "./BotPageClient";
 
 export const dynamic = "force-dynamic";
 
@@ -10,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function BotPage() {
-  return <BotDashboard />;
+  return <BotPageClient />;
 }

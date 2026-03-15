@@ -207,6 +207,11 @@ export const translations = {
     time: 'Time',
     seconds: 'seconds',
     upgrade: 'Upgrade Plan',
+
+    // Admin
+    admin_access_denied_title: 'Access Denied',
+    admin_access_denied_desc: 'This section is restricted to administrators only.',
+    admin_go_home: 'Go to Home',
   },
 
   tr: {
@@ -405,6 +410,10 @@ export const translations = {
     time: 'Süre',
     seconds: 'saniye',
     upgrade: 'Planı Yükselt',
+
+    admin_access_denied_title: 'Erişim Engellendi',
+    admin_access_denied_desc: 'Bu bölüm yalnızca yöneticilere özeldir.',
+    admin_go_home: 'Ana Sayfaya Git',
   },
 
   th: {
@@ -548,6 +557,10 @@ export const translations = {
     time: 'เวลา',
     seconds: 'วินาที',
     upgrade: 'อัปเกรดแผน',
+
+    admin_access_denied_title: 'การเข้าถึงถูกปฏิเสธ',
+    admin_access_denied_desc: 'ส่วนนี้สำหรับผู้ดูแลระบบเท่านั้น',
+    admin_go_home: 'ไปหน้าแรก',
   },
 
   ar: {
@@ -691,6 +704,10 @@ export const translations = {
     time: 'الوقت',
     seconds: 'ثوانٍ',
     upgrade: 'ترقية الخطة',
+
+    admin_access_denied_title: 'تم رفض الوصول',
+    admin_access_denied_desc: 'هذا القسم مخصص للمسؤولين فقط.',
+    admin_go_home: 'الذهاب للرئيسية',
   },
 
   ru: {
@@ -834,6 +851,10 @@ export const translations = {
     time: 'Время',
     seconds: 'сек.',
     upgrade: 'Обновить план',
+
+    admin_access_denied_title: 'Доступ запрещён',
+    admin_access_denied_desc: 'Этот раздел доступен только администраторам.',
+    admin_go_home: 'На главную',
   },
 
   zh: {
@@ -977,6 +998,10 @@ export const translations = {
     time: '时间',
     seconds: '秒',
     upgrade: '升级计划',
+
+    admin_access_denied_title: '访问被拒绝',
+    admin_access_denied_desc: '此部分仅限管理员访问。',
+    admin_go_home: '返回首页',
   },
 } as const;
 
