@@ -18,7 +18,7 @@ function AgentDetailSidebarInner({ agent, status, onClose }: { agent: CoworkAgen
       }
     }).catch(() => {})
     getUsageByAgent(agent.id).then(setCosts).catch(() => {})
-    getFilteredTasks({ agent: agent.id }).then(t => setTasks(t as Record<string, unknown>[])).catch(() => {})
+    getFilteredTasks({ agent: agent.id }).then(t => setTasks(t as unknown as Record<string, unknown>[])).catch(() => {})
   }, [agent.id])
 
   useInterval(() => {
