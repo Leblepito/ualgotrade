@@ -308,7 +308,11 @@ class BinanceTradingClient:
                 params=params,
                 headers=self._headers(),
             )
-            r.raise_for_status()
+            if not r.is_success:
+                error_body = r.text[:300]
+                logger.error("MARKET order failed %s %s qty=%s → %d: %s",
+                             side, symbol, quantity, r.status_code, error_body)
+                r.raise_for_status()
             order = r.json()
             logger.info("MARKET %s %s qty=%s → orderId=%s status=%s",
                         side, symbol, quantity, order.get("orderId"), order.get("status"))
