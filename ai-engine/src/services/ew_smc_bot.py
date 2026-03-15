@@ -1113,20 +1113,34 @@ class EWSMCBot:
         an 'external' trade so the bot can monitor and manage it (SL/TP checks).
         """
         # STEP 1: Remove trades from state that no longer exist on Binance
-        binance_symbols = {pos.get("symbol", "") for pos in positions}
-        stale_trades = [t for t in self.state.active_trades if t.symbol not in binance_symbols]
+        # Use (symbol, position_side) tuples for hedge mode accuracy
+        binance_keys: set[tuple[str, str]] = set()
+        for pos in positions:
+            sym = pos.get("symbol", "")
+            ps = pos.get("position_side", pos.get("positionSide", ""))
+            binance_keys.add((sym, ps))
+            binance_keys.add((sym, ""))  # Also match one-way mode trades
+
+        stale_trades = []
+        for t in self.state.active_trades:
+            t_key = (t.symbol, t.position_side) if t.position_side else (t.symbol, "")
+            if t_key not in binance_keys and (t.symbol, "") not in binance_keys:
+                stale_trades.append(t)
         for stale in stale_trades:
             self.state.active_trades.remove(stale)
-            logger.info("Removed stale trade %s (no Binance position)", stale.symbol)
+            logger.info("Removed stale trade %s %s (no Binance position)", stale.symbol, stale.position_side)
         if stale_trades:
             logger.info("Reconciled: removed %d stale trades from state", len(stale_trades))
 
         # STEP 2: Add Binance positions not yet in state
-        tracked_symbols = {t.symbol for t in self.state.active_trades}
+        tracked_keys = {
+            (t.symbol, t.position_side or "") for t in self.state.active_trades
+        }
 
         for pos in positions:
             symbol = pos.get("symbol", "")
-            if symbol in tracked_symbols:
+            pos_side = pos.get("position_side", pos.get("positionSide", ""))
+            if (symbol, pos_side) in tracked_keys or (symbol, "") in tracked_keys:
                 continue  # Already tracked
 
             entry = pos.get("entry_price", 0)
@@ -1189,8 +1203,8 @@ class EWSMCBot:
             # It will detect missing SL/TP within 15s and place correct orders
             logger.info("Synced %s — SL/TP will be verified by verify loop", symbol)
 
-        if len(self.state.active_trades) > len(tracked_symbols):
-            synced = len(self.state.active_trades) - len(tracked_symbols)
+        if len(self.state.active_trades) > len(tracked_keys):
+            synced = len(self.state.active_trades) - len(tracked_keys)
             logger.info("Total %d existing positions synced from Binance", synced)
 
     async def _reset_all_orders(self):
@@ -1235,7 +1249,32 @@ class EWSMCBot:
             except Exception:
                 pass
 
-        # Step 2: Place correct SL/TP for each active trade
+        # Step 2: Verify positions exist on Binance before placing orders
+        # Fetch LIVE positions — only place SL/TP for trades that have a real position
+        live_positions = []
+        try:
+            live_positions = await self._trading_client.get_positions()
+        except Exception as e:
+            logger.error("[reset] Failed to fetch positions: %s", e)
+
+        live_pos_keys: set[tuple[str, str]] = set()
+        for p in (live_positions or []):
+            ps = p.get("position_side", p.get("positionSide", ""))
+            live_pos_keys.add((p["symbol"], ps))
+            live_pos_keys.add((p["symbol"], ""))  # Also match one-way mode trades
+
+        # Remove stale trades that have no Binance position
+        stale_trades = []
+        for t in self.state.active_trades:
+            key = (t.symbol, t.position_side) if t.position_side else (t.symbol, "")
+            if key not in live_pos_keys and (t.symbol, "") not in live_pos_keys:
+                stale_trades.append(t)
+        for s in stale_trades:
+            self.state.active_trades.remove(s)
+            logger.info("[reset] Removed stale trade %s (no Binance position)", s.symbol)
+        if stale_trades:
+            logger.info("[reset] Removed %d stale trades before placing orders", len(stale_trades))
+
         now = time.time()
         orders_placed = 0
         for trade in self.state.active_trades:
