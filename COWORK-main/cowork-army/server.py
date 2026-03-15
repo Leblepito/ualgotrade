@@ -27,6 +27,7 @@ from logging_config import configure_logging
 from middleware.error_handler import add_error_handlers
 from exceptions import NotFoundError, ValidationError
 from env_check import validate_env
+from schemas import DelegateRequest
 
 logging.basicConfig(level=logging.INFO)
 logger = structlog.get_logger()
@@ -224,8 +225,9 @@ async def api_create_task(title: str = Form(...), description: str = Form(""),
 
 # ══════════════ COMMANDER ══════════════
 @app.post("/api/commander/delegate")
-async def api_delegate(title: str = Form(...), description: str = Form(""), priority: str = Form("normal")):
-    return await delegate_task(title, description, priority)
+async def api_delegate(body: DelegateRequest):
+    result = await delegate_task(body.task, "", "normal")
+    return result
 
 # ══════════════ AUTONOMOUS ══════════════
 @app.post("/api/autonomous/start")
