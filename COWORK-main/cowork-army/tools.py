@@ -12,6 +12,18 @@ logger = structlog.get_logger()
 WORKSPACE = Path(__file__).parent / "workspace"
 PROJECT_ROOT = Path(os.environ.get("COWORK_ROOT", Path(__file__).parent.parent))
 
+# Configurable timeouts (seconds) per tool
+TOOL_TIMEOUTS: dict[str, int] = {
+    "read_file": 10,
+    "write_file": 10,
+    "list_dir": 5,
+    "search_files": 15,
+    "run_command": 30,
+}
+
+# Default LLM call timeout (seconds)
+LLM_TOOL_TIMEOUT: int = 120
+
 
 def _resolve_safe_path(agent_id: str, path: str) -> Path:
     """Resolve path ensuring it stays within allowed boundaries."""

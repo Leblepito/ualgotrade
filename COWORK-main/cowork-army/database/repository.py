@@ -4,10 +4,27 @@ Replaces old database.py with async PostgreSQL operations.
 Returns dicts in the same format as before for backward compatibility.
 """
 from datetime import datetime, timezone, timedelta
+from functools import wraps
 from sqlalchemy import select, delete, update, func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.exc import OperationalError, InterfaceError
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from .models import Agent, Task, Event
+
+
+def db_retry(func):
+    """Tenacity retry decorator for transient DB errors (OperationalError, InterfaceError)."""
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=0.5, min=0.5, max=4),
+        retry=retry_if_exception_type((OperationalError, InterfaceError)),
+        reraise=True,
+    )
+    @wraps(func)
+    async def wrapper(*args, **kwargs):
+        return await func(*args, **kwargs)
+    return wrapper
 
 
 class Database:
@@ -55,6 +72,7 @@ class Database:
             await session.execute(stmt)
             await session.commit()
 
+    @db_retry
     async def get_all_agents(self) -> list[dict]:
         """Get all agents, base first, then by created_at."""
         async with self._sf() as session:
@@ -63,6 +81,7 @@ class Database:
             )
             return [self._agent_to_dict(a) for a in result.scalars().all()]
 
+    @db_retry
     async def get_agent(self, agent_id: str) -> dict | None:
         """Get a single agent by ID."""
         async with self._sf() as session:
