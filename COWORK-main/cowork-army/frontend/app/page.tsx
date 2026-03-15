@@ -6,9 +6,9 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useSSE, SSEEvent } from "../hooks/useSSE";
 import dynamic from "next/dynamic";
-import type { CoworkAgent, AgentStatus, AutonomousEvent, AutonomousStatus, ServerInfo } from "@/lib/cowork-api";
+import type { CoworkAgent, AgentStatus, AutonomousEvent, AutonomousStatus, ServerInfo, BudgetStatus } from "@/lib/cowork-api";
 import { getCoworkAgents, getAgentStatuses, getAutonomousEvents, getAutonomousStatus,
-  getServerInfo, spawnAgent, killAgent, deleteAgent } from "@/lib/cowork-api";
+  getServerInfo, spawnAgent, killAgent, deleteAgent, getUsageBudget } from "@/lib/cowork-api";
 
 import AgentSidebar from "@/components/cowork-army/AgentSidebar";
 import EventPanel from "@/components/cowork-army/EventPanel";
@@ -18,6 +18,8 @@ import SettingsModal from "@/components/cowork-army/SettingsModal";
 import ErrorBoundary from "@/components/cowork-army/ErrorBoundary";
 import CostDashboard from "@/components/cowork-army/CostDashboard";
 import SystemHealth from "@/components/cowork-army/SystemHealth";
+import TaskListView from "@/components/cowork-army/TaskListView";
+import AgentDetailSidebar from "@/components/cowork-army/AgentDetailSidebar";
 
 const CoworkOffice3D = dynamic(
   () => import("@/components/cowork-army/CoworkOffice3D"),
@@ -50,6 +52,8 @@ export default function Home() {
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [showAgentModal, setShowAgentModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showTaskList, setShowTaskList] = useState(false);
+  const [budget, setBudget] = useState<BudgetStatus | null>(null);
   const [error, setError] = useState("");
   // Task 11: initial loading state for skeletons
   const [loading, setLoading] = useState(true);
@@ -60,11 +64,12 @@ export default function Home() {
   // ── Data Fetching (Task 10: exponential backoff) ──
   const fetchAll = useCallback(async () => {
     try {
-      const [ag, st, ev, au, inf] = await Promise.all([
+      const [ag, st, ev, au, inf, bg] = await Promise.all([
         getCoworkAgents(), getAgentStatuses(), getAutonomousEvents(30),
-        getAutonomousStatus(), getServerInfo(),
+        getAutonomousStatus(), getServerInfo(), getUsageBudget().catch(() => null),
       ]);
       setAgents(ag); setStatuses(st); setEvents(ev); setAutoStatus(au); setInfo(inf);
+      if (bg) setBudget(bg);
       setError("");
       // Task 11: clear loading after first success
       setLoading(false);
@@ -91,6 +96,9 @@ export default function Home() {
     if (event.event === "agent_event" || event.event === "agent_status" || event.event === "task_update") {
       fetchAll()
     }
+    if (event.event === "budget_warning") {
+      getUsageBudget().then(setBudget).catch(() => {})
+    }
   }, [fetchAll])
 
   useSSE({ url: sseUrl, onEvent: handleSSEEvent, enabled: true })
@@ -110,6 +118,9 @@ export default function Home() {
   const handleOpenTask = useCallback(() => setShowTaskModal(true), []);
   const handleOpenAgent = useCallback(() => setShowAgentModal(true), []);
   const handleOpenSettings = useCallback(() => setShowSettingsModal(true), []);
+  const handleOpenTaskList = useCallback(() => setShowTaskList(true), []);
+  const handleCloseTaskList = useCallback(() => setShowTaskList(false), []);
+  const handleCloseDetail = useCallback(() => setSelected(null), []);
 
   const liveCount = Object.values(statuses).filter(
     s => ["working", "thinking", "coding", "searching"].includes(s.status)
@@ -131,6 +142,20 @@ export default function Home() {
           <Stat value={agents.length} label="AGENTS" />
           <Stat value={liveCount} label="LIVE" color="#22c55e" />
           <Stat value={autoStatus?.tick_count ?? 0} label="TICKS" color="#818cf8" />
+          {budget && (
+            <div className="flex flex-col items-center gap-0.5">
+              <div className="w-24 h-1.5 bg-[#1e293b] rounded-full overflow-hidden">
+                <div className={`h-full rounded-full transition-all ${budget.exceeded ? "bg-red-500" : budget.warning ? "bg-amber-400" : "bg-cyan-400"}`}
+                  style={{ width: `${Math.min(budget.percent, 100)}%` }} />
+              </div>
+              <span className={`text-[7px] ${budget.exceeded ? "text-red-400" : budget.warning ? "text-amber-400" : "text-slate-500"}`}>
+                ${budget.total.toFixed(2)} / ${budget.limit.toFixed(2)}
+              </span>
+            </div>
+          )}
+          <button onClick={handleOpenTaskList} className="text-[9px] px-2 py-1 rounded bg-[#1e293b] text-slate-300 hover:text-white hover:bg-[#334155] transition-colors">
+            Tasks
+          </button>
           {error && <span className="text-[8px] text-red-400 max-w-[200px] truncate">{error}</span>}
         </div>
       </header>
@@ -199,26 +224,31 @@ export default function Home() {
           </button>
         </main>
 
-        {/* Right column: EventPanel + dashboard widgets */}
-        <div className="flex flex-col w-[200px] border-l border-[#1a1f30] flex-shrink-0 overflow-hidden">
-          <EventPanel
-            events={events}
-            autoStatus={autoStatus}
-            info={info}
-            onRefresh={fetchAll}
-            onOpenSettings={handleOpenSettings}
-            loading={loading}
-          />
-          <div className="flex flex-col gap-3 p-3 border-t border-[#1e293b]">
-            <SystemHealth statuses={statuses} />
-            <CostDashboard />
+        {/* Right column: AgentDetailSidebar when selected, else EventPanel + widgets */}
+        {selAgent ? (
+          <AgentDetailSidebar agent={selAgent} status={statuses[selAgent.id] || null} onClose={handleCloseDetail} />
+        ) : (
+          <div className="flex flex-col w-[200px] border-l border-[#1a1f30] flex-shrink-0 overflow-hidden">
+            <EventPanel
+              events={events}
+              autoStatus={autoStatus}
+              info={info}
+              onRefresh={fetchAll}
+              onOpenSettings={handleOpenSettings}
+              loading={loading}
+            />
+            <div className="flex flex-col gap-3 p-3 border-t border-[#1e293b]">
+              <SystemHealth statuses={statuses} />
+              <CostDashboard />
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {showTaskModal && <TaskModal agents={agents} onClose={handleCloseTask} onCreated={fetchAll} />}
       {showAgentModal && <AgentModal onClose={handleCloseAgent} onCreated={fetchAll} />}
       {showSettingsModal && <SettingsModal onClose={handleCloseSettings} />}
+      {showTaskList && <TaskListView agents={agents} onClose={handleCloseTaskList} />}
     </div>
   );
 }
