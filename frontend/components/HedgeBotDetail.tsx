@@ -1,0 +1,488 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+
+/* ================================================================== */
+/*  Types                                                               */
+/* ================================================================== */
+
+interface HedgeBotDetailProps {
+  isAdmin: boolean;
+}
+
+interface HedgePosition {
+  symbol: string;
+  spot_qty: number;
+  perp_qty: number;
+  entry_price: number;
+  funding_earned: number;
+  opened_at: string;
+  unrealized_pnl: number;
+}
+
+interface HedgeBotStatus {
+  is_running: boolean;
+  mode: string;
+  portfolio_usdt: number;
+  total_pnl: number;
+  total_pnl_pct: number;
+  win_rate: number;
+  win_count: number;
+  loss_count: number;
+  active_hedges: HedgePosition[];
+  config?: {
+    max_positions: number;
+    min_funding_rate: number;
+    sl_pct: number;
+    tp_pct: number;
+  };
+}
+
+/* ================================================================== */
+/*  API helpers                                                         */
+/* ================================================================== */
+
+async function fetchHedgeStatus(): Promise<HedgeBotStatus | null> {
+  try {
+    const res = await fetch("/api/bot?action=status&botId=hedge");
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function startHedgeBot(): Promise<boolean> {
+  try {
+    const res = await fetch("/api/bot?action=start&botId=hedge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function stopHedgeBot(): Promise<boolean> {
+  try {
+    const res = await fetch("/api/bot?action=stop&botId=hedge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/* ================================================================== */
+/*  Stat Card                                                           */
+/* ================================================================== */
+
+function StatCard({
+  label,
+  value,
+  accent = "cyan",
+  delay = 0,
+}: {
+  label: string;
+  value: string;
+  accent?: "cyan" | "green" | "purple";
+  delay?: number;
+}) {
+  const borderColorMap = {
+    cyan: "border-t-[#00f0ff]",
+    green: "border-t-[#00ff88]",
+    purple: "border-t-[#a855f7]",
+  };
+  const textColorMap = {
+    cyan: "text-[#00f0ff]",
+    green: "text-[#00ff88]",
+    purple: "text-[#a855f7]",
+  };
+
+  return (
+    <div
+      className={`bg-[#0d1117] border border-white/[0.06] border-t-2 ${borderColorMap[accent]} rounded-lg p-3`}
+      style={{ animationDelay: `${delay}ms` }}
+    >
+      <p className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
+        {label}
+      </p>
+      <p className={`text-lg font-bold font-mono-nums mt-0.5 ${textColorMap[accent]}`}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
+/* ================================================================== */
+/*  Main Component                                                      */
+/* ================================================================== */
+
+export default function HedgeBotDetail({ isAdmin }: HedgeBotDetailProps) {
+  const [status, setStatus] = useState<HedgeBotStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [toggling, setToggling] = useState(false);
+
+  const refresh = useCallback(async () => {
+    const data = await fetchHedgeStatus();
+    if (data) {
+      setStatus(data);
+      setError(null);
+    } else if (!status) {
+      // Only set error if we never loaded successfully
+      setError("Unable to reach hedge bot API");
+    }
+    setLoading(false);
+  }, [status]);
+
+  // Fetch on mount + every 30s
+  useEffect(() => {
+    refresh();
+    const iv = setInterval(refresh, 30_000);
+    return () => clearInterval(iv);
+  }, [refresh]);
+
+  const handleToggle = async () => {
+    if (!status || toggling) return;
+    setToggling(true);
+    const ok = status.is_running ? await stopHedgeBot() : await startHedgeBot();
+    if (ok) await refresh();
+    setToggling(false);
+  };
+
+  /* ---- Loading ---- */
+  if (loading) {
+    return (
+      <div
+        className="rounded-lg p-8 text-center"
+        style={{
+          background: "var(--u2-surface-raised)",
+          border: "1px solid var(--u2-border-subtle)",
+          backdropFilter: `blur(var(--u2-glass-blur))`,
+        }}
+      >
+        <div className="animate-pulse space-y-3">
+          <div className="h-4 bg-white/[0.04] rounded w-1/3 mx-auto" />
+          <div className="h-8 bg-white/[0.04] rounded w-1/2 mx-auto" />
+          <div className="h-4 bg-white/[0.04] rounded w-2/3 mx-auto" />
+        </div>
+        <p className="text-sm mt-4" style={{ color: "var(--u2-text-muted)" }}>
+          Loading hedge bot status...
+        </p>
+      </div>
+    );
+  }
+
+  /* ---- Error ---- */
+  if (error && !status) {
+    return (
+      <div
+        className="rounded-lg p-8 text-center"
+        style={{
+          background: "var(--u2-surface-raised)",
+          border: "1px solid var(--u2-border-subtle)",
+        }}
+      >
+        <p className="text-sm" style={{ color: "var(--u2-danger)" }}>
+          {error}
+        </p>
+        <button
+          onClick={() => {
+            setLoading(true);
+            refresh();
+          }}
+          className="mt-3 px-4 py-1.5 rounded text-xs font-medium transition-colors"
+          style={{
+            background: "var(--u2-primary-muted)",
+            color: "var(--u2-primary-light)",
+            border: "1px solid var(--u2-primary-border)",
+          }}
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const s = status!;
+  const isRunning = s.is_running;
+  const pnlColor = s.total_pnl >= 0 ? "#00ff88" : "#ff3366";
+  const config = s.config ?? {
+    max_positions: 5,
+    min_funding_rate: 0.01,
+    sl_pct: 3,
+    tp_pct: 2,
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* ── Header ── */}
+      <div
+        className="rounded-lg p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        style={{
+          background: "var(--u2-surface-raised)",
+          border: "1px solid var(--u2-border-subtle)",
+          backdropFilter: `blur(var(--u2-glass-blur))`,
+        }}
+      >
+        <div>
+          <h2
+            className="text-lg font-bold font-display flex items-center gap-2"
+            style={{ color: "var(--u2-text-primary)" }}
+          >
+            {"\uD83D\uDEE1\uFE0F"} Hedge Bot &mdash; Funding Rate Arbitrage
+          </h2>
+          <div className="flex items-center gap-3 mt-1 text-xs">
+            <span className="flex items-center gap-1.5">
+              <span
+                className="inline-block w-2 h-2 rounded-full"
+                style={{
+                  background: isRunning ? "#00ff88" : "#ff3366",
+                  boxShadow: isRunning
+                    ? "0 0 6px rgba(0,255,136,0.5)"
+                    : "0 0 6px rgba(255,51,102,0.5)",
+                }}
+              />
+              <span style={{ color: "var(--u2-text-secondary)" }}>
+                {isRunning ? "Running" : "Stopped"}
+              </span>
+            </span>
+            <span style={{ color: "var(--u2-text-muted)" }}>|</span>
+            <span style={{ color: "var(--u2-text-secondary)" }}>
+              Mode:{" "}
+              <span className="font-medium" style={{ color: "var(--u2-primary-light)" }}>
+                {s.mode || "Paper"}
+              </span>
+            </span>
+          </div>
+        </div>
+
+        {isAdmin && (
+          <button
+            onClick={handleToggle}
+            disabled={toggling}
+            className="px-4 py-2 rounded-md text-xs font-bold font-display uppercase tracking-wider transition-all disabled:opacity-50"
+            style={{
+              background: isRunning ? "var(--u2-danger-bg)" : "var(--u2-success-bg)",
+              color: isRunning ? "var(--u2-danger)" : "var(--u2-success)",
+              border: `1px solid ${isRunning ? "var(--u2-danger)" : "var(--u2-success)"}`,
+            }}
+          >
+            {toggling ? "..." : isRunning ? "Stop Bot" : "Start Bot"}
+          </button>
+        )}
+      </div>
+
+      {/* ── Stats Row ── */}
+      <div className="grid grid-cols-3 gap-3">
+        <StatCard
+          label="Portfolio"
+          value={`$${s.portfolio_usdt?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? "0.00"}`}
+          accent="cyan"
+          delay={0}
+        />
+        <StatCard
+          label="Total PnL"
+          value={`${s.total_pnl >= 0 ? "+" : ""}$${s.total_pnl?.toFixed(2) ?? "0.00"}`}
+          accent={s.total_pnl >= 0 ? "green" : "cyan"}
+          delay={50}
+        />
+        <StatCard
+          label="Win Rate"
+          value={`${(s.win_rate ?? 0).toFixed(0)}%`}
+          accent="purple"
+          delay={100}
+        />
+      </div>
+
+      {/* ── Strategy Explainer ── */}
+      <div
+        className="rounded-lg p-5"
+        style={{
+          background: "var(--u2-surface-raised)",
+          border: "1px solid var(--u2-border-subtle)",
+          backdropFilter: `blur(var(--u2-glass-blur))`,
+        }}
+      >
+        <h3
+          className="text-sm font-bold font-display mb-1"
+          style={{ color: "var(--u2-primary-light)" }}
+        >
+          Strategy: Spot Long + Perp Short
+        </h3>
+        <p className="text-xs mb-3" style={{ color: "var(--u2-text-muted)" }}>
+          Earn funding rate payments while maintaining a delta-neutral hedge.
+        </p>
+        <div className="space-y-1.5">
+          {[
+            "Find coins with high funding rate",
+            "Buy spot (long)",
+            "Short perpetual futures (same qty)",
+            "Collect funding payments every 8h",
+            "Close both when rate normalizes",
+          ].map((step, i) => (
+            <div
+              key={i}
+              className="flex items-start gap-2 text-xs"
+              style={{ color: "var(--u2-text-secondary)" }}
+            >
+              <span
+                className="flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold mt-0.5"
+                style={{
+                  background: "var(--u2-primary-muted)",
+                  color: "var(--u2-primary-light)",
+                  border: "1px solid var(--u2-primary-border)",
+                }}
+              >
+                {i + 1}
+              </span>
+              <span>{step}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Active Hedges Table ── */}
+      <div
+        className="rounded-lg overflow-hidden"
+        style={{
+          background: "var(--u2-surface-raised)",
+          border: "1px solid var(--u2-border-subtle)",
+        }}
+      >
+        <div className="px-4 py-3" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
+          <h3
+            className="text-sm font-bold font-display"
+            style={{ color: "var(--u2-text-primary)" }}
+          >
+            Active Hedges
+          </h3>
+        </div>
+
+        {(s.active_hedges?.length ?? 0) === 0 ? (
+          <div className="px-4 py-8 text-center">
+            <p className="text-xs" style={{ color: "var(--u2-text-muted)" }}>
+              No active hedge positions
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
+                  {["Symbol", "Spot Qty", "Perp Qty", "Entry", "Funding Earned", "uPnL"].map(
+                    (h) => (
+                      <th
+                        key={h}
+                        className="px-3 py-2 text-left text-[10px] uppercase tracking-wider font-medium"
+                        style={{ color: "var(--u2-text-muted)" }}
+                      >
+                        {h}
+                      </th>
+                    )
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {s.active_hedges.map((h, i) => (
+                  <tr
+                    key={i}
+                    className="hover:bg-[#00f0ff]/[0.02] transition-colors"
+                    style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}
+                  >
+                    <td className="px-3 py-2 font-bold font-mono-nums" style={{ color: "var(--u2-text-primary)" }}>
+                      {h.symbol}
+                    </td>
+                    <td className="px-3 py-2 font-mono-nums" style={{ color: "var(--u2-text-secondary)" }}>
+                      {h.spot_qty}
+                    </td>
+                    <td className="px-3 py-2 font-mono-nums" style={{ color: "var(--u2-text-secondary)" }}>
+                      {h.perp_qty}
+                    </td>
+                    <td className="px-3 py-2 font-mono-nums" style={{ color: "var(--u2-text-secondary)" }}>
+                      ${h.entry_price?.toFixed(2)}
+                    </td>
+                    <td className="px-3 py-2 font-mono-nums" style={{ color: "#00ff88" }}>
+                      +${h.funding_earned?.toFixed(4)}
+                    </td>
+                    <td
+                      className="px-3 py-2 font-mono-nums font-bold"
+                      style={{ color: h.unrealized_pnl >= 0 ? "#00ff88" : "#ff3366" }}
+                    >
+                      {h.unrealized_pnl >= 0 ? "+" : ""}${h.unrealized_pnl?.toFixed(2)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* ── Config (Admin Only) ── */}
+      {isAdmin && (
+        <div
+          className="rounded-lg p-4"
+          style={{
+            background: "var(--u2-surface-raised)",
+            border: "1px solid var(--u2-border-subtle)",
+            backdropFilter: `blur(var(--u2-glass-blur))`,
+          }}
+        >
+          <h3
+            className="text-sm font-bold font-display mb-3 flex items-center gap-2"
+            style={{ color: "var(--u2-text-primary)" }}
+          >
+            <span
+              className="text-[9px] px-1.5 py-0.5 rounded font-medium uppercase tracking-wider"
+              style={{
+                background: "var(--u2-accent-muted)",
+                color: "var(--u2-accent)",
+                border: "1px solid rgba(168,85,247,0.3)",
+              }}
+            >
+              Admin
+            </span>
+            Configuration
+          </h3>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              { label: "Max Positions", value: String(config.max_positions) },
+              { label: "Min Funding Rate", value: `${config.min_funding_rate}%` },
+              { label: "Stop Loss", value: `${config.sl_pct}%` },
+              { label: "Take Profit", value: `${config.tp_pct}%` },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded p-2.5"
+                style={{
+                  background: "rgba(0,0,0,0.3)",
+                  border: "1px solid var(--u2-border-subtle)",
+                }}
+              >
+                <p
+                  className="text-[10px] uppercase tracking-wider font-medium"
+                  style={{ color: "var(--u2-text-muted)" }}
+                >
+                  {item.label}
+                </p>
+                <p
+                  className="text-sm font-bold font-mono-nums mt-0.5"
+                  style={{ color: "var(--u2-text-primary)" }}
+                >
+                  {item.value}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

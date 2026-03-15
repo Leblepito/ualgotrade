@@ -5,6 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { useUser } from "@/hooks/useUser";
 import { BotGrid } from "@/components/BotGrid";
 import BotDashboard from "./BotDashboard";
+import HedgeBotDetail from "@/components/HedgeBotDetail";
 
 export default function BotPageClient() {
   const [selectedBot, setSelectedBot] = useState("ew-smc");
@@ -28,29 +29,11 @@ export default function BotPageClient() {
         />
 
         <div className="mt-8">
-          {selectedBot === "ew-smc" ? (
+          {selectedBot === "hedge" ? (
+            <HedgeBotDetail isAdmin={isAdmin} />
+          ) : selectedBot === "ew-smc" ? (
             <BotDashboard />
-          ) : (
-            <div
-              className="rounded-lg p-8 text-center"
-              style={{
-                background: "var(--u2-surface-raised)",
-                border: "1px solid var(--u2-border-subtle)",
-              }}
-            >
-              <div className="text-4xl mb-4">{"\uD83D\uDEE1\uFE0F"}</div>
-              <h2
-                className="text-lg font-bold font-display mb-2"
-                style={{ color: "var(--u2-text-primary)" }}
-              >
-                Hedge Bot
-              </h2>
-              <p style={{ color: "var(--u2-text-muted)" }}>
-                Funding rate arbitrage dashboard coming soon. Bot is running in
-                the background.
-              </p>
-            </div>
-          )}
+          ) : null}
         </div>
       </main>
     </div>
