@@ -695,13 +695,29 @@ export default function BotDashboard() {
   const handleStart = async () => {
     setStarting(true);
     const walletBalance = wallet?.total_wallet_balance || parseFloat(portfolio) || 5000;
+    // Use user-configured values (from Settings tab) — not hardcoded defaults
+    const startSymbols = cfgSymbols.length > 0 ? cfgSymbols : symbols;
+    const startTimeframes = cfgTimeframes.length > 0 ? cfgTimeframes : timeframes;
     const ok = await startBot({
-      portfolio_usdt: walletBalance, mode, symbols, timeframes,
-      leverage: parseInt(leverage) || 5, market_type: marketType,
-      auto_quote_select: autoQuoteSelect, hedge_mode: hedgeMode && marketType === "futures",
-      min_confidence: 0.45, min_risk_reward: 1.0, max_open_positions: 20, max_daily_trades: 999,
-      scan_interval_seconds: 60, confluence_mode: "OR", min_confluence: 1,
-      max_drawdown_pct: 100, cooldown_after_loss_seconds: 0, monthly_target_pct: 0,
+      portfolio_usdt: walletBalance,
+      mode,
+      symbols: startSymbols,
+      timeframes: startTimeframes,
+      leverage: parseInt(leverage) || 1,
+      market_type: marketType,
+      auto_quote_select: autoQuoteSelect,
+      hedge_mode: hedgeMode && marketType === "futures",
+      min_confidence: parseFloat(cfgMinConfidence) || 0.50,
+      min_risk_reward: parseFloat(cfgMinRR) || 1.0,
+      max_open_positions: 20,
+      max_daily_trades: 999,
+      scan_interval_seconds: parseInt(cfgScanInterval) || 60,
+      confluence_mode: "OR",
+      min_confluence: parseInt(cfgMinConfluence) || 1,
+      max_drawdown_pct: 100,
+      cooldown_after_loss_seconds: 0,
+      monthly_target_pct: 0,
+      max_risk_per_trade_pct: parseFloat(cfgRiskPct) || 2.0,
     });
     if (ok) await refresh();
     setStarting(false);
