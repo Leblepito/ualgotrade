@@ -11,13 +11,17 @@ interface HedgeBotDetailProps {
 }
 
 interface HedgePosition {
+  trade_id: string;
   symbol: string;
-  spot_qty: number;
-  perp_qty: number;
+  direction: string;
+  position_side: string;
   entry_price: number;
-  funding_earned: number;
-  opened_at: string;
-  unrealized_pnl: number;
+  quantity: number;
+  stop_loss: number;
+  take_profit: number;
+  status: string;
+  sl_order_id: number;
+  tp_order_id: number;
 }
 
 interface HedgeBotStatus {
@@ -378,7 +382,7 @@ export default function HedgeBotDetail({ isAdmin }: HedgeBotDetailProps) {
             <table className="w-full text-xs">
               <thead>
                 <tr style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
-                  {["Symbol", "Spot Qty", "Perp Qty", "Entry", "Funding Earned", "uPnL"].map(
+                  {["Symbol", "Direction", "Qty", "Entry", "SL", "TP", "Status"].map(
                     (h) => (
                       <th
                         key={h}
@@ -401,23 +405,23 @@ export default function HedgeBotDetail({ isAdmin }: HedgeBotDetailProps) {
                     <td className="px-3 py-2 font-bold font-mono-nums" style={{ color: "var(--u2-text-primary)" }}>
                       {h.symbol}
                     </td>
-                    <td className="px-3 py-2 font-mono-nums" style={{ color: "var(--u2-text-secondary)" }}>
-                      {h.spot_qty}
+                    <td className="px-3 py-2 font-mono-nums" style={{ color: h.direction === "LONG" ? "#00ff88" : "#ff3366" }}>
+                      {h.direction}
                     </td>
                     <td className="px-3 py-2 font-mono-nums" style={{ color: "var(--u2-text-secondary)" }}>
-                      {h.perp_qty}
+                      {h.quantity}
                     </td>
                     <td className="px-3 py-2 font-mono-nums" style={{ color: "var(--u2-text-secondary)" }}>
                       ${h.entry_price?.toFixed(2)}
                     </td>
-                    <td className="px-3 py-2 font-mono-nums" style={{ color: "#00ff88" }}>
-                      +${h.funding_earned?.toFixed(4)}
+                    <td className="px-3 py-2 font-mono-nums" style={{ color: "#ff3366" }}>
+                      ${h.stop_loss?.toFixed(2)}
                     </td>
-                    <td
-                      className="px-3 py-2 font-mono-nums font-bold"
-                      style={{ color: h.unrealized_pnl >= 0 ? "#00ff88" : "#ff3366" }}
-                    >
-                      {h.unrealized_pnl >= 0 ? "+" : ""}${h.unrealized_pnl?.toFixed(2)}
+                    <td className="px-3 py-2 font-mono-nums" style={{ color: "#00ff88" }}>
+                      ${h.take_profit?.toFixed(2)}
+                    </td>
+                    <td className="px-3 py-2 font-mono-nums" style={{ color: "var(--u2-text-secondary)" }}>
+                      {h.status}
                     </td>
                   </tr>
                 ))}

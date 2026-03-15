@@ -196,10 +196,10 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
 
     const handleOnline = () => {
       // Browser came back online — reconnect if we're not already connected
+      intentionalCloseRef.current = false;
       if (
         wsRef.current?.readyState !== WebSocket.OPEN &&
-        wsRef.current?.readyState !== WebSocket.CONNECTING &&
-        !intentionalCloseRef.current
+        wsRef.current?.readyState !== WebSocket.CONNECTING
       ) {
         clearTimeout(reconnectTimerRef.current);
         reconnectCountRef.current = 0; // reset backoff since network is fresh
@@ -209,6 +209,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
 
     const handleOffline = () => {
       // Browser went offline — close socket cleanly, pause reconnection
+      intentionalCloseRef.current = true;
       clearTimeout(reconnectTimerRef.current);
       if (wsRef.current) {
         wsRef.current.close();

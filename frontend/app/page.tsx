@@ -324,10 +324,10 @@ export default function Home() {
       {/* Stats */}
       <section className="py-12 border-y border-[var(--u2-border-subtle)]" style={{ backgroundColor: "color-mix(in srgb, var(--u2-surface-raised) 50%, transparent)" }}>
         <div className="max-w-5xl mx-auto px-4 grid grid-cols-2 sm:grid-cols-4 gap-8">
-          <AnimatedStat value="5" label="AI Agents" />
-          <AnimatedStat value="50+" label="Signals Daily" />
-          <AnimatedStat value="24/7" label="Monitoring" />
-          <AnimatedStat value="6" label="Languages" />
+          <AnimatedStat value="5" label={t("land_stat_agents")} />
+          <AnimatedStat value="50+" label={t("land_stat_indicators")} />
+          <AnimatedStat value="24/7" label={t("land_stat_analysis")} />
+          <AnimatedStat value="6" label={t("land_stat_languages")} />
         </div>
       </section>
 

@@ -20,8 +20,7 @@ public sealed class SecurityHeadersMiddleware
         headers["X-XSS-Protection"] = "0";
         headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-        headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
-        headers["Cache-Control"] = "no-store";
+        headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'";
 
         if (!_env.IsDevelopment())
         {

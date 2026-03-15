@@ -515,10 +515,21 @@ class HedgeBot:
 
             for h in stale:
                 h.status = "closed"
-                # Estimate PnL (rough — real PnL from exchange not available here)
+                # Estimate PnL from entry vs current mark price (if available)
+                try:
+                    klines = await self._fetch_klines(h.symbol, "1m", 1)
+                    if klines:
+                        current_price = float(klines[-1][4])  # close price
+                        if h.direction == "LONG":
+                            h.pnl = (current_price - h.entry_price) * h.quantity
+                        else:
+                            h.pnl = (h.entry_price - current_price) * h.quantity
+                        self.total_pnl += h.pnl
+                except Exception:
+                    pass
                 self.active_hedges.remove(h)
                 self.closed_hedges.append(h)
-                logger.info("Hedge position closed: %s %s (no longer on exchange)", h.direction, h.symbol)
+                logger.info("Hedge position closed: %s %s pnl=%.4f (no longer on exchange)", h.direction, h.symbol, h.pnl)
 
         except Exception as e:
             logger.warning("Hedge reconciliation failed: %s", e)
