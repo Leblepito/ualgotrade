@@ -1797,37 +1797,41 @@ class EWSMCBot:
         self, trade: "ActiveTrade", position_qty: float,
         sl_side: str, pos_side: str | None, info: dict, now: float,
     ):
-        """Cancel all orders for a symbol, then place correct SL/TP."""
-        min_notional = info.get("min_notional", 5.0)
-        # Cancel by stored IDs first (testnet algo listing often returns empty)
-        for oid in [trade.sl_order_id, trade.tp1_order_id, trade.tp2_order_id, trade.tp3_order_id]:
-            if oid and oid > 0:
-                try:
-                    await self._trading_client.cancel_order(trade.symbol, oid)
-                except Exception:
-                    pass
-        # Also try bulk cancel (catches any orders not tracked in state)
-        try:
-            await self._trading_client.cancel_all_symbol_orders(trade.symbol)
-        except Exception:
-            pass
-        await asyncio.sleep(0.5)
+        """Cancel all orders for a symbol/positionSide, then place correct SL/TP."""
+        async with self._get_symbol_lock(trade.symbol):
+            min_notional = info.get("min_notional", 5.0)
+            # Cancel by stored IDs first (testnet algo listing often returns empty)
+            for oid in [trade.sl_order_id, trade.tp1_order_id, trade.tp2_order_id, trade.tp3_order_id]:
+                if oid and oid > 0:
+                    try:
+                        await self._trading_client.cancel_order(trade.symbol, oid)
+                    except Exception:
+                        pass
+            # Bulk cancel — hedge-aware: only cancel orders for this positionSide
+            try:
+                if pos_side:
+                    await self._trading_client.cancel_orders_for_position_side(trade.symbol, pos_side)
+                else:
+                    await self._trading_client.cancel_all_symbol_orders(trade.symbol)
+            except Exception:
+                pass
+            await asyncio.sleep(0.5)
 
-        # Place SL
-        if trade.stop_loss > 0 and position_qty > 0:
-            sl_price = self._trading_client.round_price(trade.stop_loss, info)
-            await self._place_sl_tp_order(
-                trade, "SL", position_qty, sl_price,
-                sl_side, pos_side, info, True, now,
-            )
-        # Place TPs
-        for tp_label, tp_price, tp_qty in self._build_tp_plan(trade, position_qty, info):
-            if tp_qty > 0 and tp_qty * tp_price >= min_notional:
+            # Place SL
+            if trade.stop_loss > 0 and position_qty > 0:
+                sl_price = self._trading_client.round_price(trade.stop_loss, info)
                 await self._place_sl_tp_order(
-                    trade, tp_label, tp_qty, tp_price,
-                    sl_side, pos_side, info, False, now,
+                    trade, "SL", position_qty, sl_price,
+                    sl_side, pos_side, info, True, now,
                 )
-        self.save_state()
+            # Place TPs
+            for tp_label, tp_price, tp_qty in self._build_tp_plan(trade, position_qty, info):
+                if tp_qty > 0 and tp_qty * tp_price >= min_notional:
+                    await self._place_sl_tp_order(
+                        trade, tp_label, tp_qty, tp_price,
+                        sl_side, pos_side, info, False, now,
+                    )
+            self.save_state()
 
     async def _place_sl_tp_order(
         self,

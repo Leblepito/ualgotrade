@@ -710,6 +710,62 @@ class BinanceTradingClient:
 
         return cancelled
 
+    async def cancel_orders_for_position_side(
+        self, symbol: str, position_side: str
+    ) -> int:
+        """Cancel only orders matching a specific positionSide (hedge mode).
+
+        Fetches all open orders for the symbol, filters by positionSide client-side,
+        and cancels only the matching ones. This prevents cancelling orders belonging
+        to the counter-position in hedge mode.
+        """
+        cancelled = 0
+
+        # 1. Cancel matching regular orders
+        try:
+            regular_orders = await self.get_open_orders(symbol)
+            for order in regular_orders:
+                if order.get("positionSide", "") == position_side:
+                    try:
+                        order_id = order.get("orderId")
+                        if order_id:
+                            await self.cancel_order(symbol, int(order_id))
+                            cancelled += 1
+                    except Exception as e:
+                        logger.warning("cancel_orders_for_position_side regular %s/%s: %s",
+                                       symbol, order_id, e)
+        except Exception as e:
+            logger.warning("Failed to list regular orders for %s: %s", symbol, e)
+
+        # 2. Cancel matching algo orders (client-side positionSide filter)
+        try:
+            algo_orders = await self.get_open_algo_orders(symbol)
+            for ao in algo_orders:
+                if ao.get("positionSide", "") == position_side:
+                    algo_id = ao.get("algoId")
+                    if not algo_id:
+                        continue
+                    try:
+                        cp = self._sign({"algoId": int(algo_id)})
+                        async with httpx.AsyncClient(timeout=15) as c:
+                            r = await c.delete(
+                                f"{self.base_url}/fapi/v1/algoOrder",
+                                params=cp,
+                                headers=self._headers(),
+                            )
+                            if r.is_success:
+                                cancelled += 1
+                            else:
+                                logger.warning("Algo cancel positionSide %s/%s: %s %s",
+                                               symbol, algo_id, r.status_code, r.text[:150])
+                    except Exception as e:
+                        logger.error("Algo cancel positionSide %s/%s: %s", symbol, algo_id, e)
+        except Exception as e:
+            logger.warning("Failed to list algo orders for %s: %s", symbol, e)
+
+        logger.info("Cancelled %d orders for %s positionSide=%s", cancelled, symbol, position_side)
+        return cancelled
+
     # ── Positions (Futures) ────────────────────────────────────────────
 
     async def get_positions(self) -> list[dict]:
