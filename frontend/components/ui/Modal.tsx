@@ -108,7 +108,7 @@ export function Modal({ open, onClose, size = "md", title, description, children
             {!hideCloseButton && (
               <button
                 onClick={onClose}
-                className="ml-auto p-1.5 rounded-lg text-[var(--u2-text-muted)] hover:text-[var(--u2-text-primary)] hover:bg-white/[0.02] transition-colors"
+                className="ml-auto p-1.5 rounded-lg text-[var(--u2-text-muted)] hover:text-[var(--u2-text-primary)] hover:bg-[var(--u2-surface-overlay)] transition-colors"
                 aria-label="Close"
               >
                 <X className="w-5 h-5" />

@@ -18,9 +18,9 @@ const variantStyles: Record<ButtonVariant, string> = {
   primary:
     "bg-[#00f0ff] text-black font-bold hover:bg-[#00f0ff]/80 shadow-lg shadow-[#00f0ff]/25 hover:shadow-[#00f0ff]/40",
   secondary:
-    "border border-[var(--u2-border-default)] bg-white/[0.02] text-[var(--u2-text-primary)] hover:bg-white/[0.04] hover:border-[var(--u2-border-hover)]",
+    "border border-[var(--u2-border-default)] bg-[var(--u2-surface-overlay)] text-[var(--u2-text-primary)] hover:bg-[var(--u2-surface-hover)] hover:border-[var(--u2-border-hover)]",
   ghost:
-    "text-[var(--u2-text-secondary)] hover:text-[var(--u2-text-primary)] hover:bg-white/[0.02]",
+    "text-[var(--u2-text-secondary)] hover:text-[var(--u2-text-primary)] hover:bg-[var(--u2-surface-overlay)]",
   danger:
     "border border-[#ff3366]/30 bg-[#ff3366]/10 text-[#ff3366] hover:bg-[#ff3366]/20 hover:border-[#ff3366]/50",
   accent:

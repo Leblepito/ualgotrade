@@ -14,7 +14,7 @@ const variantStyles: Record<CardVariant, string> = {
   interactive:
     "glass-card rounded-2xl cursor-pointer hover:scale-[1.01]",
   subtle:
-    "rounded-2xl border border-[var(--u2-border-default)] bg-white/[0.03] hover:bg-white/[0.05] transition-all duration-300",
+    "rounded-2xl border border-[var(--u2-border-default)] bg-[var(--u2-surface-overlay)] hover:bg-[var(--u2-surface-hover)] transition-all duration-300",
 };
 
 export const Card = forwardRef<HTMLDivElement, CardProps>(

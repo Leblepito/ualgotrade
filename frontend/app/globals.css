@@ -66,13 +66,18 @@
   --u2-surface-overlay: rgba(255, 255, 255, 0.6);
   --u2-surface-hover: rgba(241, 245, 249, 0.8);
   --u2-nav-bg: rgba(255, 255, 255, 0.9);
-  --u2-border-subtle: rgba(0, 0, 0, 0.04);
-  --u2-border-default: rgba(0, 0, 0, 0.08);
-  --u2-border-hover: rgba(0, 0, 0, 0.15);
+  --u2-border-subtle: rgba(0, 0, 0, 0.06);
+  --u2-border-default: rgba(0, 0, 0, 0.10);
+  --u2-border-hover: rgba(0, 0, 0, 0.18);
   --u2-text-primary: #0f172a;
   --u2-text-secondary: #334155;
   --u2-text-muted: #64748b;
+  --u2-shadow-glow: 0 0 20px rgba(6, 182, 212, 0.12);
   --u2-shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+  --u2-primary-muted: rgba(6, 182, 212, 0.08);
+  --u2-success-bg: rgba(22, 163, 74, 0.08);
+  --u2-danger-bg: rgba(220, 38, 38, 0.08);
+  --u2-warning-bg: rgba(202, 138, 4, 0.08);
   --background: var(--u2-surface-base);
   --foreground: var(--u2-text-primary);
 }
@@ -87,10 +92,42 @@
 .light .text-slate-300 { color: #475569 !important; }
 .light .text-slate-400 { color: var(--u2-text-muted) !important; }
 .light .text-slate-500 { color: #94a3b8 !important; }
+.light .text-slate-600 { color: #475569 !important; }
 .light .bg-white\/5 { background: rgba(0, 0, 0, 0.04) !important; }
 .light .bg-white\/10 { background: rgba(0, 0, 0, 0.06) !important; }
 .light nav { background: var(--u2-nav-bg) !important; backdrop-filter: blur(12px); }
 .light .shadow-2xl { box-shadow: var(--u2-shadow-lg) !important; }
+
+/* Light mode — hardcoded bg/border/text overrides for inline dark values */
+.light .bg-\[\#0d1117\] { background: #ffffff !important; }
+.light .bg-\[\#0a0a0f\]\/90 { background: rgba(255, 255, 255, 0.92) !important; }
+.light .border-white\/\[0\.06\] { border-color: rgba(0, 0, 0, 0.10) !important; }
+.light .bg-white\/\[0\.02\] { background: rgba(0, 0, 0, 0.03) !important; }
+.light .bg-white\/\[0\.03\] { background: rgba(0, 0, 0, 0.03) !important; }
+.light .bg-white\/\[0\.04\] { background: rgba(0, 0, 0, 0.04) !important; }
+.light .hover\:bg-white\/\[0\.04\]:hover { background: rgba(0, 0, 0, 0.05) !important; }
+.light .hover\:bg-white\/\[0\.02\]:hover { background: rgba(0, 0, 0, 0.03) !important; }
+.light .hover\:text-white:hover { color: var(--u2-text-primary) !important; }
+.light .hover\:border-\[\#00f0ff\]\/30:hover { border-color: rgba(6, 182, 212, 0.35) !important; }
+.light .bg-\[\#00f0ff\]\/10 { background: rgba(6, 182, 212, 0.08) !important; }
+.light .bg-\[\#00f0ff\]\/\[0\.03\] { background: rgba(6, 182, 212, 0.05) !important; }
+
+/* Light mode — background gradient fix */
+.light .from-black { --tw-gradient-from: #f8fafc !important; }
+.light .via-black { --tw-gradient-via: #f0f4f8 !important; }
+.light .to-black { --tw-gradient-to: #e2e8f0 !important; }
+
+/* Light mode — selection */
+.light ::selection { background: rgba(6, 182, 212, 0.15); color: #0e7490; }
+
+/* Light mode — modal overlay */
+.light .bg-black\/60 { background: rgba(0, 0, 0, 0.3) !important; }
+
+/* Light mode — glow effects toned down */
+.light .shadow-lg.shadow-\[\#00f0ff\]\/25 { box-shadow: 0 4px 14px -3px rgba(6, 182, 212, 0.2) !important; }
+
+/* Light mode — hover:text-white on colored links */
+.light .hover\:text-white:hover { color: var(--u2-text-primary) !important; }
 
 /* ── Tailwind Theme Binding ──────────────────────────── */
 @theme inline {
@@ -120,6 +157,14 @@
 
   .text-gradient {
     @apply bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-600;
+  }
+
+  .nav-link-default {
+    color: var(--u2-text-muted);
+  }
+  .nav-link-default:hover {
+    color: var(--u2-text-primary);
+    background: var(--u2-surface-hover);
   }
 }
 
@@ -161,6 +206,10 @@ html {
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite ease-in-out;
 }
+.light .skeleton-shimmer {
+  background: linear-gradient(90deg, rgba(0,0,0,0.04) 25%, rgba(0,0,0,0.08) 50%, rgba(0,0,0,0.04) 75%);
+  background-size: 200% 100%;
+}
 
 /* Bot Dashboard — Terminal Luxe */
 @keyframes stagger-in {
@@ -192,6 +241,11 @@ html {
     linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
     linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
   background-size: 40px 40px;
+}
+.light .bot-grid-bg {
+  background-image:
+    linear-gradient(rgba(6, 182, 212, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(6, 182, 212, 0.06) 1px, transparent 1px);
 }
 
 .font-mono-nums { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }

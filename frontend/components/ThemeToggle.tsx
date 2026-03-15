@@ -42,7 +42,12 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
     <button
       type="button"
       onClick={toggle}
-      className={`relative w-9 h-9 flex items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] text-slate-400 hover:text-white transition-all ${className}`}
+      className={`relative w-9 h-9 flex items-center justify-center rounded-lg border transition-all ${className}`}
+      style={{
+        borderColor: 'var(--u2-border-default)',
+        background: 'var(--u2-surface-overlay)',
+        color: 'var(--u2-text-muted)',
+      }}
       title={dark ? "Switch to light mode" : "Switch to dark mode"}
     >
       {dark ? (

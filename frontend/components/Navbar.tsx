@@ -53,7 +53,8 @@ function LanguageSwitcher() {
                 ref={triggerRef}
                 type="button"
                 onClick={() => setOpen((v) => !v)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/[0.04] rounded-lg transition-colors border border-white/[0.06]"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm font-medium rounded-lg transition-colors border"
+                style={{ color: 'var(--u2-text-muted)', borderColor: 'var(--u2-border-default)' }}
                 title="Change language"
                 aria-expanded={open}
                 aria-haspopup="listbox"
@@ -62,7 +63,8 @@ function LanguageSwitcher() {
                 <span className="text-base leading-none">{LOCALE_FLAGS[locale]}</span>
                 <span className="uppercase text-[11px] font-bold tracking-wider">{locale}</span>
                 <svg
-                    className={`w-3 h-3 text-slate-600 transition-transform ${open ? "rotate-180" : ""}`}
+                    className={`w-3 h-3 transition-transform ${open ? "rotate-180" : ""}`}
+                    style={{ color: 'var(--u2-text-muted)' }}
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
@@ -73,7 +75,7 @@ function LanguageSwitcher() {
             </button>
 
             {open && (
-                <div className="absolute right-0 top-full mt-1 w-40 bg-[#0d1117] border border-white/[0.06] rounded-lg shadow-2xl z-50 overflow-hidden" role="listbox" aria-label="Select language">
+                <div className="absolute right-0 top-full mt-1 w-40 rounded-lg shadow-2xl z-50 overflow-hidden border" style={{ background: 'var(--u2-surface-base)', borderColor: 'var(--u2-border-default)' }} role="listbox" aria-label="Select language">
                     {LOCALES.map((loc) => (
                         <button
                             key={loc}
@@ -87,7 +89,7 @@ function LanguageSwitcher() {
                             className={`flex items-center gap-2.5 w-full px-3 py-2.5 text-sm transition-colors ${
                                 loc === locale
                                     ? "bg-[#00f0ff]/10 text-[#00f0ff]"
-                                    : "text-slate-400 hover:bg-white/[0.04] hover:text-white"
+                                    : "nav-link-default"
                             }`}
                         >
                             <span className="text-base">{LOCALE_FLAGS[loc as Locale]}</span>
@@ -113,7 +115,7 @@ function MobileLangPicker({ onClose }: { onClose: () => void }) {
     const { locale, setLocale } = useI18n();
     return (
         <div className="px-4 py-2">
-            <p className="text-[10px] text-slate-600 mb-2 uppercase tracking-widest font-display font-bold">Language</p>
+            <p className="text-[10px] mb-2 uppercase tracking-widest font-display font-bold" style={{ color: 'var(--u2-text-muted)' }}>Language</p>
             <div className="grid grid-cols-3 gap-2">
                 {LOCALES.map((loc) => (
                     <button
@@ -123,8 +125,13 @@ function MobileLangPicker({ onClose }: { onClose: () => void }) {
                         className={`flex flex-col items-center gap-1 py-2 px-1 rounded-lg border text-xs transition-colors ${
                             loc === locale
                                 ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
-                                : "bg-white/[0.02] border-white/[0.06] text-slate-400 hover:bg-white/[0.04]"
+                                : ""
                         }`}
+                        style={loc !== locale ? {
+                            background: 'var(--u2-surface-overlay)',
+                            borderColor: 'var(--u2-border-default)',
+                            color: 'var(--u2-text-muted)',
+                        } : undefined}
                     >
                         <span className="text-lg">{LOCALE_FLAGS[loc as Locale]}</span>
                         <span className="uppercase font-bold">{loc}</span>
@@ -214,10 +221,10 @@ export const Navbar = () => {
     const displayLabel = user?.displayName || user?.email || "Account";
 
     const linkBase = "px-3 py-2 text-sm font-bold rounded-lg transition-all font-display";
-    const linkDefault = `${linkBase} text-slate-400 hover:text-white hover:bg-white/[0.04]`;
+    const linkDefault = `${linkBase} nav-link-default`;
 
     return (
-        <nav aria-label="Main navigation" className="w-full relative z-50 border-b border-white/[0.06] bg-[#0a0a0f]/90 backdrop-blur-xl">
+        <nav aria-label="Main navigation" className="w-full relative z-50 border-b backdrop-blur-xl" style={{ borderColor: 'var(--u2-border-default)', background: 'var(--u2-nav-bg)' }}>
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex items-center justify-between h-16 sm:h-20">
                     <Link href="/" className="flex items-center gap-2 sm:gap-3 group">
@@ -228,15 +235,16 @@ export const Navbar = () => {
                                 alt="U2Algo"
                                 width={40}
                                 height={40}
-                                className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg border border-white/[0.06] bg-[#0d1117] relative"
+                                className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg border relative"
+                                style={{ borderColor: 'var(--u2-border-default)', background: 'var(--u2-surface-raised)' }}
                                 draggable={false}
                             />
                         </div>
                         <div className="flex flex-col">
-                            <span className="text-base sm:text-lg font-bold tracking-tight text-white font-display leading-none">
+                            <span className="text-base sm:text-lg font-bold tracking-tight font-display leading-none" style={{ color: 'var(--u2-text-primary)' }}>
                                 U2ALGO
                             </span>
-                            <span className="text-[9px] sm:text-[10px] font-bold text-slate-600 tracking-widest uppercase font-display">
+                            <span className="text-[9px] sm:text-[10px] font-bold tracking-widest uppercase font-display" style={{ color: 'var(--u2-text-muted)' }}>
                                 BACKTEST &amp; SIGNAL PLATFORM
                             </span>
                         </div>
@@ -287,24 +295,25 @@ export const Navbar = () => {
                             {t("nav_pricing")}
                         </Link>
 
-                        <div className="h-8 w-[1px] bg-white/[0.06] mx-1"></div>
+                        <div className="h-8 w-[1px] mx-1" style={{ background: 'var(--u2-border-default)' }}></div>
 
                         <ThemeToggle />
                         <LanguageSwitcher />
 
-                        <div className="h-8 w-[1px] bg-white/[0.06] mx-1"></div>
+                        <div className="h-8 w-[1px] mx-1" style={{ background: 'var(--u2-border-default)' }}></div>
 
                         {user ? (
                             <div className="flex items-center gap-2">
                                 <Link
                                     href="/settings"
-                                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.02] border border-white/[0.06] hover:border-[#00f0ff]/30 hover:bg-[#00f0ff]/[0.03] transition-all"
+                                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all"
+                                    style={{ background: 'var(--u2-surface-overlay)', borderColor: 'var(--u2-border-default)' }}
                                     title="Settings"
                                 >
                                     <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#00f0ff] to-blue-500 flex items-center justify-center text-[10px] font-bold text-black">
                                         {(displayLabel[0] || "?").toUpperCase()}
                                     </div>
-                                    <span className="text-sm font-medium text-slate-400 max-w-[120px] truncate">
+                                    <span className="text-sm font-medium max-w-[120px] truncate" style={{ color: 'var(--u2-text-muted)' }}>
                                         {displayLabel}
                                     </span>
                                 </Link>
@@ -312,7 +321,7 @@ export const Navbar = () => {
                                     type="button"
                                     onClick={handleSignOut}
                                     disabled={signingOut}
-                                    className="px-3 py-1.5 text-sm font-medium text-slate-600 hover:text-white hover:bg-white/[0.04] rounded-lg transition-colors disabled:opacity-50"
+                                    className="px-3 py-1.5 text-sm font-medium rounded-lg transition-colors disabled:opacity-50 nav-link-default"
                                 >
                                     {signingOut ? "..." : t("nav_sign_out")}
                                 </button>
@@ -320,9 +329,10 @@ export const Navbar = () => {
                         ) : (
                             <Link
                                 href="/auth"
-                                className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-400 hover:text-[#00f0ff] transition-colors group"
+                                className="flex items-center gap-2 px-4 py-2 text-sm font-medium hover:text-[#00f0ff] transition-colors group"
+                                style={{ color: 'var(--u2-text-muted)' }}
                             >
-                                <svg className="w-5 h-5 text-slate-600 group-hover:text-[#00f0ff] transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <svg className="w-5 h-5 group-hover:text-[#00f0ff] transition-colors" style={{ color: 'var(--u2-text-muted)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                 </svg>
                                 <span>{t("nav_sign_in")}</span>
@@ -333,7 +343,8 @@ export const Navbar = () => {
                     <button
                         type="button"
                         onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                        className="sm:hidden p-2 text-slate-400 hover:text-white transition-colors"
+                        className="sm:hidden p-2 transition-colors"
+                        style={{ color: 'var(--u2-text-muted)' }}
                         aria-expanded={mobileMenuOpen}
                         aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
                     >
@@ -350,14 +361,14 @@ export const Navbar = () => {
                 </div>
 
                 {mobileMenuOpen && (
-                    <div className="sm:hidden border-t border-white/[0.06] py-3 space-y-1 bg-[#0d1117] rounded-b-lg">
-                        <Link href="/indicators" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-slate-400 hover:text-white hover:bg-white/[0.04] rounded-lg transition-all font-display">
+                    <div className="sm:hidden border-t py-3 space-y-1 rounded-b-lg" style={{ borderColor: 'var(--u2-border-default)', background: 'var(--u2-surface-base)' }}>
+                        <Link href="/indicators" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
                             {t("nav_indicators")}
                         </Link>
-                        <Link href="/backtest" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-slate-400 hover:text-white hover:bg-white/[0.04] rounded-lg transition-all font-display">
+                        <Link href="/backtest" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
                             {t("nav_backtest")}
                         </Link>
-                        <Link href="/education" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-slate-400 hover:text-white hover:bg-white/[0.04] rounded-lg transition-all font-display">
+                        <Link href="/education" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
                             {t("nav_education")}
                         </Link>
                         {user?.isAdmin && (
@@ -371,7 +382,7 @@ export const Navbar = () => {
                         <Link href="/analysis" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-[#ffaa00] hover:text-white hover:bg-[#ffaa00]/10 rounded-lg transition-all font-display">
                             {t("nav_analysis")}
                         </Link>
-                        <Link href="/signals" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-slate-400 hover:text-white hover:bg-white/[0.04] rounded-lg transition-all font-display">
+                        <Link href="/signals" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
                             {t("nav_signals")}
                         </Link>
                         {user?.isAdmin && (
@@ -379,13 +390,13 @@ export const Navbar = () => {
                                 Trading Bot
                             </Link>
                         )}
-                        <Link href="/pricing" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-slate-400 hover:text-white hover:bg-white/[0.04] rounded-lg transition-all font-display">
+                        <Link href="/pricing" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
                             {t("nav_pricing")}
                         </Link>
 
                         <div className="flex items-center gap-2 px-4 py-2">
                             <ThemeToggle />
-                            <span className="text-[10px] text-slate-600 font-display">Theme</span>
+                            <span className="text-[10px] font-display" style={{ color: 'var(--u2-text-muted)' }}>Theme</span>
                         </div>
                         <MobileLangPicker onClose={() => setMobileMenuOpen(false)} />
 
@@ -399,13 +410,13 @@ export const Navbar = () => {
                                     <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#00f0ff] to-blue-500 flex items-center justify-center text-[10px] font-bold text-black">
                                         {(displayLabel[0] || "?").toUpperCase()}
                                     </div>
-                                    <span className="text-sm font-medium text-slate-400 truncate">{displayLabel}</span>
+                                    <span className="text-sm font-medium truncate" style={{ color: 'var(--u2-text-muted)' }}>{displayLabel}</span>
                                 </Link>
                                 <button
                                     type="button"
                                     onClick={() => { setMobileMenuOpen(false); handleSignOut(); }}
                                     disabled={signingOut}
-                                    className="block w-full text-left px-4 py-3 text-sm font-medium text-slate-600 hover:text-white hover:bg-white/[0.04] rounded-lg transition-colors disabled:opacity-50"
+                                    className="block w-full text-left px-4 py-3 text-sm font-medium rounded-lg transition-colors disabled:opacity-50 nav-link-default"
                                 >
                                     {signingOut ? "Signing out..." : t("nav_sign_out")}
                                 </button>
@@ -414,9 +425,10 @@ export const Navbar = () => {
                             <Link
                                 href="/auth"
                                 onClick={() => setMobileMenuOpen(false)}
-                                className="flex items-center gap-2 px-4 py-3 text-sm font-medium text-slate-400 hover:text-[#00f0ff] hover:bg-white/[0.04] rounded-lg transition-colors"
+                                className="flex items-center gap-2 px-4 py-3 text-sm font-medium hover:text-[#00f0ff] rounded-lg transition-colors"
+                                style={{ color: 'var(--u2-text-muted)' }}
                             >
-                                <svg className="w-5 h-5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg className="w-5 h-5" style={{ color: 'var(--u2-text-muted)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                 </svg>
                                 <span>{t("nav_sign_in")}</span>

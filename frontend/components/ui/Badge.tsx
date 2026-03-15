@@ -17,7 +17,7 @@ const variantStyles: Record<BadgeVariant, string> = {
   danger: "bg-[#ff3366]/10 text-[#ff3366] border-[#ff3366]/20",
   warning: "bg-[#ffaa00]/10 text-[#ffaa00] border-[#ffaa00]/20",
   info: "bg-[#00f0ff]/10 text-[#00f0ff] border-[#00f0ff]/20",
-  neutral: "bg-white/[0.02] text-[var(--u2-text-secondary)] border-[var(--u2-border-default)]",
+  neutral: "bg-[var(--u2-surface-overlay)] text-[var(--u2-text-secondary)] border-[var(--u2-border-default)]",
   accent: "bg-violet-500/10 text-violet-400 border-violet-500/20",
 };
 
