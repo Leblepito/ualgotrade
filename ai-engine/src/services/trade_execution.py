@@ -75,6 +75,15 @@ class TradeExecutionService:
         except Exception:
             pass
 
+        # Validate symbol exists on exchange before attempting trade
+        try:
+            from src.services.ew_smc_bot import _bot_instance
+            if _bot_instance and _bot_instance._trading_client:
+                await _bot_instance._trading_client.get_exchange_info(symbol)
+        except Exception:
+            logger.debug("[TradeExecution] SKIP %s — not available on exchange", symbol)
+            return
+
         # Validate required fields
         entry_price = p.get("entry_price")
         stop_loss = p.get("stop_loss")

@@ -2727,6 +2727,14 @@ class EWSMCBot:
         still run on all configured symbols — this filter only applies to
         actual position opening.
         """
+        # ── SYMBOL VALIDATION: verify symbol exists on exchange ──────
+        if self._trading_client:
+            try:
+                await self._trading_client.get_exchange_info(symbol)
+            except Exception:
+                logger.debug("SKIP %s — not available on exchange", symbol)
+                return
+
         # ── VOLUME FILTER: only trade top 10 by 24h volume ──────────
         if not await self._is_top_volume_coin(symbol):
             logger.info("SKIP %s — not in top 10 volume coins (analysis continues)", symbol)
