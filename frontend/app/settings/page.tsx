@@ -88,7 +88,7 @@ export default function SettingsPage() {
 
   if (meError && meErrorObj?.status !== 401) {
     return (
-      <div className="min-h-screen bg-[#0a0a0f] bot-grid-bg text-white flex items-center justify-center">
+      <div className="min-h-screen bot-grid-bg flex items-center justify-center" style={{ background: "var(--u2-surface-base)", color: "var(--u2-text-primary)" }}>
         <p className="text-[#ff3366]">Failed to load account info.</p>
       </div>
     );
@@ -96,8 +96,8 @@ export default function SettingsPage() {
 
   if (meLoading || !me) {
     return (
-      <div className="min-h-screen bg-[#0a0a0f] bot-grid-bg text-white flex items-center justify-center">
-        <div className="flex items-center gap-3 text-slate-400">
+      <div className="min-h-screen bot-grid-bg flex items-center justify-center" style={{ background: "var(--u2-surface-base)", color: "var(--u2-text-primary)" }}>
+        <div className="flex items-center gap-3" style={{ color: "var(--u2-text-muted)" }}>
           <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
@@ -111,7 +111,7 @@ export default function SettingsPage() {
   const displayLabel = me.displayName || me.email || "User";
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] bot-grid-bg text-white">
+    <div className="min-h-screen bot-grid-bg" style={{ background: "var(--u2-surface-base)", color: "var(--u2-text-primary)" }}>
       <Navbar />
 
       <div className="max-w-2xl mx-auto px-6 py-12">
@@ -119,7 +119,8 @@ export default function SettingsPage() {
         <div className="mb-10">
           <Link
             href="/indicators"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white mb-6 transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm mb-6 transition-colors hover:opacity-80"
+            style={{ color: "var(--u2-text-muted)" }}
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -128,13 +129,13 @@ export default function SettingsPage() {
           </Link>
 
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-lg bg-gradient-to-br from-[#00f0ff] to-blue-500 flex items-center justify-center text-2xl font-bold text-white shadow-lg">
+            <div className="w-16 h-16 rounded-lg bg-gradient-to-br from-[#00f0ff] to-blue-500 flex items-center justify-center text-2xl font-bold shadow-lg" style={{ color: "#fff" }}>
               {(displayLabel[0] || "?").toUpperCase()}
             </div>
             <div>
-              <h1 className="text-2xl font-bold font-display text-white">{t("settings_title")}</h1>
+              <h1 className="text-2xl font-bold font-display" style={{ color: "var(--u2-text-primary)" }}>{t("settings_title")}</h1>
               <div className="flex items-center gap-3 mt-1">
-                <span className="text-sm text-slate-400">{me.email}</span>
+                <span className="text-sm" style={{ color: "var(--u2-text-muted)" }}>{me.email}</span>
                 <PlanBadge plan={me.planCode} />
               </div>
             </div>
@@ -150,9 +151,9 @@ export default function SettingsPage() {
 
         {/* ---- Profile section ---- */}
         <section className="mb-6">
-          <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/[0.06]">
-              <h2 className="text-sm font-semibold font-display text-slate-200 uppercase tracking-wider">{t("settings_profile")}</h2>
+          <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid var(--u2-border-subtle)" }}>
+            <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
+              <h2 className="text-sm font-semibold font-display uppercase tracking-wider" style={{ color: "var(--u2-text-primary)" }}>{t("settings_profile")}</h2>
             </div>
             <div className="p-6 space-y-4">
               <div>
@@ -179,8 +180,8 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-400 mb-1.5">{t("settings_email")}</label>
-                <p className="px-4 py-2.5 rounded-lg bg-[#0d1117] border border-white/[0.06] text-slate-400 text-sm">
+                <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--u2-text-muted)" }}>{t("settings_email")}</label>
+                <p className="px-4 py-2.5 rounded-lg text-sm" style={{ background: "var(--u2-surface-overlay)", border: "1px solid var(--u2-border-subtle)", color: "var(--u2-text-muted)" }}>
                   {me.email}
                 </p>
               </div>
@@ -190,12 +191,12 @@ export default function SettingsPage() {
 
         {/* ---- Language section ---- */}
         <section className="mb-6">
-          <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/[0.06]">
-              <h2 className="text-sm font-semibold font-display text-slate-200 uppercase tracking-wider">{t("settings_language")}</h2>
+          <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid var(--u2-border-subtle)" }}>
+            <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
+              <h2 className="text-sm font-semibold font-display uppercase tracking-wider" style={{ color: "var(--u2-text-primary)" }}>{t("settings_language")}</h2>
             </div>
             <div className="p-6">
-              <p className="text-sm text-slate-400 mb-4">{t("settings_language_desc")}</p>
+              <p className="text-sm mb-4" style={{ color: "var(--u2-text-muted)" }}>{t("settings_language_desc")}</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {LOCALES.map((loc) => (
                   <button
@@ -205,8 +206,9 @@ export default function SettingsPage() {
                     className={`flex items-center gap-3 px-4 py-3 rounded-lg border font-medium transition-all text-sm ${
                       locale === loc
                         ? "border-[#00f0ff]/60 bg-[#00f0ff]/10 text-[#00f0ff]"
-                        : "border-white/[0.06] bg-[#0d1117] text-slate-400 hover:border-white/20 hover:bg-white/[0.02]"
+                        : "hover:opacity-80"
                     }`}
+                    style={locale !== loc ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-overlay)", color: "var(--u2-text-muted)" } : undefined}
                   >
                     <span className="text-xl">{LOCALE_FLAGS[loc as Locale]}</span>
                     <span>{LOCALE_NAMES[loc as Locale]}</span>
@@ -224,14 +226,14 @@ export default function SettingsPage() {
 
         {/* ---- Subscription section ---- */}
         <section className="mb-6">
-          <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/[0.06]">
-              <h2 className="text-sm font-semibold font-display text-slate-200 uppercase tracking-wider">{t("settings_subscription")}</h2>
+          <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid var(--u2-border-subtle)" }}>
+            <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
+              <h2 className="text-sm font-semibold font-display uppercase tracking-wider" style={{ color: "var(--u2-text-primary)" }}>{t("settings_subscription")}</h2>
             </div>
             <div className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-slate-400 font-medium">{t("settings_current_plan")}</p>
+                  <p className="text-sm font-medium" style={{ color: "var(--u2-text-muted)" }}>{t("settings_current_plan")}</p>
                   <p className="text-xs text-slate-600 mt-0.5">{t("settings_plan_desc")}</p>
                 </div>
                 <PlanBadge plan={me.planCode} />
@@ -253,12 +255,12 @@ export default function SettingsPage() {
 
         {/* ---- Danger zone ---- */}
         <section>
-          <div className="bg-[#0d1117] border border-[#ff3366]/10 rounded-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#ff3366]/10">
+          <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid rgba(255, 51, 102, 0.1)" }}>
+            <div className="px-6 py-4" style={{ borderBottom: "1px solid rgba(255, 51, 102, 0.1)" }}>
               <h2 className="text-sm font-semibold text-[#ff3366] uppercase tracking-wider">{t("settings_danger_zone")}</h2>
             </div>
             <div className="p-6">
-              <p className="text-sm text-slate-400 mb-4">{t("settings_delete_desc")}</p>
+              <p className="text-sm mb-4" style={{ color: "var(--u2-text-muted)" }}>{t("settings_delete_desc")}</p>
               <Button
                 variant="danger"
                 size="md"

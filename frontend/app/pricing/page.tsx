@@ -190,7 +190,7 @@ function PricingContent() {
   const isPaidPlan = (planCode: string) => planCode !== "free";
 
   return (
-    <div className="flex flex-col min-h-screen bg-black">
+    <div className="flex flex-col min-h-screen" style={{ background: "var(--u2-surface-base)" }}>
       <Navbar />
 
       <main className="flex-grow">
@@ -200,14 +200,14 @@ function PricingContent() {
           <div className="mx-auto max-w-6xl px-4 py-10 sm:py-14 sm:px-6 lg:px-8">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6">
               <div>
-                <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1 text-[11px] font-semibold text-slate-400">
+                <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-semibold" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" }}>
                   <span className="h-1.5 w-1.5 rounded-full bg-[#00f0ff]" />
                   Pricing
                 </div>
-                <h1 className="mt-4 text-3xl sm:text-4xl font-bold font-display text-white tracking-tight">
+                <h1 className="mt-4 text-3xl sm:text-4xl font-bold font-display tracking-tight" style={{ color: "var(--u2-text-primary)" }}>
                   Upgrade your edge
                 </h1>
-                <p className="mt-3 text-sm sm:text-base text-slate-400 max-w-xl">
+                <p className="mt-3 text-sm sm:text-base max-w-xl" style={{ color: "var(--u2-text-muted)" }}>
                   Unlock Pro indicators, unblur the BTC aggregated funding rate, and access backtests.
                 </p>
               </div>
@@ -216,7 +216,8 @@ function PricingContent() {
                 {!isLoggedIn && (
                   <Link
                     href="/auth"
-                    className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-white/[0.04] transition-colors"
+                    className="rounded-lg px-4 py-2 text-sm font-semibold transition-colors hover:opacity-80"
+                    style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-primary)" }}
                   >
                     Sign in
                   </Link>
@@ -226,7 +227,8 @@ function PricingContent() {
                     type="button"
                     onClick={handleManageSubscription}
                     disabled={loading === "manage"}
-                    className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-white/[0.04] transition-colors disabled:opacity-50"
+                    className="rounded-lg px-4 py-2 text-sm font-semibold transition-colors hover:opacity-80 disabled:opacity-50"
+                    style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-primary)" }}
                   >
                     {loading === "manage" ? "Opening..." : "Manage subscription"}
                   </button>
@@ -241,8 +243,8 @@ function PricingContent() {
             </div>
 
             {/* Payment methods info banner */}
-            <div className="mt-8 rounded-lg border border-white/[0.06] bg-white/[0.03] px-5 py-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-400">
-              <span className="font-medium text-slate-400">Accepted payments:</span>
+            <div className="mt-8 rounded-lg px-5 py-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" }}>
+              <span className="font-medium" style={{ color: "var(--u2-text-muted)" }}>Accepted payments:</span>
               <span className="flex items-center gap-1.5">
                 <svg className="w-4 h-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><rect x="1" y="4" width="22" height="16" rx="2" strokeWidth={1.5}/><path d="M1 10h22" strokeWidth={1.5}/></svg>
                 Card / Bank
@@ -267,8 +269,9 @@ function PricingContent() {
                   key={p.code}
                   className={`relative flex flex-col rounded-lg border p-5 sm:p-6 overflow-hidden ${p.highlight
                       ? "border-[#00f0ff]/30 bg-[#00f0ff]/5"
-                      : "border-white/[0.06] bg-white/[0.03]"
+                      : ""
                     } ${isCurrentPlan(p.code) ? "ring-1 ring-[#00f0ff]/50" : ""}`}
+                  style={!p.highlight ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)" } : undefined}
                 >
                   {p.highlight && (
                     <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#00f0ff]/20 bg-[#00f0ff]/10 px-2.5 py-1 text-[10px] font-bold text-[#00f0ff]">
@@ -285,15 +288,15 @@ function PricingContent() {
                   )}
 
                   <div className="flex items-baseline justify-between gap-3">
-                    <div className="text-xl font-bold font-display text-white">{p.name}</div>
-                    <div className="text-sm font-semibold text-slate-400">
+                    <div className="text-xl font-bold font-display" style={{ color: "var(--u2-text-primary)" }}>{p.name}</div>
+                    <div className="text-sm font-semibold" style={{ color: "var(--u2-text-muted)" }}>
                       <span className="font-mono-nums">{p.price}</span>
                       {p.period && <span className="text-slate-600">{p.period}</span>}
                     </div>
                   </div>
                   <div className="mt-2 text-sm text-slate-600">{p.subtitle}</div>
 
-                  <ul className="mt-5 space-y-2.5 text-sm text-slate-400">
+                  <ul className="mt-5 space-y-2.5 text-sm" style={{ color: "var(--u2-text-muted)" }}>
                     {p.bullets.map((b) => (
                       <li key={b} className="flex gap-2">
                         <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-600" />
@@ -308,7 +311,8 @@ function PricingContent() {
                       <button
                         type="button"
                         disabled
-                        className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold border border-white/[0.06] bg-white/[0.02] text-slate-400 cursor-not-allowed"
+                        className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold cursor-not-allowed"
+                        style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" }}
                       >
                         {isCurrentPlan(p.code) ? "Current plan" : "Free tier"}
                       </button>
@@ -319,7 +323,8 @@ function PricingContent() {
                       <button
                         type="button"
                         disabled
-                        className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold border border-white/[0.06] bg-white/[0.02] text-slate-400 cursor-not-allowed"
+                        className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold cursor-not-allowed"
+                        style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" }}
                       >
                         Current plan
                       </button>
@@ -356,7 +361,8 @@ function PricingContent() {
                               type="button"
                               disabled={loading?.startsWith(p.code) ?? false}
                               onClick={() => handleUpgrade(p.code, "asia")}
-                              className="w-full rounded-lg px-3 py-2 text-xs font-medium border border-white/[0.06] bg-white/[0.02] text-slate-400 hover:bg-white/[0.04] hover:text-white transition-colors flex items-center gap-2"
+                              className="w-full rounded-lg px-3 py-2 text-xs font-medium transition-colors flex items-center gap-2 hover:opacity-80"
+                              style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" }}
                             >
                               <svg className="w-3.5 h-3.5 text-[#00ff88] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" strokeWidth={1.5}/><path d="M2 12h20M12 2c2.5 3 4 6.5 4 10s-1.5 7-4 10c-2.5-3-4-6.5-4-10s1.5-7 4-10z" strokeWidth={1.5}/></svg>
                               Alipay / WeChat / GrabPay / FPX
@@ -408,11 +414,11 @@ function PricingContent() {
 
       {toast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[200] animate-fade-in">
-          <div className="rounded-lg border border-white/[0.06] bg-[#0d1117] shadow-2xl shadow-black/60 px-5 py-3 flex items-center gap-3">
+          <div className="rounded-lg shadow-2xl shadow-black/60 px-5 py-3 flex items-center gap-3" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
             <svg className="w-5 h-5 text-[#00f0ff] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <span className="text-sm text-slate-200">{toast}</span>
+            <span className="text-sm" style={{ color: "var(--u2-text-primary)" }}>{toast}</span>
           </div>
         </div>
       )}
@@ -423,8 +429,8 @@ function PricingContent() {
 export default function PricingPage() {
   return (
     <Suspense fallback={
-      <div className="flex flex-col min-h-screen bg-black items-center justify-center">
-        <div className="text-slate-400 text-sm">Loading pricing...</div>
+      <div className="flex flex-col min-h-screen items-center justify-center" style={{ background: "var(--u2-surface-base)" }}>
+        <div className="text-sm" style={{ color: "var(--u2-text-muted)" }}>Loading pricing...</div>
       </div>
     }>
       <PricingContent />

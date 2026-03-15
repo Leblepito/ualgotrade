@@ -138,7 +138,7 @@ export default function SignalsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-white bot-grid-bg">
+    <div className="min-h-screen bot-grid-bg" style={{ background: "var(--u2-surface-base)", color: "var(--u2-text-primary)" }}>
       <Navbar />
       <div className="max-w-6xl mx-auto px-3 py-4 sm:px-6 sm:py-8">
 
@@ -148,7 +148,7 @@ export default function SignalsPage() {
             <h1 className="text-xl sm:text-2xl font-bold font-display tracking-tight">
               Signal <span className="text-[#00f0ff]">Terminal</span>
             </h1>
-            <p className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-2 font-mono-nums">
+            <p className="text-xs mt-1 flex flex-wrap items-center gap-2 font-mono-nums" style={{ color: "var(--u2-text-muted)" }}>
               {signals.length} signals
               {!isRealtime && (
                 <span className="text-[#ffaa00] text-[10px] bg-[#ffaa00]/10 px-2 py-0.5 rounded-sm border border-[#ffaa00]/20">
@@ -164,7 +164,7 @@ export default function SignalsPage() {
           </div>
           <div className="flex items-center gap-3">
             <WSStatusIndicator status={wsStatus} />
-            <div className="flex items-center gap-1.5 px-2 py-1 rounded border border-white/[0.06] bg-white/[0.02]">
+            <div className="flex items-center gap-1.5 px-2 py-1 rounded" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
               <span className={`h-1.5 w-1.5 rounded-full ${
                 binanceStatus === "connected" ? "bg-[#00ff88] animate-live-dot"
                   : binanceStatus === "connecting" ? "bg-[#ffaa00] animate-pulse"
@@ -184,11 +184,11 @@ export default function SignalsPage() {
         <FundingRateBanner />
 
         {/* ── Scan Panel ── */}
-        <div className="mb-6 rounded-lg border border-white/[0.06] bg-[#0d1117] p-4 animate-stagger-in" style={{ animationDelay: "0.1s" }}>
+        <div className="mb-6 rounded-lg p-4 animate-stagger-in" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", animationDelay: "0.1s" }}>
           {/* Symbols */}
           <div className="mb-3">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-semibold text-slate-600 uppercase tracking-widest font-display">
+              <span className="text-[10px] font-semibold uppercase tracking-widest font-display" style={{ color: "var(--u2-text-muted)" }}>
                 Scan Symbols ({selectedSymbols.length})
               </span>
               <div className="flex items-center gap-3">
@@ -207,8 +207,9 @@ export default function SignalsPage() {
                     className={`px-2.5 py-1.5 rounded text-[10px] font-bold font-mono-nums border transition-all ${
                       active
                         ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
-                        : "bg-white/[0.02] border-white/[0.04] text-slate-600 hover:border-white/10 hover:text-slate-400"
+                        : "hover:opacity-80"
                     }`}
+                    style={!active ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" } : undefined}
                     title={ticker ? `$${ticker.price.toLocaleString()}` : s}
                   >
                     {s}
@@ -227,15 +228,16 @@ export default function SignalsPage() {
 
           {/* Timeframes */}
           <div className="mb-3">
-            <label className="block text-[10px] text-slate-600 uppercase tracking-widest mb-2 font-medium font-display">Timeframes</label>
+            <label className="block text-[10px] uppercase tracking-widest mb-2 font-medium font-display" style={{ color: "var(--u2-text-muted)" }}>Timeframes</label>
             <div className="flex flex-wrap gap-1.5">
               {AVAILABLE_TIMEFRAMES.map((tf) => (
                 <button key={tf.value} type="button" onClick={() => setSelectedTimeframes(toggleItem(selectedTimeframes, tf.value))}
                   className={`px-3 py-1.5 rounded text-[10px] font-bold font-mono-nums border transition-all ${
                     selectedTimeframes.includes(tf.value)
                       ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
-                      : "bg-white/[0.02] border-white/[0.04] text-slate-600 hover:border-white/10"
+                      : "hover:opacity-80"
                   }`}
+                  style={!selectedTimeframes.includes(tf.value) ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" } : undefined}
                 >{tf.label}</button>
               ))}
             </div>
@@ -262,8 +264,8 @@ export default function SignalsPage() {
           <div className={`mb-4 rounded-lg border p-3 animate-stagger-in ${
             botStatus.is_running
               ? "border-[#00ff88]/20 bg-[#00ff88]/[0.03]"
-              : "border-white/[0.06] bg-[#0d1117]"
-          }`} style={{ animationDelay: "0.15s" }}>
+              : ""
+          }`} style={!botStatus.is_running ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", animationDelay: "0.15s" } : { animationDelay: "0.15s" }}>
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <div className="flex items-center gap-1.5">
                 <span className={`h-2 w-2 rounded-full ${botStatus.is_running ? "bg-[#00ff88] animate-live-dot" : "bg-slate-600"}`} />
@@ -312,14 +314,16 @@ export default function SignalsPage() {
               className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded border transition-all flex items-center gap-1.5 font-display ${
                 filter === f
                   ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
-                  : "bg-white/[0.02] border-white/[0.04] text-slate-600 hover:text-slate-400 hover:border-white/10"
+                  : "hover:opacity-80"
               }`}
+              style={filter !== f ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" } : undefined}
             >
               {f}
               {counts[f] > 0 && (
                 <span className={`text-[9px] px-1.5 py-0.5 rounded-sm font-mono-nums ${
-                  filter === f ? "bg-[#00f0ff]/20 text-[#00f0ff]" : "bg-white/[0.04] text-slate-600"
-                }`}>
+                  filter === f ? "bg-[#00f0ff]/20 text-[#00f0ff]" : ""
+                }`}
+                style={filter !== f ? { background: "var(--u2-surface-overlay)", color: "var(--u2-text-muted)" } : undefined}>
                   {counts[f]}
                 </span>
               )}
@@ -350,7 +354,7 @@ export default function SignalsPage() {
         {/* ── Upgrade CTA ── */}
         {!isRealtime && signals.length > 0 && (
           <div className="mt-8 rounded-lg border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] p-5 text-center animate-stagger-in">
-            <p className="text-xs text-slate-400 mb-3 font-display">
+            <p className="text-xs mb-3 font-display" style={{ color: "var(--u2-text-muted)" }}>
               {planCode === "pro"
                 ? "Pro plan: signals delayed 5 minutes."
                 : "Free plan: signals delayed 1 hour."}
