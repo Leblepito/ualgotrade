@@ -47,7 +47,7 @@ class BotMode(str, Enum):
 @dataclass
 class BotConfig:
     """Configuration for the EW+SMC trading bot."""
-    mode: BotMode = BotMode.PAPER
+    mode: BotMode = BotMode.LIVE
     symbols: list[str] = field(default_factory=lambda: [
         "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT",
         "ADAUSDT", "AVAXUSDT", "DOTUSDT", "MATICUSDT", "LINKUSDT", "UNIUSDT",
@@ -1339,21 +1339,15 @@ class EWSMCBot:
         )
 
     def _build_tp_plan(self, trade: "ActiveTrade", total_qty: float, info: dict) -> list[tuple[str, float, float]]:
-        """Build TP order plan: [(label, price, qty), ...] where sum(qty) == total_qty."""
+        """Build TP order plan: exactly 2 TPs where TP1 qty + TP2 qty = total_qty.
+
+        Rule: 1 position = 1 SL (full qty) + 2 TP (split qty).
+        TP1 = 60% of qty, TP2 = 40% of qty. Sum = 100%.
+        """
         tp1 = trade.take_profit_1
         tp2 = trade.take_profit_2
-        tp3 = trade.take_profit_3
 
-        if tp1 > 0 and tp2 > 0 and tp3 > 0:
-            q1 = self._trading_client.round_quantity(total_qty * 0.50, info)
-            q2 = self._trading_client.round_quantity(total_qty * 0.30, info)
-            q3 = self._trading_client.round_quantity(total_qty - q1 - q2, info)
-            return [
-                ("TP1", self._trading_client.round_price(tp1, info), q1),
-                ("TP2", self._trading_client.round_price(tp2, info), q2),
-                ("TP3", self._trading_client.round_price(tp3, info), q3),
-            ]
-        elif tp1 > 0 and tp2 > 0:
+        if tp1 > 0 and tp2 > 0:
             q1 = self._trading_client.round_quantity(total_qty * 0.60, info)
             q2 = self._trading_client.round_quantity(total_qty - q1, info)
             return [
@@ -1361,6 +1355,7 @@ class EWSMCBot:
                 ("TP2", self._trading_client.round_price(tp2, info), q2),
             ]
         elif tp1 > 0:
+            # Only TP1 set — use full qty
             return [("TP1", self._trading_client.round_price(tp1, info), total_qty)]
         return []
 
@@ -1664,11 +1659,10 @@ class EWSMCBot:
                                         await self._place_sl_tp_order(trade, tp_label, tp_qty, tp_price, sl_side, pos_side, info, False, now)
                             state_changed = True
 
-                    # ── Excess orders → clean up ──
+                    # ── Excess orders → clean up (rule: 1 SL + max 2 TP) ──
                     elif has_sl and has_tp:
-                        expected_tp = sum(1 for v in (trade.take_profit_1, trade.take_profit_2, trade.take_profit_3) if v and v > 0)
-                        if len(sl_orders) > 1 or len(tp_orders) > max(expected_tp, 1):
-                            await self._cleanup_excess_orders(symbol, pos_side, sl_orders, tp_orders, max(expected_tp, 1))
+                        if len(sl_orders) > 1 or len(tp_orders) > 2:
+                            await self._cleanup_excess_orders(symbol, pos_side, sl_orders, tp_orders, expected_tp_count=2)
                             state_changed = True
 
                 # ── 3B: Orders WITHOUT position → CANCEL ──
@@ -4299,7 +4293,7 @@ def get_bot() -> EWSMCBot:
 
 async def start_bot(
     portfolio_usdt: float = 10000.0,
-    mode: str = "paper",
+    mode: str = "live",
     symbols: list[str] | None = None,
     timeframes: list[str] | None = None,
     leverage: int = 1,

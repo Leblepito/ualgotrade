@@ -266,7 +266,7 @@ class StartBotRequest(BaseModel):
     """Request to start the live EW+SMC trading bot."""
 
     portfolio_usdt: float = Field(default=10000.0, gt=0)
-    mode: str = Field(default="paper", pattern="^(paper|live)$")
+    mode: str = Field(default="live", pattern="^(paper|live)$")
     symbols: list[str] | None = None
     timeframes: list[str] | None = None
     leverage: int = Field(default=1, ge=1, le=125)
