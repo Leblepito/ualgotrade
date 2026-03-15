@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 
 namespace FinancePlatform.API.Services
 {
-    public sealed class CoinalyzeFundingScraper
+    public class CoinalyzeFundingScraper
     {
         private readonly HttpClient _httpClient;
 
@@ -28,7 +28,7 @@ namespace FinancePlatform.API.Services
             _httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
         }
 
-        public async Task<List<FundingRateHistoryDto>> GetBinanceHistoricalFundingRatesAsync(
+        public virtual async Task<List<FundingRateHistoryDto>> GetBinanceHistoricalFundingRatesAsync(
             string symbol, int limit, long? startTimeMs, long? endTimeMs, CancellationToken ct)
         {
             var normalized = (symbol ?? "BTCUSDT").Trim().ToUpperInvariant();
@@ -242,7 +242,7 @@ namespace FinancePlatform.API.Services
             }
         }
 
-        public async Task<(decimal current, decimal predicted)> GetBtcAggregatedFundingRateAsync(CancellationToken cancellationToken)
+        public virtual async Task<(decimal current, decimal predicted)> GetBtcAggregatedFundingRateAsync(CancellationToken cancellationToken)
         {
             var (currentRates, predictedRates) = await FetchAllRatesAsync(cancellationToken);
 
@@ -269,7 +269,7 @@ namespace FinancePlatform.API.Services
             return await FetchAllRatesAsync(cancellationToken);
         }
 
-        public async Task<decimal> GetBinanceFundingRatePercentAsync(string symbol, CancellationToken cancellationToken)
+        public virtual async Task<decimal> GetBinanceFundingRatePercentAsync(string symbol, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(symbol))
             {
