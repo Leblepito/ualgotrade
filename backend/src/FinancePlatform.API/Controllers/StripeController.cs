@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using Stripe;
 using Stripe.Checkout;
 
@@ -24,19 +25,24 @@ public sealed class StripeController : ControllerBase
     private readonly PostgresAuthRepository _repo;
     private readonly WalletService _wallet;
     private readonly ILogger<StripeController> _logger;
+    private readonly string _connectionString;
 
     public StripeController(
         StripeService stripe,
         IOptions<StripeOptions> opts,
         PostgresAuthRepository repo,
         WalletService wallet,
-        ILogger<StripeController> logger)
+        ILogger<StripeController> logger,
+        IConfiguration config)
     {
         _stripe = stripe;
         _opts = opts.Value;
         _repo = repo;
         _wallet = wallet;
         _logger = logger;
+        _connectionString = config.GetConnectionString("Postgres")
+            ?? config["POSTGRES_CONNECTION_STRING"]
+            ?? throw new InvalidOperationException("Postgres connection string not configured.");
     }
 
     /// <summary>
@@ -139,44 +145,64 @@ public sealed class StripeController : ControllerBase
             return BadRequest(new { error = "Invalid signature." });
         }
 
-        switch (stripeEvent.Type)
+        // Idempotency check — INSERT-first pattern prevents TOCTOU race
+        await using var idempConn = new NpgsqlConnection(_connectionString);
+        await idempConn.OpenAsync(ct);
+
+        if (!await WebhookIdempotencyHelper.TryClaimAsync(idempConn, stripeEvent.Id, "stripe", stripeEvent.Type, ct))
         {
-            case EventTypes.CheckoutSessionCompleted:
-                var session = stripeEvent.Data.Object as Session;
-                if (session is not null)
-                {
-                    var paymentType = session.Metadata?.GetValueOrDefault("payment_type");
-                    if (paymentType == "coin_purchase")
+            _logger.LogInformation("Stripe webhook {EventId} already processed, skipping", stripeEvent.Id);
+            return Ok(new { received = true });
+        }
+
+        try
+        {
+            switch (stripeEvent.Type)
+            {
+                case EventTypes.CheckoutSessionCompleted:
+                    var session = stripeEvent.Data.Object as Session;
+                    if (session is not null)
                     {
-                        var purchaseIdStr = session.Metadata?.GetValueOrDefault("purchase_id");
-                        if (Guid.TryParse(purchaseIdStr, out var purchaseId))
+                        var paymentType = session.Metadata?.GetValueOrDefault("payment_type");
+                        if (paymentType == "coin_purchase")
                         {
-                            _logger.LogInformation("Stripe coin purchase completed: {PurchaseId}", purchaseId);
-                            await _wallet.CompletePurchaseAsync(purchaseId, ct);
+                            var purchaseIdStr = session.Metadata?.GetValueOrDefault("purchase_id");
+                            if (Guid.TryParse(purchaseIdStr, out var purchaseId))
+                            {
+                                _logger.LogInformation("Stripe coin purchase completed: {PurchaseId}", purchaseId);
+                                await _wallet.CompletePurchaseAsync(purchaseId, ct);
+                            }
                         }
+                        else if (paymentType == "onetime")
+                            await _stripe.HandleOnetimeCheckoutCompleted(session, ct);
+                        else
+                            await _stripe.HandleCheckoutCompleted(session, ct);
                     }
-                    else if (paymentType == "onetime")
-                        await _stripe.HandleOnetimeCheckoutCompleted(session, ct);
-                    else
-                        await _stripe.HandleCheckoutCompleted(session, ct);
-                }
-                break;
+                    break;
 
-            case EventTypes.CustomerSubscriptionUpdated:
-                var subUpdated = stripeEvent.Data.Object as Subscription;
-                if (subUpdated is not null)
-                    await _stripe.HandleSubscriptionUpdated(subUpdated, ct);
-                break;
+                case EventTypes.CustomerSubscriptionUpdated:
+                    var subUpdated = stripeEvent.Data.Object as Subscription;
+                    if (subUpdated is not null)
+                        await _stripe.HandleSubscriptionUpdated(subUpdated, ct);
+                    break;
 
-            case EventTypes.CustomerSubscriptionDeleted:
-                var subDeleted = stripeEvent.Data.Object as Subscription;
-                if (subDeleted is not null)
-                    await _stripe.HandleSubscriptionDeleted(subDeleted, ct);
-                break;
+                case EventTypes.CustomerSubscriptionDeleted:
+                    var subDeleted = stripeEvent.Data.Object as Subscription;
+                    if (subDeleted is not null)
+                        await _stripe.HandleSubscriptionDeleted(subDeleted, ct);
+                    break;
 
-            default:
-                _logger.LogInformation("Unhandled Stripe event: {Type}", stripeEvent.Type);
-                break;
+                default:
+                    _logger.LogInformation("Unhandled Stripe event: {Type}", stripeEvent.Type);
+                    break;
+            }
+
+            await WebhookIdempotencyHelper.MarkCompletedAsync(idempConn, stripeEvent.Id, ct);
+        }
+        catch (Exception ex)
+        {
+            await WebhookIdempotencyHelper.MarkFailedAsync(idempConn, stripeEvent.Id, ct);
+            throw;
         }
 
         return Ok(new { received = true });

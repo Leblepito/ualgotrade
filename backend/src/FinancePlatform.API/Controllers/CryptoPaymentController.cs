@@ -9,6 +9,7 @@ using FinancePlatform.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace FinancePlatform.API.Controllers;
 
@@ -19,15 +20,20 @@ public sealed class CryptoPaymentController : ControllerBase
     private readonly NowPaymentsService _nowPayments;
     private readonly WalletService _wallet;
     private readonly ILogger<CryptoPaymentController> _logger;
+    private readonly string _connectionString;
 
     public CryptoPaymentController(
         NowPaymentsService nowPayments,
         WalletService wallet,
-        ILogger<CryptoPaymentController> logger)
+        ILogger<CryptoPaymentController> logger,
+        IConfiguration config)
     {
         _nowPayments = nowPayments;
         _wallet = wallet;
         _logger = logger;
+        _connectionString = config.GetConnectionString("Postgres")
+            ?? config["POSTGRES_CONNECTION_STRING"]
+            ?? throw new InvalidOperationException("Postgres connection string not configured.");
     }
 
     /// <summary>
@@ -91,37 +97,57 @@ public sealed class CryptoPaymentController : ControllerBase
             _logger.LogInformation("NOWPayments webhook: status={Status}, orderId={OrderId}, paymentId={PaymentId}",
                 paymentStatus, orderId, paymentId);
 
-            if (paymentStatus == "finished" && !string.IsNullOrEmpty(orderId))
+            // Idempotency check
+            var eventId = paymentId ?? $"now_{orderId}_{paymentStatus}";
+            await using var idempConn = new NpgsqlConnection(_connectionString);
+            await idempConn.OpenAsync(ct);
+
+            if (!await WebhookIdempotencyHelper.TryClaimAsync(idempConn, eventId, "nowpayments", paymentStatus ?? "unknown", ct))
             {
-                if (orderId.StartsWith("coin|"))
+                _logger.LogInformation("NOWPayments webhook {EventId} already processed", eventId);
+                return Ok(new { received = true });
+            }
+
+            try
+            {
+                if (paymentStatus == "finished" && !string.IsNullOrEmpty(orderId))
                 {
-                    // coin|{purchaseId}|{userId}|{coinAmount}
-                    var parts = orderId.Split('|');
-                    if (parts.Length >= 2 && Guid.TryParse(parts[1], out var purchaseId))
+                    if (orderId.StartsWith("coin|"))
                     {
-                        _logger.LogInformation("NOWPayments coin purchase completed: {PurchaseId}", purchaseId);
-                        await _wallet.CompletePurchaseAsync(purchaseId, ct);
+                        var parts = orderId.Split('|');
+                        if (parts.Length >= 2 && Guid.TryParse(parts[1], out var purchaseId))
+                        {
+                            _logger.LogInformation("NOWPayments coin purchase completed: {PurchaseId}", purchaseId);
+                            await _wallet.CompletePurchaseAsync(purchaseId, ct);
+                        }
+                    }
+                    else
+                    {
+                        await _nowPayments.HandlePaymentFinishedAsync(orderId, paymentId ?? "unknown", ct);
                     }
                 }
-                else
+                else if (paymentStatus is "partially_paid" or "confirming" or "sending")
                 {
-                    await _nowPayments.HandlePaymentFinishedAsync(orderId, paymentId ?? "unknown", ct);
+                    _logger.LogInformation("NOWPayments payment in progress: {Status} for order {OrderId}",
+                        paymentStatus, orderId);
                 }
+                else if (paymentStatus is "failed" or "expired" or "refunded")
+                {
+                    _logger.LogWarning("NOWPayments payment failed/expired: {Status} for order {OrderId}",
+                        paymentStatus, orderId);
+                }
+
+                await WebhookIdempotencyHelper.MarkCompletedAsync(idempConn, eventId, ct);
             }
-            else if (paymentStatus is "partially_paid" or "confirming" or "sending")
+            catch (Exception ex)
             {
-                _logger.LogInformation("NOWPayments payment in progress: {Status} for order {OrderId}",
-                    paymentStatus, orderId);
-            }
-            else if (paymentStatus is "failed" or "expired" or "refunded")
-            {
-                _logger.LogWarning("NOWPayments payment failed/expired: {Status} for order {OrderId}",
-                    paymentStatus, orderId);
+                await WebhookIdempotencyHelper.MarkFailedAsync(idempConn, eventId, ct);
+                _logger.LogError(ex, "Error processing NOWPayments webhook");
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error processing NOWPayments webhook");
+            _logger.LogError(ex, "Error parsing NOWPayments webhook");
         }
 
         return Ok(new { received = true });

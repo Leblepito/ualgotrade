@@ -7,6 +7,7 @@ using FinancePlatform.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace FinancePlatform.API.Controllers;
 
@@ -16,13 +17,18 @@ public sealed class IyzicoController : ControllerBase
 {
     private readonly IyzicoService _iyzico;
     private readonly ILogger<IyzicoController> _logger;
+    private readonly string _connectionString;
 
     public IyzicoController(
         IyzicoService iyzico,
-        ILogger<IyzicoController> logger)
+        ILogger<IyzicoController> logger,
+        IConfiguration config)
     {
         _iyzico = iyzico;
         _logger = logger;
+        _connectionString = config.GetConnectionString("Postgres")
+            ?? config["POSTGRES_CONNECTION_STRING"]
+            ?? throw new InvalidOperationException("Postgres connection string not configured.");
     }
 
     /// <summary>
@@ -72,9 +78,20 @@ public sealed class IyzicoController : ControllerBase
             return BadRequest(new { error = "Missing token." });
         }
 
+        // Idempotency check
+        await using var idempConn = new NpgsqlConnection(_connectionString);
+        await idempConn.OpenAsync(ct);
+
+        if (!await Helpers.WebhookIdempotencyHelper.TryClaimAsync(idempConn, token, "iyzico", "callback", ct))
+        {
+            _logger.LogInformation("iyzico callback already processed for token");
+            return Redirect("/pricing?status=duplicate");
+        }
+
         try
         {
             var (success, redirectUrl) = await _iyzico.HandleCallbackAsync(token, ct);
+            await Helpers.WebhookIdempotencyHelper.MarkCompletedAsync(idempConn, token, ct);
 
             _logger.LogInformation("iyzico callback processed: success={Success}, redirecting to {Url}",
                 success, redirectUrl);
@@ -83,8 +100,9 @@ public sealed class IyzicoController : ControllerBase
         }
         catch (Exception ex)
         {
+            await Helpers.WebhookIdempotencyHelper.MarkFailedAsync(idempConn, token, ct);
             _logger.LogError(ex, "Error processing iyzico callback");
-            return Redirect(_iyzico is not null ? "/pricing?iyzico_error=1" : "/pricing");
+            return Redirect("/pricing?iyzico_error=1");
         }
     }
 }

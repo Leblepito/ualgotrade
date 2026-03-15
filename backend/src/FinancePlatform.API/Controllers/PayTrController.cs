@@ -7,6 +7,7 @@ using FinancePlatform.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace FinancePlatform.API.Controllers;
 
@@ -16,13 +17,18 @@ public sealed class PayTrController : ControllerBase
 {
     private readonly PayTrService _paytr;
     private readonly ILogger<PayTrController> _logger;
+    private readonly string _connectionString;
 
     public PayTrController(
         PayTrService paytr,
-        ILogger<PayTrController> logger)
+        ILogger<PayTrController> logger,
+        IConfiguration config)
     {
         _paytr = paytr;
         _logger = logger;
+        _connectionString = config.GetConnectionString("Postgres")
+            ?? config["POSTGRES_CONNECTION_STRING"]
+            ?? throw new InvalidOperationException("Postgres connection string not configured.");
     }
 
     /// <summary>
@@ -83,13 +89,33 @@ public sealed class PayTrController : ControllerBase
             return BadRequest("Invalid hash.");
         }
 
-        if (status == "success")
+        // Idempotency check
+        await using var idempConn = new NpgsqlConnection(_connectionString);
+        await idempConn.OpenAsync(ct);
+
+        if (!await Helpers.WebhookIdempotencyHelper.TryClaimAsync(idempConn, merchantOid, "paytr", status, ct))
         {
-            await _paytr.HandlePaymentSuccessAsync(merchantOid, ct);
+            _logger.LogInformation("PayTR callback {Oid} already processed", merchantOid);
+            return Content("OK");
         }
-        else
+
+        try
         {
-            _logger.LogWarning("PayTR payment failed for oid {Oid}: status={Status}", merchantOid, status);
+            if (status == "success")
+            {
+                await _paytr.HandlePaymentSuccessAsync(merchantOid, ct);
+            }
+            else
+            {
+                _logger.LogWarning("PayTR payment failed for oid {Oid}: status={Status}", merchantOid, status);
+            }
+
+            await Helpers.WebhookIdempotencyHelper.MarkCompletedAsync(idempConn, merchantOid, ct);
+        }
+        catch (Exception ex)
+        {
+            await Helpers.WebhookIdempotencyHelper.MarkFailedAsync(idempConn, merchantOid, ct);
+            throw;
         }
 
         // PayTR expects "OK" response, otherwise it retries
