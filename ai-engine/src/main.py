@@ -145,6 +145,13 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.warning("Telegram bot start failed (non-fatal): %s", e)
 
+    # Start uptime monitor (health checks → Telegram alerts)
+    try:
+        from src.services.uptime_monitor import start_uptime_monitor
+        await start_uptime_monitor()
+    except Exception as e:
+        logger.warning("Uptime monitor start failed (non-fatal): %s", e)
+
     # Auto-restart the trading bot if it was running before deploy/restart
     try:
         await _auto_restart_bot()

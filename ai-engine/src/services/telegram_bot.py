@@ -163,6 +163,7 @@ async def _cmd_start(chat_id: str) -> None:
         "/start_bot — Start the trading bot\n"
         "/stop — Stop the trading bot\n"
         "/close_all — Emergency close all\n"
+        "/uptime — Service health status\n"
         "/help — This message"
     ))
 
@@ -724,6 +725,32 @@ async def _cmd_start_bot(chat_id: str) -> None:
         await _send(chat_id, f"❌ Start failed: <code>{exc}</code>")
 
 
+async def _cmd_uptime(chat_id: str) -> None:
+    """Show uptime status of all monitored services."""
+    try:
+        from src.services.uptime_monitor import get_uptime_status
+        services = get_uptime_status()
+        if not services:
+            await _send(chat_id, "📊 <b>Uptime Monitor</b>\n━━━━━━━━━━━━━━━━━━━\nMonitor not started yet.")
+            return
+
+        lines = ["📊 <b>Uptime Monitor</b>", "━━━━━━━━━━━━━━━━━━━"]
+        for svc in services:
+            icon = "🟢" if svc["healthy"] else "🔴"
+            last = ""
+            if svc["last_check"]:
+                ago = int((_time.time() - svc["last_check"]) / 60)
+                last = f" ({ago}m ago)"
+            lines.append(f"{icon} <b>{svc['name']}</b>{last}")
+            if not svc["healthy"]:
+                lines.append(f"   ⚠️ {svc['consecutive_failures']} consecutive failures")
+
+        await _send(chat_id, "\n".join(lines))
+    except Exception as exc:
+        logger.exception("Error in /uptime handler")
+        await _send(chat_id, f"❌ Error: <code>{exc}</code>")
+
+
 # ── Dispatch ──────────────────────────────────────────────────────────────
 
 _COMMAND_HANDLERS = {
@@ -734,6 +761,7 @@ _COMMAND_HANDLERS = {
     "/orders": _cmd_orders,
     "/wallet": _cmd_wallet,
     "/signals": _cmd_signals,
+    "/uptime": _cmd_uptime,
     "/pnl": _cmd_pnl,
     "/config": _cmd_config,
     "/stop": _cmd_stop,
