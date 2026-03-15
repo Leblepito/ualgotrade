@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
 using Npgsql;
 using FinancePlatform.Domain.Models;
 
@@ -10,43 +9,11 @@ namespace FinancePlatform.API.Auth;
 
 public sealed class AlertRepository
 {
-    private readonly string _connectionString;
+    private readonly NpgsqlDataSource _db;
 
-    public AlertRepository(IConfiguration configuration)
+    public AlertRepository(NpgsqlDataSource db)
     {
-        _connectionString =
-            configuration.GetConnectionString("Postgres")
-            ?? configuration["POSTGRES_CONNECTION_STRING"]
-            ?? TryBuildFromDatabaseUrl(configuration["DATABASE_PRIVATE_URL"])
-            ?? TryBuildFromDatabaseUrl(configuration["DATABASE_URL"])
-            ?? throw new InvalidOperationException(
-                "Postgres connection string not configured.");
-    }
-
-    private static string? TryBuildFromDatabaseUrl(string? databaseUrl)
-    {
-        if (string.IsNullOrWhiteSpace(databaseUrl)) return null;
-        if (!Uri.TryCreate(databaseUrl, UriKind.Absolute, out var uri)) return null;
-        if (!uri.Scheme.StartsWith("postgres", StringComparison.OrdinalIgnoreCase)) return null;
-        var database = uri.AbsolutePath.Trim('/');
-        if (string.IsNullOrWhiteSpace(uri.Host) || string.IsNullOrWhiteSpace(database)) return null;
-        var user = string.Empty;
-        var password = string.Empty;
-        if (!string.IsNullOrWhiteSpace(uri.UserInfo))
-        {
-            var parts = uri.UserInfo.Split(':', 2);
-            user = Uri.UnescapeDataString(parts[0]);
-            if (parts.Length > 1) password = Uri.UnescapeDataString(parts[1]);
-        }
-        var builder = new NpgsqlConnectionStringBuilder
-        {
-            Host = uri.Host,
-            Port = uri.IsDefaultPort ? 5432 : uri.Port,
-            Database = Uri.UnescapeDataString(database),
-            Username = user,
-            Password = password
-        };
-        return builder.ConnectionString;
+        _db = db;
     }
 
 
@@ -62,8 +29,7 @@ public sealed class AlertRepository
             """;
 
         var list = new List<AlertDto>();
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -108,8 +74,7 @@ public sealed class AlertRepository
             """;
 
         var list = new List<AlertDto>();
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -147,8 +112,7 @@ public sealed class AlertRepository
             ? req.SetupConfig
             : (object?)req.Settings ?? "{}";
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("symbol", req.Symbol);
@@ -173,8 +137,7 @@ public sealed class AlertRepository
             WHERE id = @id AND user_id = @userId;
             """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("id", alertId);
         cmd.Parameters.AddWithValue("userId", userId);
@@ -188,8 +151,7 @@ public sealed class AlertRepository
             WHERE id = @id AND user_id = @userId AND status = 'triggered';
             """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("id", alertId);
         cmd.Parameters.AddWithValue("userId", userId);
@@ -205,8 +167,7 @@ public sealed class AlertRepository
             """;
 
         var list = new List<(Guid, Guid, string, string, decimal, string, string, DateTime?, long?)>();
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
@@ -235,8 +196,7 @@ public sealed class AlertRepository
             """;
 
         var list = new List<(Guid, Guid, string, string, string, string?, DateTime, string, string, DateTime?, long?)>();
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
@@ -267,8 +227,7 @@ public sealed class AlertRepository
             """;
 
         var list = new List<(Guid, Guid, string, string, string, DateTime, string, string, DateTime?, long?)>();
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
@@ -292,8 +251,7 @@ public sealed class AlertRepository
     public async Task UpdateAlertLastTriggeredAsync(Guid alertId, long barTime, CancellationToken ct)
     {
         const string sql = "UPDATE user_alert SET last_triggered_bar_time = @barTime, updated_at = now() WHERE id = @id";
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("id", alertId);
         cmd.Parameters.AddWithValue("barTime", barTime);
@@ -308,8 +266,7 @@ public sealed class AlertRepository
             WHERE id = @id AND status = 'active';
             """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("id", alertId);
         cmd.Parameters.AddWithValue("msg", message);
@@ -327,8 +284,7 @@ public sealed class AlertRepository
             """;
 
         var list = new List<DrawingDto>();
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("symbol", symbol);
@@ -357,8 +313,7 @@ public sealed class AlertRepository
             RETURNING id;
             """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("symbol", req.Symbol);
@@ -376,8 +331,7 @@ public sealed class AlertRepository
             WHERE id = @id AND user_id = @userId;
             """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("id", drawingId);
         cmd.Parameters.AddWithValue("userId", userId);
@@ -391,8 +345,7 @@ public sealed class AlertRepository
             DELETE FROM user_drawing WHERE id = @id AND user_id = @userId;
             """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("id", drawingId);
         cmd.Parameters.AddWithValue("userId", userId);

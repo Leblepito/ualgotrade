@@ -113,7 +113,7 @@ builder.Services.AddScoped<FinancePlatform.API.Services.TradingExpertService>();
 // AI Engine Sidecar (Python)
 builder.Services.AddHttpClient<FinancePlatform.API.Services.AiSidecarClient>();
 
-// NpgsqlDataSource for new controllers (Education, Marketplace, Composite Alerts)
+// NpgsqlDataSource — shared singleton for all DB access (controllers, repositories, services)
 var connStr = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? Environment.GetEnvironmentVariable("DATABASE_PRIVATE_URL")
     ?? Environment.GetEnvironmentVariable("DATABASE_URL");

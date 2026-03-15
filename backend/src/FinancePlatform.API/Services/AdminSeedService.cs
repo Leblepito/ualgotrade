@@ -20,15 +20,18 @@ public sealed class AdminSeedService : BackgroundService
     private readonly IConfiguration _configuration;
     private readonly IPasswordHasher<AuthService.PasswordHasherUser> _passwordHasher;
     private readonly ILogger<AdminSeedService> _logger;
+    private readonly NpgsqlDataSource _db;
 
     public AdminSeedService(
         IConfiguration configuration,
         IPasswordHasher<AuthService.PasswordHasherUser> passwordHasher,
-        ILogger<AdminSeedService> logger)
+        ILogger<AdminSeedService> logger,
+        NpgsqlDataSource db)
     {
         _configuration = configuration;
         _passwordHasher = passwordHasher;
         _logger = logger;
+        _db = db;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -50,20 +53,12 @@ public sealed class AdminSeedService : BackgroundService
         var displayName = _configuration["ADMIN_SEED_NAME"] ?? "Admin";
         email = email.Trim().ToLowerInvariant();
 
-        var connStr = GetConnectionString();
-        if (connStr is null)
-        {
-            _logger.LogWarning("AdminSeed: No database connection string available — skipping.");
-            return;
-        }
-
         // Wait a moment for the database to be ready
         await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
 
         try
         {
-            await using var conn = new NpgsqlConnection(connStr);
-            await conn.OpenAsync(stoppingToken);
+            await using var conn = await _db.OpenConnectionAsync(stoppingToken);
 
             // 1. Check if user exists
             var userId = await GetUserIdByEmail(conn, email, stoppingToken);
@@ -98,27 +93,6 @@ public sealed class AdminSeedService : BackgroundService
         {
             _logger.LogError(ex, "AdminSeed: Failed to seed admin user.");
         }
-    }
-
-    private string? GetConnectionString()
-    {
-        var connStr = _configuration.GetConnectionString("Postgres")
-            ?? _configuration.GetConnectionString("DefaultConnection")
-            ?? _configuration["POSTGRES_CONNECTION_STRING"]
-            ?? _configuration["DATABASE_PRIVATE_URL"]
-            ?? _configuration["DATABASE_URL"];
-
-        if (connStr is null) return null;
-
-        // Convert Railway DATABASE_URL format if needed
-        if (connStr.StartsWith("postgresql://") || connStr.StartsWith("postgres://"))
-        {
-            var uri = new Uri(connStr);
-            var userInfo = uri.UserInfo.Split(':');
-            connStr = $"Host={uri.Host};Port={uri.Port};Database={uri.AbsolutePath.TrimStart('/')};Username={userInfo[0]};Password={userInfo[1]}";
-        }
-
-        return connStr;
     }
 
     private static async Task<Guid?> GetUserIdByEmail(NpgsqlConnection conn, string email, CancellationToken ct)

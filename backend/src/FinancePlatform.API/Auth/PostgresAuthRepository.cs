@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 
@@ -11,129 +10,11 @@ namespace FinancePlatform.API.Auth;
 
 public sealed class PostgresAuthRepository
 {
-    private readonly string _connectionString;
+    private readonly NpgsqlDataSource _db;
 
-    public PostgresAuthRepository(IConfiguration configuration)
+    public PostgresAuthRepository(NpgsqlDataSource db)
     {
-        _connectionString =
-            configuration.GetConnectionString("Postgres")
-            ?? configuration["POSTGRES_CONNECTION_STRING"]
-            ?? TryBuildPostgresConnectionStringFromDatabaseUrl(configuration["DATABASE_PRIVATE_URL"])
-            ?? TryBuildPostgresConnectionStringFromDatabaseUrl(configuration["DATABASE_URL"])
-            ?? TryBuildPostgresConnectionStringFromPgEnv(configuration)
-            ?? throw new InvalidOperationException(
-                "Postgres connection string not configured. Set ConnectionStrings:Postgres, POSTGRES_CONNECTION_STRING, or DATABASE_URL.");
-    }
-
-    private static string? TryBuildPostgresConnectionStringFromDatabaseUrl(string? databaseUrl)
-    {
-        if (string.IsNullOrWhiteSpace(databaseUrl)) return null;
-
-        if (!Uri.TryCreate(databaseUrl, UriKind.Absolute, out var uri)) return null;
-
-        if (!string.Equals(uri.Scheme, "postgres", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(uri.Scheme, "postgresql", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        var database = uri.AbsolutePath.Trim('/');
-        if (string.IsNullOrWhiteSpace(uri.Host) || string.IsNullOrWhiteSpace(database)) return null;
-
-        var user = string.Empty;
-        var password = string.Empty;
-        if (!string.IsNullOrWhiteSpace(uri.UserInfo))
-        {
-            var parts = uri.UserInfo.Split(':', 2, StringSplitOptions.None);
-            user = Uri.UnescapeDataString(parts[0]);
-            if (parts.Length > 1) password = Uri.UnescapeDataString(parts[1]);
-        }
-
-        if (string.IsNullOrWhiteSpace(user)) return null;
-
-        var builder = new NpgsqlConnectionStringBuilder
-        {
-            Host = uri.Host,
-            Port = uri.IsDefaultPort ? 5432 : uri.Port,
-            Database = Uri.UnescapeDataString(database),
-            Username = user,
-            Password = password
-        };
-
-        foreach (var (key, value) in ParseQuery(uri.Query))
-        {
-            if (key.Equals("sslmode", StringComparison.OrdinalIgnoreCase))
-            {
-                if (Enum.TryParse<SslMode>(value, true, out var sslMode))
-                {
-                    builder.SslMode = sslMode;
-                }
-                else if (string.Equals(value, "require", StringComparison.OrdinalIgnoreCase))
-                {
-                    builder.SslMode = SslMode.Require;
-                }
-            }
-            else if (key.Equals("ssl", StringComparison.OrdinalIgnoreCase))
-            {
-                if (string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) || value == "1")
-                {
-                    builder.SslMode = SslMode.Require;
-                }
-            }
-        }
-
-        return builder.ConnectionString;
-    }
-
-    private static string? TryBuildPostgresConnectionStringFromPgEnv(IConfiguration configuration)
-    {
-        var host = configuration["PGHOST"];
-        var database = configuration["PGDATABASE"];
-        var user = configuration["PGUSER"];
-        var password = configuration["PGPASSWORD"];
-
-        if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(database) || string.IsNullOrWhiteSpace(user))
-        {
-            return null;
-        }
-
-        var builder = new NpgsqlConnectionStringBuilder
-        {
-            Host = host,
-            Database = database,
-            Username = user,
-            Password = password ?? string.Empty
-        };
-
-        var portEnv = configuration["PGPORT"];
-        if (int.TryParse(portEnv, out var port) && port > 0)
-        {
-            builder.Port = port;
-        }
-
-        var sslModeEnv = configuration["PGSSLMODE"];
-        if (!string.IsNullOrWhiteSpace(sslModeEnv) && Enum.TryParse<SslMode>(sslModeEnv, true, out var sslMode))
-        {
-            builder.SslMode = sslMode;
-        }
-
-        return builder.ConnectionString;
-    }
-
-    private static IEnumerable<(string key, string value)> ParseQuery(string? query)
-    {
-        var q = (query ?? string.Empty).TrimStart('?');
-        if (string.IsNullOrWhiteSpace(q)) yield break;
-
-        foreach (var pair in q.Split('&', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var idx = pair.IndexOf('=');
-            if (idx <= 0 || idx >= pair.Length - 1) continue;
-
-            var key = Uri.UnescapeDataString(pair[..idx]);
-            var value = Uri.UnescapeDataString(pair[(idx + 1)..]);
-            yield return (key, value);
-        }
+        _db = db ?? throw new ArgumentNullException(nameof(db));
     }
 
     public async Task<DbUser?> FindUserByEmailAsync(string email, CancellationToken ct)
@@ -146,8 +27,7 @@ public sealed class PostgresAuthRepository
                            LIMIT 1;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("email", email);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -177,8 +57,7 @@ public sealed class PostgresAuthRepository
                            """;
 
         var roles = new List<string>();
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -206,8 +85,7 @@ public sealed class PostgresAuthRepository
                            LIMIT 1;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -234,8 +112,7 @@ public sealed class PostgresAuthRepository
                            RETURNING id;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("email", email);
         cmd.Parameters.AddWithValue("passwordHash", passwordHash);
@@ -257,8 +134,7 @@ public sealed class PostgresAuthRepository
                            WHERE id = @userId;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("lang", lang);
@@ -273,8 +149,7 @@ public sealed class PostgresAuthRepository
                            WHERE id = @userId;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("displayName", (object?)displayName ?? DBNull.Value);
@@ -290,8 +165,7 @@ public sealed class PostgresAuthRepository
                              AND created_at >= @since;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("since", sinceUtc);
@@ -307,8 +181,7 @@ public sealed class PostgresAuthRepository
                            VALUES (@userId);
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         await cmd.ExecuteNonQueryAsync(ct);
@@ -324,8 +197,7 @@ public sealed class PostgresAuthRepository
                            WHERE id = @userId;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         await cmd.ExecuteNonQueryAsync(ct);
@@ -340,8 +212,7 @@ public sealed class PostgresAuthRepository
                            WHERE id = @userId;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("failed", newFailedAttempts);
@@ -361,8 +232,7 @@ public sealed class PostgresAuthRepository
                            LIMIT 1;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("hash", refreshTokenHash);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -402,8 +272,7 @@ public sealed class PostgresAuthRepository
                            RETURNING id;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("hash", refreshTokenHash);
@@ -427,8 +296,7 @@ public sealed class PostgresAuthRepository
                            WHERE id = @id AND revoked_at IS NULL;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("id", sessionId);
         await cmd.ExecuteNonQueryAsync(ct);
@@ -455,8 +323,7 @@ public sealed class PostgresAuthRepository
                                  RETURNING id;
                                  """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         await using (var revokeCmd = new NpgsqlCommand(revokeSql, conn, tx))
@@ -494,8 +361,7 @@ public sealed class PostgresAuthRepository
                            WHERE user_id = @userId AND revoked_at IS NULL;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         await cmd.ExecuteNonQueryAsync(ct);
@@ -513,8 +379,7 @@ public sealed class PostgresAuthRepository
                            LIMIT 1;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         var result = await cmd.ExecuteScalarAsync(ct);
@@ -534,8 +399,7 @@ public sealed class PostgresAuthRepository
                              updated_at = now();
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("custId", customerId);
@@ -552,8 +416,7 @@ public sealed class PostgresAuthRepository
                            LIMIT 1;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("cid", stripeCustomerId);
         var result = await cmd.ExecuteScalarAsync(ct);
@@ -592,8 +455,7 @@ public sealed class PostgresAuthRepository
                              updated_at = now();
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("planCode", planCode);
@@ -616,8 +478,7 @@ public sealed class PostgresAuthRepository
                              AND status IN ('active', 'trialing', 'past_due');
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         await cmd.ExecuteNonQueryAsync(ct);
@@ -712,8 +573,7 @@ public sealed class PostgresAuthRepository
                               @sharpeRatio, @profitFactor, @strategyUsed);
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await EnsureTopBacktestTableAsync(conn, ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
@@ -759,8 +619,7 @@ public sealed class PostgresAuthRepository
                            LIMIT @lim;
                            """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await EnsureTopBacktestTableAsync(conn, ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("minReturn", minMonthlyReturn);
@@ -805,8 +664,7 @@ public sealed class PostgresAuthRepository
                            INSERT INTO user_email_verification_token (user_id, token_hash, expires_at)
                            VALUES (@userId, @tokenHash, @expiresAt);
                            """;
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("tokenHash", tokenHash);
@@ -823,8 +681,7 @@ public sealed class PostgresAuthRepository
                                  LIMIT 1;
                                  """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var selectCmd = new NpgsqlCommand(selectSql, conn);
         selectCmd.Parameters.AddWithValue("tokenHash", tokenHash);
 
@@ -859,8 +716,7 @@ public sealed class PostgresAuthRepository
                            INSERT INTO user_password_reset_token (user_id, token_hash, expires_at)
                            VALUES (@userId, @tokenHash, @expiresAt);
                            """;
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("tokenHash", tokenHash);
@@ -877,8 +733,7 @@ public sealed class PostgresAuthRepository
                                  LIMIT 1;
                                  """;
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var selectCmd = new NpgsqlCommand(selectSql, conn);
         selectCmd.Parameters.AddWithValue("tokenHash", tokenHash);
 
@@ -909,8 +764,7 @@ public sealed class PostgresAuthRepository
                                password_changed_at = now()
                            WHERE id = @userId;
                            """;
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("hash", passwordHash);
         cmd.Parameters.AddWithValue("userId", userId);

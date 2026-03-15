@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -18,6 +17,7 @@ public sealed class PredictionSettlementService : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<PredictionSettlementService> _logger;
+    private readonly NpgsqlDataSource _db;
 
     private static readonly string[] PriceMirrors =
     {
@@ -29,11 +29,13 @@ public sealed class PredictionSettlementService : BackgroundService
     public PredictionSettlementService(
         IServiceScopeFactory scopeFactory,
         IHttpClientFactory httpClientFactory,
-        ILogger<PredictionSettlementService> logger)
+        ILogger<PredictionSettlementService> logger,
+        NpgsqlDataSource db)
     {
         _scopeFactory = scopeFactory;
         _httpClientFactory = httpClientFactory;
         _logger = logger;
+        _db = db;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -58,13 +60,9 @@ public sealed class PredictionSettlementService : BackgroundService
     private async Task SettleExpiredPredictionsAsync(CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
-        var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
         var walletService = scope.ServiceProvider.GetRequiredService<WalletService>();
 
-        var connectionString = Helpers.ConnectionStringHelper.Resolve(config);
-
-        await using var conn = new NpgsqlConnection(connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         // Fetch expired active predictions
         await using var selectCmd = conn.CreateCommand();

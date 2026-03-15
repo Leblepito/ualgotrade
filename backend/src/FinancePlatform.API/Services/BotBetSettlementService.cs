@@ -2,7 +2,6 @@ using System;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -20,13 +19,16 @@ public sealed class BotBetSettlementService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<BotBetSettlementService> _logger;
+    private readonly NpgsqlDataSource _db;
 
     public BotBetSettlementService(
         IServiceScopeFactory scopeFactory,
-        ILogger<BotBetSettlementService> logger)
+        ILogger<BotBetSettlementService> logger,
+        NpgsqlDataSource db)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _db = db;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -51,14 +53,10 @@ public sealed class BotBetSettlementService : BackgroundService
     private async Task SettleActiveBetsAsync(CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
-        var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
         var walletService = scope.ServiceProvider.GetRequiredService<WalletService>();
         var aiClient = scope.ServiceProvider.GetRequiredService<AiSidecarClient>();
 
-        var connectionString = Helpers.ConnectionStringHelper.Resolve(config);
-
-        await using var conn = new NpgsqlConnection(connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         // Get distinct trade_ids from active bets
         await using var selectCmd = conn.CreateCommand();

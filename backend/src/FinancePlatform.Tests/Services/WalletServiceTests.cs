@@ -1,7 +1,6 @@
 using FinancePlatform.API.Services;
 using FluentAssertions;
-using Microsoft.Extensions.Configuration;
-using Moq;
+using Npgsql;
 
 namespace FinancePlatform.Tests.Services;
 
@@ -11,16 +10,10 @@ public class WalletServiceTests
 
     public WalletServiceTests()
     {
-        var config = new Mock<IConfiguration>();
-        config.Setup(c => c["POSTGRES_CONNECTION_STRING"]).Returns("Host=localhost;Database=test");
-
-        // GetConnectionString("Postgres") calls GetSection("ConnectionStrings")["Postgres"]
-        var connStrSection = new Mock<IConfigurationSection>();
-        connStrSection.Setup(s => s["Postgres"]).Returns((string?)null);
-        connStrSection.Setup(s => s.GetSection("Postgres")).Returns(new Mock<IConfigurationSection>().Object);
-        config.Setup(c => c.GetSection("ConnectionStrings")).Returns(connStrSection.Object);
-
-        _sut = new WalletService(config.Object);
+        // WalletService only needs NpgsqlDataSource for DB methods;
+        // the tests below exercise pure in-memory logic (packages, pricing, validation).
+        var dataSource = NpgsqlDataSource.Create("Host=localhost;Database=test");
+        _sut = new WalletService(dataSource);
     }
 
     [Fact]

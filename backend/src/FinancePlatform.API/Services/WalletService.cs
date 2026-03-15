@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 
@@ -10,18 +9,17 @@ namespace FinancePlatform.API.Services;
 
 public sealed class WalletService
 {
-    private readonly string _connectionString;
+    private readonly NpgsqlDataSource _db;
 
-    public WalletService(IConfiguration configuration)
+    public WalletService(NpgsqlDataSource db)
     {
-        _connectionString = Helpers.ConnectionStringHelper.Resolve(configuration);
+        _db = db;
     }
 
     /// <summary>Ensure wallet tables exist.</summary>
     public async Task EnsureTablesAsync(CancellationToken ct = default)
     {
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -55,8 +53,7 @@ public sealed class WalletService
     /// <summary>Get or create wallet for user.</summary>
     public async Task<WalletInfo> GetOrCreateWalletAsync(Guid userId, CancellationToken ct = default)
     {
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         // Try to get existing wallet
         await using var selectCmd = conn.CreateCommand();
@@ -113,8 +110,7 @@ public sealed class WalletService
     /// <summary>Claim daily bonus (500 u2Coin, once per day).</summary>
     public async Task<DailyBonusResult> ClaimDailyBonusAsync(Guid userId, CancellationToken ct = default)
     {
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         // Lock wallet row
@@ -171,8 +167,7 @@ public sealed class WalletService
     {
         if (amount <= 0) throw new ArgumentException("Amount must be positive.", nameof(amount));
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         await using var lockCmd = conn.CreateCommand();
@@ -219,8 +214,7 @@ public sealed class WalletService
     {
         if (amount <= 0) throw new ArgumentException("Amount must be positive.", nameof(amount));
 
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         await using var lockCmd = conn.CreateCommand();
@@ -253,8 +247,7 @@ public sealed class WalletService
     /// <summary>Get transaction history (paginated, newest first).</summary>
     public async Task<List<TransactionRecord>> GetTransactionsAsync(Guid userId, int page, int size, CancellationToken ct = default)
     {
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -334,8 +327,7 @@ public sealed class WalletService
 
     public async Task<Guid> CreatePurchaseAsync(Guid userId, long coinAmount, long fiatCents, string paymentMethod, string? providerId = null, CancellationToken ct = default)
     {
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -353,8 +345,7 @@ public sealed class WalletService
 
     public async Task UpdatePurchaseProviderIdAsync(Guid purchaseId, string providerId, CancellationToken ct = default)
     {
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = "UPDATE u2coin_purchase SET payment_provider_id = @provider WHERE id = @id";
@@ -365,8 +356,7 @@ public sealed class WalletService
 
     public async Task CompletePurchaseAsync(Guid purchaseId, CancellationToken ct = default)
     {
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         // Lock and update purchase
@@ -413,8 +403,7 @@ public sealed class WalletService
 
     public async Task<Guid?> GetPurchaseByProviderIdAsync(string providerId, CancellationToken ct = default)
     {
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT id FROM u2coin_purchase WHERE payment_provider_id = @provider LIMIT 1";
@@ -427,8 +416,7 @@ public sealed class WalletService
     /// <summary>Ensure u2coin_purchase table exists.</summary>
     public async Task EnsurePurchaseTableAsync(CancellationToken ct = default)
     {
-        await using var conn = new NpgsqlConnection(_connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await _db.OpenConnectionAsync(ct);
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
