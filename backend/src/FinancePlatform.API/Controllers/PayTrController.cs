@@ -26,9 +26,7 @@ public sealed class PayTrController : ControllerBase
     {
         _paytr = paytr;
         _logger = logger;
-        _connectionString = config.GetConnectionString("Postgres")
-            ?? config["POSTGRES_CONNECTION_STRING"]
-            ?? throw new InvalidOperationException("Postgres connection string not configured.");
+        _connectionString = Helpers.ConnectionStringHelper.Resolve(config);
     }
 
     /// <summary>

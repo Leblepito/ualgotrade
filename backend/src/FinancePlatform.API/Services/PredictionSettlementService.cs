@@ -61,10 +61,7 @@ public sealed class PredictionSettlementService : BackgroundService
         var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
         var walletService = scope.ServiceProvider.GetRequiredService<WalletService>();
 
-        var connectionString =
-            config.GetConnectionString("Postgres")
-            ?? config["POSTGRES_CONNECTION_STRING"]
-            ?? throw new InvalidOperationException("Postgres connection string not configured.");
+        var connectionString = Helpers.ConnectionStringHelper.Resolve(config);
 
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync(ct);

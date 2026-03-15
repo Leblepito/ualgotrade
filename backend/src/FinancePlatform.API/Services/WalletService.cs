@@ -14,10 +14,7 @@ public sealed class WalletService
 
     public WalletService(IConfiguration configuration)
     {
-        _connectionString =
-            configuration.GetConnectionString("Postgres")
-            ?? configuration["POSTGRES_CONNECTION_STRING"]
-            ?? throw new InvalidOperationException("Postgres connection string not configured.");
+        _connectionString = Helpers.ConnectionStringHelper.Resolve(configuration);
     }
 
     /// <summary>Ensure wallet tables exist.</summary>

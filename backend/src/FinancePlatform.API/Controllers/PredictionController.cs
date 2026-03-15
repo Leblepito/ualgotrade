@@ -32,9 +32,7 @@ public class PredictionController : ControllerBase
     public PredictionController(WalletService wallet, IConfiguration config, IHttpClientFactory httpClientFactory)
     {
         _wallet = wallet;
-        _connectionString = config.GetConnectionString("Postgres")
-            ?? config["POSTGRES_CONNECTION_STRING"]
-            ?? throw new InvalidOperationException("Postgres connection string not configured.");
+        _connectionString = Helpers.ConnectionStringHelper.Resolve(config);
         _httpClientFactory = httpClientFactory;
     }
 

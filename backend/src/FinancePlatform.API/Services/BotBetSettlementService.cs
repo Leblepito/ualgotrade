@@ -55,10 +55,7 @@ public sealed class BotBetSettlementService : BackgroundService
         var walletService = scope.ServiceProvider.GetRequiredService<WalletService>();
         var aiClient = scope.ServiceProvider.GetRequiredService<AiSidecarClient>();
 
-        var connectionString =
-            config.GetConnectionString("Postgres")
-            ?? config["POSTGRES_CONNECTION_STRING"]
-            ?? throw new InvalidOperationException("Postgres connection string not configured.");
+        var connectionString = Helpers.ConnectionStringHelper.Resolve(config);
 
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync(ct);

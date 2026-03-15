@@ -22,9 +22,7 @@ public class BotBetController : ControllerBase
     {
         _wallet = wallet;
         _aiClient = aiClient;
-        _connectionString = config.GetConnectionString("Postgres")
-            ?? config["POSTGRES_CONNECTION_STRING"]
-            ?? throw new InvalidOperationException("Postgres connection string not configured.");
+        _connectionString = Helpers.ConnectionStringHelper.Resolve(config);
     }
 
     /// <summary>Get active bot trades available for betting.</summary>

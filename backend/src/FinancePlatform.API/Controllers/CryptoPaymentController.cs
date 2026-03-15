@@ -31,9 +31,7 @@ public sealed class CryptoPaymentController : ControllerBase
         _nowPayments = nowPayments;
         _wallet = wallet;
         _logger = logger;
-        _connectionString = config.GetConnectionString("Postgres")
-            ?? config["POSTGRES_CONNECTION_STRING"]
-            ?? throw new InvalidOperationException("Postgres connection string not configured.");
+        _connectionString = Helpers.ConnectionStringHelper.Resolve(config);
     }
 
     /// <summary>
