@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Navbar } from "@/components/Navbar";
+
 import { useUser } from "@/hooks/useUser";
 import { useSwarmContext } from "@/contexts/SwarmWebSocketContext";
 import { useBinanceStream } from "@/hooks/useBinanceStream";
@@ -775,27 +775,21 @@ export default function BotDashboard() {
 
   if (userLoading) {
     return (
-      <div className="min-h-screen bg-[#0a0a0f] text-white">
-        <Navbar />
-        <div className="flex items-center justify-center h-64">
-          <div className="h-8 w-8 border-2 border-[#00f0ff] border-t-transparent rounded-full animate-spin" />
-        </div>
+      <div className="flex items-center justify-center h-64">
+        <div className="h-8 w-8 border-2 border-[#00f0ff] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   if (!isLoggedIn) {
     return (
-      <div className="min-h-screen bg-[#0a0a0f] text-white bot-grid-bg">
-        <Navbar />
-        <div className="max-w-md mx-auto mt-24 text-center animate-stagger-in">
-          <div className="text-4xl mb-4">&#128274;</div>
-          <p className="text-xl font-bold font-display mb-2">Authentication Required</p>
-          <p className="text-slate-500 text-sm mb-6">Sign in to access the trading terminal.</p>
-          <a href="/auth/signin" className="inline-flex items-center gap-2 rounded-lg bg-[#00f0ff] hover:bg-[#00d4e0] px-6 py-2.5 text-sm font-semibold text-black transition-colors font-display">
-            Sign In
-          </a>
-        </div>
+      <div className="max-w-md mx-auto mt-24 text-center animate-stagger-in">
+        <div className="text-4xl mb-4">&#128274;</div>
+        <p className="text-xl font-bold font-display mb-2">Authentication Required</p>
+        <p className="text-slate-500 text-sm mb-6">Sign in to access the trading terminal.</p>
+        <a href="/auth/signin" className="inline-flex items-center gap-2 rounded-lg bg-[#00f0ff] hover:bg-[#00d4e0] px-6 py-2.5 text-sm font-semibold text-black transition-colors font-display">
+          Sign In
+        </a>
       </div>
     );
   }
@@ -814,8 +808,7 @@ export default function BotDashboard() {
   /* ── Render ─────────────────────────────────────────────── */
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-white bot-grid-bg">
-      <Navbar />
+    <div className="text-white bot-grid-bg">
       <div className="max-w-[1400px] mx-auto px-3 py-4 sm:px-6 sm:py-6">
 
         {/* ── Header Row ──────────────────────────────────── */}
