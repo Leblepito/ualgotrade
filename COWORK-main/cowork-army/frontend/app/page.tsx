@@ -3,7 +3,7 @@
  * COWORK.ARMY — Main Page (thin shell)
  * Left: AgentSidebar | Center: 3D Canvas | Right: EventPanel
  */
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import type { CoworkAgent, AgentStatus, AutonomousEvent, AutonomousStatus, ServerInfo } from "@/lib/cowork-api";
 import { getCoworkAgents, getAgentStatuses, getAutonomousEvents, getAutonomousStatus,
@@ -48,8 +48,13 @@ export default function Home() {
   const [showAgentModal, setShowAgentModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [error, setError] = useState("");
+  // Task 11: initial loading state for skeletons
+  const [loading, setLoading] = useState(true);
+  // Task 10: backoff tracking
+  const [pollInterval, setPollInterval] = useState(2000);
+  const failCountRef = useRef(0);
 
-  // ── Data Fetching ──
+  // ── Data Fetching (Task 10: exponential backoff) ──
   const fetchAll = useCallback(async () => {
     try {
       const [ag, st, ev, au, inf] = await Promise.all([
@@ -58,23 +63,39 @@ export default function Home() {
       ]);
       setAgents(ag); setStatuses(st); setEvents(ev); setAutoStatus(au); setInfo(inf);
       setError("");
+      // Task 11: clear loading after first success
+      setLoading(false);
+      // Task 10: reset backoff on success
+      if (failCountRef.current > 0) {
+        failCountRef.current = 0;
+        setPollInterval(2000);
+      }
     } catch {
-      setError("Backend bağlantı hatası — python server.py çalışıyor mu?");
+      failCountRef.current += 1;
+      if (failCountRef.current >= 3) {
+        setError("Connection lost — retrying with backoff...");
+        setPollInterval(Math.min(2000 * Math.pow(2, failCountRef.current - 3), 30000));
+      } else {
+        setError("Backend bağlantı hatası — python server.py çalışıyor mu?");
+      }
     }
   }, []);
 
-  useEffect(() => { fetchAll(); }, [fetchAll]);
+  // Task 10: dynamic interval driven by pollInterval state
   useEffect(() => {
-    const i1 = setInterval(async () => {
-      try {
-        const [st, ev, au] = await Promise.all([
-          getAgentStatuses(), getAutonomousEvents(30), getAutonomousStatus(),
-        ]);
-        setStatuses(st); setEvents(ev); setAutoStatus(au); setError("");
-      } catch {}
-    }, 2000);
-    return () => clearInterval(i1);
-  }, []);
+    fetchAll();
+    const id = setInterval(fetchAll, pollInterval);
+    return () => clearInterval(id);
+  }, [fetchAll, pollInterval]);
+
+  // Task 9: stable useCallback handlers for all prop callbacks
+  const handleSelectAgent = useCallback((id: string | null) => setSelected(id), []);
+  const handleCloseTask = useCallback(() => setShowTaskModal(false), []);
+  const handleCloseAgent = useCallback(() => setShowAgentModal(false), []);
+  const handleCloseSettings = useCallback(() => setShowSettingsModal(false), []);
+  const handleOpenTask = useCallback(() => setShowTaskModal(true), []);
+  const handleOpenAgent = useCallback(() => setShowAgentModal(true), []);
+  const handleOpenSettings = useCallback(() => setShowSettingsModal(true), []);
 
   const liveCount = Object.values(statuses).filter(
     s => ["working", "thinking", "coding", "searching"].includes(s.status)
@@ -102,16 +123,18 @@ export default function Home() {
 
       {/* MAIN */}
       <div className="flex-1 flex overflow-hidden">
+        {/* Task 9+11: stable callbacks + loading skeleton prop */}
         <AgentSidebar
           agents={agents}
           statuses={statuses}
           selected={selected}
-          onSelect={setSelected}
-          onNewAgent={() => setShowAgentModal(true)}
+          onSelect={handleSelectAgent}
+          onNewAgent={handleOpenAgent}
           onRefresh={fetchAll}
+          loading={loading}
         />
 
-        {/* CENTER: 3D */}
+        {/* CENTER: 3D (Task 12: Suspense fallback verified in dynamic import above) */}
         <main className="flex-1 relative">
           <ErrorBoundary>
             <CoworkOffice3D agents={agents} statuses={statuses} events={events} />
@@ -155,25 +178,27 @@ export default function Home() {
 
           {/* FAB */}
           <button
-            onClick={() => setShowTaskModal(true)}
+            onClick={handleOpenTask}
             className="absolute bottom-4 right-4 w-12 h-12 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-lg shadow-lg hover:scale-110 transition-transform z-10"
           >
             📋
           </button>
         </main>
 
+        {/* Task 9+11: stable callbacks + loading skeleton prop */}
         <EventPanel
           events={events}
           autoStatus={autoStatus}
           info={info}
           onRefresh={fetchAll}
-          onOpenSettings={() => setShowSettingsModal(true)}
+          onOpenSettings={handleOpenSettings}
+          loading={loading}
         />
       </div>
 
-      {showTaskModal && <TaskModal agents={agents} onClose={() => setShowTaskModal(false)} onCreated={fetchAll} />}
-      {showAgentModal && <AgentModal onClose={() => setShowAgentModal(false)} onCreated={fetchAll} />}
-      {showSettingsModal && <SettingsModal onClose={() => setShowSettingsModal(false)} />}
+      {showTaskModal && <TaskModal agents={agents} onClose={handleCloseTask} onCreated={fetchAll} />}
+      {showAgentModal && <AgentModal onClose={handleCloseAgent} onCreated={fetchAll} />}
+      {showSettingsModal && <SettingsModal onClose={handleCloseSettings} />}
     </div>
   );
 }
