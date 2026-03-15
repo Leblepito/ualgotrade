@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { getAccessToken } from "@/lib/auth";
 import { apiBaseUrl } from "@/lib/publicEnv";
+import { useI18n } from "@/lib/i18n/context";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -27,22 +28,22 @@ interface ExpertChatProps {
 /*  Trading Style Profiles                                              */
 /* ------------------------------------------------------------------ */
 
-const TRADING_STYLES: Record<TradingStyle, { label: string; emoji: string; color: string; desc: string }> = {
+const TRADING_STYLES: Record<TradingStyle, { labelKey: string; emoji: string; color: string; desc: string }> = {
   scalper: {
-    label: "Scalp",
-    emoji: "⚡",
+    labelKey: "chat_style_scalp",
+    emoji: "\u26A1",
     color: "from-red-500 to-orange-500",
     desc: "1m-15m",
   },
   swing: {
-    label: "Swing",
-    emoji: "📊",
+    labelKey: "chat_style_swing",
+    emoji: "\uD83D\uDCCA",
     color: "from-cyan-500 to-blue-500",
     desc: "1h-4h",
   },
   position: {
-    label: "Hold",
-    emoji: "🏦",
+    labelKey: "chat_style_hold",
+    emoji: "\uD83C\uDFE6",
     color: "from-emerald-500 to-teal-500",
     desc: "1d-1w",
   },
@@ -54,87 +55,74 @@ const TRADING_STYLES: Record<TradingStyle, { label: string; emoji: string; color
 
 interface PromptTemplate {
   emoji: string;
-  labelTr: string;
-  labelEn: string;
+  labelKey: string;
   template: string;
 }
 
 const STYLE_PROMPTS: Record<TradingStyle, PromptTemplate[]> = {
   scalper: [
     {
-      emoji: "⚡",
-      labelTr: "Scalp Giris",
-      labelEn: "Scalp Entry Now",
+      emoji: "\u26A1",
+      labelKey: "chat_prompt_scalp_entry",
       template: "[COIN] 5m scalp sinyal. Giris, SL, TP ver. Hizli karar.",
     },
     {
-      emoji: "📉",
-      labelTr: "Momentum Scalp",
-      labelEn: "Momentum Scalp",
+      emoji: "\uD83D\uDCC9",
+      labelKey: "chat_prompt_momentum_scalp",
       template: "[COIN] 1m-5m momentum analizi. RSI + OB ile scalp giris noktasi ver.",
     },
     {
-      emoji: "🎯",
-      labelTr: "FVG Scalp",
-      labelEn: "FVG Quick Fill",
+      emoji: "\uD83C\uDFAF",
+      labelKey: "chat_prompt_fvg_scalp",
       template: "[COIN] 15m FVG scalp firsati var mi? Kesin giris ve cikis ver.",
     },
     {
-      emoji: "🔥",
-      labelTr: "Likidite Avi",
-      labelEn: "Liquidity Grab",
+      emoji: "\uD83D\uDD25",
+      labelKey: "chat_prompt_liquidity_grab",
       template: "[COIN] 5m likidite avi (stop hunt) bekleniyor mu? Giris seviyesi ver.",
     },
   ],
   swing: [
     {
-      emoji: "📊",
-      labelTr: "Swing Analiz",
-      labelEn: "Swing Analysis",
+      emoji: "\uD83D\uDCCA",
+      labelKey: "chat_prompt_swing_analysis",
       template: "[COIN] 4h swing analizi. SMC + Elliott ile giris, SL, TP1/TP2/TP3 ver.",
     },
     {
-      emoji: "🌊",
-      labelTr: "Wave Trade",
-      labelEn: "Elliott Wave Setup",
+      emoji: "\uD83C\uDF0A",
+      labelKey: "chat_prompt_elliott_wave_setup",
       template: "[COIN] 4h Elliott Wave sayimi. Swing giris icin hangi dalga ve fiyat?",
     },
     {
-      emoji: "🏦",
-      labelTr: "OB Swing",
-      labelEn: "Order Block Swing",
+      emoji: "\uD83C\uDFE6",
+      labelKey: "chat_prompt_ob_swing",
       template: "[COIN] 1h-4h aktif Order Block'lara gore swing trade setup ver.",
     },
     {
-      emoji: "🎯",
-      labelTr: "Confluence Zone",
-      labelEn: "Multi-Indicator Zone",
+      emoji: "\uD83C\uDFAF",
+      labelKey: "chat_prompt_multi_indicator",
       template: "[COIN] 4h tum indikatorlerin ustuste geldigi confluence zone'u bul. Giris ver.",
     },
   ],
   position: [
     {
-      emoji: "🏦",
-      labelTr: "Uzun Vade Analiz",
-      labelEn: "Macro Position",
+      emoji: "\uD83C\uDFE6",
+      labelKey: "chat_prompt_macro_position",
       template: "[COIN] 1d-1w uzun vadeli pozisyon analizi. Makro trend ve birikim bolgesi ver.",
     },
     {
-      emoji: "📈",
-      labelTr: "Birikim Bolgesi",
-      labelEn: "Accumulation Zone",
+      emoji: "\uD83D\uDCC8",
+      labelKey: "chat_prompt_accumulation_zone",
       template: "[COIN] haftalik bazda birikim/dagitim fazinda mi? HOLD giris bolgesi ver.",
     },
     {
-      emoji: "🌊",
-      labelTr: "Makro Wave",
-      labelEn: "Macro Elliott Count",
+      emoji: "\uD83C\uDF0A",
+      labelKey: "chat_prompt_macro_elliott",
       template: "[COIN] haftalik Elliott Wave buyuk resmi. Hangi super dalgadayiz?",
     },
     {
-      emoji: "💎",
-      labelTr: "DCA Strateji",
-      labelEn: "DCA Strategy",
+      emoji: "\uD83D\uDC8E",
+      labelKey: "chat_prompt_dca_strategy",
       template: "[COIN] icin DCA birikim plani. Hangi seviyelerde ne kadar alinmali?",
     },
   ],
@@ -142,36 +130,31 @@ const STYLE_PROMPTS: Record<TradingStyle, PromptTemplate[]> = {
 
 const KIDS_PROMPTS: PromptTemplate[] = [
   {
-    emoji: "🦉",
-    labelTr: "Pazar Nasil?",
-    labelEn: "How's the Market?",
+    emoji: "\uD83E\uDD89",
+    labelKey: "chat_prompt_market_check",
     template: "[COIN] pazari bugun nasil? Devler ne yapiyor?",
   },
   {
-    emoji: "👣",
-    labelTr: "Dev Ayak Izleri",
-    labelEn: "Giant Footprints",
+    emoji: "\uD83D\uDC63",
+    labelKey: "chat_prompt_giant_footprints",
     template: "[COIN] icin Dev'lerin ayak izlerini (Order Block) bul!",
   },
 ];
 
 const TEENS_PROMPTS: PromptTemplate[] = [
   {
-    emoji: "📈",
-    labelTr: "Piyasa Durumu",
-    labelEn: "Market Overview",
+    emoji: "\uD83D\uDCC8",
+    labelKey: "chat_prompt_market_overview",
     template: "[COIN] su anda ne durumda? Basitce acikla.",
   },
   {
-    emoji: "🎯",
-    labelTr: "Destek & Direnc",
-    labelEn: "Support & Resistance",
+    emoji: "\uD83C\uDFAF",
+    labelKey: "chat_prompt_support_resistance",
     template: "[COIN] destek ve direnc seviyeleri neler?",
   },
   {
-    emoji: "🌊",
-    labelTr: "Elliott Dalga",
-    labelEn: "Elliott Wave Basics",
+    emoji: "\uD83C\uDF0A",
+    labelKey: "chat_prompt_elliott_basics",
     template: "[COIN] Elliott Wave dalga sayisini acikla.",
   },
 ];
@@ -186,24 +169,24 @@ function getPromptTemplates(ageGroup: AgeGroup, style: TradingStyle): PromptTemp
 /*  Mentor Profiles                                                     */
 /* ------------------------------------------------------------------ */
 
-const MENTORS: Record<AgeGroup, { name: string; emoji: string; greeting: string; placeholder: string }> = {
+const MENTORS: Record<AgeGroup, { nameKey: string; emoji: string; greetingKey: string; placeholderKey: string }> = {
   kids: {
-    name: "Grandmaster Owl",
-    emoji: "🦉",
-    greeting: "Hoot hoot! I'm Grandmaster Owl! Ask me anything about trading — I'll explain it like a fun story!",
-    placeholder: "Ask Grandmaster Owl about trading...",
+    nameKey: "chat_mentor_owl",
+    emoji: "\uD83E\uDD89",
+    greetingKey: "chat_mentor_owl_greeting",
+    placeholderKey: "chat_mentor_owl_placeholder",
   },
   teens: {
-    name: "Coach Alpha",
-    emoji: "📊",
-    greeting: "Hey! I'm Coach Alpha. I'll teach you real trading concepts — SMC, Elliott Wave, risk management. Let's go!",
-    placeholder: "Ask Coach Alpha about trading...",
+    nameKey: "chat_mentor_coach",
+    emoji: "\uD83D\uDCCA",
+    greetingKey: "chat_mentor_coach_greeting",
+    placeholderKey: "chat_mentor_coach_placeholder",
   },
   adults: {
-    name: "u2Algo Expert",
-    emoji: "⚡",
-    greeting: "Welcome. I'm the u2Algo Expert — specialized in SMC and Elliott Wave analysis. Ask me anything technical.",
-    placeholder: "Ask about SMC, Elliott Wave, confluence zones...",
+    nameKey: "chat_mentor_expert",
+    emoji: "\u26A1",
+    greetingKey: "chat_mentor_expert_greeting",
+    placeholderKey: "chat_mentor_expert_placeholder",
   },
 };
 
@@ -221,6 +204,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
   defaultAgeGroup = "adults",
   className = "",
 }) => {
+  const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const [ageGroup, setAgeGroup] = useState<AgeGroup>(defaultAgeGroup);
   const [tradingStyle, setTradingStyle] = useState<TradingStyle>("swing");
@@ -234,6 +218,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
 
   const isGuest = typeof window !== "undefined" ? !getAccessToken() : true;
   const mentor = MENTORS[ageGroup];
+  const mentorName = t(mentor.nameKey);
   const styleInfo = TRADING_STYLES[tradingStyle];
 
   // Load guest question status from localStorage
@@ -246,22 +231,22 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
 
   // Add greeting when age group changes
   useEffect(() => {
-    const greetingMsg = MENTORS[ageGroup].greeting;
+    const greetingMsg = t(MENTORS[ageGroup].greetingKey);
     const guestNote = isGuest && !guestQuestionUsed
-      ? "\n\n🎁 1 ücretsiz soru hakkınız var! Plan ve özellikler hakkında sorabilirsiniz."
+      ? "\n\n\uD83C\uDF81 " + t("chat_guest_free_note")
       : "";
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMessages([
       {
         role: "assistant",
         content: greetingMsg + guestNote,
-        agent: MENTORS[ageGroup].name,
+        agent: t(MENTORS[ageGroup].nameKey),
         timestamp: new Date(),
       },
     ]);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setShowPrompts(true);
-  }, [ageGroup, isGuest, guestQuestionUsed]);
+  }, [ageGroup, isGuest, guestQuestionUsed, t]);
 
   const handlePromptSelect = useCallback((template: string) => {
     setInput(template);
@@ -307,7 +292,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
           ...prev,
           {
             role: "assistant",
-            content: err429?.message || "Ücretsiz soru hakkınız doldu! Sınırsız erişim için üye olun. 🚀",
+            content: err429?.message || t("chat_guest_limit_fallback"),
             agent: "u2Algo Guide",
             timestamp: new Date(),
           },
@@ -329,8 +314,8 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
         ...prev,
         {
           role: "assistant",
-          content: data.reply || "I couldn't generate a response. Please try again.",
-          agent: data.agent || mentor.name,
+          content: data.reply || t("chat_error_no_response"),
+          agent: data.agent || mentorName,
           timestamp: new Date(),
         },
       ]);
@@ -345,15 +330,15 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
         ...prev,
         {
           role: "assistant",
-          content: "Sorry, I'm having trouble connecting. Please check your connection and try again.",
-          agent: mentor.name,
+          content: t("chat_error_connection"),
+          agent: mentorName,
           timestamp: new Date(),
         },
       ]);
     } finally {
       setLoading(false);
     }
-  }, [input, loading, ageGroup, mentor.name, isGuest, guestQuestionUsed]);
+  }, [input, loading, ageGroup, tradingStyle, mentorName, isGuest, guestQuestionUsed, t]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -369,7 +354,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
         className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-gradient-to-r from-[#00f0ff] to-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-xl hover:from-[#00f0ff]/80 hover:to-blue-500 transition-all hover:scale-105 ${className}`}
       >
         <span className="text-lg">{mentor.emoji}</span>
-        Ask {mentor.name}
+        {t("chat_ask_mentor", { name: mentorName })}
       </button>
     );
   }
@@ -382,9 +367,9 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
           <div className="flex items-center gap-2">
             <span className="text-xl">{mentor.emoji}</span>
             <div>
-              <div className="text-sm font-bold text-white">{mentor.name}</div>
+              <div className="text-sm font-bold text-white">{mentorName}</div>
               <div className="text-[10px] text-slate-400">
-                {ageGroup === "adults" ? `${styleInfo.emoji} ${styleInfo.label} Trader` : "AI Trading Mentor"}
+                {ageGroup === "adults" ? `${styleInfo.emoji} ${t(styleInfo.labelKey)} ${t("chat_style_trader")}` : t("chat_ai_mentor")}
               </div>
             </div>
           </div>
@@ -394,9 +379,9 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
               onChange={(e) => setAgeGroup(e.target.value as AgeGroup)}
               className="text-[10px] bg-white/[0.02] border border-white/[0.06] rounded px-2 py-1 text-slate-400 outline-none"
             >
-              <option value="kids">Kids</option>
-              <option value="teens">Teens</option>
-              <option value="adults">Pro</option>
+              <option value="kids">{t("chat_age_kids")}</option>
+              <option value="teens">{t("chat_age_teens")}</option>
+              <option value="adults">{t("chat_age_pro")}</option>
             </select>
             <button
               onClick={() => setIsOpen(false)}
@@ -424,7 +409,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
                       : "bg-white/[0.02] text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
                   }`}
                 >
-                  <div className="text-xs font-semibold">{s.emoji} {s.label}</div>
+                  <div className="text-xs font-semibold">{s.emoji} {t(s.labelKey)}</div>
                   <div className="text-[9px] opacity-70">{s.desc}</div>
                 </button>
               );
@@ -458,10 +443,10 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
           <div className="px-1 pb-2">
             <p className="text-[10px] text-slate-400 mb-2 text-center">
               {ageGroup === "adults"
-                ? "Bir sablon sec, coin ve zaman dilimini yaz:"
+                ? t("chat_prompt_hint_adults")
                 : ageGroup === "teens"
-                ? "Bir soru sec:"
-                : "Ne ogrenmek istersin?"}
+                ? t("chat_prompt_hint_teens")
+                : t("chat_prompt_hint_kids")}
             </p>
             <div className="grid grid-cols-2 gap-1.5">
               {getPromptTemplates(ageGroup, tradingStyle).map((pt, idx) => (
@@ -472,9 +457,8 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
                 >
                   <span className="text-base">{pt.emoji}</span>
                   <span className="text-[11px] font-medium text-white group-hover:text-[#00f0ff]">
-                    {pt.labelTr}
+                    {t(pt.labelKey)}
                   </span>
-                  <span className="text-[9px] text-slate-600">{pt.labelEn}</span>
                 </button>
               ))}
             </div>
@@ -497,7 +481,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
       {/* Disclaimer */}
       <div className="px-4 py-1">
         <p className="text-[9px] text-slate-600 text-center">
-          Educational purposes only. Not investment advice.
+          {t("chat_disclaimer")}
         </p>
       </div>
 
@@ -506,16 +490,16 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
         <div className="px-4 py-3 bg-gradient-to-r from-amber-500/10 to-orange-500/10 border-t border-amber-500/20">
           <div className="text-center">
             <p className="text-xs font-semibold text-amber-300 mb-1">
-              🔒 Ücretsiz soru hakkınız doldu!
+              {t("chat_guest_limit_reached")}
             </p>
             <p className="text-[10px] text-slate-400 mb-2">
-              Sınırsız soru sormak ve tüm özelliklere erişmek için üye olun.
+              {t("chat_guest_limit_desc")}
             </p>
             <a
               href="/auth"
               className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#00f0ff] to-blue-600 px-4 py-2 text-xs font-semibold text-white hover:from-[#00f0ff]/80 hover:to-blue-500 transition-all hover:scale-105"
             >
-              🚀 Ücretsiz Üye Ol
+              {t("chat_guest_signup")}
             </a>
           </div>
         </div>
@@ -525,12 +509,12 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
       <div className="px-3 py-3 border-t border-white/[0.06]">
         {isGuest && guestQuestionUsed ? (
           <div className="flex items-center justify-center gap-2 py-1">
-            <span className="text-xs text-slate-600">Daha fazla soru için</span>
+            <span className="text-xs text-slate-600">{t("chat_guest_more_questions")}</span>
             <a
               href="/auth"
               className="text-xs font-semibold text-[#00f0ff] hover:text-[#00f0ff]/80 underline underline-offset-2"
             >
-              üye olun →
+              {t("chat_guest_join")} &rarr;
             </a>
           </div>
         ) : (
@@ -542,7 +526,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={isGuest ? "Plan ve özellikler hakkında sorun..." : mentor.placeholder}
+                placeholder={isGuest ? t("chat_guest_placeholder") : t(mentor.placeholderKey)}
                 className="flex-1 bg-white/[0.02] border border-white/[0.06] rounded-lg px-4 py-2.5 text-sm text-white placeholder-slate-600 outline-none focus:border-[#00f0ff]/30"
                 disabled={loading}
               />
@@ -558,12 +542,12 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
             </div>
             {input.includes("[COIN]") && (
               <p className="text-[9px] text-[#ffaa00] mt-1 px-1">
-                [COIN] yerine coin adini (orn: BTCUSDT), [TIMEFRAME] yerine zaman dilimini (orn: 4h, 1h, 15m) yaz.
+                {t("chat_coin_hint")}
               </p>
             )}
             {isGuest && !guestQuestionUsed && (
               <p className="text-[9px] text-[#00ff88] mt-1 px-1 text-center">
-                🎁 1 ücretsiz soru hakkınız var
+                {t("chat_guest_free_remaining")}
               </p>
             )}
           </>
