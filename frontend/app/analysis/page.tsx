@@ -120,7 +120,7 @@ export default function AnalysisPage() {
   const ticker = tickers[selectedSymbol];
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#0a0a0f] bot-grid-bg">
+    <div className="flex flex-col min-h-screen bot-grid-bg" style={{ backgroundColor: "var(--u2-surface-base)" }}>
       <Navbar />
 
       <main className="flex-grow">
@@ -130,10 +130,10 @@ export default function AnalysisPage() {
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 animate-fade-in">
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight font-display">
+              <h1 className="text-xl sm:text-2xl font-bold text-[var(--u2-text-primary)] tracking-tight font-display">
                 Market <span className="text-[#00f0ff]">Analysis</span>
               </h1>
-              <p className="mt-1 text-[10px] text-slate-600 uppercase tracking-widest font-display">
+              <p className="mt-1 text-[10px] text-[var(--u2-text-muted)] uppercase tracking-widest font-display">
                 EW + SMC real-time scan &middot; Orchestrator signals &middot; Live positions
               </p>
             </div>
@@ -143,12 +143,12 @@ export default function AnalysisPage() {
                 <div className={`flex items-center gap-2 px-3 py-1.5 rounded border text-[10px] font-bold font-display ${
                   botStatus.is_running
                     ? "bg-[#00ff88]/10 border-[#00ff88]/20 text-[#00ff88]"
-                    : "bg-white/[0.02] border-white/[0.06] text-slate-600"
+                    : "bg-[var(--u2-surface-overlay)] border-[var(--u2-border-subtle)] text-[var(--u2-text-muted)]"
                 }`}>
                   <span className={`h-1.5 w-1.5 rounded-full ${botStatus.is_running ? "bg-[#00ff88] animate-live-dot" : "bg-slate-600"}`} />
                   Bot {botStatus.is_running ? "LIVE" : "OFF"}
                   {botStatus.is_running && (
-                    <span className="text-slate-500 ml-1 font-mono-nums">
+                    <span className="text-[var(--u2-text-muted)] ml-1 font-mono-nums">
                       {botStatus.active_trades} trades &middot; ${botStatus.wallet?.total_wallet_balance?.toFixed(0) || "—"}
                     </span>
                   )}
@@ -172,7 +172,7 @@ export default function AnalysisPage() {
                     className={`flex flex-col items-center px-2.5 py-1.5 rounded text-[10px] font-bold font-mono-nums transition-all border ${
                       isActive
                         ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
-                        : "bg-white/[0.02] border-white/[0.04] text-slate-600 hover:text-slate-400 hover:border-white/10"
+                        : "bg-[var(--u2-surface-overlay)] border-[var(--u2-surface-hover)] text-[var(--u2-text-muted)] hover:text-[var(--u2-text-secondary)] hover:border-white/10"
                     }`}
                   >
                     <span>{sym}</span>
@@ -203,8 +203,8 @@ export default function AnalysisPage() {
                 <span className={`text-sm font-bold font-display ${selectedPosition.side === "LONG" ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
                   {selectedPosition.side} {selectedPosition.symbol.replace("USDT", "")}
                 </span>
-                <div className="text-[10px] text-slate-500 font-mono-nums">
-                  Entry: <span className="text-white">${selectedPosition.entry_price.toLocaleString()}</span>
+                <div className="text-[10px] text-[var(--u2-text-muted)] font-mono-nums">
+                  Entry: <span className="text-[var(--u2-text-primary)]">${selectedPosition.entry_price.toLocaleString()}</span>
                   <span className="mx-2 text-slate-700">|</span>
                   {selectedPosition.leverage}x
                   <span className="mx-2 text-slate-700">|</span>
@@ -226,7 +226,7 @@ export default function AnalysisPage() {
                 className={`px-4 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider transition-all border font-display ${
                   tab === t
                     ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
-                    : "bg-white/[0.02] border-white/[0.04] text-slate-600 hover:text-slate-400"
+                    : "bg-[var(--u2-surface-overlay)] border-[var(--u2-surface-hover)] text-[var(--u2-text-muted)] hover:text-[var(--u2-text-secondary)]"
                 }`}
               >
                 {t === "scan" && "EW+SMC Scan"}
@@ -248,7 +248,7 @@ export default function AnalysisPage() {
                       className={`px-3 py-1.5 rounded text-[10px] font-bold font-mono-nums border transition-all ${
                         selectedTf === tf
                           ? "bg-[#ffaa00]/10 border-[#ffaa00]/30 text-[#ffaa00]"
-                          : "bg-white/[0.02] border-white/[0.04] text-slate-600 hover:text-slate-400"
+                          : "bg-[var(--u2-surface-overlay)] border-[var(--u2-surface-hover)] text-[var(--u2-text-muted)] hover:text-[var(--u2-text-secondary)]"
                       }`}
                     >
                       {tf}
@@ -258,12 +258,12 @@ export default function AnalysisPage() {
                 <button
                   onClick={handleScan}
                   disabled={scanning}
-                  className="px-5 py-1.5 rounded-lg bg-[#00f0ff] hover:bg-[#00d4e0] text-black text-xs font-bold font-display transition-all disabled:bg-slate-800 disabled:text-slate-600"
+                  className="px-5 py-1.5 rounded-lg bg-[#00f0ff] hover:bg-[#00d4e0] text-black text-xs font-bold font-display transition-all disabled:bg-slate-800 disabled:text-[var(--u2-text-muted)]"
                 >
                   {scanning ? "Scanning..." : `Scan ${selectedSymbol.replace("USDT", "")} ${selectedTf}`}
                 </button>
                 {ticker && (
-                  <div className="text-[10px] text-slate-600 ml-auto font-mono-nums">
+                  <div className="text-[10px] text-[var(--u2-text-muted)] ml-auto font-mono-nums">
                     Live: <span className="text-[#00f0ff] font-bold">${ticker.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
                     <span className={`ml-2 ${ticker.priceChangePct24h >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
                       {ticker.priceChangePct24h >= 0 ? "+" : ""}{ticker.priceChangePct24h.toFixed(2)}%
@@ -273,9 +273,9 @@ export default function AnalysisPage() {
               </div>
 
               {scanError && (
-                <div className="rounded-lg border border-white/[0.06] bg-[#0d1117] p-8 text-center">
-                  <p className="text-xs text-slate-500">{scanError}</p>
-                  <p className="text-[10px] text-slate-600 mt-2">Try different timeframe or symbol</p>
+                <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-8 text-center">
+                  <p className="text-xs text-[var(--u2-text-muted)]">{scanError}</p>
+                  <p className="text-[10px] text-[var(--u2-text-muted)] mt-2">Try different timeframe or symbol</p>
                 </div>
               )}
 
@@ -298,24 +298,24 @@ export default function AnalysisPage() {
                             <span className={`text-sm font-bold font-display ${isLong ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
                               {setup.direction}
                             </span>
-                            <span className="text-[10px] text-slate-600 bg-white/[0.04] px-2 py-0.5 rounded-sm font-display">
+                            <span className="text-[10px] text-[var(--u2-text-muted)] bg-[var(--u2-surface-hover)] px-2 py-0.5 rounded-sm font-display">
                               {setup.setup_type.replace(/_/g, " ")}
                             </span>
                           </div>
                           <div className="flex items-center gap-3 font-mono-nums">
-                            <span className="text-[10px] text-slate-500">
+                            <span className="text-[10px] text-[var(--u2-text-muted)]">
                               Conf: <span className="text-[#00f0ff] font-bold">{(setup.confidence * 100).toFixed(0)}%</span>
                             </span>
-                            <span className="text-[10px] text-slate-500">
+                            <span className="text-[10px] text-[var(--u2-text-muted)]">
                               R:R: <span className="text-[#ffaa00] font-bold">{setup.risk_reward?.toFixed(1) || "—"}x</span>
                             </span>
                           </div>
                         </div>
 
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
-                          <div className="bg-white/[0.02] rounded-lg px-3 py-2 border border-white/[0.04]">
-                            <div className="text-[9px] text-slate-600 uppercase tracking-widest font-display">Entry</div>
-                            <div className="text-xs text-white font-mono-nums">${setup.entry_price.toLocaleString(undefined, { maximumFractionDigits: 4 })}</div>
+                          <div className="bg-[var(--u2-surface-overlay)] rounded-lg px-3 py-2 border border-[var(--u2-surface-hover)]">
+                            <div className="text-[9px] text-[var(--u2-text-muted)] uppercase tracking-widest font-display">Entry</div>
+                            <div className="text-xs text-[var(--u2-text-primary)] font-mono-nums">${setup.entry_price.toLocaleString(undefined, { maximumFractionDigits: 4 })}</div>
                           </div>
                           <div className="bg-[#ff3366]/[0.05] rounded-lg px-3 py-2 border border-[#ff3366]/10">
                             <div className="text-[9px] text-[#ff3366]/70 uppercase tracking-widest font-display">SL ({slPct.toFixed(1)}%)</div>
@@ -345,7 +345,7 @@ export default function AnalysisPage() {
                         )}
 
                         {setup.reasoning && setup.reasoning.length > 0 && (
-                          <div className="text-[10px] text-slate-600 leading-relaxed font-mono-nums">
+                          <div className="text-[10px] text-[var(--u2-text-muted)] leading-relaxed font-mono-nums">
                             {setup.reasoning.slice(0, 3).join(" · ")}
                           </div>
                         )}
@@ -356,10 +356,10 @@ export default function AnalysisPage() {
               )}
 
               {!scanning && scanResults.length === 0 && !scanError && (
-                <div className="rounded-lg border border-white/[0.06] bg-[#0d1117] p-12 text-center">
+                <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-12 text-center">
                   <div className="text-4xl mb-4">🔍</div>
-                  <h3 className="text-sm font-bold text-white mb-2 font-display">Run EW+SMC Analysis</h3>
-                  <p className="text-[10px] text-slate-600 max-w-md mx-auto">
+                  <h3 className="text-sm font-bold text-[var(--u2-text-primary)] mb-2 font-display">Run EW+SMC Analysis</h3>
+                  <p className="text-[10px] text-[var(--u2-text-muted)] max-w-md mx-auto">
                     Select a coin and timeframe, then click Scan to find Elliott Wave + Smart Money setups.
                   </p>
                 </div>
@@ -372,9 +372,9 @@ export default function AnalysisPage() {
             <div>
               <SignalFeed signals={symbolSignals} livePrices={tickers} />
               {symbolSignals.length === 0 && (
-                <div className="rounded-lg border border-white/[0.06] bg-[#0d1117] p-8 text-center mt-4">
-                  <p className="text-xs text-slate-500">No signals for {selectedSymbol.replace("USDT", "")} yet</p>
-                  <p className="text-[10px] text-slate-600 mt-1">Orchestrator generates signals every scan cycle</p>
+                <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-8 text-center mt-4">
+                  <p className="text-xs text-[var(--u2-text-muted)]">No signals for {selectedSymbol.replace("USDT", "")} yet</p>
+                  <p className="text-[10px] text-[var(--u2-text-muted)] mt-1">Orchestrator generates signals every scan cycle</p>
                 </div>
               )}
             </div>
@@ -384,10 +384,10 @@ export default function AnalysisPage() {
           {tab === "positions" && (
             <div>
               {activePositions.length === 0 ? (
-                <div className="rounded-lg border border-white/[0.06] bg-[#0d1117] p-8 text-center">
+                <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-8 text-center">
                   <div className="text-3xl mb-3">💼</div>
-                  <p className="text-xs text-slate-500 font-display">No open positions</p>
-                  <p className="text-[10px] text-slate-600 mt-1">
+                  <p className="text-xs text-[var(--u2-text-muted)] font-display">No open positions</p>
+                  <p className="text-[10px] text-[var(--u2-text-muted)] mt-1">
                     {botStatus?.is_running ? "Bot is running — waiting for signals" : "Start the bot to begin trading"}
                   </p>
                 </div>
@@ -402,7 +402,7 @@ export default function AnalysisPage() {
                         key={pos.symbol}
                         onClick={() => setSelectedSymbol(pos.symbol)}
                         className={`rounded-lg border p-3 cursor-pointer transition-all hover:border-[#00f0ff]/20 ${
-                          pos.symbol === selectedSymbol ? "border-[#00f0ff]/30 bg-[#00f0ff]/[0.03]" : "border-white/[0.06] bg-[#0d1117]"
+                          pos.symbol === selectedSymbol ? "border-[#00f0ff]/30 bg-[#00f0ff]/[0.03]" : "border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)]"
                         }`}
                       >
                         <div className="flex items-center justify-between">
@@ -412,7 +412,7 @@ export default function AnalysisPage() {
                             }`}>
                               {pos.side}
                             </span>
-                            <span className="text-sm font-bold text-white font-display">{pos.symbol.replace("USDT", "")}</span>
+                            <span className="text-sm font-bold text-[var(--u2-text-primary)] font-display">{pos.symbol.replace("USDT", "")}</span>
                             <span className="text-[10px] text-[#ffaa00] font-mono-nums">{pos.leverage}x</span>
                           </div>
                           <div className="text-right">
@@ -424,28 +424,28 @@ export default function AnalysisPage() {
                             </div>
                           </div>
                         </div>
-                        <div className="mt-1.5 flex items-center gap-4 text-[10px] text-slate-600 font-mono-nums">
-                          <span>Entry: <span className="text-slate-400">${pos.entry_price.toLocaleString()}</span></span>
-                          {t && <span>Mark: <span className="text-slate-400">${t.price.toLocaleString()}</span></span>}
-                          <span>Qty: <span className="text-slate-400">{pos.position_amt}</span></span>
+                        <div className="mt-1.5 flex items-center gap-4 text-[10px] text-[var(--u2-text-muted)] font-mono-nums">
+                          <span>Entry: <span className="text-[var(--u2-text-secondary)]">${pos.entry_price.toLocaleString()}</span></span>
+                          {t && <span>Mark: <span className="text-[var(--u2-text-secondary)]">${t.price.toLocaleString()}</span></span>}
+                          <span>Qty: <span className="text-[var(--u2-text-secondary)]">{pos.position_amt}</span></span>
                         </div>
                       </div>
                     );
                   })}
 
                   {botStatus?.wallet && (
-                    <div className="mt-4 rounded-lg border border-white/[0.06] bg-[#0d1117] p-4">
+                    <div className="mt-4 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-4">
                       <div className="grid grid-cols-3 gap-4 text-center">
                         <div>
-                          <div className="text-[9px] text-slate-600 uppercase tracking-widest font-display">Portfolio</div>
-                          <div className="text-sm font-bold text-white font-mono-nums">${botStatus.wallet.total_wallet_balance.toFixed(2)}</div>
+                          <div className="text-[9px] text-[var(--u2-text-muted)] uppercase tracking-widest font-display">Portfolio</div>
+                          <div className="text-sm font-bold text-[var(--u2-text-primary)] font-mono-nums">${botStatus.wallet.total_wallet_balance.toFixed(2)}</div>
                         </div>
                         <div>
-                          <div className="text-[9px] text-slate-600 uppercase tracking-widest font-display">Available</div>
-                          <div className="text-sm font-bold text-white font-mono-nums">${botStatus.wallet.available_balance.toFixed(2)}</div>
+                          <div className="text-[9px] text-[var(--u2-text-muted)] uppercase tracking-widest font-display">Available</div>
+                          <div className="text-sm font-bold text-[var(--u2-text-primary)] font-mono-nums">${botStatus.wallet.available_balance.toFixed(2)}</div>
                         </div>
                         <div>
-                          <div className="text-[9px] text-slate-600 uppercase tracking-widest font-display">Total PnL</div>
+                          <div className="text-[9px] text-[var(--u2-text-muted)] uppercase tracking-widest font-display">Total PnL</div>
                           <div className={`text-sm font-bold font-mono-nums ${
                             activePositions.reduce((s, p) => s + p.unrealized_pnl, 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"
                           }`}>
@@ -463,10 +463,10 @@ export default function AnalysisPage() {
 
           {/* Quick Links */}
           <div className="mt-8 flex gap-3">
-            <Link href="/bot" className="px-4 py-2 rounded-lg border border-white/[0.06] bg-[#0d1117] text-[10px] text-slate-500 hover:text-[#00f0ff] hover:border-[#00f0ff]/20 transition-all font-display font-bold">
+            <Link href="/bot" className="px-4 py-2 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] text-[10px] text-[var(--u2-text-muted)] hover:text-[#00f0ff] hover:border-[#00f0ff]/20 transition-all font-display font-bold">
               Bot Dashboard &rarr;
             </Link>
-            <Link href="/signals" className="px-4 py-2 rounded-lg border border-white/[0.06] bg-[#0d1117] text-[10px] text-slate-500 hover:text-[#00f0ff] hover:border-[#00f0ff]/20 transition-all font-display font-bold">
+            <Link href="/signals" className="px-4 py-2 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] text-[10px] text-[var(--u2-text-muted)] hover:text-[#00f0ff] hover:border-[#00f0ff]/20 transition-all font-display font-bold">
               Signal Feed &rarr;
             </Link>
           </div>

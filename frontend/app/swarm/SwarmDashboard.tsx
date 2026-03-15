@@ -93,7 +93,7 @@ export default function SwarmDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] bot-grid-bg text-white">
+    <div className="min-h-screen bg-[var(--u2-surface-base)] bot-grid-bg text-[var(--u2-text-primary)]">
       <Navbar />
       <div className="max-w-7xl mx-auto px-3 py-4 sm:px-4 sm:py-6 md:px-6 md:py-8">
 
@@ -101,7 +101,7 @@ export default function SwarmDashboard() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-5 sm:mb-8">
           <div>
             <h1 className="text-xl sm:text-2xl md:text-3xl font-bold font-display">AI Agent Swarm</h1>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1 flex flex-wrap items-center gap-2 sm:gap-3">
+            <p className="text-xs sm:text-sm text-[var(--u2-text-secondary)] mt-1 flex flex-wrap items-center gap-2 sm:gap-3">
               Real-time multi-agent trading intelligence
               {!isRealtime && (
                 <span className="text-[#ffaa00] text-xs bg-[#ffaa00]/10 px-2 py-0.5 rounded-full font-mono-nums">
@@ -157,7 +157,7 @@ export default function SwarmDashboard() {
 
           {/* Left: Agents + Risk */}
           <section aria-label="AI Agents" className="space-y-3 md:space-y-4">
-            <h2 className="text-[10px] font-bold text-slate-600 uppercase tracking-widest font-display">
+            <h2 className="text-[10px] font-bold text-[var(--u2-text-muted)] uppercase tracking-widest font-display">
               Agents
               {swarmStatus?.agents.length ? (
                 <span className="ml-2 text-[10px] text-[#00ff88] normal-case font-normal">
@@ -170,7 +170,7 @@ export default function SwarmDashboard() {
                 <AgentStatusCard key={agent.name} agent={agent} />
               ))
             ) : (
-              <div className="rounded-lg border border-white/[0.06] bg-[#0d1117] p-4 text-center text-slate-600 text-xs">
+              <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-4 text-center text-[var(--u2-text-muted)] text-xs">
                 {wsStatus === "connecting" ? "Connecting to swarm..." : "Loading agents..."}
               </div>
             )}
@@ -186,10 +186,10 @@ export default function SwarmDashboard() {
 
             <section aria-label="Recent Signals">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-[10px] font-bold text-slate-600 uppercase tracking-widest font-display">
+                <h2 className="text-[10px] font-bold text-[var(--u2-text-muted)] uppercase tracking-widest font-display">
                   Recent Signals
                   {signals.length > 0 && (
-                    <span className="ml-2 text-[10px] text-slate-600 normal-case font-normal font-mono-nums">
+                    <span className="ml-2 text-[10px] text-[var(--u2-text-muted)] normal-case font-normal font-mono-nums">
                       ({signals.length})
                     </span>
                   )}
@@ -206,7 +206,7 @@ export default function SwarmDashboard() {
         {/* Non-premium upgrade nudge */}
         {!isRealtime && (
           <div className="mt-8 rounded-lg border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] p-5 text-center">
-            <p className="text-sm text-slate-400 mb-3">
+            <p className="text-sm text-[var(--u2-text-secondary)] mb-3">
               {planCode === "pro"
                 ? "You're on Pro — signals are delayed 5 minutes. Upgrade to Premium for real-time AI signals."
                 : "Free plan signals are delayed 1 hour. Unlock live AI trading signals with Pro or Premium."}

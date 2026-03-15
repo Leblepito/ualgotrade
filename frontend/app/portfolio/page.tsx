@@ -30,19 +30,19 @@ export default function PortfolioPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0a0a0f] bot-grid-bg flex items-center justify-center">
+      <div className="min-h-screen bg-[var(--u2-surface-base)] bot-grid-bg flex items-center justify-center">
         <div className="text-[#00f0ff] animate-pulse text-lg font-display">Loading Portfolio...</div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] bot-grid-bg text-white">
+    <div className="min-h-screen bg-[var(--u2-surface-base)] bot-grid-bg text-[var(--u2-text-primary)]">
       <div className="max-w-6xl mx-auto px-4 py-8">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl font-bold font-display">Portfolio</h1>
-            <p className="text-sm text-slate-400 mt-1">Performance tracking and equity curve</p>
+            <p className="text-sm text-[var(--u2-text-secondary)] mt-1">Performance tracking and equity curve</p>
           </div>
           <div className="flex gap-2">
             {[7, 30, 90, 365].map((d) => (
@@ -52,7 +52,7 @@ export default function PortfolioPage() {
                 className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors font-mono-nums ${
                   days === d
                     ? "bg-[#00f0ff]/10 border border-[#00f0ff]/30 text-[#00f0ff]"
-                    : "bg-[#0d1117] border border-white/[0.06] text-slate-400 hover:border-[#00f0ff]/20"
+                    : "bg-[var(--u2-surface-raised)] border border-[var(--u2-border-subtle)] text-[var(--u2-text-secondary)] hover:border-[#00f0ff]/20"
                 }`}
               >
                 {d}d
@@ -78,9 +78,9 @@ export default function PortfolioPage() {
 
         {/* Max Drawdown */}
         {latest?.max_drawdown != null && (
-          <div className="mt-4 bg-[#0d1117] border border-white/[0.06] rounded-lg p-4">
+          <div className="mt-4 bg-[var(--u2-surface-raised)] border border-[var(--u2-border-subtle)] rounded-lg p-4">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-slate-400 font-display">Max Drawdown</span>
+              <span className="text-sm text-[var(--u2-text-secondary)] font-display">Max Drawdown</span>
               <span className="text-sm font-bold text-[#ff3366] font-mono-nums">
                 {(latest.max_drawdown * 100).toFixed(2)}%
               </span>
@@ -92,10 +92,10 @@ export default function PortfolioPage() {
   );
 }
 
-function StatBox({ label, value, color = "text-white" }: { label: string; value: string; color?: string }) {
+function StatBox({ label, value, color = "text-[var(--u2-text-primary)]" }: { label: string; value: string; color?: string }) {
   return (
-    <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg p-3">
-      <p className="text-xs text-slate-600 mb-1 font-display">{label}</p>
+    <div className="bg-[var(--u2-surface-raised)] border border-[var(--u2-border-subtle)] rounded-lg p-3">
+      <p className="text-xs text-[var(--u2-text-muted)] mb-1 font-display">{label}</p>
       <p className={`text-lg font-bold font-mono-nums ${color}`}>{value}</p>
     </div>
   );

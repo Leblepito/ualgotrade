@@ -46,16 +46,16 @@ export default function BacktestClient() {
   }, [canRunBacktest, formState]);
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#0a0a0f] bot-grid-bg">
+    <div className="flex flex-col min-h-screen bg-[var(--u2-surface-base)] bot-grid-bg">
       <Navbar />
 
       <main className="flex-grow px-2 py-4 sm:px-4 md:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
           <div className="mb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2 font-display">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--u2-text-primary)] mb-2 font-display">
               Backtest Engine
             </h1>
-            <p className="text-slate-400 text-sm sm:text-base">
+            <p className="text-[var(--u2-text-secondary)] text-sm sm:text-base">
               Test your trading strategies with historical data. Configure parameters and analyze performance.
             </p>
           </div>
@@ -87,14 +87,14 @@ export default function BacktestClient() {
               )}
 
               {!canRunBacktest ? (
-                <div className="flex flex-col items-center justify-center h-96 rounded-lg border border-white/[0.06] bg-[#0d1117] px-6 text-center">
+                <div className="flex flex-col items-center justify-center h-96 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] px-6 text-center">
                   <div className="w-14 h-14 rounded-lg border border-[#00f0ff]/20 bg-[#00f0ff]/10 flex items-center justify-center text-[#00f0ff]">
                     <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 11V7a4 4 0 00-8 0v4m0 0h8m-8 0v8a2 2 0 002 2h4a2 2 0 002-2v-8" />
                     </svg>
                   </div>
-                  <h3 className="mt-4 text-lg font-semibold text-slate-300 font-display">Backtest is locked</h3>
-                  <p className="mt-2 text-sm text-slate-600 max-w-md">
+                  <h3 className="mt-4 text-lg font-semibold text-[var(--u2-text-secondary)] font-display">Backtest is locked</h3>
+                  <p className="mt-2 text-sm text-[var(--u2-text-muted)] max-w-md">
                     Backtests are available on Pro/Premium plans. Upgrade to unlock runs and higher daily limits.
                   </p>
                   <button
@@ -106,23 +106,23 @@ export default function BacktestClient() {
                   </button>
                 </div>
               ) : isLoading ? (
-                <div className="flex flex-col items-center justify-center h-96 rounded-lg border border-white/[0.06] bg-[#0d1117]">
+                <div className="flex flex-col items-center justify-center h-96 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)]">
                   <div className="relative">
                     <div className="w-16 h-16 border-4 border-[#00f0ff]/20 rounded-full"></div>
                     <div className="absolute top-0 left-0 w-16 h-16 border-4 border-[#00f0ff] rounded-full border-t-transparent animate-spin"></div>
                   </div>
-                  <p className="mt-4 text-slate-400 font-display">Running backtest...</p>
-                  <p className="mt-1 text-slate-600 text-sm">This may take a few moments</p>
+                  <p className="mt-4 text-[var(--u2-text-secondary)] font-display">Running backtest...</p>
+                  <p className="mt-1 text-[var(--u2-text-muted)] text-sm">This may take a few moments</p>
                 </div>
               ) : result ? (
                 <BacktestResults result={result} />
               ) : (
-                <div className="flex flex-col items-center justify-center h-96 rounded-lg border border-white/[0.06] bg-[#0d1117]">
+                <div className="flex flex-col items-center justify-center h-96 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)]">
                   <svg className="w-16 h-16 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                   </svg>
-                  <h3 className="mt-4 text-lg font-medium text-slate-400 font-display">No Backtest Results</h3>
-                  <p className="mt-2 text-slate-600 text-sm text-center max-w-sm">
+                  <h3 className="mt-4 text-lg font-medium text-[var(--u2-text-secondary)] font-display">No Backtest Results</h3>
+                  <p className="mt-2 text-[var(--u2-text-muted)] text-sm text-center max-w-sm">
                     Configure your backtest parameters on the left and click &quot;Run Backtest&quot; to see results.
                   </p>
                 </div>

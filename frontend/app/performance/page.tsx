@@ -25,7 +25,7 @@ export default function PerformancePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0a0a0f] bot-grid-bg flex items-center justify-center">
+      <div className="min-h-screen bg-[var(--u2-surface-base)] bot-grid-bg flex items-center justify-center">
         <div className="text-[#00f0ff] animate-pulse text-lg font-display">Loading Performance...</div>
       </div>
     );
@@ -40,10 +40,10 @@ export default function PerformancePage() {
     : 0;
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] bot-grid-bg text-white">
+    <div className="min-h-screen bg-[var(--u2-surface-base)] bot-grid-bg text-[var(--u2-text-primary)]">
       <div className="max-w-6xl mx-auto px-4 py-8">
         <h1 className="text-2xl font-bold mb-2 font-display">Performance Analysis</h1>
-        <p className="text-sm text-slate-400 mb-8">90-day performance overview</p>
+        <p className="text-sm text-[var(--u2-text-secondary)] mb-8">90-day performance overview</p>
 
         {/* Key Metrics */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-8">
@@ -60,30 +60,30 @@ export default function PerformancePage() {
         {/* Daily breakdown table */}
         {data.length > 0 && (
           <div className="mt-8">
-            <h2 className="text-[10px] font-bold text-slate-600 uppercase tracking-widest font-display mb-3">
+            <h2 className="text-[10px] font-bold text-[var(--u2-text-muted)] uppercase tracking-widest font-display mb-3">
               Daily Snapshots (Last 10)
             </h2>
-            <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg overflow-hidden">
+            <div className="bg-[var(--u2-surface-raised)] border border-[var(--u2-border-subtle)] rounded-lg overflow-hidden">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-white/[0.06]">
-                    <th className="text-left px-4 py-2 text-xs text-slate-600 font-medium font-display">Date</th>
-                    <th className="text-right px-4 py-2 text-xs text-slate-600 font-medium font-display">Value</th>
-                    <th className="text-right px-4 py-2 text-xs text-slate-600 font-medium font-display">PnL %</th>
-                    <th className="text-right px-4 py-2 text-xs text-slate-600 font-medium font-display">Win Rate</th>
+                  <tr className="border-b border-[var(--u2-border-subtle)]">
+                    <th className="text-left px-4 py-2 text-xs text-[var(--u2-text-muted)] font-medium font-display">Date</th>
+                    <th className="text-right px-4 py-2 text-xs text-[var(--u2-text-muted)] font-medium font-display">Value</th>
+                    <th className="text-right px-4 py-2 text-xs text-[var(--u2-text-muted)] font-medium font-display">PnL %</th>
+                    <th className="text-right px-4 py-2 text-xs text-[var(--u2-text-muted)] font-medium font-display">Win Rate</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.slice(-10).reverse().map((d, i) => (
-                    <tr key={i} className="border-b border-white/[0.06] last:border-0 hover:bg-[#00f0ff]/[0.02] transition-colors">
-                      <td className="px-4 py-2 text-slate-400 font-mono-nums">{d.date}</td>
-                      <td className="px-4 py-2 text-right text-white font-bold font-mono-nums">
+                    <tr key={i} className="border-b border-[var(--u2-border-subtle)] last:border-0 hover:bg-[#00f0ff]/[0.02] transition-colors">
+                      <td className="px-4 py-2 text-[var(--u2-text-secondary)] font-mono-nums">{d.date}</td>
+                      <td className="px-4 py-2 text-right text-[var(--u2-text-primary)] font-bold font-mono-nums">
                         ${d.total_value.toLocaleString()}
                       </td>
                       <td className={`px-4 py-2 text-right font-bold font-mono-nums ${d.total_pnl_pct >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
                         {d.total_pnl_pct >= 0 ? "+" : ""}{d.total_pnl_pct.toFixed(2)}%
                       </td>
-                      <td className="px-4 py-2 text-right text-slate-400 font-mono-nums">
+                      <td className="px-4 py-2 text-right text-[var(--u2-text-secondary)] font-mono-nums">
                         {d.win_rate != null ? `${(d.win_rate * 100).toFixed(1)}%` : "--"}
                       </td>
                     </tr>
@@ -98,10 +98,10 @@ export default function PerformancePage() {
   );
 }
 
-function MetricCard({ label, value, color = "text-white" }: { label: string; value: string; color?: string }) {
+function MetricCard({ label, value, color = "text-[var(--u2-text-primary)]" }: { label: string; value: string; color?: string }) {
   return (
-    <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg p-3">
-      <p className="text-xs text-slate-600 mb-1 font-display">{label}</p>
+    <div className="bg-[var(--u2-surface-raised)] border border-[var(--u2-border-subtle)] rounded-lg p-3">
+      <p className="text-xs text-[var(--u2-text-muted)] mb-1 font-display">{label}</p>
       <p className={`text-lg font-bold font-mono-nums ${color}`}>{value}</p>
     </div>
   );

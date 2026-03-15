@@ -72,7 +72,7 @@ export default function AuthClient() {
   };
 
   return (
-    <div className="min-h-screen bg-black flex">
+    <div className="min-h-screen flex" style={{ backgroundColor: "var(--u2-surface-base)" }}>
       {/* Left panel */}
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-br from-[#0d1117] via-[#0d1117] to-cyan-900/20" />
@@ -92,19 +92,19 @@ export default function AuthClient() {
               alt="U2Algo"
               width={48}
               height={48}
-              className="w-12 h-12 rounded-lg border border-white/[0.06] bg-[#0d1117]"
+              className="w-12 h-12 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)]"
               draggable={false}
               unoptimized
             />
             <div className="flex flex-col">
-              <span className="text-2xl font-bold tracking-tight text-white font-space font-display">U2ALGO</span>
-              <span className="text-xs font-medium text-slate-400 tracking-wider sm:tracking-widest uppercase">
+              <span className="text-2xl font-bold tracking-tight text-[var(--u2-text-primary)] font-space font-display">U2ALGO</span>
+              <span className="text-xs font-medium text-[var(--u2-text-secondary)] tracking-wider sm:tracking-widest uppercase">
                 BACKTEST & SIGNAL PLATFORM
               </span>
             </div>
           </Link>
 
-          <h1 className="text-4xl xl:text-5xl font-bold font-display text-white leading-tight mb-6">
+          <h1 className="text-4xl xl:text-5xl font-bold font-display text-[var(--u2-text-primary)] leading-tight mb-6">
             {t("auth_hero_title")}
             <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#00f0ff] to-blue-500">
@@ -112,24 +112,24 @@ export default function AuthClient() {
             </span>
           </h1>
 
-          <p className="text-slate-400 text-lg leading-relaxed max-w-md mb-10">
+          <p className="text-[var(--u2-text-secondary)] text-lg leading-relaxed max-w-md mb-10">
             {t("auth_hero_desc")}
           </p>
 
           <div className="flex items-center gap-8">
             <div className="flex flex-col">
-              <span className="text-3xl font-bold text-white font-mono-nums">3+</span>
-              <span className="text-sm text-slate-600">{t("auth_stat_indicators")}</span>
+              <span className="text-3xl font-bold text-[var(--u2-text-primary)] font-mono-nums">3+</span>
+              <span className="text-sm text-[var(--u2-text-muted)]">{t("auth_stat_indicators")}</span>
             </div>
-            <div className="w-px h-12 bg-white/[0.04]" />
+            <div className="w-px h-12 bg-[var(--u2-surface-hover)]" />
             <div className="flex flex-col">
-              <span className="text-3xl font-bold text-white">Real-time</span>
-              <span className="text-sm text-slate-600">{t("auth_stat_data")}</span>
+              <span className="text-3xl font-bold text-[var(--u2-text-primary)]">Real-time</span>
+              <span className="text-sm text-[var(--u2-text-muted)]">{t("auth_stat_data")}</span>
             </div>
-            <div className="w-px h-12 bg-white/[0.04]" />
+            <div className="w-px h-12 bg-[var(--u2-surface-hover)]" />
             <div className="flex flex-col">
-              <span className="text-3xl font-bold text-white">Pro</span>
-              <span className="text-sm text-slate-600">{t("auth_stat_charts")}</span>
+              <span className="text-3xl font-bold text-[var(--u2-text-primary)]">Pro</span>
+              <span className="text-sm text-[var(--u2-text-muted)]">{t("auth_stat_charts")}</span>
             </div>
           </div>
         </div>
@@ -144,25 +144,25 @@ export default function AuthClient() {
               alt="U2Algo"
               width={40}
               height={40}
-              className="w-10 h-10 rounded-lg border border-white/[0.06] bg-[#0d1117]"
+              className="w-10 h-10 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)]"
               draggable={false}
               unoptimized
             />
             <div className="flex flex-col">
-              <span className="text-lg font-bold tracking-tight text-white font-space font-display">U2ALGO</span>
-              <span className="text-xs font-medium text-slate-400 tracking-wider sm:tracking-widest uppercase">
+              <span className="text-lg font-bold tracking-tight text-[var(--u2-text-primary)] font-space font-display">U2ALGO</span>
+              <span className="text-xs font-medium text-[var(--u2-text-secondary)] tracking-wider sm:tracking-widest uppercase">
                 BACKTEST & SIGNAL PLATFORM
               </span>
             </div>
           </Link>
 
           {/* Sign In / Sign Up toggle */}
-          <div className="flex gap-1 p-1 bg-[#0d1117] rounded-lg mb-8 border border-white/[0.06]">
+          <div className="flex gap-1 p-1 bg-[var(--u2-surface-raised)] rounded-lg mb-8 border border-[var(--u2-border-subtle)]">
             <button
               type="button"
               onClick={() => setMode("signin")}
               className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
-                mode === "signin" ? "bg-white/[0.04] text-white" : "text-slate-400 hover:text-white"
+                mode === "signin" ? "bg-[var(--u2-surface-hover)] text-[var(--u2-text-primary)]" : "text-[var(--u2-text-secondary)] hover:text-[var(--u2-text-primary)]"
               }`}
             >
               {t("auth_sign_in")}
@@ -171,17 +171,17 @@ export default function AuthClient() {
               type="button"
               onClick={() => setMode("signup")}
               className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
-                mode === "signup" ? "bg-white/[0.04] text-white" : "text-slate-400 hover:text-white"
+                mode === "signup" ? "bg-[var(--u2-surface-hover)] text-[var(--u2-text-primary)]" : "text-[var(--u2-text-secondary)] hover:text-[var(--u2-text-primary)]"
               }`}
             >
               {t("auth_create_account")}
             </button>
           </div>
 
-          <h2 className="text-2xl font-bold font-display text-white mb-2">
+          <h2 className="text-2xl font-bold font-display text-[var(--u2-text-primary)] mb-2">
             {mode === "signin" ? t("auth_welcome_back") : t("auth_get_started")}
           </h2>
-          <p className="text-slate-400 mb-8">
+          <p className="text-[var(--u2-text-secondary)] mb-8">
             {mode === "signin" ? t("auth_enter_credentials") : t("auth_create_desc")}
           </p>
 
@@ -244,7 +244,7 @@ export default function AuthClient() {
             {/* Language selection — only on signup */}
             {mode === "signup" && (
               <div>
-                <label className="block text-sm font-medium text-slate-400 mb-2">
+                <label className="block text-sm font-medium text-[var(--u2-text-secondary)] mb-2">
                   {t("auth_select_language")}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -256,7 +256,7 @@ export default function AuthClient() {
                       className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-all ${
                         selectedLang === loc
                           ? "border-[#00f0ff]/60 bg-[#00f0ff]/10 text-[#00f0ff]"
-                          : "border-white/[0.06] bg-[#0d1117] text-slate-400 hover:border-white/20 hover:bg-white/[0.02]"
+                          : "border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] text-[var(--u2-text-secondary)] hover:border-white/20 hover:bg-[var(--u2-surface-overlay)]"
                       }`}
                     >
                       <span className="text-base">{LOCALE_FLAGS[loc as Locale]}</span>
@@ -278,7 +278,7 @@ export default function AuthClient() {
             </Button>
           </form>
 
-          <p className="mt-8 text-center text-sm text-slate-600">
+          <p className="mt-8 text-center text-sm text-[var(--u2-text-muted)]">
             {t("auth_terms_prefix")}{" "}
             <a href="/terms-of-service" className="text-[#00f0ff] hover:text-[#00f0ff]">
               {t("auth_terms_link")}
@@ -296,10 +296,10 @@ export default function AuthClient() {
 
 function Rule({ ok, label }: { ok: boolean; label: string }) {
   return (
-    <div className={`flex items-center gap-2 ${ok ? "text-[#00ff88]" : "text-slate-600"}`}>
+    <div className={`flex items-center gap-2 ${ok ? "text-[#00ff88]" : "text-[var(--u2-text-muted)]"}`}>
       <span
         className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${
-          ok ? "border-[#00ff88]/40 bg-[#00ff88]/10" : "border-white/[0.06] bg-white/[0.02]"
+          ok ? "border-[#00ff88]/40 bg-[#00ff88]/10" : "border-[var(--u2-border-subtle)] bg-[var(--u2-surface-overlay)]"
         }`}
       >
         {ok ? (
