@@ -193,6 +193,11 @@ interface BotConfig {
   enabled_indicators: string[];
   confluence_mode: "AND" | "OR" | "THRESHOLD";
   min_confluence: number;
+  hedge_mode: boolean;
+  max_hedge_positions: number;
+  hedge_sl_pct: number;
+  hedge_tp_pct: number;
+  hedge_cooldown_seconds: number;
 }
 
 /* ================================================================== */
@@ -597,6 +602,7 @@ export default function BotDashboard() {
   const [leverage, setLeverage] = useState("5");
   const [marketType, setMarketType] = useState("futures");
   const [autoQuoteSelect, setAutoQuoteSelect] = useState(true);
+  const [hedgeMode, setHedgeMode] = useState(false);
 
   const [scanSymbols, setScanSymbols] = useState<string[]>(["BTC", "ETH"]);
   const [scanTimeframes, setScanTimeframes] = useState<string[]>(["4h", "1h", "15m"]);
@@ -649,6 +655,7 @@ export default function BotDashboard() {
     setCfgEnabledIndicators(cfg.enabled_indicators);
     setCfgConfluenceMode(cfg.confluence_mode ?? "THRESHOLD");
     setCfgMinConfluence(String(cfg.min_confluence ?? 2));
+    setHedgeMode(cfg.hedge_mode ?? false);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -684,8 +691,8 @@ export default function BotDashboard() {
     const ok = await startBot({
       portfolio_usdt: walletBalance, mode, symbols, timeframes,
       leverage: parseInt(leverage) || 5, market_type: marketType,
-      auto_quote_select: autoQuoteSelect, min_confidence: 0.45,
-      min_risk_reward: 1.0, max_open_positions: 20, max_daily_trades: 999,
+      auto_quote_select: autoQuoteSelect, hedge_mode: hedgeMode && marketType === "futures",
+      min_confidence: 0.45, min_risk_reward: 1.0, max_open_positions: 20, max_daily_trades: 999,
       scan_interval_seconds: 60, confluence_mode: "OR", min_confluence: 1,
       max_drawdown_pct: 100, cooldown_after_loss_seconds: 0, monthly_target_pct: 0,
     });
@@ -730,6 +737,7 @@ export default function BotDashboard() {
       enabled_indicators: cfgEnabledIndicators,
       confluence_mode: cfgConfluenceMode,
       min_confluence: parseInt(cfgMinConfluence) || 2,
+      hedge_mode: hedgeMode,
     };
     const result = await updateConfig(updates);
     if (result) {
@@ -1442,6 +1450,20 @@ export default function BotDashboard() {
                         </button>
                       </div>
 
+                      {/* Hedge Mode Toggle — only for futures */}
+                      {marketType === "futures" && (
+                        <div className="flex items-center justify-between rounded-lg bg-white/[0.02] border border-white/[0.04] px-4 py-3">
+                          <div>
+                            <p className="text-sm font-medium font-display">Hedge Mode</p>
+                            <p className="text-[10px] text-slate-600 mt-0.5">Enable defensive hedging — auto counter-positions on high funding rate or drawdown</p>
+                          </div>
+                          <button type="button" title="Toggle Hedge Mode" onClick={() => setHedgeMode(!hedgeMode)}
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${hedgeMode ? "bg-[#00f0ff]" : "bg-slate-700"}`}>
+                            <span className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${hedgeMode ? "translate-x-6" : "translate-x-1"}`} />
+                          </button>
+                        </div>
+                      )}
+
                       {/* Setup Types */}
                       <div>
                         <label className="block text-[10px] text-slate-600 uppercase tracking-widest mb-2">Setup Types</label>
@@ -1520,6 +1542,9 @@ export default function BotDashboard() {
                         <span className="bg-white/[0.04] px-3 py-1.5 rounded font-mono-nums">TF: <span className="text-slate-400">{status?.timeframes?.join(", ")}</span></span>
                         {(status?.config?.leverage ?? 1) > 1 && (
                           <span className="bg-[#ffaa00]/10 border border-[#ffaa00]/20 px-3 py-1.5 rounded text-[#ffaa00] font-bold font-mono-nums">{status?.config?.leverage}x</span>
+                        )}
+                        {status?.config?.hedge_mode && (
+                          <span className="bg-[#00f0ff]/10 border border-[#00f0ff]/20 px-3 py-1.5 rounded text-[#00f0ff] font-bold">HEDGE</span>
                         )}
                       </div>
 
