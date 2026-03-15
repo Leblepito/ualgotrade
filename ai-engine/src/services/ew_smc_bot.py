@@ -2217,6 +2217,205 @@ class EWSMCBot:
                 f"Reason: {hs.reason}"
             )
 
+    async def _execute_hedge_open(self, hs):
+        """Open a counter-position to hedge an existing trade.
+
+        Uses sentinel pattern to prevent orphan adoption race condition:
+        1. Add pending_hedge sentinel to active_trades before placing order
+        2. Place market order
+        3. Convert sentinel to real trade with SL/TP
+        """
+        from src.agents.hedge_agent import HedgeSignal
+
+        if not self.config.hedge_mode or self.config.market_type != "futures":
+            logger.warning("[hedge] Cannot open hedge — hedge_mode not enabled")
+            return
+
+        if not self._trading_client:
+            return
+
+        # Check hedge limits
+        active_hedges = [t for t in self.state.active_trades
+                         if t._is_hedge and t.status == "open"]
+        if len(active_hedges) >= self.config.max_hedge_positions:
+            logger.info("[hedge] Max hedge positions reached (%d/%d)",
+                        len(active_hedges), self.config.max_hedge_positions)
+            return
+
+        # Check cooldown
+        last_hedge = self._last_hedge_time.get(hs.symbol, 0)
+        if time.time() - last_hedge < self.config.hedge_cooldown_seconds:
+            logger.info("[hedge] Cooldown active for %s", hs.symbol)
+            return
+
+        # Check duplicate — already hedging this symbol+direction
+        if any(t._is_hedge and t.symbol == hs.symbol and t.direction == hs.direction
+               and t.status in ("open", "pending_hedge")
+               for t in self.state.active_trades):
+            logger.info("[hedge] Already have hedge for %s %s", hs.symbol, hs.direction)
+            return
+
+        # Find parent trade
+        parent_trade = next(
+            (t for t in self.state.active_trades
+             if t.symbol == hs.symbol and t.status == "open" and not t._is_hedge),
+            None
+        )
+        if not parent_trade:
+            logger.warning("[hedge] No parent trade found for %s", hs.symbol)
+            return
+
+        sentinel = None
+        try:
+            info = await self._trading_client.get_exchange_info(hs.symbol)
+
+            # Calculate hedge quantity
+            hedge_qty = self._trading_client.round_quantity(
+                parent_trade.quantity * (hs.suggested_size_pct / 100), info
+            )
+            if hedge_qty <= 0:
+                return
+
+            min_notional = info.get("min_notional", 5.0)
+            mark_price = 0
+            # Get current price for notional check
+            try:
+                mark_price = await self._trading_client.get_mark_price(hs.symbol)
+            except Exception:
+                pass
+            if mark_price <= 0:
+                mark_price = parent_trade.entry_price
+
+            if hedge_qty * mark_price < min_notional:
+                logger.info("[hedge] Hedge qty too small for min notional: %s", hs.symbol)
+                return
+
+            # 1. Create sentinel to prevent orphan adoption
+            self._trade_counter += 1
+            sentinel_id = f"HEDGE_{self._trade_counter}_{hs.symbol}_{int(time.time())}"
+            sentinel = ActiveTrade(
+                trade_id=sentinel_id,
+                symbol=hs.symbol,
+                direction=hs.direction,
+                entry_price=0,
+                stop_loss=0,
+                take_profit_1=0,
+                take_profit_2=0,
+                take_profit_3=0,
+                position_size_usdt=0,
+                setup_type="hedge_defense",
+                confidence=0,
+                score=0,
+                entry_time=time.time(),
+                status="pending_hedge",
+                quantity=0,
+                position_side=hs.direction,
+                _is_hedge=True,
+                _hedge_parent_id=parent_trade.trade_id,
+            )
+            self.state.active_trades.append(sentinel)
+            self.save_state()
+
+            # 2. Place market order
+            order_side = "BUY" if hs.direction == "LONG" else "SELL"
+            order = await self._trading_client.create_market_order(
+                symbol=hs.symbol,
+                side=order_side,
+                quantity=hedge_qty,
+                position_side=hs.direction,
+            )
+
+            if not order or order.get("status") not in ("FILLED", "PARTIALLY_FILLED", "NEW"):
+                # Order failed — remove sentinel
+                self.state.active_trades.remove(sentinel)
+                self.save_state()
+                logger.error("[hedge] Market order failed for %s", hs.symbol)
+                return
+
+            # 3. Convert sentinel to real trade
+            fill_price = float(order.get("avgPrice", order.get("price", mark_price)))
+            fill_qty = float(order.get("executedQty", hedge_qty))
+            if fill_price <= 0:
+                fill_price = mark_price
+
+            sentinel.entry_price = fill_price
+            sentinel.quantity = fill_qty
+            sentinel.position_size_usdt = fill_price * fill_qty
+            sentinel.order_id = int(order.get("orderId", 0))
+            sentinel.status = "open"
+
+            # Calculate SL/TP for hedge
+            if hs.direction == "LONG":
+                sentinel.stop_loss = self._trading_client.round_price(
+                    fill_price * (1 - self.config.hedge_sl_pct / 100), info
+                )
+                sentinel.take_profit_1 = self._trading_client.round_price(
+                    fill_price * (1 + self.config.hedge_tp_pct / 100), info
+                )
+            else:  # SHORT
+                sentinel.stop_loss = self._trading_client.round_price(
+                    fill_price * (1 + self.config.hedge_sl_pct / 100), info
+                )
+                sentinel.take_profit_1 = self._trading_client.round_price(
+                    fill_price * (1 - self.config.hedge_tp_pct / 100), info
+                )
+            sentinel.take_profit_2 = 0
+            sentinel.take_profit_3 = 0
+
+            self._last_hedge_time[hs.symbol] = time.time()
+            self.save_state()
+
+            # 4. Place SL/TP orders (call internal method to avoid double-locking)
+            sl_side = "SELL" if hs.direction == "LONG" else "BUY"
+            rounded_qty = self._trading_client.round_quantity(fill_qty, info)
+            now = time.time()
+
+            # Cancel any existing orders for this positionSide first
+            try:
+                await self._trading_client.cancel_orders_for_position_side(hs.symbol, hs.direction)
+            except Exception:
+                pass
+            await asyncio.sleep(0.5)
+
+            # Place SL
+            if sentinel.stop_loss > 0 and rounded_qty > 0:
+                await self._place_sl_tp_order(
+                    sentinel, "SL", rounded_qty,
+                    self._trading_client.round_price(sentinel.stop_loss, info),
+                    sl_side, hs.direction, info, True, now,
+                )
+            # Place TP
+            for tp_label, tp_price, tp_qty in self._build_tp_plan(sentinel, rounded_qty, info):
+                min_not = info.get("min_notional", 5.0)
+                if tp_qty > 0 and tp_qty * tp_price >= min_not:
+                    await self._place_sl_tp_order(
+                        sentinel, tp_label, tp_qty, tp_price,
+                        sl_side, hs.direction, info, False, now,
+                    )
+            self.save_state()
+
+            await send_alert(
+                f"🛡️ <b>HEDGE OPENED: {hs.symbol}</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━\n"
+                f"Direction: <code>{hs.direction}</code>\n"
+                f"Entry: <code>${fill_price:,.4f}</code>\n"
+                f"Qty: <code>{fill_qty:.6f}</code>\n"
+                f"SL: <code>${sentinel.stop_loss:,.4f}</code>\n"
+                f"TP: <code>${sentinel.take_profit_1:,.4f}</code>\n"
+                f"Reason: {hs.reason}\n"
+                f"Parent: <code>{parent_trade.trade_id}</code>"
+            )
+            logger.info("[hedge] OPENED %s %s: qty=%.6f entry=%.4f SL=%.4f TP=%.4f parent=%s",
+                        hs.direction, hs.symbol, fill_qty, fill_price,
+                        sentinel.stop_loss, sentinel.take_profit_1, parent_trade.trade_id)
+
+        except Exception as e:
+            logger.error("[hedge] Open hedge failed %s: %s", hs.symbol, e)
+            # Clean up sentinel if it exists
+            if sentinel and sentinel in self.state.active_trades and sentinel.status == "pending_hedge":
+                self.state.active_trades.remove(sentinel)
+                self.save_state()
+
     # ── DCA / Pyramid Entry ─────────────────────────────────────────
 
     async def _add_to_position(self, trade: ActiveTrade, setup: dict, symbol: str, timeframe: str):
