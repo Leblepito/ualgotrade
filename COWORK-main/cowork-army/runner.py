@@ -16,6 +16,7 @@ from database.connection import get_event_loop
 from tools import read_file, write_file, list_dir, search_files, run_command
 from llm_providers import get_provider, TOOL_DEFS
 from exceptions import NotFoundError
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 logger = structlog.get_logger()
 
@@ -54,6 +55,16 @@ class AgentProc:
 
 
 PROCS: dict[str, AgentProc] = {}
+
+
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=1, min=1, max=8),
+    retry=retry_if_exception_type((ConnectionError, TimeoutError, OSError)),
+    reraise=True,
+)
+def _llm_chat_with_retry(provider, sys_prompt, messages, tool_defs):
+    return provider.chat(sys_prompt, messages, tool_defs)
 
 
 def cleanup_finished_agents(ttl_seconds: int = 300) -> None:
@@ -185,7 +196,7 @@ Isini bitirdiginde sonucu ozetle."""
             if proc.status == "done":
                 break  # killed externally
 
-            text, tool_calls = provider.chat(sys_prompt, messages, TOOL_DEFS)
+            text, tool_calls = _llm_chat_with_retry(provider, sys_prompt, messages, TOOL_DEFS)
 
             if text:
                 collected_text += text
