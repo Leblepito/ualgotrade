@@ -884,9 +884,15 @@ class BinanceTradingClient:
         )
 
     async def close_all_positions(self) -> list[dict]:
-        """Close ALL open positions and cancel ALL open orders."""
+        """Close ALL open positions and cancel ALL open orders.
+
+        Uses rate-limit-aware approach with delays between API calls
+        to avoid Binance 'Server is busy' (HTTP 503) errors.
+        Retries failed calls up to 2 times with backoff.
+        """
+        import asyncio
+
         results = []
-        # Get positions
         positions = await self.get_positions()
         logger.info("close_all_positions: found %d positions", len(positions))
 
@@ -894,43 +900,60 @@ class BinanceTradingClient:
             logger.info("No positions to close")
             return results
 
-        # Cancel all open orders first
-        symbols_with_positions = {p["symbol"] for p in positions}
-        for sym in symbols_with_positions:
-            try:
-                await self.cancel_all_orders(sym)
-            except Exception as e:
-                logger.warning("Cancel orders for %s failed: %s", sym, e)
-
-        # Cancel algo orders
+        # Step 1: Bulk cancel ALL algo orders (single call, no per-symbol loop)
         try:
-            async with httpx.AsyncClient(timeout=10) as c:
+            async with httpx.AsyncClient(timeout=15) as c:
                 params = self._sign({})
                 r = await c.delete(
                     f"{self.base_url}/fapi/v1/allOpenAlgoOrders",
                     params=params,
                     headers=self._headers(),
                 )
-        except Exception:
-            pass
+                logger.info("Bulk algo cancel: %s", r.status_code)
+        except Exception as e:
+            logger.warning("Bulk algo cancel failed: %s", e)
 
-        # Close each position with market order
-        for pos in positions:
+        await asyncio.sleep(1)  # Rate limit pause
+
+        # Step 2: Cancel regular orders per symbol (with delay)
+        symbols_with_positions = {p["symbol"] for p in positions}
+        for sym in symbols_with_positions:
             try:
-                info = await self.get_exchange_info(pos["symbol"])
-                qty = self.round_quantity(pos["position_amt"], info)
-                logger.info("Closing %s %s qty=%s", pos["symbol"], pos["side"], qty)
-                if qty <= 0:
-                    continue
-                result = await self.close_position(
-                    symbol=pos["symbol"], side=pos["side"], quantity=qty,
-                    position_side=pos.get("position_side") or None,
-                )
-                results.append({"symbol": pos["symbol"], "side": pos["side"], "status": "closed"})
-                logger.info("Closed: %s %s", pos["symbol"], pos["side"])
+                await self.cancel_all_orders(sym)
             except Exception as e:
-                results.append({"symbol": pos["symbol"], "side": pos["side"], "status": "error", "error": str(e)})
-                logger.error("Failed to close %s: %s", pos["symbol"], e)
+                logger.warning("Cancel orders for %s failed: %s", sym, e)
+            await asyncio.sleep(0.3)  # 300ms between symbols
+
+        await asyncio.sleep(1)  # Pause before closing positions
+
+        # Step 3: Close each position with market order (with retry + delay)
+        for pos in positions:
+            for attempt in range(3):
+                try:
+                    info = await self.get_exchange_info(pos["symbol"])
+                    qty = self.round_quantity(pos["position_amt"], info)
+                    if qty <= 0:
+                        break
+                    logger.info("Closing %s %s qty=%s (attempt %d)", pos["symbol"], pos["side"], qty, attempt + 1)
+                    await self.close_position(
+                        symbol=pos["symbol"], side=pos["side"], quantity=qty,
+                        position_side=pos.get("position_side") or None,
+                    )
+                    results.append({"symbol": pos["symbol"], "side": pos["side"], "status": "closed"})
+                    logger.info("Closed: %s %s", pos["symbol"], pos["side"])
+                    break  # Success
+                except Exception as e:
+                    error_str = str(e)
+                    if ("busy" in error_str.lower() or "503" in error_str) and attempt < 2:
+                        wait = 2 * (attempt + 1)  # 2s, 4s
+                        logger.warning("Server busy closing %s, retrying in %ds...", pos["symbol"], wait)
+                        await asyncio.sleep(wait)
+                        continue
+                    results.append({"symbol": pos["symbol"], "side": pos["side"], "status": "error", "error": error_str})
+                    logger.error("Failed to close %s: %s", pos["symbol"], e)
+                    break
+            await asyncio.sleep(0.5)  # 500ms between positions
+
         return results
 
     async def get_mark_price(self, symbol: str) -> float:
