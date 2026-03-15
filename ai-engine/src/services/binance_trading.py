@@ -4,6 +4,7 @@ Supports Spot Testnet (https://testnet.binance.vision) and Live.
 No external dependencies beyond httpx (already used for market data).
 """
 
+import asyncio
 import hashlib
 import hmac
 import logging
@@ -648,12 +649,12 @@ class BinanceTradingClient:
         algo = []
         try:
             regular = await self.get_open_orders(symbol)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("get_open_orders failed (symbol=%s): %s", symbol, e)
         try:
             algo = await self.get_open_algo_orders(symbol)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("get_open_algo_orders failed (symbol=%s): %s", symbol, e)
 
         # Normalize algo orders to have orderId field
         for ao in algo:
@@ -794,6 +795,52 @@ class BinanceTradingClient:
                         logger.error("Algo cancel positionSide %s/%s: %s", symbol, algo_id, e)
         except Exception as e:
             logger.warning("Failed to list algo orders for %s: %s", symbol, e)
+
+        # 3. Post-cancel verification — retry any stragglers
+        await asyncio.sleep(0.5)
+        try:
+            remaining_regular = await self.get_open_orders(symbol)
+            for order in remaining_regular:
+                if order.get("positionSide", "") == position_side:
+                    order_id = order.get("orderId")
+                    if order_id:
+                        try:
+                            await self.cancel_order(symbol, int(order_id))
+                            cancelled += 1
+                            logger.info("Retry-cancelled regular order %s for %s/%s",
+                                        order_id, symbol, position_side)
+                        except Exception as e:
+                            logger.warning("Retry cancel regular %s/%s failed: %s",
+                                           symbol, order_id, e)
+        except Exception as e:
+            logger.warning("Post-cancel regular order check failed for %s: %s", symbol, e)
+
+        try:
+            remaining_algo = await self.get_open_algo_orders(symbol)
+            for ao in remaining_algo:
+                if ao.get("positionSide", "") == position_side:
+                    algo_id = ao.get("algoId")
+                    if not algo_id:
+                        continue
+                    try:
+                        cp = self._sign({"algoId": int(algo_id)})
+                        async with httpx.AsyncClient(timeout=15) as c:
+                            r = await c.delete(
+                                f"{self.base_url}/fapi/v1/algoOrder",
+                                params=cp,
+                                headers=self._headers(),
+                            )
+                            if r.is_success:
+                                cancelled += 1
+                                logger.info("Retry-cancelled algo order %s for %s/%s",
+                                            algo_id, symbol, position_side)
+                            else:
+                                logger.warning("Retry algo cancel %s/%s: %s %s",
+                                               symbol, algo_id, r.status_code, r.text[:150])
+                    except Exception as e:
+                        logger.warning("Retry algo cancel %s/%s failed: %s", symbol, algo_id, e)
+        except Exception as e:
+            logger.warning("Post-cancel algo order check failed for %s: %s", symbol, e)
 
         logger.info("Cancelled %d orders for %s positionSide=%s", cancelled, symbol, position_side)
         return cancelled

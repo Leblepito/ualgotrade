@@ -318,7 +318,7 @@ async def _cmd_positions(chat_id: str) -> None:
 
 
 async def _cmd_orders(chat_id: str) -> None:
-    """Show open orders — from bot state + Binance verification."""
+    """Show open orders — from bot state + Binance exchange verification."""
     try:
         from src.services.ew_smc_bot import _bot_instance
 
@@ -326,37 +326,62 @@ async def _cmd_orders(chat_id: str) -> None:
             await _send(chat_id, "📭 <b>No tracked orders.</b>")
             return
 
-        lines = ["<b>📋 Open Orders (SL/TP)</b>\n"]
-        total_orders = 0
+        lines = ["<b>📋 Open Orders (SL/TP) — Exchange Verified</b>\n"]
+        total_bot_orders = 0
+        total_exchange_orders = 0
 
         for t in _bot_instance.state.active_trades:
             if t.status not in ("open", "tp1_hit", "tp2_hit"):
                 continue
 
-            orders = []
+            # Count bot-side orders
+            bot_orders = []
             if t.sl_order_id:
-                orders.append(f"  🛡️ SL: ${t.stop_loss:,.4f} — qty {t.quantity:.4g}")
+                bot_orders.append(f"  🛡️ SL: ${t.stop_loss:,.4f} — qty {t.quantity:.4g}")
             if t.tp1_order_id:
                 q1 = round(t.quantity * 0.50, 8)
-                orders.append(f"  🎯 TP1: ${t.take_profit_1:,.4f} — qty {q1:.4g} (50%)")
+                bot_orders.append(f"  🎯 TP1: ${t.take_profit_1:,.4f} — qty {q1:.4g} (50%)")
             if t.tp2_order_id:
                 q2 = round(t.quantity * 0.30, 8)
-                orders.append(f"  🎯 TP2: ${t.take_profit_2:,.4f} — qty {q2:.4g} (30%)")
+                bot_orders.append(f"  🎯 TP2: ${t.take_profit_2:,.4f} — qty {q2:.4g} (30%)")
             if t.tp3_order_id:
                 q3 = round(t.quantity * 0.20, 8)
-                orders.append(f"  🎯 TP3: ${t.take_profit_3:,.4f} — qty {q3:.4g} (20%)")
+                bot_orders.append(f"  🎯 TP3: ${t.take_profit_3:,.4f} — qty {q3:.4g} (20%)")
 
-            if orders:
-                total_orders += len(orders)
-                dir_icon = "📈" if t.direction == "LONG" else "📉"
-                lines.append(f"{dir_icon} <b>{t.symbol}</b> {t.direction}")
-                lines.extend(orders)
+            if not bot_orders:
+                continue
 
-        if total_orders == 0:
+            bot_count = len(bot_orders)
+            total_bot_orders += bot_count
+
+            # Verify against exchange
+            exchange_sl, exchange_tp = [], []
+            try:
+                pos_side = t.position_side if _bot_instance.config.hedge_mode else None
+                exchange_sl, exchange_tp = await _bot_instance._count_exchange_protection_orders(
+                    t.symbol, pos_side,
+                )
+            except Exception:
+                logger.debug("Exchange order check failed for %s", t.symbol)
+
+            exchange_count = len(exchange_sl) + len(exchange_tp)
+            total_exchange_orders += exchange_count
+
+            # Status icon: checkmark if counts match, warning if mismatch
+            if exchange_count == bot_count:
+                status = "✅"
+            else:
+                status = f"⚠️ Bot:{bot_count} Ex:{exchange_count}"
+
+            dir_icon = "📈" if t.direction == "LONG" else "📉"
+            lines.append(f"{dir_icon} <b>{t.symbol}</b> {t.direction} {status}")
+            lines.extend(bot_orders)
+
+        if total_bot_orders == 0:
             await _send(chat_id, "📭 <b>No SL/TP orders placed yet.</b>")
             return
 
-        lines.append(f"\nTotal: <b>{total_orders} orders</b>")
+        lines.append(f"\nBot: <b>{total_bot_orders}</b> | Exchange: <b>{total_exchange_orders}</b>")
         await _send(chat_id, "\n".join(lines))
     except Exception as exc:
         logger.exception("Error in /orders handler")

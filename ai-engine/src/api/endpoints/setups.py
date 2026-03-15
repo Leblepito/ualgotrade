@@ -529,7 +529,7 @@ async def get_bot_positions():
 
 @router.get("/bot/open-orders")
 async def get_bot_open_orders():
-    """Get all open SL/TP orders organized by position."""
+    """Get all open SL/TP orders organized by position — verified against exchange."""
     from src.services.ew_smc_bot import _bot_instance
 
     if not _bot_instance or not _bot_instance.state.is_running:
@@ -540,47 +540,64 @@ async def get_bot_open_orders():
         if trade.status not in ("open", "tp1_hit", "tp2_hit"):
             continue
 
-        trade_orders = []
-        if trade.sl_order_id:
-            trade_orders.append({
+        # Fetch actual orders from exchange
+        pos_side = trade.position_side if _bot_instance.config.hedge_mode else None
+        exchange_sl, exchange_tp = [], []
+        try:
+            exchange_sl, exchange_tp = await _bot_instance._count_exchange_protection_orders(
+                trade.symbol, pos_side,
+            )
+        except Exception:
+            pass
+
+        # Build exchange order list with details
+        exchange_orders = []
+        for o in exchange_sl:
+            exchange_orders.append({
                 "type": "SL",
-                "order_id": trade.sl_order_id,
-                "price": trade.stop_loss,
-                "quantity": trade.quantity,
+                "order_id": o.get("algoId") or o.get("orderId"),
+                "trigger_price": float(o.get("stopPrice", 0)),
+                "quantity": float(o.get("origQty", 0)),
+                "status": o.get("status", "NEW"),
+                "position_side": o.get("positionSide", ""),
             })
-        if trade.tp1_order_id:
-            trade_orders.append({
-                "type": "TP1",
-                "order_id": trade.tp1_order_id,
-                "price": trade.take_profit_1,
-                "quantity": round(trade.quantity * 0.50, 8),
-            })
-        if trade.tp2_order_id:
-            trade_orders.append({
-                "type": "TP2",
-                "order_id": trade.tp2_order_id,
-                "price": trade.take_profit_2,
-                "quantity": round(trade.quantity * 0.30, 8),
-            })
-        if trade.tp3_order_id:
-            trade_orders.append({
-                "type": "TP3",
-                "order_id": trade.tp3_order_id,
-                "price": trade.take_profit_3,
-                "quantity": round(trade.quantity * 0.20, 8),
+        for o in exchange_tp:
+            exchange_orders.append({
+                "type": "TP",
+                "order_id": o.get("algoId") or o.get("orderId"),
+                "trigger_price": float(o.get("stopPrice", 0)),
+                "quantity": float(o.get("origQty", 0)),
+                "status": o.get("status", "NEW"),
+                "position_side": o.get("positionSide", ""),
             })
 
-        if trade_orders:
-            orders.append({
-                "symbol": trade.symbol,
-                "direction": trade.direction,
-                "entry_price": trade.entry_price,
-                "quantity": trade.quantity,
-                "orders": trade_orders,
-            })
+        # Trade context
+        orders.append({
+            "symbol": trade.symbol,
+            "direction": trade.direction,
+            "position_side": trade.position_side,
+            "entry_price": trade.entry_price,
+            "quantity": trade.quantity,
+            "sl_level": trade.stop_loss,
+            "tp1_level": trade.take_profit_1,
+            "tp2_level": trade.take_profit_2,
+            "tp3_level": trade.take_profit_3,
+            "bot_order_count": sum(1 for oid in (
+                trade.sl_order_id, trade.tp1_order_id,
+                trade.tp2_order_id, trade.tp3_order_id,
+            ) if oid),
+            "exchange_orders": exchange_orders,
+            "exchange_order_count": len(exchange_orders),
+        })
 
-    total_orders = sum(len(o["orders"]) for o in orders)
-    return {"orders": orders, "count": total_orders, "position_count": len(orders)}
+    total_exchange = sum(o["exchange_order_count"] for o in orders)
+    total_bot = sum(o["bot_order_count"] for o in orders)
+    return {
+        "orders": orders,
+        "exchange_order_count": total_exchange,
+        "bot_order_count": total_bot,
+        "position_count": len(orders),
+    }
 
 
 @router.get("/bot/wallet")

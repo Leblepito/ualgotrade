@@ -29,6 +29,7 @@ class LivePosition:
     quantity: float
     entry_price: float
     unrealized_pnl: float = 0.0
+    position_side: str = ""  # LONG, SHORT, or BOTH (hedge vs one-way)
 
 
 @dataclass
@@ -43,6 +44,7 @@ class LiveOrder:
     trigger_price: float
     status: str  # NEW, FILLED, CANCELED, EXPIRED
     timestamp: float = 0.0
+    position_side: str = ""  # LONG, SHORT, or BOTH (hedge vs one-way)
 
 
 class BinanceUserDataStream:
@@ -56,7 +58,7 @@ class BinanceUserDataStream:
         self.ws_url = TESTNET_WS if testnet else LIVE_WS
 
         # Live state
-        self.positions: dict[str, LivePosition] = {}  # symbol → position
+        self.positions: dict[tuple[str, str], LivePosition] = {}  # (symbol, positionSide) → position
         self.orders: dict[str, list[LiveOrder]] = {}   # symbol → list of orders
         self._listen_key: str = ""
         self._ws_task: asyncio.Task | None = None
@@ -117,12 +119,14 @@ class BinanceUserDataStream:
                         if amt == 0:
                             continue
                         sym = p["symbol"]
-                        self.positions[sym] = LivePosition(
+                        pos_side = p.get("positionSide", "BOTH")
+                        self.positions[(sym, pos_side)] = LivePosition(
                             symbol=sym,
                             side="LONG" if float(p["positionAmt"]) > 0 else "SHORT",
                             quantity=amt,
                             entry_price=float(p.get("entryPrice", 0)),
                             unrealized_pnl=float(p.get("unRealizedProfit", 0)),
+                            position_side=pos_side,
                         )
                     logger.info("Loaded %d positions from REST", len(self.positions))
         except Exception as e:
@@ -233,19 +237,23 @@ class BinanceUserDataStream:
             entry = float(p.get("ep", 0))
             pnl = float(p.get("up", 0))
 
+            pos_side = p.get("ps", "BOTH")
+            key = (sym, pos_side)
+
             if amt == 0:
                 # Position closed
-                if sym in self.positions:
-                    del self.positions[sym]
-                    logger.info("[WS] Position closed: %s", sym)
+                if key in self.positions:
+                    del self.positions[key]
+                    logger.info("[WS] Position closed: %s %s", sym, pos_side)
                     for cb in self._on_position_update:
                         await cb(sym, None)
             else:
                 side = "LONG" if float(p.get("pa", 0)) > 0 else "SHORT"
                 pos = LivePosition(symbol=sym, side=side, quantity=amt,
-                                   entry_price=entry, unrealized_pnl=pnl)
-                self.positions[sym] = pos
-                logger.info("[WS] Position update: %s %s qty=%.6f", sym, side, amt)
+                                   entry_price=entry, unrealized_pnl=pnl,
+                                   position_side=pos_side)
+                self.positions[key] = pos
+                logger.info("[WS] Position update: %s %s %s qty=%.6f", sym, pos_side, side, amt)
                 for cb in self._on_position_update:
                     await cb(sym, pos)
 
@@ -261,11 +269,13 @@ class BinanceUserDataStream:
         price = float(o.get("p", 0))
         trigger = float(o.get("sp", o.get("tp", 0)))
 
+        pos_side = o.get("ps", "")
         order = LiveOrder(
             order_id=oid, algo_id=o.get("algoId", 0),
             symbol=sym, side=side, order_type=otype,
             quantity=qty, price=price, trigger_price=trigger,
             status=status, timestamp=time.time(),
+            position_side=pos_side,
         )
 
         if status in ("NEW", "PARTIALLY_FILLED"):
@@ -286,8 +296,14 @@ class BinanceUserDataStream:
 
     # ── Query Methods ─────────────────────────────────────────────
 
-    def get_position(self, symbol: str) -> LivePosition | None:
-        return self.positions.get(symbol)
+    def get_position(self, symbol: str, position_side: str = "") -> LivePosition | None:
+        if position_side:
+            return self.positions.get((symbol, position_side))
+        # No position_side specified — search all keys for matching symbol
+        for (sym, _ps), pos in self.positions.items():
+            if sym == symbol:
+                return pos
+        return None
 
     def get_orders(self, symbol: str) -> list[LiveOrder]:
         return self.orders.get(symbol, [])
@@ -302,7 +318,7 @@ class BinanceUserDataStream:
         has_tp = any(o.order_type in ("TAKE_PROFIT_MARKET", "TAKE_PROFIT") for o in orders)
         return has_sl and has_tp
 
-    def get_all_positions(self) -> dict[str, LivePosition]:
+    def get_all_positions(self) -> dict[tuple[str, str], LivePosition]:
         return dict(self.positions)
 
     def get_total_order_count(self) -> int:

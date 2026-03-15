@@ -97,6 +97,29 @@ interface WalletPosition {
   roe_pct: number;
 }
 
+interface ExchangeOrder {
+  type: string;
+  order_id: number;
+  trigger_price: number;
+  quantity: number;
+  status: string;
+  position_side: string;
+}
+
+interface PositionOrders {
+  symbol: string;
+  direction: string;
+  position_side: string;
+  entry_price: number;
+  quantity: number;
+  stop_loss: number;
+  take_profit_1: number;
+  take_profit_2: number;
+  take_profit_3: number;
+  exchange_orders: ExchangeOrder[];
+  exchange_order_count: number;
+}
+
 interface WalletData {
   configured: boolean;
   testnet: boolean;
@@ -245,6 +268,17 @@ async function fetchWallet(): Promise<WalletData | null> {
     return await res.json();
   } catch {
     return null;
+  }
+}
+
+async function fetchOpenOrders(): Promise<PositionOrders[]> {
+  try {
+    const res = await fetch("/api/bot?action=open-orders");
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.orders || [];
+  } catch {
+    return [];
   }
 }
 
@@ -579,6 +613,7 @@ export default function BotDashboard() {
   const [balance, setBalance] = useState<BinanceBalance | null>(null);
   const [wallet, setWallet] = useState<WalletData | null>(null);
   const [scanResult, setScanResult] = useState<ScanResult[]>([]);
+  const [openOrders, setOpenOrders] = useState<PositionOrders[]>([]);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -666,11 +701,12 @@ export default function BotDashboard() {
   }, []);
 
   const refresh = useCallback(async () => {
-    const [s, t, b, w] = await Promise.all([fetchBotStatus(), fetchTrades(), fetchBalance(), fetchWallet()]);
+    const [s, t, b, w, oo] = await Promise.all([fetchBotStatus(), fetchTrades(), fetchBalance(), fetchWallet(), fetchOpenOrders()]);
     setStatus(s);
     setTrades(t);
     setBalance(b);
     setWallet(w);
+    setOpenOrders(oo);
     if (w?.total_wallet_balance && (portfolio === "0" || portfolio === "")) {
       setPortfolio(String(Math.floor(w.total_wallet_balance)));
     }
@@ -1021,7 +1057,10 @@ export default function BotDashboard() {
                               <td className="px-4 py-2.5">
                                 <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-sm ${p.side === "LONG" ? "bg-[#00ff88]/10 text-[#00ff88]" : "bg-[#ff3366]/10 text-[#ff3366]"}`}>{p.side}</span>
                               </td>
-                              <td className="px-4 py-2.5 text-right text-xs font-mono-nums text-slate-400">{Math.abs(p.position_amt)}</td>
+                              <td className="px-4 py-2.5 text-right">
+                                <div className="text-xs font-mono-nums text-slate-300">{Math.abs(p.position_amt)}</div>
+                                <div className="text-[10px] font-mono-nums text-slate-500">${fmtUsd(Math.abs(p.notional))}</div>
+                              </td>
                               <td className="px-4 py-2.5 text-right text-xs font-mono-nums">${fmtUsd(p.entry_price)}</td>
                               <td className="px-4 py-2.5 text-right text-xs font-mono-nums">${fmtUsd(p.mark_price)}</td>
                               <td className={`px-4 py-2.5 text-right text-xs font-bold font-mono-nums ${pnlColor(p.unrealized_pnl)}`}>
@@ -1164,7 +1203,6 @@ export default function BotDashboard() {
                             <th className="px-4 py-2.5 text-right">Size</th>
                             <th className="px-4 py-2.5 text-right">Entry</th>
                             <th className="px-4 py-2.5 text-right">Mark</th>
-                            <th className="px-4 py-2.5 text-right">Notional</th>
                             <th className="px-4 py-2.5 text-right">PnL</th>
                             <th className="px-4 py-2.5 text-right">ROE%</th>
                             <th className="px-4 py-2.5 text-center">Lev</th>
@@ -1178,10 +1216,12 @@ export default function BotDashboard() {
                               <td className="px-4 py-2.5">
                                 <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-sm ${p.side === "LONG" ? "bg-[#00ff88]/10 text-[#00ff88]" : "bg-[#ff3366]/10 text-[#ff3366]"}`}>{p.side}</span>
                               </td>
-                              <td className="px-4 py-2.5 text-right text-xs font-mono-nums text-slate-400">{Math.abs(p.position_amt)}</td>
+                              <td className="px-4 py-2.5 text-right">
+                                <div className="text-xs font-mono-nums text-slate-300">{Math.abs(p.position_amt)} <span className="text-[9px] text-slate-600">{p.symbol.replace("USDT", "")}</span></div>
+                                <div className="text-[10px] font-mono-nums text-slate-500">${fmtUsd(Math.abs(p.notional))} USDT</div>
+                              </td>
                               <td className="px-4 py-2.5 text-right text-xs font-mono-nums">${fmtUsd(p.entry_price)}</td>
                               <td className="px-4 py-2.5 text-right text-xs font-mono-nums">${fmtUsd(p.mark_price)}</td>
-                              <td className="px-4 py-2.5 text-right text-xs font-mono-nums text-slate-400">${fmtUsd(Math.abs(p.notional))}</td>
                               <td className={`px-4 py-2.5 text-right text-xs font-bold font-mono-nums ${pnlColor(p.unrealized_pnl)}`}>
                                 <div>{p.unrealized_pnl >= 0 ? "+" : ""}${fmtUsd(p.unrealized_pnl)}</div>
                               </td>
@@ -1209,6 +1249,53 @@ export default function BotDashboard() {
                   <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-12 text-center">
                     <p className="text-slate-600 text-sm">No open positions</p>
                     <p className="text-[10px] text-slate-700 mt-1">Start the bot to begin trading</p>
+                  </div>
+                )}
+
+                {/* Open Orders (Exchange-Verified) */}
+                {openOrders.length > 0 && (
+                  <div className="bg-[#0d1117] rounded-xl border border-[#ffaa00]/15 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-[#ffaa00]/10 flex items-center justify-between">
+                      <h2 className="text-sm font-bold text-[#ffaa00] font-display flex items-center gap-2">
+                        Open Orders (Exchange)
+                        <span className="text-[10px] font-mono-nums bg-[#ffaa00]/10 text-[#ffaa00] px-1.5 py-0.5 rounded">
+                          {openOrders.reduce((s, o) => s + o.exchange_order_count, 0)}
+                        </span>
+                      </h2>
+                    </div>
+                    <div className="divide-y divide-white/[0.03]">
+                      {openOrders.map((pos) => (
+                        <div key={pos.symbol + pos.position_side} className="px-4 py-3">
+                          <div className="flex items-center gap-2 mb-2">
+                            <span className="text-sm font-bold font-mono-nums">{pos.symbol.replace("USDT", "")}</span>
+                            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-sm ${pos.direction === "LONG" ? "bg-[#00ff88]/10 text-[#00ff88]" : "bg-[#ff3366]/10 text-[#ff3366]"}`}>
+                              {pos.direction}
+                            </span>
+                            <span className="text-[10px] text-slate-500 font-mono-nums">qty: {pos.quantity}</span>
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {pos.exchange_orders.map((o) => (
+                              <div
+                                key={o.order_id}
+                                className={`rounded-lg px-3 py-2 border ${o.type === "SL" ? "bg-[#ff3366]/5 border-[#ff3366]/20" : "bg-[#00ff88]/5 border-[#00ff88]/20"}`}
+                              >
+                                <div className="flex items-center gap-1.5">
+                                  <span className={`text-[9px] font-bold ${o.type === "SL" ? "text-[#ff3366]" : "text-[#00ff88]"}`}>
+                                    {o.type === "SL" ? "SL" : "TP"}
+                                  </span>
+                                  <span className="text-[9px] text-slate-600">{o.status}</span>
+                                </div>
+                                <p className="text-xs font-mono-nums mt-1">${fmtUsd(o.trigger_price)}</p>
+                                <p className="text-[10px] text-slate-500 font-mono-nums">qty: {o.quantity}</p>
+                              </div>
+                            ))}
+                            {pos.exchange_order_count === 0 && (
+                              <div className="col-span-4 text-[10px] text-[#ff3366]/60">No orders on exchange — verify loop will fix</div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

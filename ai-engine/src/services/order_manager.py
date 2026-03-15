@@ -43,6 +43,7 @@ class OrderManager:
         symbol: str,
         side: str,
         quantity: float,
+        position_side: str | None = None,
     ) -> int:
         """Place a MARKET entry order. Returns the ualgo_order.id."""
         order_id = await db_pool.insert_order(
@@ -64,6 +65,7 @@ class OrderManager:
         try:
             result = await client.create_market_order(
                 symbol=symbol, side=side, quantity=quantity,
+                position_side=position_side,
             )
             exchange_id = result.get("orderId")
             await db_pool.update_order_status(
@@ -111,6 +113,7 @@ class OrderManager:
         side: str,
         quantity: float,
         trigger_price: float,
+        position_side: str | None = None,
     ) -> int:
         """Place a STOP_MARKET order. Returns the ualgo_order.id."""
         order_id = await db_pool.insert_order(
@@ -133,7 +136,7 @@ class OrderManager:
         try:
             result = await client.create_stop_loss_order(
                 symbol=symbol, side=side, quantity=quantity,
-                stop_price=trigger_price,
+                stop_price=trigger_price, position_side=position_side,
             )
             exchange_id = result.get("algoId", result.get("orderId"))
             await db_pool.update_order_status(
@@ -172,6 +175,7 @@ class OrderManager:
         quantity: float,
         trigger_price: float,
         purpose: str = "TAKE_PROFIT_1",
+        position_side: str | None = None,
     ) -> int:
         """Place a TAKE_PROFIT_MARKET order. Returns the ualgo_order.id."""
         order_id = await db_pool.insert_order(
@@ -194,7 +198,7 @@ class OrderManager:
         try:
             result = await client.create_take_profit_order(
                 symbol=symbol, side=side, quantity=quantity,
-                stop_price=trigger_price,
+                stop_price=trigger_price, position_side=position_side,
             )
             exchange_id = result.get("algoId", result.get("orderId"))
             await db_pool.update_order_status(
@@ -213,15 +217,41 @@ class OrderManager:
         return order_id
 
     async def cancel_order(self, order_id: int, exchange_order_id: int, symbol: str) -> bool:
-        """Cancel an order on the exchange and update DB."""
+        """Cancel an order on the exchange, verify cancellation, then update DB."""
         client = self._resolve_client()
         if not client:
             logger.error("Cancel order %d failed: no trading client", order_id)
             return False
         try:
             await client.cancel_order(symbol=symbol, order_id=exchange_order_id)
-            await db_pool.update_order_status(order_id=order_id, status="cancelled")
-            return True
+
+            # Verify the order is actually cancelled on exchange
+            verified = False
+            try:
+                order_info = await client.get_order(symbol=symbol, order_id=exchange_order_id)
+                status = order_info.get("status", "")
+                if status in ("CANCELED", "CANCELLED", "EXPIRED", "UNKNOWN"):
+                    verified = True
+                else:
+                    logger.warning(
+                        "Cancel order %d: exchange status is '%s', expected cancelled",
+                        order_id, status,
+                    )
+            except Exception as verify_exc:
+                # If we can't query the order, treat cancel as successful
+                # (order may have already been removed from exchange)
+                logger.debug(
+                    "Cancel order %d: verification query failed (%s), assuming cancelled",
+                    order_id, verify_exc,
+                )
+                verified = True
+
+            if verified:
+                await db_pool.update_order_status(order_id=order_id, status="cancelled")
+                return True
+            else:
+                logger.error("Cancel order %d: exchange did not confirm cancellation", order_id)
+                return False
         except Exception as e:
             logger.error("Cancel order %d failed: %s", order_id, e)
             return False

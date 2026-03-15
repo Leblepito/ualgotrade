@@ -265,6 +265,83 @@ class EWSMCBot:
             self._symbol_locks[symbol] = asyncio.Lock()
         return self._symbol_locks[symbol]
 
+    # ── Exchange Order Helpers ─────────────────────────────────────────
+
+    async def _count_exchange_protection_orders(
+        self, symbol: str, position_side: str | None = None,
+    ) -> tuple[list[dict], list[dict]]:
+        """Fetch open orders from Binance and split into SL vs TP lists.
+
+        Returns (sl_orders, tp_orders) filtered by positionSide in hedge mode.
+        Uses get_all_open_orders which merges regular + algo orders.
+        """
+        if not self._trading_client:
+            return [], []
+        try:
+            all_orders = await self._trading_client.get_all_open_orders(symbol)
+        except Exception as e:
+            logger.warning("[orders] Failed to fetch open orders for %s: %s", symbol, e)
+            return [], []
+
+        # Filter by positionSide in hedge mode
+        if self.config.hedge_mode and position_side:
+            all_orders = [
+                o for o in all_orders
+                if o.get("positionSide", "") == position_side
+            ]
+
+        sl_orders = []
+        tp_orders = []
+        for o in all_orders:
+            otype = (o.get("type") or "").upper()
+            if "STOP" in otype and "PROFIT" not in otype:
+                sl_orders.append(o)
+            elif "PROFIT" in otype:
+                tp_orders.append(o)
+
+        return sl_orders, tp_orders
+
+    async def _cleanup_excess_orders(
+        self, symbol: str, position_side: str | None,
+        sl_orders: list[dict], tp_orders: list[dict],
+        expected_tp_count: int = 3,
+    ):
+        """Cancel excess SL/TP orders if more exist than expected.
+
+        Keeps 1 SL and up to expected_tp_count TPs. Cancels the rest.
+        Returns updated (sl_orders, tp_orders) after cleanup.
+        """
+        cancelled = 0
+
+        # Keep only 1 SL — cancel extras
+        if len(sl_orders) > 1:
+            for extra_sl in sl_orders[1:]:
+                oid = extra_sl.get("algoId") or extra_sl.get("orderId")
+                if oid:
+                    try:
+                        await self._trading_client.cancel_order(symbol, int(oid))
+                        cancelled += 1
+                    except Exception:
+                        pass
+            sl_orders = sl_orders[:1]
+
+        # Keep only expected_tp_count TPs — cancel extras
+        if len(tp_orders) > expected_tp_count:
+            for extra_tp in tp_orders[expected_tp_count:]:
+                oid = extra_tp.get("algoId") or extra_tp.get("orderId")
+                if oid:
+                    try:
+                        await self._trading_client.cancel_order(symbol, int(oid))
+                        cancelled += 1
+                    except Exception:
+                        pass
+            tp_orders = tp_orders[:expected_tp_count]
+
+        if cancelled:
+            logger.info("[orders] Cleaned up %d excess orders for %s", cancelled, symbol)
+
+        return sl_orders, tp_orders
+
     # ── DB Persistence (survives Railway deploys) ─────────────────────
 
     async def _save_trade_to_db(self, trade: ActiveTrade):
@@ -1147,6 +1224,17 @@ class EWSMCBot:
         logger.info("Cancelled orders across %d symbols (cleanup count=%d)", len(symbols_to_clean), total_cancelled)
         await asyncio.sleep(1)  # Brief pause for Binance to process
 
+        # Step 1b: Verify all orders are actually cancelled
+        for symbol in symbols_to_clean:
+            try:
+                remaining = await self._trading_client.get_all_open_orders(symbol)
+                if remaining:
+                    logger.warning("[reset] %s still has %d orders — retrying cancel", symbol, len(remaining))
+                    await self._trading_client.cancel_all_symbol_orders(symbol)
+                    await asyncio.sleep(0.5)
+            except Exception:
+                pass
+
         # Step 2: Place correct SL/TP for each active trade
         now = time.time()
         orders_placed = 0
@@ -1527,29 +1615,99 @@ class EWSMCBot:
                                 # Orders already replaced inside _reanalyze_position
                                 continue
 
-                        # ── Order check: place ONCE, never duplicate ──
-                        # Rule: if all 3 order IDs are stored (>0), do NOTHING.
-                        # Orders are only placed:
-                        #   1. On first trade open (_reset_all_orders)
-                        #   2. On trailing profit (above)
-                        #   3. On timeframe re-analysis (above)
-                        #   4. On DCA add-to-position
-                        # The verify loop NEVER re-creates orders on its own.
-                        has_sl = trade.sl_order_id and trade.sl_order_id > 0
-                        has_tp1 = trade.tp1_order_id and trade.tp1_order_id > 0
-                        has_tp2 = trade.tp2_order_id and trade.tp2_order_id > 0
+                        # ── Order check: EXCHANGE is source of truth ──
+                        # Fetch actual open orders from Binance instead of relying
+                        # on in-memory order IDs (which can be lost on restart).
+                        try:
+                            sl_orders, tp_orders = await self._count_exchange_protection_orders(
+                                trade.symbol, trade.position_side if self.config.hedge_mode else None,
+                            )
 
-                        # Only place orders if they were NEVER placed (all IDs = 0)
-                        # This happens for adopted positions or if initial placement failed
-                        if not has_sl and not has_tp1 and not has_tp2:
-                            # Check if we already tried recently
-                            if not getattr(trade, '_orders_placed_once', False):
-                                logger.info("[verify] %s has no orders — placing initial set", trade.symbol)
-                                await self._replace_orders_for_trade(
-                                    trade, position_qty, sl_side, pos_side, info, now,
+                            # Count expected TPs based on trade TP levels
+                            expected_tp = sum(1 for v in (trade.take_profit_1, trade.take_profit_2, trade.take_profit_3) if v and v > 0)
+
+                            # Clean up excess orders (more SL/TP than expected)
+                            if len(sl_orders) > 1 or len(tp_orders) > max(expected_tp, 1):
+                                sl_orders, tp_orders = await self._cleanup_excess_orders(
+                                    trade.symbol, pos_side, sl_orders, tp_orders,
+                                    expected_tp_count=max(expected_tp, 1),
                                 )
-                                trade._orders_placed_once = True
                                 state_changed = True
+
+                            has_sl_on_exchange = len(sl_orders) > 0
+                            has_tp_on_exchange = len(tp_orders) > 0
+
+                            # Sync exchange order IDs → in-memory state
+                            if sl_orders:
+                                oid = sl_orders[0].get("algoId") or sl_orders[0].get("orderId", 0)
+                                if oid and trade.sl_order_id != int(oid):
+                                    trade.sl_order_id = int(oid)
+                                    state_changed = True
+                            elif trade.sl_order_id and trade.sl_order_id > 0:
+                                # Order disappeared from exchange — clear stale ID
+                                trade.sl_order_id = 0
+                                state_changed = True
+
+                            if tp_orders:
+                                # Sync all TP order IDs from exchange
+                                tp_id_fields = ["tp1_order_id", "tp2_order_id", "tp3_order_id"]
+                                for idx, tp_field in enumerate(tp_id_fields):
+                                    if idx < len(tp_orders):
+                                        oid = tp_orders[idx].get("algoId") or tp_orders[idx].get("orderId", 0)
+                                        if oid and getattr(trade, tp_field) != int(oid):
+                                            setattr(trade, tp_field, int(oid))
+                                            state_changed = True
+                                    elif getattr(trade, tp_field, 0) and getattr(trade, tp_field) > 0:
+                                        setattr(trade, tp_field, 0)
+                                        state_changed = True
+                            else:
+                                # No TP orders on exchange — clear all stale IDs
+                                for tp_field in ["tp1_order_id", "tp2_order_id", "tp3_order_id"]:
+                                    if getattr(trade, tp_field, 0) and getattr(trade, tp_field) > 0:
+                                        setattr(trade, tp_field, 0)
+                                        state_changed = True
+
+                            # Only place orders if exchange genuinely has NONE
+                            if not has_sl_on_exchange and not has_tp_on_exchange:
+                                cooldown_ok = now - getattr(trade, '_last_order_attempt', 0) > _ORDER_COOLDOWN
+                                if cooldown_ok:
+                                    logger.info("[verify] %s has NO orders on exchange — placing", trade.symbol)
+                                    await self._replace_orders_for_trade(
+                                        trade, position_qty, sl_side, pos_side, info, now,
+                                    )
+                                    trade._last_order_attempt = now
+                                    state_changed = True
+
+                            # If only SL missing, place just SL (TPs exist)
+                            elif not has_sl_on_exchange and has_tp_on_exchange:
+                                cooldown_ok = now - getattr(trade, '_sl_last_placed', 0) > _ORDER_COOLDOWN
+                                if cooldown_ok and trade.stop_loss > 0:
+                                    async with self._get_symbol_lock(trade.symbol):
+                                        logger.info("[verify] %s missing SL on exchange — placing", trade.symbol)
+                                        sl_price = self._trading_client.round_price(trade.stop_loss, info)
+                                        await self._place_sl_tp_order(
+                                            trade, "SL", position_qty, sl_price,
+                                            sl_side, pos_side, info, True, now,
+                                        )
+                                    state_changed = True
+
+                            # If only TP missing, place just TPs (SL exists)
+                            elif has_sl_on_exchange and not has_tp_on_exchange:
+                                cooldown_ok = now - getattr(trade, '_tp_last_placed', 0) > _ORDER_COOLDOWN
+                                if cooldown_ok and trade.take_profit_1 > 0:
+                                    async with self._get_symbol_lock(trade.symbol):
+                                        logger.info("[verify] %s missing TP on exchange — placing", trade.symbol)
+                                        min_notional = info.get("min_notional", 5.0)
+                                        for tp_label, tp_price, tp_qty in self._build_tp_plan(trade, position_qty, info):
+                                            if tp_qty > 0 and tp_qty * tp_price >= min_notional:
+                                                await self._place_sl_tp_order(
+                                                    trade, tp_label, tp_qty, tp_price,
+                                                    sl_side, pos_side, info, False, now,
+                                                )
+                                    state_changed = True
+
+                        except Exception as order_check_err:
+                            logger.error("[verify] Order check failed for %s: %s", trade.symbol, order_check_err)
 
                     except Exception as e:
                         logger.error("[verify] Error checking %s: %s", trade.symbol, e)
@@ -1628,6 +1786,41 @@ class EWSMCBot:
 
                 if state_changed:
                     self.save_state()
+
+                # ── 4. Cancel orphan orders (orders for symbols with no position) ──
+                # Only run every 5 minutes to avoid excessive API calls
+                if now - getattr(self, '_last_orphan_cleanup', 0) > 300:
+                    self._last_orphan_cleanup = now
+                    try:
+                        # Get all symbols that have active positions
+                        position_symbols = {t.symbol for t in self.state.active_trades if t.status in ("open", "tp1_hit", "tp2_hit")}
+                        position_symbols.update(live_symbols)
+
+                        # Check all pending orders too
+                        pending_symbols = {p.symbol for p in self.state.pending_orders}
+                        all_valid_symbols = position_symbols | pending_symbols
+
+                        # Fetch ALL open regular orders (algo orders need per-symbol query)
+                        all_open = []
+                        try:
+                            all_open = await self._trading_client.get_open_orders()
+                        except Exception:
+                            pass
+                        orphan_symbols: set[str] = set()
+                        for o in all_open:
+                            sym = o.get("symbol", "")
+                            if sym and sym not in all_valid_symbols:
+                                orphan_symbols.add(sym)
+
+                        for orphan_sym in orphan_symbols:
+                            try:
+                                c = await self._trading_client.cancel_all_symbol_orders(orphan_sym)
+                                if c:
+                                    logger.info("[cleanup] Cancelled %d orphan orders for %s (no position)", c, orphan_sym)
+                            except Exception:
+                                pass
+                    except Exception as cleanup_err:
+                        logger.warning("[cleanup] Orphan order cleanup failed: %s", cleanup_err)
 
                 # Update wallet cache periodically (every 30s)
                 if live_positions and now - self._wallet_last_fetch > 30:
@@ -3614,25 +3807,16 @@ class EWSMCBot:
 
         if needs_recreate:
             try:
-                # First check if there are already open orders for this symbol
-                existing = await self._trading_client.get_open_orders(trade.symbol)
-                try:
-                    params = self._trading_client._sign({"symbol": trade.symbol})
-                    async with httpx.AsyncClient(timeout=10) as hc:
-                        r = await hc.get(
-                            f"{self._trading_client.base_url}/fapi/v1/openAlgoOrders",
-                            params=params,
-                            headers=self._trading_client._headers(),
-                        )
-                        if r.is_success:
-                            algo_data = r.json()
-                            existing.extend(algo_data.get("orders", []))
-                except Exception:
-                    pass
+                # Check EXCHANGE for existing protection orders (not in-memory)
+                sl_on_ex, tp_on_ex = await self._count_exchange_protection_orders(
+                    trade.symbol, trade.position_side if self.config.hedge_mode else None,
+                )
 
-                # If orders already exist for this symbol, skip re-create
-                if existing:
-                    logger.info("SL re-create skipped for %s — %d existing orders", trade.symbol, len(existing))
+                # If SL already exists on exchange, sync ID and skip
+                if sl_on_ex:
+                    oid = sl_on_ex[0].get("algoId") or sl_on_ex[0].get("orderId", 0)
+                    trade.sl_order_id = int(oid) if oid else 0
+                    logger.info("SL re-create skipped for %s — SL already on exchange (id=%s)", trade.symbol, oid)
                 else:
                     mark = await self._trading_client.get_mark_price(trade.symbol)
                     sl_price = trade.stop_loss
