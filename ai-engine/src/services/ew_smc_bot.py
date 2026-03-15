@@ -72,6 +72,11 @@ class BotConfig:
     leverage: int = 1                      # 1x = no leverage (spot-like)
     market_type: str = "futures"           # "spot" or "futures"
     hedge_mode: bool = False              # True = simultaneous LONG+SHORT on futures
+    # Hedge defense config
+    max_hedge_positions: int = 3          # Max simultaneous hedge positions
+    hedge_sl_pct: float = 3.0            # Hedge position SL (±% from entry)
+    hedge_tp_pct: float = 2.0            # Hedge position TP (±% from entry)
+    hedge_cooldown_seconds: int = 300    # Cooldown between hedges on same symbol (5min)
     # Auto quote selection — pick USDT or USDC based on 24h volume
     auto_quote_select: bool = True         # True = auto-pick highest volume quote
     # Indicator selection — which setup types to scan for
@@ -149,6 +154,9 @@ class ActiveTrade:
     # Cooldown timestamps (runtime only, not persisted) — prevents verify loop from re-creating too fast
     _sl_last_placed: float = 0.0
     _tp_last_placed: float = 0.0
+    # Hedge defense fields
+    _is_hedge: bool = False              # True if this is a hedge counter-position
+    _hedge_parent_id: str = ""           # Parent trade's trade_id (if hedge)
 
 
 @dataclass
@@ -218,6 +226,8 @@ class EWSMCBot:
         # Hedge agent for position protection
         from src.agents.hedge_agent import HedgeAgent
         self._hedge_agent = HedgeAgent()
+        self._symbol_locks: dict[str, asyncio.Lock] = {}
+        self._last_hedge_time: dict[str, float] = {}
 
         # Initialize Binance trading client for live mode
         if self.config.mode == BotMode.LIVE:
@@ -237,6 +247,14 @@ class EWSMCBot:
             else:
                 logger.warning("Live mode requested but no trading API keys configured — falling back to paper")
                 self.config.mode = BotMode.PAPER
+
+    # ── Symbol Locking ────────────────────────────────────────────────
+
+    def _get_symbol_lock(self, symbol: str) -> asyncio.Lock:
+        """Get or create a per-symbol asyncio.Lock for order operations."""
+        if symbol not in self._symbol_locks:
+            self._symbol_locks[symbol] = asyncio.Lock()
+        return self._symbol_locks[symbol]
 
     # ── DB Persistence (survives Railway deploys) ─────────────────────
 
@@ -678,6 +696,9 @@ class EWSMCBot:
             "leverage": self.config.leverage,
             "market_type": self.config.market_type,
             "hedge_mode": self.config.hedge_mode,
+            "max_hedge_positions": self.config.max_hedge_positions,
+            "hedge_sl_pct": self.config.hedge_sl_pct,
+            "hedge_tp_pct": self.config.hedge_tp_pct,
             "auto_quote_select": self.config.auto_quote_select,
             "enabled_setups": self.config.enabled_setups,
             "enabled_indicators": self.config.enabled_indicators,
@@ -697,6 +718,7 @@ class EWSMCBot:
             "max_risk_per_trade_pct", "max_daily_trades", "max_open_positions",
             "max_drawdown_pct", "cooldown_after_loss_seconds", "monthly_target_pct",
             "leverage", "market_type", "hedge_mode", "auto_quote_select",
+            "max_hedge_positions", "hedge_sl_pct", "hedge_tp_pct", "hedge_cooldown_seconds",
             "enabled_setups", "enabled_indicators",
             "confluence_mode", "min_confluence",
         }
