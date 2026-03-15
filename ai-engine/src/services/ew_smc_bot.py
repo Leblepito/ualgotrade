@@ -1314,17 +1314,65 @@ class EWSMCBot:
                     await asyncio.sleep(5)
                     continue
 
-                live_pos_map: dict[str, dict] = {}
+                live_pos_map: dict[tuple[str, str], dict] = {}
                 for p in (live_positions or []):
-                    live_pos_map[p["symbol"]] = p
-                live_symbols = set(live_pos_map.keys())
+                    pos_side_key = p.get("position_side", p.get("positionSide", ""))
+                    live_pos_map[(p["symbol"], pos_side_key)] = p
+                live_symbols = {k[0] for k in live_pos_map.keys()}
 
                 # ── 1. Remove stale trades (no Binance position) ──────
-                stale = [t for t in self.state.active_trades if t.symbol not in live_symbols]
+                stale = []
+                for t in self.state.active_trades:
+                    if t.status == "pending_hedge":
+                        continue  # Sentinel — skip stale check
+                    if self.config.hedge_mode:
+                        key = (t.symbol, t.position_side) if t.position_side else (t.symbol, "")
+                        if key not in live_pos_map and (t.symbol, "BOTH") not in live_pos_map:
+                            stale.append(t)
+                    else:
+                        if t.symbol not in live_symbols:
+                            stale.append(t)
                 if stale:
                     for s in stale:
                         self.state.active_trades.remove(s)
-                        logger.info("[verify] Removed %s (no Binance position)", s.symbol)
+                        if s._is_hedge:
+                            logger.info("[verify] Hedge closed %s (no exchange position)", s.symbol)
+                            try:
+                                await send_alert(
+                                    f"⚠️ <b>HEDGE CLOSED: {s.symbol}</b>\n"
+                                    f"Hedge position no longer exists on exchange (SL/TP hit or liquidated)"
+                                )
+                            except Exception:
+                                pass
+                        else:
+                            logger.info("[verify] Removed %s (no Binance position)", s.symbol)
+                            # Close hedge children when parent trade closes
+                            hedge_children = [
+                                t for t in self.state.active_trades
+                                if t._hedge_parent_id == s.trade_id and t.status == "open"
+                            ]
+                            for child in hedge_children:
+                                try:
+                                    close_side = "SELL" if child.direction == "LONG" else "BUY"
+                                    pos_side = child.position_side or None
+                                    info = await self._trading_client.get_exchange_info(child.symbol)
+                                    qty = self._trading_client.round_quantity(child.quantity, info)
+                                    if qty > 0:
+                                        await self._trading_client.create_market_order(
+                                            symbol=child.symbol, side=close_side,
+                                            quantity=qty, position_side=pos_side,
+                                        )
+                                    child.status = "closed"
+                                    child.exit_time = time.time()
+                                    logger.info("[verify] Closed hedge child %s (parent %s stale)",
+                                                child.symbol, s.trade_id)
+                                    await send_alert(
+                                        f"🛡️ <b>HEDGE AUTO-CLOSED: {child.symbol}</b>\n"
+                                        f"Parent position closed — hedge no longer needed"
+                                    )
+                                except Exception as e:
+                                    logger.error("[verify] Failed to close hedge child %s: %s",
+                                                 child.symbol, e)
                     self.save_state()
 
                 # ── 2. Per-trade: timeframe re-analysis + order management ──
@@ -1338,7 +1386,8 @@ class EWSMCBot:
                         continue
 
                     try:
-                        pos_data = live_pos_map.get(trade.symbol, {})
+                        pos_key = (trade.symbol, trade.position_side) if trade.position_side else (trade.symbol, "")
+                        pos_data = live_pos_map.get(pos_key, {})
                         binance_qty = abs(float(pos_data.get("position_amt", 0)))
                         if binance_qty <= 0:
                             continue
@@ -1451,17 +1500,20 @@ class EWSMCBot:
                         logger.error("[verify] Error checking %s: %s", trade.symbol, e)
 
                 # ── 3. Adopt orphan positions ──────────────────────
-                trade_symbols = {t.symbol for t in self.state.active_trades if t.status == "open"}
-                for symbol in live_symbols:
-                    if symbol in trade_symbols:
+                trade_keys = {
+                    (t.symbol, t.position_side or "")
+                    for t in self.state.active_trades
+                    if t.status in ("open", "pending_hedge")
+                }
+                for (symbol, pos_side_key), pos_data_orphan in live_pos_map.items():
+                    if (symbol, pos_side_key) in trade_keys:
+                        continue
+                    pos_amt = float(pos_data_orphan.get("position_amt", 0))
+                    if pos_amt == 0:
                         continue
                     try:
-                        pos_data = live_pos_map[symbol]
-                        pos_amt = float(pos_data.get("position_amt", 0))
-                        if pos_amt == 0:
-                            continue
                         direction = "LONG" if pos_amt > 0 else "SHORT"
-                        entry_price = float(pos_data.get("entry_price", 0))
+                        entry_price = float(pos_data_orphan.get("entry_price", 0))
                         qty = abs(pos_amt)
                         if entry_price <= 0 or qty <= 0:
                             continue
@@ -1478,6 +1530,7 @@ class EWSMCBot:
                             setup_type="adopted", confidence=0.5,
                             score=0, entry_time=now, status="open",
                             quantity=qty, timeframe="1h",
+                            position_side=pos_side_key if self.config.hedge_mode else "",
                         )
                         self.state.active_trades.append(adopted)
                         state_changed = True
@@ -1488,7 +1541,8 @@ class EWSMCBot:
                         info = await self._trading_client.get_exchange_info(symbol)
                         r_qty = self._trading_client.round_quantity(qty, info)
                         s_side = "SELL" if direction == "LONG" else "BUY"
-                        await self._reanalyze_position(adopted, r_qty, s_side, None, info, now)
+                        adopt_pos_side = pos_side_key if self.config.hedge_mode else None
+                        await self._reanalyze_position(adopted, r_qty, s_side, adopt_pos_side, info, now)
                         # If analysis didn't set SL/TP, use fallback %
                         if adopted.stop_loss <= 0:
                             if direction == "LONG":
@@ -1498,7 +1552,7 @@ class EWSMCBot:
                                 adopted.stop_loss = entry_price * 1.03
                                 adopted.take_profit_1 = entry_price * 0.96
                         await self._replace_orders_for_trade(
-                            adopted, r_qty, s_side, None, info, now,
+                            adopted, r_qty, s_side, adopt_pos_side, info, now,
                         )
                         try:
                             _adp_sl_count = 1 if adopted.stop_loss > 0 else 0
