@@ -156,6 +156,7 @@ async def _cmd_start(chat_id: str) -> None:
         "/status — Bot status, portfolio &amp; P&amp;L\n"
         "/positions — Active positions with live P&amp;L\n"
         "/orders — Open SL/TP orders\n"
+        "/signals — Last 5 trading signals\n"
         "/wallet — Binance wallet balances\n"
         "/pnl — Today's P&amp;L summary\n"
         "/config — Current configuration\n"
@@ -434,6 +435,51 @@ async def _cmd_wallet(chat_id: str) -> None:
         await _send(chat_id, f"❌ Error: <code>{exc}</code>")
 
 
+async def _cmd_signals(chat_id: str) -> None:
+    """Show the last 5 trading signals."""
+    try:
+        from src.services.db import db_pool
+
+        rows = await db_pool.fetch(
+            """SELECT symbol, direction, confidence, entry_price, stop_loss,
+                      take_profit, timeframe, status, created_at
+               FROM ualgo_signal
+               ORDER BY created_at DESC
+               LIMIT 5"""
+        )
+
+        if not rows:
+            await _send(chat_id, "📡 <b>Recent Signals</b>\n━━━━━━━━━━━━━━━━━━━\nNo signals generated yet.")
+            return
+
+        lines = ["📡 <b>Last 5 Signals</b>", "━━━━━━━━━━━━━━━━━━━"]
+        for r in rows:
+            sym = r["symbol"]
+            direction = r["direction"]
+            conf = r["confidence"]
+            entry = r["entry_price"]
+            sl = r["stop_loss"]
+            tp = r["take_profit"]
+            tf = r["timeframe"]
+            status = r["status"]
+            created = r["created_at"]
+
+            arrow = "🟢" if direction == "LONG" else "🔴"
+            time_str = created.strftime("%H:%M") if created else "?"
+            status_icon = "✅" if status == "approved" else "⏳" if status == "pending" else "❌"
+
+            lines.append(
+                f"{arrow} <b>{sym}</b> {direction} {tf}\n"
+                f"   Entry: <code>${entry:,.2f}</code> SL: <code>${sl:,.2f}</code> TP: <code>${tp:,.2f}</code>\n"
+                f"   Conf: {conf:.0%} | {status_icon} {status} | {time_str}"
+            )
+
+        await _send(chat_id, "\n".join(lines))
+    except Exception as exc:
+        logger.exception("Error in /signals handler")
+        await _send(chat_id, f"❌ Error: <code>{exc}</code>")
+
+
 async def _cmd_pnl(chat_id: str) -> None:
     try:
         from src.services.ew_smc_bot import _bot_instance
@@ -687,6 +733,7 @@ _COMMAND_HANDLERS = {
     "/positions": _cmd_positions,
     "/orders": _cmd_orders,
     "/wallet": _cmd_wallet,
+    "/signals": _cmd_signals,
     "/pnl": _cmd_pnl,
     "/config": _cmd_config,
     "/stop": _cmd_stop,
