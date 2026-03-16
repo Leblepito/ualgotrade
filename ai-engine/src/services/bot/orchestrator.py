@@ -1462,7 +1462,7 @@ class BotOrchestrator:
             except Exception as e:
                 logger.error("Reconcile loop error: %s", e)
 
-            await asyncio.sleep(15)
+            await asyncio.sleep(3)
 
     async def _reanalyze_position(
         self, trade: "ActiveTrade", position_qty: float,
