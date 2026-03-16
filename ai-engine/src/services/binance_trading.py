@@ -632,7 +632,11 @@ class BinanceTradingClient:
                     headers=self._headers(),
                 )
                 if r.is_success:
-                    return r.json().get("orders", [])
+                    raw = r.json()
+                    # Binance returns {"orders": [...]} or just [...] depending on endpoint version
+                    if isinstance(raw, list):
+                        return raw
+                    return raw.get("orders", []) if isinstance(raw, dict) else []
                 logger.warning("get_open_algo_orders failed: %s %s", r.status_code, r.text[:100])
                 return []
         except Exception as e:
