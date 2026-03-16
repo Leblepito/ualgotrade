@@ -42,6 +42,7 @@ from src.services.bot.notifier import (
     notify_trailing, notify_orders_reset,
 )
 from src.services.bot.order_placer import OrderPlacer
+from src.services.bot.position_manager import PositionManager
 
 logger = logging.getLogger(__name__)
 
@@ -94,8 +95,11 @@ class EWSMCBot:
                 logger.warning("Live mode requested but no trading API keys configured — falling back to paper")
                 self.config.mode = BotMode.PAPER
 
-        # Initialize order placer (delegates to trading client)
+        # Initialize sub-modules (delegates to trading client)
         self._order_placer = OrderPlacer(self._trading_client) if self._trading_client else None
+        self._position_manager = PositionManager(
+            self._trading_client, self._order_placer, self.state, self.config,
+        ) if self._trading_client else None
 
     # ── Symbol Locking ────────────────────────────────────────────────
 
