@@ -2,7 +2,7 @@
 
 Strategy: Identifies support/resistance range via ATR, opens LONG at support
 and SHORT at resistance on the same coin using Binance Futures hedge mode.
-Both positions can be open simultaneously. Uses USDC-margined pairs.
+Both positions can be open simultaneously. Uses USDT-margined pairs.
 
 Connects to Binance testnet via the shared BinanceTradingClient.
 """
@@ -50,7 +50,7 @@ class HedgePosition:
 class HedgeBotConfig:
     def __init__(self):
         self.mode = "testnet"
-        self.symbols = ["BTCUSDC", "ETHUSDC", "SOLUSDC"]
+        self.symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"]
         self.max_portfolio_usdt = 5000.0
         self.max_hedge_positions = 5
         self.position_pct = 10.0  # % of balance per position
@@ -76,7 +76,7 @@ class HedgeBot:
     3. Price near resistance → open SHORT (position_side=SHORT)
     4. Both can be open simultaneously (Binance hedge mode)
     5. SL/TP placed for each position independently
-    6. Uses USDC-margined futures on testnet
+    6. Uses USDT-margined futures on testnet
     """
 
     def __init__(self):
@@ -233,7 +233,7 @@ class HedgeBot:
             "pending_count": 0,
             "uptime": uptime,
             "strategy": "range_hedge",
-            "strategy_description": "Long at support, short at resistance — USDC futures, hedge mode",
+            "strategy_description": "Long at support, short at resistance — USDT futures, hedge mode",
         }
 
     def get_trades(self) -> list:

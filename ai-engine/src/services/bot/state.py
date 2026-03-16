@@ -58,8 +58,8 @@ class BotConfig:
     hedge_sl_pct: float = 3.0            # Hedge position SL (±% from entry)
     hedge_tp_pct: float = 2.0            # Hedge position TP (±% from entry)
     hedge_cooldown_seconds: int = 300    # Cooldown between hedges on same symbol (5min)
-    # Auto quote selection — pick USDT or USDC based on 24h volume
-    auto_quote_select: bool = True         # True = auto-pick highest volume quote
+    # Auto quote selection — DISABLED: always use USDT, never USDC
+    auto_quote_select: bool = False        # False = always USDT
     # Indicator selection — which setup types to scan for
     enabled_setups: list[str] = field(default_factory=lambda: [
         "wave3_ob_entry", "wave5_reversal", "corrective_fvg", "breaker_wave",
