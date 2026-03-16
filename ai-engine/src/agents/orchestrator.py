@@ -356,9 +356,14 @@ class PrimeOrchestrator(BaseAgent):
             "timestamp": cycle_start.isoformat(),
         })
 
-        # Notify risk sentinel of trade execution for daily counter
+        # Only count as executed if trade_execution service is actually running
         if consensus.approved:
-            risk_sentinel.record_trade_executed()
+            try:
+                from src.services.trade_execution import trade_execution_service
+                if trade_execution_service is not None:
+                    risk_sentinel.record_trade_executed()
+            except ImportError:
+                pass  # trade_execution disabled
 
         return result
 

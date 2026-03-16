@@ -19,6 +19,9 @@ interface HedgePosition {
   quantity: number;
   stop_loss: number;
   take_profit: number;
+  take_profit_2: number;
+  tp2_order_id: number;
+  _original_qty: number;
   status: string;
   sl_order_id: number;
   tp_order_id: number;
@@ -382,7 +385,7 @@ export default function HedgeBotDetail({ isAdmin }: HedgeBotDetailProps) {
             <table className="w-full text-xs">
               <thead>
                 <tr style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
-                  {["Symbol", "Direction", "Qty", "Entry", "SL", "TP", "Status"].map(
+                  {["Symbol", "Direction", "Qty", "Entry", "SL", "TP1 / TP2", "Orders", "Status"].map(
                     (h) => (
                       <th
                         key={h}
@@ -415,10 +418,28 @@ export default function HedgeBotDetail({ isAdmin }: HedgeBotDetailProps) {
                       ${h.entry_price?.toFixed(2)}
                     </td>
                     <td className="px-3 py-2 font-mono-nums" style={{ color: "#ff3366" }}>
-                      ${h.stop_loss?.toFixed(2)}
+                      ${h.stop_loss?.toFixed(4)}
                     </td>
-                    <td className="px-3 py-2 font-mono-nums" style={{ color: "#00ff88" }}>
-                      ${h.take_profit?.toFixed(2)}
+                    <td className="px-3 py-2 font-mono-nums">
+                      <span style={{ color: "#00ff88" }}>
+                        TP1: ${h.take_profit?.toFixed(4)}{" "}
+                        <span className="text-[10px]" style={{ color: "var(--u2-text-muted)" }}>(EQ)</span>
+                      </span>
+                      {h.take_profit_2 > 0 && (
+                        <>
+                          <br />
+                          <span style={{ color: "#a855f7" }}>
+                            TP2: ${h.take_profit_2?.toFixed(4)}{" "}
+                            <span className="text-[10px]" style={{ color: "var(--u2-text-muted)" }}>(OTE)</span>
+                          </span>
+                        </>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 font-mono-nums text-[10px]" style={{ color: "var(--u2-text-secondary)" }}>
+                      {h.sl_order_id > 0 ? "\u2705 SL" : "\u26A0\uFE0F No SL"}
+                      {" | "}
+                      {h.tp_order_id > 0 ? "\u2705 TP1" : "\u26A0\uFE0F No TP1"}
+                      {h.tp2_order_id > 0 && " \u2705 TP2"}
                     </td>
                     <td className="px-3 py-2 font-mono-nums" style={{ color: "var(--u2-text-secondary)" }}>
                       {h.status}
