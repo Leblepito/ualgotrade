@@ -36,12 +36,15 @@ class HedgePosition:
     entry_price: float
     quantity: float
     stop_loss: float
-    take_profit: float
-    entry_time: float
-    status: str = "open"  # open, closed
+    take_profit: float       # TP1 (EQ level)
+    take_profit_2: float = 0.0  # TP2 (opposite OTE)
+    entry_time: float = 0.0
+    status: str = "open"  # open, tp1_hit, closed
     pnl: float = 0.0
     sl_order_id: int = 0
     tp_order_id: int = 0
+    tp2_order_id: int = 0   # TP2 order ID
+    _original_qty: float = 0.0  # For TP1 fill detection
 
 
 class HedgeBotConfig:
@@ -59,6 +62,9 @@ class HedgeBotConfig:
         self.timeframe = "4h"
         self.atr_period = 14
         self.sr_touch_threshold = 0.003  # 0.3% from S/R level = "at level"
+        self.fib_ote_level = 0.705      # Fibonacci OTE (0.618-0.786 range)
+        self.tp1_qty_pct = 60.0         # TP1 closes 60%
+        self.tp2_qty_pct = 40.0         # TP2 closes 40%
 
 
 class HedgeBot:
@@ -427,15 +433,28 @@ class HedgeBot:
 
             position_usdt = available * (self.config.position_pct / 100)
 
-            # SL/TP based on config percentages
+            # Fibonacci range levels for SL/TP
+            sr = self._sr_cache.get(symbol)
+            if not sr:
+                logger.warning("No S/R cache for %s — skipping hedge", symbol)
+                return
+
+            support = sr["support"]
+            resistance = sr["resistance"]
+            range_size = resistance - support
+            eq = support + range_size * 0.5
+            atr = sr["atr"]
+
             if direction == "LONG":
-                sl = price * (1 - self.config.hedge_sl_pct / 100)
-                tp = price * (1 + self.config.hedge_tp_pct / 100)
+                sl = support - atr * 0.5
+                tp1 = eq                                              # 0.5 level
+                tp2 = support + range_size * self.config.fib_ote_level  # 0.705 level
                 side = "BUY"
                 position_side = "LONG"
             else:
-                sl = price * (1 + self.config.hedge_sl_pct / 100)
-                tp = price * (1 - self.config.hedge_tp_pct / 100)
+                sl = resistance + atr * 0.5
+                tp1 = eq                                                          # 0.5 level
+                tp2 = support + range_size * (1 - self.config.fib_ote_level)      # 0.295 level
                 side = "SELL"
                 position_side = "SHORT"
 
@@ -479,16 +498,22 @@ class HedgeBot:
             self._trade_counter += 1
             trade_id = f"HEDGE_{self._trade_counter}_{symbol}_{direction}_{int(time.time())}"
 
+            # Calculate split quantities
+            tp1_qty = self._trading_client.round_quantity(fill_qty * self.config.tp1_qty_pct / 100, info)
+            tp2_qty = self._trading_client.round_quantity(fill_qty - tp1_qty, info)
+
             hedge = HedgePosition(
                 trade_id=trade_id, symbol=symbol,
                 direction=direction, position_side=position_side,
                 entry_price=fill_price, quantity=fill_qty,
                 stop_loss=self._trading_client.round_price(sl, info),
-                take_profit=self._trading_client.round_price(tp, info),
+                take_profit=self._trading_client.round_price(tp1, info),
+                take_profit_2=self._trading_client.round_price(tp2, info),
                 entry_time=time.time(),
+                _original_qty=fill_qty,
             )
 
-            # Place SL order
+            # Place SL (full qty)
             sl_side = "SELL" if direction == "LONG" else "BUY"
             try:
                 sl_order = await self._trading_client.create_stop_loss_order(
@@ -499,49 +524,128 @@ class HedgeBot:
             except Exception as e:
                 logger.error("Hedge SL failed %s: %s", symbol, e)
 
-            # Place TP order
+            # Place TP1 (60% qty at EQ)
             try:
-                tp_order = await self._trading_client.create_take_profit_order(
-                    symbol=symbol, side=sl_side, quantity=fill_qty,
+                tp1_order = await self._trading_client.create_take_profit_order(
+                    symbol=symbol, side=sl_side, quantity=tp1_qty,
                     stop_price=hedge.take_profit, position_side=position_side,
                 )
-                hedge.tp_order_id = tp_order.get("algoId", tp_order.get("orderId", 0))
+                hedge.tp_order_id = tp1_order.get("algoId", tp1_order.get("orderId", 0))
             except Exception as e:
-                logger.error("Hedge TP failed %s: %s", symbol, e)
+                logger.error("Hedge TP1 failed %s: %s", symbol, e)
+
+            # Place TP2 (40% qty at opposite OTE)
+            if tp2_qty > 0:
+                try:
+                    tp2_order = await self._trading_client.create_take_profit_order(
+                        symbol=symbol, side=sl_side, quantity=tp2_qty,
+                        stop_price=hedge.take_profit_2, position_side=position_side,
+                    )
+                    hedge.tp2_order_id = tp2_order.get("algoId", tp2_order.get("orderId", 0))
+                except Exception as e:
+                    logger.error("Hedge TP2 failed %s: %s", symbol, e)
 
             self.active_hedges.append(hedge)
-            logger.info("HEDGE OPENED: %s %s qty=%.6f entry=$%.4f SL=$%.4f TP=$%.4f",
-                        direction, symbol, fill_qty, fill_price, hedge.stop_loss, hedge.take_profit)
+            logger.info(
+                "HEDGE OPENED: %s %s qty=%.6f entry=$%.4f SL=$%.4f TP1=$%.4f(EQ) TP2=$%.4f(OTE)",
+                direction, symbol, fill_qty, fill_price, hedge.stop_loss, hedge.take_profit, hedge.take_profit_2,
+            )
+
+            # Telegram alert
+            try:
+                from src.services.telegram_notifier import send_alert
+                _range_pct = sr.get("range_pct", 0)
+                await send_alert(
+                    f"\U0001f6e1\ufe0f <b>HEDGE {direction} {symbol}</b>\n"
+                    f"\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
+                    f"<b>Strategy:</b> <code>Fibonacci Range</code>\n"
+                    f"<b>Range:</b> <code>${support:,.4f} - ${resistance:,.4f} ({_range_pct}%)</code>\n"
+                    f"Entry: <code>${fill_price:,.4f}</code>\n"
+                    f"Size: <code>{fill_qty:.4f} (${fill_qty * fill_price:,.2f})</code>\n"
+                    f"\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
+                    f"SL: <code>${hedge.stop_loss:,.4f}</code> (S/R - ATR\u00d70.5)\n"
+                    f"TP1: <code>${hedge.take_profit:,.4f}</code> (EQ 0.5) \u2014 60%\n"
+                    f"TP2: <code>${hedge.take_profit_2:,.4f}</code> (OTE {self.config.fib_ote_level}) \u2014 40%\n"
+                    f"\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
+                    f"Orders: <code>1 SL + 2 TP = 3</code>"
+                )
+            except Exception:
+                pass
 
         except Exception as e:
             logger.error("Failed to open hedge %s %s: %s", direction, symbol, e)
 
     async def _reconcile_positions(self):
-        """Check Binance positions and close hedges that no longer exist."""
+        """Check Binance positions. Detect TP1 fill -> move SL to breakeven."""
         if not self._trading_client:
             return
 
         try:
             positions = await self._trading_client.get_positions()
-            live_keys = set()
+            live_map = {}
             for p in positions:
                 ps = p.get("position_side", p.get("positionSide", ""))
-                live_keys.add((p["symbol"], ps))
+                live_map[(p["symbol"], ps)] = p
 
             stale = []
             for h in self.active_hedges:
-                if h.status != "open":
+                if h.status not in ("open", "tp1_hit"):
                     continue
-                if (h.symbol, h.position_side) not in live_keys:
-                    stale.append(h)
+                key = (h.symbol, h.position_side)
+                pos = live_map.get(key)
 
+                if not pos:
+                    # Position gone — mark closed
+                    stale.append(h)
+                    continue
+
+                pos_qty = abs(float(pos.get("position_amt", 0)))
+                if pos_qty == 0:
+                    stale.append(h)
+                    continue
+
+                # TP1 fill detection: qty dropped >40% from original
+                if h.status == "open" and h._original_qty > 0:
+                    if pos_qty < h._original_qty * 0.55:
+                        # TP1 filled — move SL to breakeven
+                        h.status = "tp1_hit"
+                        logger.info("[hedge] %s %s TP1 hit — moving SL to breakeven", h.direction, h.symbol)
+
+                        # Cancel old SL
+                        if h.sl_order_id:
+                            try:
+                                await self._trading_client.cancel_order(h.symbol, h.sl_order_id)
+                            except Exception:
+                                pass
+
+                        # Place new SL at breakeven
+                        try:
+                            info = await self._trading_client.get_exchange_info(h.symbol)
+                            be_price = h.entry_price * (1.001 if h.direction == "LONG" else 0.999)
+                            be_price = self._trading_client.round_price(be_price, info)
+                            sl_side = "SELL" if h.direction == "LONG" else "BUY"
+                            remaining_qty = self._trading_client.round_quantity(pos_qty, info)
+
+                            sl_order = await self._trading_client.create_stop_loss_order(
+                                symbol=h.symbol, side=sl_side, quantity=remaining_qty,
+                                stop_price=be_price, position_side=h.position_side,
+                            )
+                            h.sl_order_id = sl_order.get("algoId", sl_order.get("orderId", 0))
+                            h.stop_loss = be_price
+                            logger.info("[hedge] %s SL moved to breakeven $%.4f", h.symbol, be_price)
+                        except Exception as e:
+                            logger.error("[hedge] Failed to move SL to BE for %s: %s", h.symbol, e)
+
+                # Sync quantity
+                h.quantity = pos_qty
+
+            # Close stale hedges
             for h in stale:
                 h.status = "closed"
-                # Estimate PnL from entry vs current mark price (if available)
                 try:
                     klines = await self._fetch_klines(h.symbol, "1m", 1)
                     if klines:
-                        current_price = float(klines[-1][4])  # close price
+                        current_price = float(klines[-1][4])
                         if h.direction == "LONG":
                             h.pnl = (current_price - h.entry_price) * h.quantity
                         else:
@@ -551,7 +655,7 @@ class HedgeBot:
                     pass
                 self.active_hedges.remove(h)
                 self.closed_hedges.append(h)
-                logger.info("Hedge position closed: %s %s pnl=%.4f (no longer on exchange)", h.direction, h.symbol, h.pnl)
+                logger.info("[hedge] Closed: %s %s pnl=%.4f", h.direction, h.symbol, h.pnl)
 
         except Exception as e:
             logger.warning("Hedge reconciliation failed: %s", e)
