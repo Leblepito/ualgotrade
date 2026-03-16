@@ -1336,7 +1336,7 @@ class BotOrchestrator:
                         pos_key = f"{p['symbol']}_{ps}"
                     pos_map[pos_key] = p
 
-                # ── STEP 2: Read ALL OPEN ORDERS ──
+                # ── STEP 2: Read ALL OPEN ORDERS (bulk — 2 API calls total) ──
                 all_orders: dict[str, list[dict]] = {}
                 try:
                     raw_orders = await self._trading_client.get_open_orders()
@@ -1346,15 +1346,14 @@ class BotOrchestrator:
                             all_orders.setdefault(sym, []).append(o)
                 except Exception:
                     pass
-                for symbol in set(list(pos_map.keys()) + list(all_orders.keys())):
-                    real_sym = symbol.split("_")[0] if "_" in symbol else symbol
-                    if real_sym not in all_orders:
-                        all_orders[real_sym] = []
-                    try:
-                        algo = await self._trading_client.get_open_algo_orders(real_sym)
-                        all_orders[real_sym].extend(algo)
-                    except Exception:
-                        pass
+                try:
+                    all_algo = await self._trading_client.get_open_algo_orders()  # bulk: all symbols in 1 call
+                    for ao in all_algo:
+                        sym = ao.get("symbol", "")
+                        if sym:
+                            all_orders.setdefault(sym, []).append(ao)
+                except Exception:
+                    pass
 
                 # ── STEP 3: COMPARE ──
                 now = time.time()
@@ -1408,21 +1407,19 @@ class BotOrchestrator:
                         state_changed = True
                         logger.info("[reconcile] ADOPTED %s %s qty=%.6f", direction, symbol, pos_amt)
 
-                    # Sync qty
-                    if abs(trade.quantity - pos_amt) / max(trade.quantity, 0.0001) > 0.01:
-                        trade.quantity = pos_amt
-                        state_changed = True
-
                     info = await self._trading_client.get_exchange_info(symbol)
                     sl_side = "SELL" if trade.direction == "LONG" else "BUY"
                     pos_side = trade.position_side or None
                     position_qty = self._trading_client.round_quantity(pos_amt, info)
 
+                    # Track original qty for TP1 fill detection (set once, never overwritten)
+                    if not getattr(trade, '_original_qty', 0) or trade._original_qty <= 0:
+                        trade._original_qty = trade.quantity
+
                     # ── DECISION ──
                     if sl_count == 1 and tp_count == 2:
-                        # Perfect — check if TP1 filled (qty dropped >40%)
-                        original_qty = trade.quantity if not hasattr(trade, '_original_qty') else trade._original_qty
-                        if pos_amt < original_qty * 0.55 and trade.status == "open":
+                        # Perfect — check if TP1 filled (qty dropped >40% from ORIGINAL)
+                        if pos_amt < trade._original_qty * 0.55 and trade.status == "open":
                             # TP1 filled — move SL to breakeven
                             trade.status = "tp1_hit"
                             be_price = trade.entry_price * (1.001 if trade.direction == "LONG" else 0.999)
@@ -1463,8 +1460,21 @@ class BotOrchestrator:
 
                     else:
                         # Wrong count — cancel all, re-place correct set
+                        # Ensure SL/TP defaults exist before placing
+                        if trade.stop_loss <= 0:
+                            if trade.direction == "LONG":
+                                trade.stop_loss = trade.entry_price * 0.97
+                                trade.take_profit_1 = trade.take_profit_1 or trade.entry_price * 1.04
+                            else:
+                                trade.stop_loss = trade.entry_price * 1.03
+                                trade.take_profit_1 = trade.take_profit_1 or trade.entry_price * 0.96
                         logger.info("[reconcile] %s wrong order count (SL=%d TP=%d) — resetting to 1+2", symbol, sl_count, tp_count)
                         await self._replace_orders_for_trade(trade, position_qty, sl_side, pos_side, info, now)
+                        state_changed = True
+
+                    # Sync qty AFTER decision (so TP1 detection uses original qty)
+                    if abs(trade.quantity - pos_amt) / max(trade.quantity, 0.0001) > 0.01:
+                        trade.quantity = pos_amt
                         state_changed = True
 
                 # ── Orders WITHOUT position → CANCEL ──
@@ -1480,8 +1490,7 @@ class BotOrchestrator:
 
                 # ── Remove stale trades ──
                 stale = [t for t in self.state.active_trades
-                         if t.status == "open" and t.symbol not in position_symbols
-                         and t.status != "pending_hedge"]
+                         if t.status == "open" and t.symbol not in position_symbols]
                 for s in stale:
                     self.state.active_trades.remove(s)
                     logger.info("[reconcile] Removed stale trade %s", s.symbol)
