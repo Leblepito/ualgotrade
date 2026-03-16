@@ -1577,6 +1577,22 @@ class EWSMCBot:
                         self.state.active_trades.append(trade)
                         state_changed = True
                         logger.info("[reconcile] ADOPTED %s %s qty=%.6f", direction, symbol, pos_amt)
+                        try:
+                            _notional = entry_price * pos_amt
+                            _hedge_info = f"\nHedge Mode: <code>{pos_side_val}</code>" if self.config.hedge_mode else ""
+                            await send_alert(
+                                f"🔗 <b>ADOPTED {direction} {symbol}</b>\n"
+                                f"━━━━━━━━━━━━━━━━━━━\n"
+                                f"<b>Source:</b> <code>Binance position (no bot trade)</code>\n"
+                                f"Entry: <code>${entry_price:,.4f}</code>\n"
+                                f"Size: <code>{pos_amt:.4f} (${_notional:,.2f})</code>\n"
+                                f"Leverage: <code>{self.config.leverage}x</code>{_hedge_info}\n"
+                                f"━━━━━━━━━━━━━━━━━━━\n"
+                                f"SL/TP: <code>will be set by EW+SMC analysis or fallback %</code>\n"
+                                f"{'🔬 TESTNET' if settings.binance_testnet else '💹 LIVE'}"
+                            )
+                        except Exception:
+                            pass
 
                     # Sync quantity
                     if abs(trade.quantity - pos_amt) / max(trade.quantity, 0.0001) > 0.01:
@@ -1635,10 +1651,24 @@ class EWSMCBot:
                                 else:
                                     trade.stop_loss = trade.entry_price * 1.03
                                     trade.take_profit_1 = trade.take_profit_1 or trade.entry_price * 0.96
+                            _sl_source = "fallback ±3%" if trade.stop_loss == trade.entry_price * (0.97 if trade.direction == "LONG" else 1.03) else "analysis"
                             logger.info("[reconcile] %s has position but NO orders — placing SL/TP", symbol)
                             await self._replace_orders_for_trade(trade, position_qty, sl_side, pos_side, info, now)
                             trade._last_order_attempt = now
                             state_changed = True
+                            try:
+                                await send_alert(
+                                    f"🛡️ <b>SL/TP PLACED {symbol}</b>\n"
+                                    f"━━━━━━━━━━━━━━━━━━━\n"
+                                    f"<b>Reason:</b> <code>Position had no protection orders</code>\n"
+                                    f"<b>SL source:</b> <code>{_sl_source}</code>\n"
+                                    f"SL: <code>${trade.stop_loss:,.4f}</code>\n"
+                                    f"TP1: <code>${trade.take_profit_1:,.4f}</code>\n"
+                                    f"Qty: <code>{position_qty:.4f}</code>\n"
+                                    f"Setup: <code>{trade.setup_type}</code>"
+                                )
+                            except Exception:
+                                pass
 
                     # ── Position has SL but no TP (or vice versa) → place missing ──
                     elif not has_sl and has_tp and trade.stop_loss > 0:
@@ -1832,13 +1862,20 @@ class EWSMCBot:
                 if (new_tp2 if new_tp2 else 0) > 0: _orders_placed += 1
                 if (new_tp3 if new_tp3 else 0) > 0: _orders_placed += 1
                 _tp_count = _orders_placed - 1
+                _best_type = best.get("setup_type", "unknown") if best else "unknown"
+                _best_conf = best.get("confidence", 0) if best else 0
+                _best_reasons = best.get("reasoning", []) if best else []
+                _reason_text = "\n".join(f"  • {r}" for r in _best_reasons[:3]) if _best_reasons else "  (EW+SMC re-scan)"
                 await send_alert(
                     f"🔄 <b>RE-ANALYZED {trade.symbol} ({tf})</b>\n"
                     f"━━━━━━━━━━━━━━━━━━━\n"
+                    f"<b>Algorithm:</b> <code>{_best_type}</code> | Conf: <code>{_best_conf:.0%}</code>\n"
+                    f"<b>Indicators:</b> <code>{', '.join(self.config.enabled_indicators)}</code>\n"
                     f"SL: <code>${old_sl:,.4f}</code> → <code>${new_sl:,.4f}</code> {_sl_arr}\n"
                     f"TP1: <code>${old_tp1:,.4f}</code> → <code>${new_tp1:,.4f}</code> {_tp_arr}\n"
                     f"Current P&amp;L: <code>{_cur_pnl_pct:+.2f}% (${_cur_pnl_usdt:+,.2f})</code>\n"
                     f"━━━━━━━━━━━━━━━━━━━\n"
+                    f"<b>Reasoning:</b>\n{_reason_text}\n"
                     f"Orders updated: <code>1 SL + {_tp_count} TP</code>"
                 )
             except Exception:
@@ -3113,27 +3150,46 @@ class EWSMCBot:
                         _active_count = len(self.state.active_trades)
                         _sl_sign = "-" if _is_long else "+"
                         _tp_sign = "+" if _is_long else "-"
+                        # Build reasoning summary
+                        _reasons = setup.get("reasoning", [])
+                        _reason_text = "\n".join(f"  • {r}" for r in _reasons[:5]) if _reasons else "  (no reasoning)"
+                        # Indicators used
+                        _indicators = ", ".join(self.config.enabled_indicators) if self.config.enabled_indicators else "default"
+                        # Confluence info
+                        _confluence = f"{self.config.confluence_mode}"
+                        if self.config.confluence_mode == "THRESHOLD":
+                            _confluence += f" (min {self.config.min_confluence})"
+                        # Hedge info
+                        _hedge_info = ""
+                        if self.config.hedge_mode:
+                            _hedge_info = f"\nHedge Mode: <code>{trade.position_side}</code>"
+                        # SL/TP source
+                        _sl_src = "analysis" if sl_tp_ok else "fallback %"
+
                         msg = (
                             f"{de} <b>NEW {_dir} {symbol} ({timeframe})</b>\n"
                             f"━━━━━━━━━━━━━━━━━━━\n"
+                            f"<b>Algorithm:</b> <code>{setup['setup_type']}</code>\n"
+                            f"<b>Confidence:</b> <code>{setup['confidence']:.0%}</code> | R:R: <code>{_rr:.1f}x</code>\n"
+                            f"<b>Score:</b> <code>{setup.get('score', 0):.1f}</code>\n"
+                            f"<b>Confluence:</b> <code>{_confluence}</code>\n"
+                            f"<b>Indicators:</b> <code>{_indicators}</code>\n"
+                            f"━━━━━━━━━━━━━━━━━━━\n"
                             f"Entry: <code>${_ep:,.4f}</code>\n"
                             f"Size: <code>{trade.quantity:.4f} {coin} (${_notional:,.2f})</code>\n"
-                            f"Leverage: <code>{self.config.leverage}x</code>\n"
+                            f"Leverage: <code>{self.config.leverage}x</code> | Market: <code>{self.config.market_type}</code>{_hedge_info}\n"
                             f"━━━━━━━━━━━━━━━━━━━\n"
-                            f"SL: <code>${actual_sl:,.4f} ({_sl_sign}{_sl_pct:.1f}%)</code>\n"
+                            f"SL: <code>${actual_sl:,.4f} ({_sl_sign}{_sl_pct:.1f}%)</code> [{_sl_src}]\n"
                         )
                         if actual_tp1:
-                            msg += f"TP1: <code>${actual_tp1:,.4f} ({_tp_sign}{_tp1_pct:.1f}%)</code> — 50%\n"
+                            msg += f"TP1: <code>${actual_tp1:,.4f} ({_tp_sign}{_tp1_pct:.1f}%)</code> — 60%\n"
                         if actual_tp2:
-                            msg += f"TP2: <code>${actual_tp2:,.4f} ({_tp_sign}{_tp2_pct:.1f}%)</code> — 30%\n"
-                        if actual_tp3:
-                            msg += f"TP3: <code>${actual_tp3:,.4f} ({_tp_sign}{_tp3_pct:.1f}%)</code> — 20%\n"
+                            msg += f"TP2: <code>${actual_tp2:,.4f} ({_tp_sign}{_tp2_pct:.1f}%)</code> — 40%\n"
                         msg += (
-                            f"R:R: <code>{_rr:.1f}x</code> | Conf: <code>{setup['confidence']:.0%}</code>\n"
-                            f"Setup: <i>{setup['setup_type']}</i>\n"
                             f"━━━━━━━━━━━━━━━━━━━\n"
-                            f"Portfolio: <code>${_portfolio:,.2f}</code>\n"
-                            f"Active: <code>{_active_count} positions</code>\n"
+                            f"<b>Reasoning:</b>\n{_reason_text}\n"
+                            f"━━━━━━━━━━━━━━━━━━━\n"
+                            f"Portfolio: <code>${_portfolio:,.2f}</code> | Active: <code>{_active_count}</code>\n"
                             f"{'✅ SL+TP OK' if sl_tp_ok else '⚠️ NO SL/TP'} | "
                             f"{'🔬 TESTNET' if settings.binance_testnet else '💹 LIVE'}"
                         )
@@ -3482,12 +3538,26 @@ class EWSMCBot:
         # Telegram alert
         try:
             de = "📈" if direction.upper() == "LONG" else "📉"
+            _sl_source = "auto (EW+SMC analysis)" if sl_auto else "manual"
+            _tp_source = "auto (EW+SMC analysis)" if tp_auto else "manual"
+            if sl_auto and trade.stop_loss == (actual_price * 0.97 if direction.upper() == "LONG" else actual_price * 1.03):
+                _sl_source = "auto (fallback ±3%)"
+            if tp_auto and trade.take_profit_1 == (actual_price * 1.04 if direction.upper() == "LONG" else actual_price * 0.96):
+                _tp_source = "auto (fallback ±4%)"
+            _hedge_info = f"\nHedge Mode: <code>{pos_side}</code>" if self.config.hedge_mode else ""
             await send_alert(
                 f"{de} <b>MANUAL {direction.upper()} {symbol}</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━\n"
+                f"<b>Source:</b> <code>Web UI (manual)</code>\n"
                 f"Entry: <code>${actual_price:,.4f}</code>\n"
                 f"Size: <code>{actual_qty:.4f} (${amount_usdt:,.2f})</code>\n"
-                f"SL: <code>${trade.stop_loss:,.4f}</code> {'(auto)' if sl_auto else ''}\n"
-                f"TP: <code>${trade.take_profit_1:,.4f}</code> {'(auto)' if tp_auto else ''}"
+                f"Leverage: <code>{self.config.leverage}x</code> | Market: <code>{self.config.market_type}</code>{_hedge_info}\n"
+                f"━━━━━━━━━━━━━━━━━━━\n"
+                f"SL: <code>${trade.stop_loss:,.4f}</code> [{_sl_source}]\n"
+                f"TP1: <code>${trade.take_profit_1:,.4f}</code> [{_tp_source}]\n"
+                f"━━━━━━━━━━━━━━━━━━━\n"
+                f"Orders: <code>1 SL + 2 TP = 3 orders</code>\n"
+                f"{'🔬 TESTNET' if settings.binance_testnet else '💹 LIVE'}"
             )
         except Exception:
             pass
