@@ -115,29 +115,11 @@ async def lifespan(app: FastAPI):
     from src.services.trade_feedback import register_trade_feedback_handlers
     register_trade_feedback_handlers()
 
-    # Initialize trade execution pipeline
-    try:
-        from src.services.order_manager import OrderManager
-        from src.services.position_tracker import PositionTracker
-        import src.services.trade_execution as trade_exec_mod
-
-        bot_client = None
-        try:
-            from src.services.ew_smc_bot import bot_instance
-            if bot_instance and hasattr(bot_instance, "trading_client"):
-                bot_client = bot_instance.trading_client
-        except Exception:
-            pass
-
-        order_manager = OrderManager(trading_client=bot_client)
-        position_tracker = PositionTracker()
-        trade_exec_mod.trade_execution_service = trade_exec_mod.TradeExecutionService(
-            order_manager=order_manager,
-            position_tracker=position_tracker,
-        )
-        logger.info("Trade execution pipeline initialized")
-    except Exception as e:
-        logger.warning("Trade execution pipeline init failed (non-fatal): %s", e)
+    # Trade execution pipeline DISABLED — all order execution now goes through
+    # bot/orchestrator.py (EWSMCBot). The old TradeExecutionService was a duplicate
+    # order path that caused orphan orders and log spam (232 rejects/cycle).
+    # Kept for reference but not initialized.
+    # See: docs/superpowers/specs/2026-03-16-bot-modular-refactor-design.md
     start_scheduler()
 
     # Start interactive Telegram bot (long-polling, background task)

@@ -262,7 +262,11 @@ class BinanceUserDataStream:
         o = data.get("o", {})
         sym = o.get("s", "")
         status = o.get("X", o.get("os", ""))
-        oid = o.get("i", o.get("algoId", 0))
+        raw_oid = o.get("i", o.get("algoId", 0))
+        raw_algo = o.get("algoId", 0)
+        # Ensure int — Binance may send string or int depending on event type
+        oid = int(raw_oid) if raw_oid else 0
+        algo_id = int(raw_algo) if raw_algo else 0
         side = o.get("S", "")
         otype = o.get("o", o.get("ot", ""))
         qty = float(o.get("q", 0))
@@ -271,7 +275,7 @@ class BinanceUserDataStream:
 
         pos_side = o.get("ps", "")
         order = LiveOrder(
-            order_id=oid, algo_id=o.get("algoId", 0),
+            order_id=oid, algo_id=algo_id,
             symbol=sym, side=side, order_type=otype,
             quantity=qty, price=price, trigger_price=trigger,
             status=status, timestamp=time.time(),
