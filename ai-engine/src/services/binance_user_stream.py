@@ -347,3 +347,152 @@ async def stop_user_stream():
     if _user_stream:
         await _user_stream.stop()
         _user_stream = None
+
+
+# ── Market Data Stream (Public WebSocket) ─────────────────────
+
+TESTNET_MARKET_WS = "wss://stream.binancefuture.com/ws/"
+LIVE_MARKET_WS = "wss://fstream.binance.com/ws/"
+
+
+class BinanceMarketStream:
+    """Public market data via WebSocket — book ticker + mark price.
+
+    No API key needed. Provides real-time prices for all symbols.
+    """
+
+    def __init__(self, testnet: bool = True):
+        self.testnet = testnet
+        self.ws_url = TESTNET_MARKET_WS if testnet else LIVE_MARKET_WS
+        self._running = False
+        self._tasks: list[asyncio.Task] = []
+
+        # Price cache — updated by WS events
+        self.prices: dict[str, dict] = {}  # symbol → {bid, ask, mark, funding, updated_at}
+        self._on_price_update: list = []  # callbacks
+
+    async def start(self):
+        """Start book ticker + mark price streams."""
+        self._running = True
+        self._tasks.append(asyncio.create_task(self._book_ticker_loop()))
+        self._tasks.append(asyncio.create_task(self._mark_price_loop()))
+        logger.info("Market stream started (testnet=%s)", self.testnet)
+
+    async def stop(self):
+        self._running = False
+        for task in self._tasks:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+        self._tasks.clear()
+
+    async def _book_ticker_loop(self):
+        """Book ticker — real-time best bid/ask for ALL symbols."""
+        import websockets
+
+        while self._running:
+            try:
+                url = f"{self.ws_url}!bookTicker"
+                async with websockets.connect(url) as ws:
+                    logger.info("Book ticker stream connected")
+                    async for msg in ws:
+                        try:
+                            data = json.loads(msg)
+                            sym = data.get("s", "")
+                            if not sym:
+                                continue
+                            bid = float(data.get("b", 0))
+                            ask = float(data.get("a", 0))
+                            if sym not in self.prices:
+                                self.prices[sym] = {}
+                            self.prices[sym]["bid"] = bid
+                            self.prices[sym]["ask"] = ask
+                            self.prices[sym]["mid"] = (bid + ask) / 2
+                            self.prices[sym]["updated_at"] = time.time()
+                        except Exception:
+                            pass
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.warning("Book ticker disconnected: %s — reconnecting in 3s", e)
+                await asyncio.sleep(3)
+
+    async def _mark_price_loop(self):
+        """Mark price + funding rate for ALL symbols, every 1 second."""
+        import websockets
+
+        while self._running:
+            try:
+                url = f"{self.ws_url}!markPrice@arr@1s"
+                async with websockets.connect(url) as ws:
+                    logger.info("Mark price stream connected")
+                    async for msg in ws:
+                        try:
+                            data_list = json.loads(msg)
+                            if not isinstance(data_list, list):
+                                continue
+                            for data in data_list:
+                                sym = data.get("s", "")
+                                if not sym:
+                                    continue
+                                mark = float(data.get("p", 0))
+                                funding = float(data.get("r", 0))
+                                if sym not in self.prices:
+                                    self.prices[sym] = {}
+                                self.prices[sym]["mark"] = mark
+                                self.prices[sym]["funding"] = funding
+                                self.prices[sym]["mark_updated_at"] = time.time()
+                        except Exception:
+                            pass
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.warning("Mark price stream disconnected: %s — reconnecting in 3s", e)
+                await asyncio.sleep(3)
+
+    # ── Query Methods ──
+
+    def get_price(self, symbol: str) -> float:
+        """Best bid price (fastest real-time price available)."""
+        return self.prices.get(symbol, {}).get("bid", 0)
+
+    def get_ask(self, symbol: str) -> float:
+        return self.prices.get(symbol, {}).get("ask", 0)
+
+    def get_mid(self, symbol: str) -> float:
+        return self.prices.get(symbol, {}).get("mid", 0)
+
+    def get_mark_price(self, symbol: str) -> float:
+        return self.prices.get(symbol, {}).get("mark", 0)
+
+    def get_funding_rate(self, symbol: str) -> float:
+        return self.prices.get(symbol, {}).get("funding", 0)
+
+    def is_connected(self) -> bool:
+        return self._running and len(self.prices) > 0
+
+
+# ── Market Stream Singleton ──
+_market_stream: BinanceMarketStream | None = None
+
+
+def get_market_stream() -> BinanceMarketStream | None:
+    return _market_stream
+
+
+async def start_market_stream(testnet: bool = True) -> BinanceMarketStream:
+    global _market_stream
+    if _market_stream:
+        await _market_stream.stop()
+    _market_stream = BinanceMarketStream(testnet=testnet)
+    await _market_stream.start()
+    return _market_stream
+
+
+async def stop_market_stream():
+    global _market_stream
+    if _market_stream:
+        await _market_stream.stop()
+        _market_stream = None

@@ -83,6 +83,7 @@ class HedgeBot:
         self.start_time: float | None = None
         self._trade_counter = 0
         self._trading_client = None
+        self._market_stream = None
         self._scan_task: asyncio.Task | None = None
         self._wallet_cache: dict | None = None
         self._wallet_error: str | None = None
@@ -134,7 +135,16 @@ class HedgeBot:
 
         self.is_running = True
         self.start_time = time.time()
-        logger.info("Hedge Bot started (mode=%s, symbols=%s)", self.config.mode, self.config.symbols)
+
+        # Get market stream for real-time prices (started by EWSMCBot or standalone)
+        try:
+            from src.services.binance_user_stream import get_market_stream
+            self._market_stream = get_market_stream()
+        except Exception:
+            self._market_stream = None
+
+        logger.info("Hedge Bot started (mode=%s, symbols=%s, ws_prices=%s)",
+                     self.config.mode, self.config.symbols, self._market_stream is not None)
 
         # Start scanning loop
         self._scan_task = asyncio.create_task(self._scan_loop())
@@ -354,7 +364,12 @@ class HedgeBot:
         }
 
     async def _check_symbol(self, symbol: str):
-        """Check if price is near S/R for a hedge entry."""
+        """Check if price is near S/R for a hedge entry.
+
+        Uses WebSocket book ticker for real-time price (<10ms).
+        Falls back to kline REST if WS not available.
+        S/R levels recalculated from klines every scan cycle.
+        """
         if not self._trading_client:
             return
 
@@ -362,18 +377,25 @@ class HedgeBot:
         if open_count >= self.config.max_hedge_positions:
             return
 
-        # Already have position in this symbol+direction?
         open_for_symbol = [h for h in self.active_hedges if h.symbol == symbol and h.status == "open"]
 
-        # Fetch and calculate S/R
-        klines = await self._fetch_klines(symbol, self.config.timeframe)
-        sr = self._calculate_sr(klines)
-        if not sr:
-            return
+        # Real-time price from WS (fallback to klines)
+        price = 0
+        if self._market_stream and self._market_stream.is_connected():
+            price = self._market_stream.get_price(symbol)
 
-        self._sr_cache[symbol] = {**sr, "updated_at": time.time()}
+        # S/R levels — recalculate from klines periodically
+        sr = self._sr_cache.get(symbol)
+        needs_sr_refresh = not sr or time.time() - sr.get("updated_at", 0) > self.config.scan_interval
+        if needs_sr_refresh or price <= 0:
+            klines = await self._fetch_klines(symbol, self.config.timeframe)
+            sr = self._calculate_sr(klines)
+            if not sr:
+                return
+            self._sr_cache[symbol] = {**sr, "updated_at": time.time()}
+            if price <= 0:
+                price = sr["current_price"]
 
-        price = sr["current_price"]
         support = sr["support"]
         resistance = sr["resistance"]
         threshold = self.config.sr_touch_threshold

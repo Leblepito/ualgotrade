@@ -528,6 +528,15 @@ class BotOrchestrator:
                 logger.warning("User Data Stream failed to start: %s — falling back to polling", e)
                 self._user_stream = None
 
+            # Start market data stream (public WS — book ticker + mark price)
+            try:
+                from src.services.binance_user_stream import start_market_stream
+                self._market_stream = await start_market_stream(testnet=settings.binance_testnet)
+                logger.info("Market stream started")
+            except Exception as e:
+                logger.warning("Market stream failed: %s", e)
+                self._market_stream = None
+
     async def stop(self):
         """Stop the bot gracefully."""
         self.state.is_running = False
@@ -544,6 +553,11 @@ class BotOrchestrator:
             from src.services.binance_user_stream import stop_user_stream
             await stop_user_stream()
             self._user_stream = None
+
+        if hasattr(self, '_market_stream') and self._market_stream:
+            from src.services.binance_user_stream import stop_market_stream
+            await stop_market_stream()
+            self._market_stream = None
 
         # Cancel all open Binance orders on stop (active trades + pending orders)
         if self.config.mode == BotMode.LIVE and self._trading_client:
@@ -1462,7 +1476,10 @@ class BotOrchestrator:
             except Exception as e:
                 logger.error("Reconcile loop error: %s", e)
 
-            await asyncio.sleep(3)
+            # If WS connected → slow poll (60s). If disconnected → fast poll (3s)
+            ws_connected = self._user_stream and self._user_stream._running
+            sleep_time = 60 if ws_connected else 3
+            await asyncio.sleep(sleep_time)
 
     async def _reanalyze_position(
         self, trade: "ActiveTrade", position_qty: float,
@@ -2504,24 +2521,111 @@ class BotOrchestrator:
     # ── WebSocket Callbacks ─────────────────────────────────────────
 
     async def _on_ws_order_update(self, symbol: str, order):
-        """Handle real-time order update from Binance WebSocket."""
-        if order.status == "FILLED":
-            # SL or TP was filled — mark trade accordingly
-            for trade in self.state.active_trades:
-                if trade.symbol != symbol:
-                    continue
-                if order.order_id == trade.sl_order_id or order.algo_id == trade.sl_order_id:
-                    logger.info("[WS] SL FILLED for %s — closing trade", symbol)
-                    trade.status = "closed"
-                    trade.exit_time = time.time()
-                    self.state.active_trades.remove(trade)
-                    self.state.closed_trades.append(trade)
+        """Handle real-time order update from Binance WebSocket.
+
+        Key action: When TP1 fills → cancel SL → place new SL at breakeven.
+        This happens in <200ms instead of waiting for REST reconcile.
+        """
+        if order.status not in ("FILLED", "PARTIALLY_FILLED"):
+            return
+
+        for trade in self.state.active_trades:
+            if trade.symbol != symbol:
+                continue
+            if trade.status not in ("open", "tp1_hit", "tp2_hit"):
+                continue
+
+            # ── SL FILLED → close trade ──
+            if order.order_id == trade.sl_order_id or order.algo_id == trade.sl_order_id:
+                logger.info("[WS] SL FILLED %s — closing trade", symbol)
+                trade.exit_price = order.price or order.trigger_price or trade.stop_loss
+                trade.exit_time = time.time()
+                trade.status = "stopped"
+                self._calculate_pnl(trade)
+                self.state.active_trades.remove(trade)
+                self.state.closed_trades.append(trade)
+                self._update_portfolio(trade)
+                self.save_state()
+                # Cancel remaining TP orders
+                for oid in (trade.tp1_order_id, trade.tp2_order_id):
+                    if oid and oid > 0:
+                        try:
+                            await self._trading_client.cancel_order(symbol, oid)
+                        except Exception:
+                            pass
+                try:
+                    await send_alert(
+                        f"\U0001f534 <b>SL HIT {trade.direction} {symbol}</b>\n"
+                        f"P&L: <code>${trade.pnl_usdt:+,.2f} ({trade.pnl_pct:+.2f}%)</code>"
+                    )
+                except Exception:
+                    pass
+                break
+
+            # ── TP1 FILLED → move SL to breakeven ──
+            if order.order_id == trade.tp1_order_id or order.algo_id == trade.tp1_order_id:
+                logger.info("[WS] TP1 FILLED %s — moving SL to breakeven", symbol)
+                trade.status = "tp1_hit"
+                trade.tp1_order_id = 0  # Filled, clear ID
+
+                # Cancel old SL
+                if trade.sl_order_id and trade.sl_order_id > 0:
+                    try:
+                        await self._trading_client.cancel_order(symbol, trade.sl_order_id)
+                    except Exception:
+                        pass
+                    trade.sl_order_id = 0
+
+                # Place new SL at breakeven (entry ±0.1%)
+                try:
+                    info = await self._trading_client.get_exchange_info(symbol)
+                    be_price = trade.entry_price * (1.001 if trade.direction == "LONG" else 0.999)
+                    be_price = self._trading_client.round_price(be_price, info)
+                    sl_side = "SELL" if trade.direction == "LONG" else "BUY"
+                    pos_side = trade.position_side or None
+
+                    # Get remaining qty from position
+                    remaining_qty = self._trading_client.round_quantity(trade.quantity, info)
+
+                    await self._place_sl_tp_order(
+                        trade, "SL", remaining_qty, be_price,
+                        sl_side, pos_side, info, True, time.time(),
+                    )
+                    trade.stop_loss = be_price
                     self.save_state()
-                    break
-                elif order.order_id in (trade.tp1_order_id, trade.tp2_order_id, trade.tp3_order_id):
-                    logger.info("[WS] TP FILLED for %s (order %s)", symbol, order.order_id)
-                    # Don't close trade — partial TP, position still open
-                    break
+                    await send_alert(
+                        f"\U0001f3af <b>TP1 HIT {symbol}</b> — SL \u2192 breakeven\n"
+                        f"New SL: <code>${be_price:,.4f}</code>"
+                    )
+                except Exception as e:
+                    logger.error("[WS] Failed to move SL to BE for %s: %s", symbol, e)
+                break
+
+            # ── TP2 FILLED → fully closed ──
+            if order.order_id == trade.tp2_order_id or order.algo_id == trade.tp2_order_id:
+                logger.info("[WS] TP2 FILLED %s — trade fully closed", symbol)
+                trade.exit_price = order.price or order.trigger_price or trade.take_profit_2
+                trade.exit_time = time.time()
+                trade.status = "closed"
+                self._calculate_pnl(trade)
+                self.state.active_trades.remove(trade)
+                self.state.closed_trades.append(trade)
+                self._update_portfolio(trade)
+                self.save_state()
+                # Cancel SL (position fully closed)
+                if trade.sl_order_id and trade.sl_order_id > 0:
+                    try:
+                        await self._trading_client.cancel_order(symbol, trade.sl_order_id)
+                    except Exception:
+                        pass
+                try:
+                    await send_alert(
+                        f"\u2705 <b>TP2 HIT {trade.direction} {symbol}</b> — fully closed\n"
+                        f"P&L: <code>${trade.pnl_usdt:+,.2f} ({trade.pnl_pct:+.2f}%)</code>"
+                    )
+                except Exception:
+                    pass
+                break
 
     async def _on_ws_position_update(self, symbol: str, position):
         """Handle real-time position update from Binance WebSocket."""
