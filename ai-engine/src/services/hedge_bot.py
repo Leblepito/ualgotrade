@@ -383,7 +383,7 @@ class HedgeBot:
         if open_count >= self.config.max_hedge_positions:
             return
 
-        open_for_symbol = [h for h in self.active_hedges if h.symbol == symbol and h.status == "open"]
+        open_for_symbol = [h for h in self.active_hedges if h.symbol == symbol and h.status in ("open", "tp1_hit")]
 
         # Real-time price from WS (fallback to klines)
         price = 0
@@ -638,6 +638,49 @@ class HedgeBot:
 
                 # Sync quantity
                 h.quantity = pos_qty
+
+                # Retry missing SL/TP orders (order_id == 0 means initial placement failed)
+                if h.sl_order_id == 0 and h.stop_loss > 0:
+                    try:
+                        info = await self._trading_client.get_exchange_info(h.symbol)
+                        sl_side = "SELL" if h.direction == "LONG" else "BUY"
+                        qty = self._trading_client.round_quantity(pos_qty, info)
+                        sl_order = await self._trading_client.create_stop_loss_order(
+                            symbol=h.symbol, side=sl_side, quantity=qty,
+                            stop_price=h.stop_loss, position_side=h.position_side,
+                        )
+                        h.sl_order_id = sl_order.get("algoId", sl_order.get("orderId", 0))
+                        logger.info("[hedge] Retry SL placed for %s: id=%s", h.symbol, h.sl_order_id)
+                    except Exception as e:
+                        logger.error("[hedge] Retry SL failed %s: %s", h.symbol, e)
+
+                if h.tp_order_id == 0 and h.take_profit > 0:
+                    try:
+                        info = await self._trading_client.get_exchange_info(h.symbol)
+                        sl_side = "SELL" if h.direction == "LONG" else "BUY"
+                        tp1_qty = self._trading_client.round_quantity(pos_qty * self.config.tp1_qty_pct / 100, info)
+                        tp1_order = await self._trading_client.create_take_profit_order(
+                            symbol=h.symbol, side=sl_side, quantity=tp1_qty,
+                            stop_price=h.take_profit, position_side=h.position_side,
+                        )
+                        h.tp_order_id = tp1_order.get("algoId", tp1_order.get("orderId", 0))
+                        logger.info("[hedge] Retry TP1 placed for %s: id=%s", h.symbol, h.tp_order_id)
+                    except Exception as e:
+                        logger.error("[hedge] Retry TP1 failed %s: %s", h.symbol, e)
+
+                if h.tp2_order_id == 0 and h.take_profit_2 > 0:
+                    try:
+                        info = await self._trading_client.get_exchange_info(h.symbol)
+                        sl_side = "SELL" if h.direction == "LONG" else "BUY"
+                        tp2_qty = self._trading_client.round_quantity(pos_qty * self.config.tp2_qty_pct / 100, info)
+                        tp2_order = await self._trading_client.create_take_profit_order(
+                            symbol=h.symbol, side=sl_side, quantity=tp2_qty,
+                            stop_price=h.take_profit_2, position_side=h.position_side,
+                        )
+                        h.tp2_order_id = tp2_order.get("algoId", tp2_order.get("orderId", 0))
+                        logger.info("[hedge] Retry TP2 placed for %s: id=%s", h.symbol, h.tp2_order_id)
+                    except Exception as e:
+                        logger.error("[hedge] Retry TP2 failed %s: %s", h.symbol, e)
 
             # Close stale hedges
             for h in stale:
