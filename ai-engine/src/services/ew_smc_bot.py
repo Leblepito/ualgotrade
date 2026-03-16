@@ -30,11 +30,16 @@ from src.services.funding_rate import get_funding_rate
 from src.services.setup_manager import save_setup, get_active_bots
 from src.services.telegram_notifier import send_alert
 
-# ── Import state from bot/ module (single source of truth) ──
+# ── Import from bot/ modules (single source of truth) ──
 from src.services.bot.state import (
     BotMode, BotConfig, DEFAULT_CONFIG,
     TradeEntry, ActiveTrade, PendingOrder, BotState,
     STATE_FILE,
+)
+from src.services.bot.notifier import (
+    notify_new_trade, notify_manual_trade, notify_close,
+    notify_partial_close, notify_adopted, notify_sl_tp_placed,
+    notify_trailing, notify_orders_reset,
 )
 
 logger = logging.getLogger(__name__)
