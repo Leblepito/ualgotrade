@@ -31,7 +31,7 @@ from src.services.bot.notifier import (
     notify_partial_close, notify_adopted, notify_sl_tp_placed,
     notify_trailing, notify_orders_reset,
 )
-from src.services.bot.order_placer import OrderPlacer
+from src.services.bot.order_placer import OrderPlacer, classify_orders
 from src.services.bot.position_manager import PositionManager
 from src.services.bot.executor import TradeExecutor
 from src.services.bot.reconciler import OrderReconciler
@@ -107,76 +107,23 @@ class BotOrchestrator:
     async def _count_exchange_protection_orders(
         self, symbol: str, position_side: str | None = None,
     ) -> tuple[list[dict], list[dict]]:
-        """Fetch open orders from Binance and split into SL vs TP lists.
-
-        Returns (sl_orders, tp_orders) filtered by positionSide in hedge mode.
-        Uses get_all_open_orders which merges regular + algo orders.
-        """
-        if not self._trading_client:
-            return [], []
-        try:
-            all_orders = await self._trading_client.get_all_open_orders(symbol)
-        except Exception as e:
-            logger.warning("[orders] Failed to fetch open orders for %s: %s", symbol, e)
-            return [], []
-
-        # Filter by positionSide in hedge mode
-        if self.config.hedge_mode and position_side:
-            all_orders = [
-                o for o in all_orders
-                if o.get("positionSide", "") == position_side
-            ]
-
-        sl_orders = []
-        tp_orders = []
-        for o in all_orders:
-            otype = (o.get("type") or "").upper()
-            if "STOP" in otype and "PROFIT" not in otype:
-                sl_orders.append(o)
-            elif "PROFIT" in otype:
-                tp_orders.append(o)
-
-        return sl_orders, tp_orders
+        """Delegate to OrderPlacer. Kept for backward compat (setups.py, telegram_bot.py)."""
+        if self._order_placer:
+            return await self._order_placer.count_exchange_protection_orders(
+                symbol, position_side, self.config.hedge_mode,
+            )
+        return [], []
 
     async def _cleanup_excess_orders(
         self, symbol: str, position_side: str | None,
         sl_orders: list[dict], tp_orders: list[dict],
-        expected_tp_count: int = 3,
+        expected_tp_count: int = 2,
     ):
-        """Cancel excess SL/TP orders if more exist than expected.
-
-        Keeps 1 SL and up to expected_tp_count TPs. Cancels the rest.
-        Returns updated (sl_orders, tp_orders) after cleanup.
-        """
-        cancelled = 0
-
-        # Keep only 1 SL — cancel extras
-        if len(sl_orders) > 1:
-            for extra_sl in sl_orders[1:]:
-                oid = extra_sl.get("algoId") or extra_sl.get("orderId")
-                if oid:
-                    try:
-                        await self._trading_client.cancel_order(symbol, int(oid))
-                        cancelled += 1
-                    except Exception:
-                        pass
-            sl_orders = sl_orders[:1]
-
-        # Keep only expected_tp_count TPs — cancel extras
-        if len(tp_orders) > expected_tp_count:
-            for extra_tp in tp_orders[expected_tp_count:]:
-                oid = extra_tp.get("algoId") or extra_tp.get("orderId")
-                if oid:
-                    try:
-                        await self._trading_client.cancel_order(symbol, int(oid))
-                        cancelled += 1
-                    except Exception:
-                        pass
-            tp_orders = tp_orders[:expected_tp_count]
-
-        if cancelled:
-            logger.info("[orders] Cleaned up %d excess orders for %s", cancelled, symbol)
-
+        """Delegate to OrderPlacer. Kept for backward compat."""
+        if self._order_placer:
+            return await self._order_placer.cleanup_excess_orders(
+                symbol, position_side, sl_orders, tp_orders, expected_tp_count,
+            )
         return sl_orders, tp_orders
 
     # ── DB Persistence (survives Railway deploys) ─────────────────────
@@ -1375,8 +1322,7 @@ class BotOrchestrator:
                     if self.config.hedge_mode and pos_side_val:
                         symbol_orders = [o for o in symbol_orders if o.get("positionSide", "") == pos_side_val]
 
-                    sl_orders = [o for o in symbol_orders if "STOP" in (o.get("type", "") or "").upper() and "PROFIT" not in (o.get("type", "") or "").upper()]
-                    tp_orders = [o for o in symbol_orders if "PROFIT" in (o.get("type", "") or "").upper()]
+                    sl_orders, tp_orders = classify_orders(symbol_orders)
                     sl_count = len(sl_orders)
                     tp_count = len(tp_orders)
 
@@ -1406,6 +1352,10 @@ class BotOrchestrator:
                         self.state.active_trades.append(trade)
                         state_changed = True
                         logger.info("[reconcile] ADOPTED %s %s qty=%.6f", direction, symbol, pos_amt)
+                        try:
+                            await notify_adopted(symbol, direction, float(pos_data.get("entry_price", 0)), pos_amt, self.config)
+                        except Exception:
+                            pass
 
                     info = await self._trading_client.get_exchange_info(symbol)
                     sl_side = "SELL" if trade.direction == "LONG" else "BUY"

@@ -9,6 +9,31 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+# ── Order Type Constants ──────────────────────────────────────────
+SL_TYPES = {"STOP_MARKET", "STOP", "STOP_LOSS", "STOP_LOSS_LIMIT"}
+TP_TYPES = {"TAKE_PROFIT_MARKET", "TAKE_PROFIT", "TAKE_PROFIT_LIMIT"}
+
+
+def classify_orders(orders: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Split a list of orders into (sl_orders, tp_orders) by type.
+
+    Uses exact type matching against known Binance order types.
+    Single source of truth — call this instead of inline string matching.
+    """
+    sl_orders = []
+    tp_orders = []
+    for o in orders:
+        otype = (o.get("type") or "").upper()
+        if otype in SL_TYPES:
+            sl_orders.append(o)
+        elif otype in TP_TYPES:
+            tp_orders.append(o)
+        elif "STOP" in otype and "PROFIT" not in otype:
+            sl_orders.append(o)  # Fallback for unknown SL-like types
+        elif "PROFIT" in otype:
+            tp_orders.append(o)  # Fallback for unknown TP-like types
+    return sl_orders, tp_orders
+
 
 class OrderPlacer:
     """Manages SL/TP order placement on Binance."""
@@ -47,16 +72,7 @@ class OrderPlacer:
                 if o.get("positionSide", "") == position_side
             ]
 
-        sl_orders = []
-        tp_orders = []
-        for o in all_orders:
-            otype = (o.get("type") or "").upper()
-            if "STOP" in otype and "PROFIT" not in otype:
-                sl_orders.append(o)
-            elif "PROFIT" in otype:
-                tp_orders.append(o)
-
-        return sl_orders, tp_orders
+        return classify_orders(all_orders)
 
     async def cleanup_excess_orders(
         self, symbol: str, position_side: str | None,

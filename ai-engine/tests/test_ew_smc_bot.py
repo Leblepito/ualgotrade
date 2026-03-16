@@ -75,6 +75,9 @@ def bot(mock_trading_client):
     bot.state.is_running = True
     bot.state.portfolio_usdt = 10000.0
     bot._wallet_cache = {"available_balance": 8000, "positions": []}
+    # Wire up order_placer (normally done in __init__ but we set client after)
+    from src.services.bot.order_placer import OrderPlacer
+    bot._order_placer = OrderPlacer(mock_trading_client)
     # Disable DB + Telegram
     bot._save_trade_to_db = AsyncMock()
     return bot
