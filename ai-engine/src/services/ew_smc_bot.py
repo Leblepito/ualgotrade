@@ -43,6 +43,9 @@ from src.services.bot.notifier import (
 )
 from src.services.bot.order_placer import OrderPlacer
 from src.services.bot.position_manager import PositionManager
+from src.services.bot.executor import TradeExecutor
+from src.services.bot.reconciler import OrderReconciler
+from src.services.bot.scanner import SetupScanner
 
 logger = logging.getLogger(__name__)
 
