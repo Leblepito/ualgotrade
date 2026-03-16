@@ -46,7 +46,18 @@ def execution_service(mock_db):
             position_tracker=mock_tracker,
             max_open_positions=20,
         )
-        yield svc, mock_order_mgr, mock_tracker, mock_db
+
+        # Mock _bot_instance so position verification passes
+        mock_bot = MagicMock()
+        mock_bot._trading_client = MagicMock()
+        mock_bot._trading_client.get_positions = AsyncMock(return_value=[
+            {"symbol": "BTCUSDT", "position_amt": 0.01},
+            {"symbol": "ETHUSDT", "position_amt": 0.5},
+        ])
+        mock_bot._trading_client.get_exchange_info = AsyncMock(return_value={})
+
+        with patch("src.services.ew_smc_bot._bot_instance", mock_bot):
+            yield svc, mock_order_mgr, mock_tracker, mock_db
 
 
 @pytest.mark.asyncio
@@ -79,8 +90,8 @@ async def test_execute_signal_places_take_profit(execution_service):
         with patch("src.services.trade_execution.risk_sentinel") as mock_risk:
             mock_risk.kill_switch_active = False
             await svc._on_signal_approved(_make_signal_msg())
-    # TP1 at 50%, TP2 at 30%, TP3 at 20%
-    assert order_mgr.place_take_profit.call_count == 3
+    # TP1 at 60%, TP2 at 40% (rule: 2 TPs only)
+    assert order_mgr.place_take_profit.call_count == 2
 
 
 @pytest.mark.asyncio

@@ -112,30 +112,47 @@ class TradeExecutionService:
         side = "BUY" if direction == "LONG" else "SELL"
         sl_side = "SELL" if direction == "LONG" else "BUY"
 
-        # Place entry order
-        await self._order_manager.place_entry_order(
-            trade_id=trade_id, signal_id=signal_id,
-            symbol=symbol, side=side, quantity=quantity,
-        )
+        # ── STEP 1: Place entry order ──
+        # If entry fails, do NOT place SL/TP (no position = no orders)
+        try:
+            entry_order_id = await self._order_manager.place_entry_order(
+                trade_id=trade_id, signal_id=signal_id,
+                symbol=symbol, side=side, quantity=quantity,
+            )
+        except Exception as e:
+            logger.error("[TradeExecution] Entry order failed %s — NOT placing SL/TP: %s", symbol, e)
+            return
 
-        # Place stop-loss
+        # ── STEP 2: Verify position actually exists on Binance ──
+        # Only place SL/TP if entry was filled (position created)
+        has_position = False
+        try:
+            from src.services.ew_smc_bot import _bot_instance
+            if _bot_instance and _bot_instance._trading_client:
+                positions = await _bot_instance._trading_client.get_positions()
+                has_position = any(p["symbol"] == symbol and abs(float(p.get("position_amt", 0))) > 0 for p in positions)
+        except Exception:
+            has_position = True  # Assume yes if we can't check
+
+        if not has_position:
+            logger.warning("[TradeExecution] No position on exchange for %s after entry — skipping SL/TP", symbol)
+            return
+
+        # ── STEP 3: Place SL (full qty) ──
         await self._order_manager.place_stop_loss(
             trade_id=trade_id, signal_id=signal_id,
             symbol=symbol, side=sl_side, quantity=quantity,
             trigger_price=stop_loss,
         )
 
-        # Place take-profit orders (50/30/20 split)
-        tp_splits = [
-            ("TAKE_PROFIT_1", 0.50),
-            ("TAKE_PROFIT_2", 0.30),
-            ("TAKE_PROFIT_3", 0.20),
-        ]
+        # ── STEP 4: Place 2 TPs (60% + 40% = 100%) ──
         tp2 = entry_price + (take_profit - entry_price) * 1.5 if direction == "LONG" else entry_price - (entry_price - take_profit) * 1.5
-        tp3 = entry_price + (take_profit - entry_price) * 2.0 if direction == "LONG" else entry_price - (entry_price - take_profit) * 2.0
-        tp_prices = [take_profit, tp2, tp3]
+        tp_splits = [
+            ("TAKE_PROFIT_1", 0.60, take_profit),
+            ("TAKE_PROFIT_2", 0.40, tp2),
+        ]
 
-        for (purpose, ratio), tp_price in zip(tp_splits, tp_prices):
+        for purpose, ratio, tp_price in tp_splits:
             await self._order_manager.place_take_profit(
                 trade_id=trade_id, signal_id=signal_id,
                 symbol=symbol, side=sl_side, quantity=quantity * ratio,
@@ -153,7 +170,7 @@ class TradeExecutionService:
             stop_loss=stop_loss,
             take_profit_1=take_profit,
             take_profit_2=tp2,
-            take_profit_3=tp3,
+            take_profit_3=0,
         )
 
         logger.info(
