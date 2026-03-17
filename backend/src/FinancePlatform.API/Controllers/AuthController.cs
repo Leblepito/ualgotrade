@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FinancePlatform.API.Auth;
+using FinancePlatform.API.Middleware;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -44,6 +45,8 @@ public class AuthController : ControllerBase
                 ct: ct);
 
             AuthService.SetAccessTokenCookie(Response, result.AccessToken, TimeSpan.FromMinutes(15));
+            var csrfToken = CsrfMiddleware.GenerateCsrfToken();
+            CsrfMiddleware.SetCsrfCookie(Response, csrfToken);
 
             return Ok(new
             {
@@ -76,6 +79,8 @@ public class AuthController : ControllerBase
                 ct: ct);
 
             AuthService.SetAccessTokenCookie(Response, result.AccessToken, TimeSpan.FromMinutes(15));
+            var csrfToken = CsrfMiddleware.GenerateCsrfToken();
+            CsrfMiddleware.SetCsrfCookie(Response, csrfToken);
 
             return Ok(new
             {
@@ -105,6 +110,8 @@ public class AuthController : ControllerBase
                 ct: ct);
 
             AuthService.SetAccessTokenCookie(Response, result.AccessToken, TimeSpan.FromMinutes(15));
+            var csrfToken = CsrfMiddleware.GenerateCsrfToken();
+            CsrfMiddleware.SetCsrfCookie(Response, csrfToken);
 
             return Ok(new
             {

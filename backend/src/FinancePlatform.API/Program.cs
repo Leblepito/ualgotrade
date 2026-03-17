@@ -397,6 +397,7 @@ app.UseWebSockets(new WebSocketOptions
 });
 
 app.UseAuthentication();
+app.UseMiddleware<FinancePlatform.API.Middleware.CsrfMiddleware>();
 app.UseAuthorization();
 app.UseRateLimiter();
 

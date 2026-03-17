@@ -7,6 +7,12 @@ export type AuthResult = {
 
 import { apiBaseUrl } from "@/lib/publicEnv";
 
+function getCsrfToken(): string {
+  if (typeof document === "undefined") return "";
+  const match = document.cookie.match(/csrf_token=([^;]+)/);
+  return match ? match[1] : "";
+}
+
 export type MeResult = {
   userId: string;
   email: string | null;
@@ -50,7 +56,7 @@ async function tryRefresh(): Promise<boolean> {
   try {
     const res = await fetch(`${BASE}/api/auth/refresh`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
       body: JSON.stringify({}),
       credentials: "include",
     });
@@ -63,7 +69,7 @@ async function tryRefresh(): Promise<boolean> {
 export async function postJson<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
     body: JSON.stringify(body),
     credentials: "include",
   });
@@ -73,7 +79,7 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
     if (refreshed) {
       const retry = await fetch(`${BASE}${path}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
         body: JSON.stringify(body),
         credentials: "include",
       });
@@ -127,7 +133,7 @@ export async function getJson<T>(path: string): Promise<T> {
 export async function patchJson<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
     body: JSON.stringify(body),
     credentials: "include",
   });
@@ -137,7 +143,7 @@ export async function patchJson<T>(path: string, body: unknown): Promise<T> {
     if (refreshed) {
       const retry = await fetch(`${BASE}${path}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
         body: JSON.stringify(body),
         credentials: "include",
       });
@@ -160,7 +166,7 @@ export async function signUp(email: string, password: string, displayName?: stri
   const base = apiBaseUrl();
   const res = await fetch(`${base}/api/auth/signup`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
     body: JSON.stringify({
       email,
       password,
@@ -185,7 +191,7 @@ export async function signIn(email: string, password: string): Promise<AuthResul
   const base = apiBaseUrl();
   const res = await fetch(`${base}/api/auth/signin`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
     body: JSON.stringify({ email, password }),
     credentials: "include",
   });
@@ -205,7 +211,7 @@ export async function refreshAccessToken(): Promise<AuthResult> {
   const base = apiBaseUrl();
   const res = await fetch(`${base}/api/auth/refresh`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
     body: JSON.stringify({}),
     credentials: "include",
   });
@@ -225,7 +231,7 @@ export async function signOut(): Promise<void> {
   const base = apiBaseUrl();
   await fetch(`${base}/api/auth/signout`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
     body: JSON.stringify({}),
     credentials: "include",
   });

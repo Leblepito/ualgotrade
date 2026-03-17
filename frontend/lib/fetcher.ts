@@ -10,12 +10,20 @@ export class ApiError extends Error {
   }
 }
 
+function getCsrfToken(): string {
+  if (typeof document === "undefined") return "";
+  const match = document.cookie.match(/csrf_token=([^;]+)/);
+  return match ? match[1] : "";
+}
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
 async function tryRefresh(): Promise<boolean> {
   try {
     const base = apiBaseUrl();
     const res = await fetch(`${base}/api/auth/refresh`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
       body: JSON.stringify({}),
       credentials: "include",
     });
@@ -27,10 +35,14 @@ async function tryRefresh(): Promise<boolean> {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const base = apiBaseUrl();
+  const method = (init?.method ?? "GET").toUpperCase();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...((init?.headers as Record<string, string>) || {}),
   };
+  if (!SAFE_METHODS.has(method)) {
+    headers["X-CSRF-Token"] = getCsrfToken();
+  }
 
   // Use caller's signal if provided, otherwise create a 15s timeout
   const signal = init?.signal ?? AbortSignal.timeout(15_000);

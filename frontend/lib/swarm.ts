@@ -1,12 +1,25 @@
 import type { SwarmStatus, TradingSignal, PerformanceData } from "@/types/swarm";
 import { apiBaseUrl } from "@/lib/publicEnv";
 
+function getCsrfToken(): string {
+  if (typeof document === "undefined") return "";
+  const match = document.cookie.match(/csrf_token=([^;]+)/);
+  return match ? match[1] : "";
+}
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const base = apiBaseUrl();
+  const method = (options?.method ?? "GET").toUpperCase();
+  const csrfHeaders: Record<string, string> = SAFE_METHODS.has(method)
+    ? {}
+    : { "X-CSRF-Token": getCsrfToken() };
   const res = await fetch(`${base}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
+      ...csrfHeaders,
       ...options?.headers,
     },
     credentials: "include",
