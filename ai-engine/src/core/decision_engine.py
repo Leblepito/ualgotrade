@@ -34,14 +34,19 @@ class DecisionEngine:
         return self._active_weights or self.DEFAULT_WEIGHTS
 
     async def load_weights_from_db(self):
-        """Load agent weights from ualgo_agent_weights table."""
+        """Load agent weights from ualgo_swarm_config (preferred) or ualgo_agent_weights (fallback)."""
         try:
-            rows = await db_pool.fetch(
-                "SELECT agent_name, weight FROM ualgo_agent_weights"
-            )
+            import json
+            row = await db_pool.fetchrow("SELECT value FROM ualgo_swarm_config WHERE key = 'agent_weights'")
+            if row:
+                self._active_weights = json.loads(row["value"]) if isinstance(row["value"], str) else row["value"]
+                logger.info("Loaded agent weights from swarm_config: %s", self._active_weights)
+                return
+            # Fallback to legacy table
+            rows = await db_pool.fetch("SELECT agent_name, weight FROM ualgo_agent_weights")
             if rows:
                 self._active_weights = {r["agent_name"]: float(r["weight"]) for r in rows}
-                logger.info("Loaded agent weights from DB: %s", self._active_weights)
+                logger.info("Loaded agent weights from ualgo_agent_weights: %s", self._active_weights)
             else:
                 self._active_weights = None
                 logger.info("No agent weights in DB, using defaults")

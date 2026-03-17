@@ -92,6 +92,7 @@ class QuantLabAgent(BaseAgent):
         # Run all analyses
         performance = await self._compute_performance(strategy_id, lookback_days)
         agent_accuracy = await self._analyze_agent_accuracy(lookback_days=7)
+        await self._update_agent_weights(agent_accuracy)
         signal_health = await self._analyze_signal_health(lookback_days)
         regime = self._classify_regime(performance)
         recommendations = self._generate_recommendations(performance, agent_accuracy, signal_health)
@@ -251,11 +252,11 @@ class QuantLabAgent(BaseAgent):
         try:
             # Only consider signals that have a realized outcome (won/lost)
             rows = await db_pool.fetch(
-                """SELECT cv.agent_name, cv.vote, cv.confidence, s.status
+                """SELECT cv.agent_name, cv.vote, cv.confidence, s.outcome
                    FROM ualgo_consensus_vote cv
                    JOIN ualgo_signal s ON s.id = cv.signal_id
                    WHERE cv.agent_name = ANY($1)
-                   AND s.status IN ('won', 'lost')
+                   AND s.outcome IN ('won', 'lost')
                    AND s.created_at >= NOW() - INTERVAL '1 day' * $2
                    ORDER BY s.created_at DESC""",
                 agents,
@@ -280,12 +281,13 @@ class QuantLabAgent(BaseAgent):
             # Correct = approved a winner OR rejected a loser
             correct = sum(
                 1 for r in agent_data
-                if (r["vote"] == "approve" and r["status"] == "won")
-                or (r["vote"] == "reject" and r["status"] == "lost")
+                if (r["vote"] == "approve" and r["outcome"] == "won")
+                or (r["vote"] == "reject" and r["outcome"] == "lost")
             )
             confidences = [float(r["confidence"]) for r in agent_data if r["confidence"] is not None]
 
             accuracy[agent_name] = {
+                "total": total,
                 "total_votes": total,
                 "correct_votes": correct,
                 "accuracy": round(correct / total, 4) if total > 0 else None,
@@ -297,6 +299,38 @@ class QuantLabAgent(BaseAgent):
             }
 
         return accuracy
+
+    async def _update_agent_weights(self, accuracy_results: dict):
+        """Update agent weights based on accuracy. Max ±10% change per day."""
+        import json
+        from src.core.decision_engine import decision_engine
+
+        current_weights = decision_engine.active_weights.copy()
+        new_weights = {}
+
+        for agent_name, metrics in accuracy_results.items():
+            accuracy = metrics.get("accuracy", 0.5)
+            sample_size = metrics.get("total", 0)
+            if sample_size < 20:
+                new_weights[agent_name] = current_weights.get(agent_name, 0.1)
+                continue
+            current_w = current_weights.get(agent_name, 0.1)
+            adjustment = (accuracy - 0.5) * 0.2
+            adjustment = max(-0.1, min(0.1, adjustment))
+            new_w = max(0.05, current_w * (1 + adjustment))
+            new_weights[agent_name] = round(new_w, 4)
+
+        # Normalize
+        total = sum(new_weights.values())
+        if total > 0:
+            new_weights = {k: round(v / total, 4) for k, v in new_weights.items()}
+
+        await db_pool.execute(
+            "INSERT INTO ualgo_swarm_config (key, value, updated_by) VALUES ('agent_weights', $1, 'quant_lab') "
+            "ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW()",
+            json.dumps(new_weights)
+        )
+        await decision_engine.load_weights_from_db()
 
     async def _analyze_signal_health(self, lookback_days: int) -> dict:
         """Analyze signal generation patterns for quality and balance."""
