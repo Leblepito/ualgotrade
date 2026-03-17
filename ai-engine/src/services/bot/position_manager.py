@@ -198,6 +198,7 @@ class PositionManager:
                 "exit_time": datetime.utcfromtimestamp(trade.exit_time),
                 "duration_seconds": int(trade.exit_time - trade.entry_time),
                 "signal_id": trade.signal_id,
+                "outcome": "won" if trade.pnl_usdt > 0 else "lost",
                 "strategy_id": trade.setup_type,
             },
         ))
