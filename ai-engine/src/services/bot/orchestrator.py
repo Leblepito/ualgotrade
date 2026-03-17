@@ -537,6 +537,35 @@ class BotOrchestrator:
                 logger.warning("Market stream failed: %s", e)
                 self._market_stream = None
 
+        # Save config for auto-restart on deploy/crash
+        try:
+            config_path = os.getenv("BOT_CONFIG_FILE", "/tmp/bot_last_config.json")
+            saved = {}
+            if os.path.exists(config_path):
+                with open(config_path) as f:
+                    saved = json.load(f)
+            saved["ew_smc"] = {
+                "mode": self.config.mode.value,
+                "portfolio_usdt": portfolio_usdt,
+                "symbols": self.config.symbols,
+                "timeframes": self.config.timeframes,
+                "scan_interval_seconds": self.config.scan_interval_seconds,
+                "min_confidence": self.config.min_confidence,
+                "min_risk_reward": self.config.min_risk_reward,
+                "max_risk_per_trade_pct": self.config.max_risk_per_trade_pct,
+                "leverage": self.config.leverage,
+                "market_type": self.config.market_type,
+                "hedge_mode": self.config.hedge_mode,
+                "auto_quote_select": self.config.auto_quote_select,
+                "confluence_mode": self.config.confluence_mode,
+                "min_confluence": self.config.min_confluence,
+            }
+            with open(config_path, "w") as f:
+                json.dump(saved, f)
+            logger.info("Bot config saved for auto-restart")
+        except Exception as e:
+            logger.warning("Failed to save bot config: %s", e)
+
     async def stop(self):
         """Stop the bot gracefully."""
         self.state.is_running = False

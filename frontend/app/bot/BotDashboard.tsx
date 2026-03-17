@@ -1118,6 +1118,39 @@ export default function BotDashboard() {
             {tab === "overview" && (
               <div className="space-y-5 animate-fade-in">
 
+                {/* PnL Summary Cards */}
+                {status && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
+                      <p className="text-[9px] text-slate-600 uppercase tracking-widest">Daily P&L</p>
+                      <p className={`text-lg font-bold font-mono-nums ${(status.daily_pnl || 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                        {(status.daily_pnl || 0) >= 0 ? "+" : ""}${(status.daily_pnl || 0).toFixed(2)}
+                      </p>
+                    </div>
+                    <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
+                      <p className="text-[9px] text-slate-600 uppercase tracking-widest">Total P&L</p>
+                      <p className={`text-lg font-bold font-mono-nums ${(status.total_pnl || 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                        {(status.total_pnl || 0) >= 0 ? "+" : ""}${(status.total_pnl || 0).toFixed(2)}
+                      </p>
+                    </div>
+                    <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
+                      <p className="text-[9px] text-slate-600 uppercase tracking-widest">Win Rate</p>
+                      <p className="text-lg font-bold font-mono-nums text-white">
+                        {(status.win_rate || 0).toFixed(1)}%
+                      </p>
+                      <p className="text-[10px] text-slate-500 font-mono-nums">
+                        {status.win_count || 0}W / {status.loss_count || 0}L
+                      </p>
+                    </div>
+                    <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
+                      <p className="text-[9px] text-slate-600 uppercase tracking-widest">Profit Factor</p>
+                      <p className={`text-lg font-bold font-mono-nums ${(status.profit_factor || 0) >= 1 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                        {(status.profit_factor || 0).toFixed(2)}x
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 {/* Positions Summary */}
                 {positions.length > 0 && (
                   <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] overflow-hidden">

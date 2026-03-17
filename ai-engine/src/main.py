@@ -143,6 +143,44 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("Bot auto-restart failed (non-fatal): %s", e)
 
+    # Auto-restart bots from saved config (survives deploy/crash)
+    try:
+        import asyncio as _asyncio
+        _config_path = os.getenv("BOT_CONFIG_FILE", "/tmp/bot_last_config.json")
+        if os.path.exists(_config_path):
+            with open(_config_path) as _f:
+                _saved = json.load(_f)
+
+            if "ew_smc" in _saved:
+                _cfg = _saved["ew_smc"]
+                logger.info("Auto-restarting EWSMCBot from saved config...")
+                from src.services.ew_smc_bot import start_bot
+                _asyncio.create_task(start_bot(
+                    portfolio_usdt=_cfg.get("portfolio_usdt", 10000),
+                    mode=_cfg.get("mode", "live"),
+                    symbols=_cfg.get("symbols"),
+                    timeframes=_cfg.get("timeframes"),
+                    leverage=_cfg.get("leverage", 5),
+                    market_type=_cfg.get("market_type", "futures"),
+                    hedge_mode=_cfg.get("hedge_mode", False),
+                    auto_quote_select=_cfg.get("auto_quote_select", False),
+                    min_confidence=_cfg.get("min_confidence", 0.30),
+                    min_risk_reward=_cfg.get("min_risk_reward", 1.0),
+                    scan_interval_seconds=_cfg.get("scan_interval_seconds", 30),
+                    confluence_mode=_cfg.get("confluence_mode", "THRESHOLD"),
+                    min_confluence=_cfg.get("min_confluence", 1),
+                ))
+
+            if "hedge" in _saved:
+                _hcfg = _saved["hedge"]
+                logger.info("Auto-restarting Hedge Bot from saved config...")
+                from src.services.hedge_bot import start_hedge_bot
+                _asyncio.create_task(start_hedge_bot(_hcfg))
+
+            logger.info("Auto-restart complete")
+    except Exception as e:
+        logger.warning("Auto-restart failed (non-fatal): %s", e)
+
     yield
     stop_scheduler()
 
