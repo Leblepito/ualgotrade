@@ -11,6 +11,10 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from starlette.responses import JSONResponse
 
+from src.observability import setup_structlog, setup_sentry, setup_prometheus
+setup_structlog()
+setup_sentry()
+
 from src.agents.risk_sentinel import risk_sentinel
 from src.api.rate_limit import limiter
 from src.api.router import api_router
@@ -195,6 +199,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+setup_prometheus(app)
+
 # Rate limiting
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -261,6 +267,19 @@ async def health():
         "agents": agents_info,
         "feedback_loop": feedback_info,
     }
+
+
+@app.get("/health/ready")
+async def health_ready():
+    from src.services.db import db_pool
+    try:
+        if db_pool.pool is None:
+            return JSONResponse(status_code=503, content={"status": "unhealthy", "db": "no pool"})
+        async with db_pool.pool.acquire() as conn:
+            await conn.fetchval("SELECT 1")
+        return {"status": "healthy", "db": "connected"}
+    except Exception as e:
+        return JSONResponse(status_code=503, content={"status": "unhealthy", "db": str(e)})
 
 
 @app.get("/")
