@@ -8,6 +8,7 @@ Connects to Binance testnet via the shared BinanceTradingClient.
 """
 
 import asyncio
+import json
 import logging
 import os
 import time
@@ -157,7 +158,6 @@ class HedgeBot:
 
         # Save config for auto-restart on deploy/crash
         try:
-            import json
             config_path = os.getenv("BOT_CONFIG_FILE", "/tmp/bot_last_config.json")
             saved = {}
             if os.path.exists(config_path):

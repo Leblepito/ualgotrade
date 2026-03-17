@@ -137,13 +137,8 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("Uptime monitor start failed (non-fatal): %s", e)
 
-    # Auto-restart the trading bot if it was running before deploy/restart
-    try:
-        await _auto_restart_bot()
-    except Exception as e:
-        logger.warning("Bot auto-restart failed (non-fatal): %s", e)
-
     # Auto-restart bots from saved config (survives deploy/crash)
+    # NOTE: Old _auto_restart_bot() removed — config-based restart supersedes it
     try:
         import asyncio as _asyncio
         _config_path = os.getenv("BOT_CONFIG_FILE", "/tmp/bot_last_config.json")
