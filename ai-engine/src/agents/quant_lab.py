@@ -94,7 +94,7 @@ class QuantLabAgent(BaseAgent):
         agent_accuracy = await self._analyze_agent_accuracy(lookback_days=7)
         await self._update_agent_weights(agent_accuracy)
         signal_health = await self._analyze_signal_health(lookback_days)
-        regime = self._classify_regime(performance)
+        regime = await self._classify_regime()
         recommendations = self._generate_recommendations(performance, agent_accuracy, signal_health)
         await self._create_snapshot(performance)
 
@@ -378,24 +378,37 @@ class QuantLabAgent(BaseAgent):
             "unique_symbols": len(symbol_counts),
         }
 
-    def _classify_regime(self, performance: dict) -> str:
-        """Classify current market regime based on performance metrics."""
-        win_rate = performance.get("win_rate", 0)
-        sharpe = performance.get("sharpe_ratio")
-        max_dd = performance.get("max_drawdown") or 0
-        total = performance.get("total_trades", 0)
-
-        if total == 0:
-            return "UNKNOWN"
-        if win_rate >= 0.6 and (sharpe is None or sharpe >= 1.0):
-            return "TRENDING_FAVORABLE"
-        if win_rate >= 0.5 and max_dd > -0.05:
-            return "STABLE"
-        if win_rate < 0.4 or max_dd < -0.10:
-            return "UNFAVORABLE"
-        if abs(max_dd) < 0.03 and win_rate < 0.55:
-            return "RANGING"
-        return "MIXED"
+    async def _classify_regime(self, symbol: str = "BTCUSDT") -> str:
+        """Classify current market regime using live Binance candle data."""
+        try:
+            import httpx
+            async with httpx.AsyncClient(timeout=10) as client:
+                resp = await client.get(
+                    "https://api.binance.com/api/v3/klines",
+                    params={"symbol": symbol, "interval": "1h", "limit": 30}
+                )
+                klines = resp.json() if resp.status_code == 200 else []
+            if not klines or len(klines) < 20:
+                return "TRENDING"
+            closes = np.array([float(k[4]) for k in klines])
+            returns = np.diff(closes) / closes[:-1]
+            current_vol = np.std(returns[-5:])
+            historical_vol = np.std(returns)
+            vol_ratio = (current_vol / historical_vol) if historical_vol > 0 else 1.0
+            # Simple bandwidth proxy
+            std20 = np.std(closes[-20:])
+            mean20 = np.mean(closes[-20:])
+            bb_bandwidth = (2 * std20) / mean20 if mean20 > 0 else 0.03
+            if vol_ratio > 1.8 and bb_bandwidth > 0.06:
+                return "VOLATILE"
+            elif bb_bandwidth > 0.04 and vol_ratio > 1.4:
+                return "TRENDING"
+            elif bb_bandwidth < 0.02:
+                return "RANGING"
+            return "TRENDING"
+        except Exception as e:
+            logger.warning(f"Regime detection failed: {e}")
+            return "TRENDING"
 
     def _generate_recommendations(
         self,

@@ -485,6 +485,30 @@ class RiskSentinelAgent(BaseAgent):
     def get_position_multiplier(self, level: str) -> float:
         return {"green": 1.0, "yellow": 0.5, "red": 0.0}.get(level, 1.0)
 
+    async def kelly_position_size(self, portfolio_value: float) -> float:
+        """Calculate Half-Kelly position size based on recent trade history."""
+        try:
+            rows = await db_pool.fetch(
+                "SELECT realized_pnl FROM ualgo_signal WHERE outcome IS NOT NULL ORDER BY created_at DESC LIMIT 50"
+            )
+            if len(rows) < 20:
+                return portfolio_value * 0.015
+            wins = [float(r["realized_pnl"]) for r in rows if float(r["realized_pnl"]) > 0]
+            losses = [abs(float(r["realized_pnl"])) for r in rows if float(r["realized_pnl"]) <= 0]
+            if not wins or not losses:
+                return portfolio_value * 0.015
+            win_rate = len(wins) / len(rows)
+            avg_win = sum(wins) / len(wins)
+            avg_loss = sum(losses) / len(losses)
+            win_loss_ratio = avg_win / avg_loss if avg_loss > 0 else 1.0
+            kelly = win_rate - ((1 - win_rate) / win_loss_ratio)
+            half_kelly = kelly / 2
+            risk_pct = max(0.005, min(0.03, half_kelly))
+            return portfolio_value * risk_pct
+        except Exception as e:
+            logger.warning(f"Kelly sizing failed: {e}")
+            return portfolio_value * 0.015
+
     async def revise(self, own_r1, context):
         from src.core.pipeline import AgentAnalysis
         revised_confidence = own_r1.confidence
