@@ -111,6 +111,7 @@ builder.Services.Configure<FinancePlatform.API.Services.TelegramOptions>(builder
 builder.Services.AddSingleton<FinancePlatform.API.Services.TelegramSignalService>();
 builder.Services.AddScoped<FinancePlatform.API.Services.FundingMsbSetupService>();
 builder.Services.AddScoped<FinancePlatform.API.Services.IAuditService, FinancePlatform.API.Services.AuditService>();
+builder.Services.AddScoped<FinancePlatform.API.Services.IPermissionService, FinancePlatform.API.Services.PermissionService>();
 
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection("Auth"));
 builder.Services.AddSingleton<PostgresAuthRepository>();
