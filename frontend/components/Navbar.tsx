@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { getAccessToken, setAccessToken, signOut as authSignOut } from "@/lib/auth";
+import { getAccessToken, setAccessToken, signOut as authSignOut, getMe } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n/context";
 import { LOCALES, LOCALE_FLAGS, LOCALE_NAMES, type Locale } from "@/lib/i18n/locales";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -153,58 +153,36 @@ export const Navbar = () => {
     const [user, setUser] = useState<{ displayName: string | null; email: string | null; isAdmin: boolean } | null>(null);
     const [signingOut, setSigningOut] = useState(false);
 
-    useEffect(() => {
-        const token = getAccessToken();
-        if (token) {
-            try {
-                const payload = JSON.parse(atob(token.split(".")[1]));
-                const roleClaim = payload["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"];
-                const roles: string[] = Array.isArray(roleClaim) ? roleClaim : roleClaim ? [roleClaim] : [];
-                setTimeout(() => {
-                    setUser({
-                        displayName: payload.display_name || null,
-                        email: payload.email || null,
-                        isAdmin: roles.includes("admin"),
-                    });
-                }, 0);
-            } catch {
-                setTimeout(() => setUser(null), 0);
-            }
+    const fetchUser = useCallback(async () => {
+        if (!getAccessToken()) {
+            setUser(null);
+            return;
+        }
+        try {
+            const me = await getMe();
+            setUser({
+                displayName: me.displayName || null,
+                email: me.email || null,
+                isAdmin: me.roles?.includes("admin") ?? false,
+            });
+        } catch {
+            setUser(null);
         }
     }, []);
 
     useEffect(() => {
-        const update = (token: string | null) => {
-            if (!token) {
-                setUser(null);
-                return;
-            }
-            try {
-                const payload = JSON.parse(atob(token.split(".")[1]));
-                const roleClaim = payload["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"];
-                const roles: string[] = Array.isArray(roleClaim) ? roleClaim : roleClaim ? [roleClaim] : [];
-                setUser({
-                    displayName: payload.display_name || null,
-                    email: payload.email || null,
-                    isAdmin: roles.includes("admin"),
-                });
-            } catch {
-                setUser(null);
-            }
+        fetchUser();
+    }, [fetchUser]);
+
+    useEffect(() => {
+        const onAuthChange = () => {
+            fetchUser();
         };
-        const onStorage = (e: StorageEvent) => {
-            if (e.key === "fp_access_token") update(e.newValue);
-        };
-        const onAuthChange = (e: Event) => {
-            update((e as CustomEvent).detail?.token ?? null);
-        };
-        window.addEventListener("storage", onStorage);
         window.addEventListener("auth-change", onAuthChange);
         return () => {
-            window.removeEventListener("storage", onStorage);
             window.removeEventListener("auth-change", onAuthChange);
         };
-    }, []);
+    }, [fetchUser]);
 
     const handleSignOut = useCallback(async () => {
         setSigningOut(true);

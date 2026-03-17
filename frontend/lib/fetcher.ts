@@ -1,4 +1,3 @@
-import { getAccessToken, refreshAccessToken } from "./auth";
 import { apiBaseUrl } from "./publicEnv";
 
 export class ApiError extends Error {
@@ -11,14 +10,39 @@ export class ApiError extends Error {
   }
 }
 
+function getCsrfToken(): string {
+  if (typeof document === "undefined") return "";
+  const match = document.cookie.match(/csrf_token=([^;]+)/);
+  return match ? match[1] : "";
+}
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+async function tryRefresh(): Promise<boolean> {
+  try {
+    const base = apiBaseUrl();
+    const res = await fetch(`${base}/api/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
+      body: JSON.stringify({}),
+      credentials: "include",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const base = apiBaseUrl();
-  const token = getAccessToken();
+  const method = (init?.method ?? "GET").toUpperCase();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...((init?.headers as Record<string, string>) || {}),
   };
+  if (!SAFE_METHODS.has(method)) {
+    headers["X-CSRF-Token"] = getCsrfToken();
+  }
 
   // Use caller's signal if provided, otherwise create a 15s timeout
   const signal = init?.signal ?? AbortSignal.timeout(15_000);
@@ -30,20 +54,22 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     signal,
   });
 
-  if (res.status === 401 && token) {
-    // Attempt token refresh and retry once
-    try {
-      const refreshed = await refreshAccessToken();
-      headers.Authorization = `Bearer ${refreshed.accessToken}`;
-      const retry = await fetch(`${base}${path}`, { ...init, headers, credentials: "include" });
+  if (res.status === 401) {
+    // Attempt token refresh (cookie-based) and retry once
+    const refreshed = await tryRefresh();
+    if (refreshed) {
+      const retry = await fetch(`${base}${path}`, {
+        ...init,
+        headers,
+        credentials: "include",
+      });
       if (!retry.ok) {
         const data = await retry.json().catch(() => null);
         throw new ApiError(retry.status, data?.error || `Request failed: ${retry.status}`);
       }
       return (await retry.json()) as T;
-    } catch {
-      throw new ApiError(401, "Session expired");
     }
+    throw new ApiError(401, "Session expired");
   }
 
   if (!res.ok) {

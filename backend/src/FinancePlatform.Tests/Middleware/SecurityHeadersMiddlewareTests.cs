@@ -1,23 +1,29 @@
 using FinancePlatform.API.Middleware;
 using FluentAssertions;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Hosting;
-using Moq;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
 
 namespace FinancePlatform.Tests.Middleware;
 
 public class SecurityHeadersMiddlewareTests
 {
+    private static DefaultHttpContext CreateContext(string environmentName = "Production")
+    {
+        var context = new DefaultHttpContext();
+        var services = new ServiceCollection();
+        var env = new TestWebHostEnvironment { EnvironmentName = environmentName };
+        services.AddSingleton<IWebHostEnvironment>(env);
+        context.RequestServices = services.BuildServiceProvider();
+        return context;
+    }
+
     [Fact]
     public async Task AddsAllSecurityHeaders()
     {
-        var env = new Mock<IHostEnvironment>();
-        env.Setup(e => e.EnvironmentName).Returns("Production");
-
-        var context = new DefaultHttpContext();
-        var middleware = new SecurityHeadersMiddleware(
-            next: _ => Task.CompletedTask,
-            env: env.Object);
+        var context = CreateContext("Production");
+        var middleware = new SecurityHeadersMiddleware(_ => Task.CompletedTask);
 
         await middleware.InvokeAsync(context);
 
@@ -35,17 +41,22 @@ public class SecurityHeadersMiddlewareTests
     [Fact]
     public async Task DoesNotAddHstsInDevelopment()
     {
-        var env = new Mock<IHostEnvironment>();
-        env.Setup(e => e.EnvironmentName).Returns("Development");
-
-        var context = new DefaultHttpContext();
-        var middleware = new SecurityHeadersMiddleware(
-            next: _ => Task.CompletedTask,
-            env: env.Object);
+        var context = CreateContext("Development");
+        var middleware = new SecurityHeadersMiddleware(_ => Task.CompletedTask);
 
         await middleware.InvokeAsync(context);
 
         context.Response.Headers.ContainsKey("Strict-Transport-Security").Should().BeFalse();
         context.Response.Headers["X-Content-Type-Options"].ToString().Should().Be("nosniff");
+    }
+
+    private class TestWebHostEnvironment : IWebHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = "Development";
+        public string ApplicationName { get; set; } = "Test";
+        public string ContentRootPath { get; set; } = "";
+        public IFileProvider ContentRootFileProvider { get; set; } = null!;
+        public string WebRootPath { get; set; } = "";
+        public IFileProvider WebRootFileProvider { get; set; } = null!;
     }
 }

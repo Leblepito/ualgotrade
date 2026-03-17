@@ -773,6 +773,113 @@ public class PostgresAuthRepository : IAuthRepository
         cmd.Parameters.AddWithValue("userId", userId);
         await cmd.ExecuteNonQueryAsync(ct);
     }
+
+    // ── 2FA / TOTP ────────────────────────────────────────────────────────
+
+    public async Task<DbUser?> FindUserByIdAsync(Guid userId, CancellationToken ct)
+    {
+        const string sql = """
+                           SELECT id, email, password_hash, display_name, is_email_verified, status,
+                                  failed_login_attempts, locked_until, password_changed_at
+                           FROM app_user
+                           WHERE id = @id
+                           LIMIT 1;
+                           """;
+        await using var conn = await _db.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("id", userId);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return null;
+        return new DbUser(
+            Id: reader.GetGuid(0),
+            Email: reader.GetString(1),
+            PasswordHash: reader.GetString(2),
+            DisplayName: reader.IsDBNull(3) ? null : reader.GetString(3),
+            IsEmailVerified: reader.GetBoolean(4),
+            Status: reader.GetString(5),
+            FailedLoginAttempts: reader.GetInt32(6),
+            LockedUntil: reader.IsDBNull(7) ? null : reader.GetFieldValue<DateTimeOffset>(7),
+            PasswordChangedAt: reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8)
+        );
+    }
+
+    public async Task SetTwoFactorSecretAsync(Guid userId, byte[] encryptedSecret, CancellationToken ct)
+    {
+        const string sql = "UPDATE app_user SET totp_secret_encrypted = @secret WHERE id = @id";
+        await using var conn = await _db.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("secret", encryptedSecret);
+        cmd.Parameters.AddWithValue("id", userId);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task EnableTwoFactorAsync(Guid userId, CancellationToken ct)
+    {
+        const string sql = "UPDATE app_user SET two_factor_enabled = TRUE WHERE id = @id";
+        await using var conn = await _db.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("id", userId);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task DisableTwoFactorAsync(Guid userId, CancellationToken ct)
+    {
+        const string sql = "UPDATE app_user SET two_factor_enabled = FALSE, totp_secret_encrypted = NULL WHERE id = @id";
+        await using var conn = await _db.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("id", userId);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task<(bool enabled, byte[]? encryptedSecret)> GetTwoFactorStatusAsync(Guid userId, CancellationToken ct)
+    {
+        const string sql = "SELECT two_factor_enabled, totp_secret_encrypted FROM app_user WHERE id = @id";
+        await using var conn = await _db.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("id", userId);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return (false, null);
+        return (reader.GetBoolean(0), reader.IsDBNull(1) ? null : (byte[])reader[1]);
+    }
+
+    public async Task SaveBackupCodesAsync(Guid userId, IEnumerable<string> codeHashes, CancellationToken ct)
+    {
+        await using var conn = await _db.OpenConnectionAsync(ct);
+
+        await using var delCmd = new NpgsqlCommand("DELETE FROM backup_codes WHERE user_id = @uid AND used_at IS NULL", conn);
+        delCmd.Parameters.AddWithValue("uid", userId);
+        await delCmd.ExecuteNonQueryAsync(ct);
+
+        foreach (var hash in codeHashes)
+        {
+            await using var cmd = new NpgsqlCommand("INSERT INTO backup_codes (user_id, code_hash) VALUES (@uid, @hash)", conn);
+            cmd.Parameters.AddWithValue("uid", userId);
+            cmd.Parameters.AddWithValue("hash", hash);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    public async Task<IReadOnlyList<(Guid id, string hash)>> GetUnusedBackupCodesAsync(Guid userId, CancellationToken ct)
+    {
+        const string sql = "SELECT id, code_hash FROM backup_codes WHERE user_id = @uid AND used_at IS NULL";
+        await using var conn = await _db.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("uid", userId);
+        var result = new List<(Guid, string)>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            result.Add((reader.GetGuid(0), reader.GetString(1)));
+        return result;
+    }
+
+    public async Task MarkBackupCodeUsedAsync(Guid codeId, CancellationToken ct)
+    {
+        const string sql = "UPDATE backup_codes SET used_at = NOW() WHERE id = @id";
+        await using var conn = await _db.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("id", codeId);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
 }
 
 public sealed class TopBacktestSetupDto

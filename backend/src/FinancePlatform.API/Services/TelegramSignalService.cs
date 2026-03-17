@@ -38,6 +38,29 @@ public sealed class TelegramSignalService
         !string.IsNullOrWhiteSpace(_options.BotToken) &&
         !string.IsNullOrWhiteSpace(_options.ChatId);
 
+    public async Task<bool> SendMessageAsync(string text, CancellationToken ct = default)
+    {
+        if (!IsEnabled)
+        {
+            _logger.LogWarning("Telegram message skipped: configuration is missing BotToken or ChatId.");
+            return false;
+        }
+
+        var payload = new { chat_id = _options.ChatId, text };
+        var url = $"https://api.telegram.org/bot{_options.BotToken}/sendMessage";
+        using var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
+        };
+
+        using var response = await _httpClient.SendAsync(request, ct);
+        if (response.IsSuccessStatusCode) return true;
+
+        var body = await response.Content.ReadAsStringAsync(ct);
+        _logger.LogWarning("Telegram sendMessage failed: {StatusCode} {Body}", (int)response.StatusCode, body);
+        return false;
+    }
+
     public async Task<bool> SendOpportunityAsync(
         string symbol,
         string side,

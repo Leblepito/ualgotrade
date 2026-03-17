@@ -270,13 +270,9 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
     setShowPrompts(false);
 
     try {
-      const token = getAccessToken();
-      const headers: HeadersInit = { "Content-Type": "application/json" };
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-
       const res = await fetch(`${API_BASE}/api/ai/expert`, {
         method: "POST",
-        headers,
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: userMsg.content, ageGroup, tradingStyle }),
         credentials: "include",
       });

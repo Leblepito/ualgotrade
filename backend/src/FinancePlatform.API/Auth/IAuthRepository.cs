@@ -30,4 +30,12 @@ public interface IAuthRepository
     Task CreatePasswordResetTokenAsync(Guid userId, string tokenHash, DateTimeOffset expiresAt, CancellationToken ct);
     Task<(Guid userId, bool alreadyConsumed)?> ConsumePasswordResetTokenAsync(string tokenHash, CancellationToken ct);
     Task UpdatePasswordHashAsync(Guid userId, string passwordHash, CancellationToken ct);
+    Task<DbUser?> FindUserByIdAsync(Guid userId, CancellationToken ct);
+    Task SetTwoFactorSecretAsync(Guid userId, byte[] encryptedSecret, CancellationToken ct);
+    Task EnableTwoFactorAsync(Guid userId, CancellationToken ct);
+    Task DisableTwoFactorAsync(Guid userId, CancellationToken ct);
+    Task<(bool enabled, byte[]? encryptedSecret)> GetTwoFactorStatusAsync(Guid userId, CancellationToken ct);
+    Task SaveBackupCodesAsync(Guid userId, IEnumerable<string> codeHashes, CancellationToken ct);
+    Task<IReadOnlyList<(Guid id, string hash)>> GetUnusedBackupCodesAsync(Guid userId, CancellationToken ct);
+    Task MarkBackupCodeUsedAsync(Guid codeId, CancellationToken ct);
 }

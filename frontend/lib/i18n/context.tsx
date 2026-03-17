@@ -114,15 +114,12 @@ export function useI18n() {
 
 async function syncLocaleWithBackend(locale: Locale): Promise<void> {
   if (typeof window === "undefined") return;
-  const token = localStorage.getItem("fp_access_token");
-  if (!token) return;
 
   const base = apiBaseUrl();
   await fetch(`${base}/api/account/language`, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ language: locale }),
     credentials: "include",

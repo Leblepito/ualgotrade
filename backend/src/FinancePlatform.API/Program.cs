@@ -1,5 +1,9 @@
+using Serilog;
+using Serilog.Events;
 using Microsoft.Extensions.Options;
+using Prometheus;
 using FinancePlatform.Infrastructure;
+using FinancePlatform.Infrastructure.Security;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text;
@@ -13,7 +17,41 @@ using Microsoft.IdentityModel.Tokens;
 using FluentValidation;
 using FluentValidation.AspNetCore;
 
+Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+    .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
+    .Enrich.FromLogContext()
+    .Enrich.WithMachineName()
+    .Enrich.WithThreadId()
+    .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj} {Properties:j}{NewLine}{Exception}")
+    .WriteTo.File(
+        path: "logs/u2algo-.log",
+        rollingInterval: RollingInterval.Day,
+        retainedFileCountLimit: 7,
+        outputTemplate: "{Timestamp:o} [{Level:u3}] {Message:lj} {Properties:j}{NewLine}{Exception}")
+    .WriteTo.Sentry(o =>
+    {
+        o.MinimumBreadcrumbLevel = LogEventLevel.Information;
+        o.MinimumEventLevel = LogEventLevel.Error;
+    })
+    .CreateLogger();
+
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog();
+
+builder.WebHost.UseSentry(o =>
+{
+    o.Dsn = builder.Configuration["Sentry:Dsn"] ?? "";
+    o.Environment = builder.Environment.EnvironmentName;
+    o.TracesSampleRate = builder.Environment.IsProduction() ? 0.2 : 1.0;
+    o.SendDefaultPii = false;
+    o.MinimumBreadcrumbLevel = LogLevel.Information;
+    o.MinimumEventLevel = LogLevel.Error;
+    o.AttachStacktrace = true;
+    o.MaxBreadcrumbs = 50;
+});
 
 var portEnv = Environment.GetEnvironmentVariable("PORT");
 if (int.TryParse(portEnv, out var port) && port > 0)
@@ -72,12 +110,15 @@ builder.Services.AddSingleton<FinancePlatform.API.Services.FundingRateService>()
 builder.Services.Configure<FinancePlatform.API.Services.TelegramOptions>(builder.Configuration.GetSection("Telegram"));
 builder.Services.AddSingleton<FinancePlatform.API.Services.TelegramSignalService>();
 builder.Services.AddScoped<FinancePlatform.API.Services.FundingMsbSetupService>();
+builder.Services.AddScoped<FinancePlatform.API.Services.IAuditService, FinancePlatform.API.Services.AuditService>();
+builder.Services.AddScoped<FinancePlatform.API.Services.IPermissionService, FinancePlatform.API.Services.PermissionService>();
 
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection("Auth"));
 builder.Services.AddSingleton<PostgresAuthRepository>();
 builder.Services.AddSingleton<IAuthRepository>(sp => sp.GetRequiredService<PostgresAuthRepository>());
 builder.Services.AddSingleton<AlertRepository>();
 builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.AddSingleton<ITwoFactorService, TwoFactorService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<IPasswordHasher<AuthService.PasswordHasherUser>, PasswordHasher<AuthService.PasswordHasherUser>>();
 builder.Services.AddHttpClient<FinancePlatform.API.Services.ResendEmailService>();
@@ -146,6 +187,21 @@ builder.Services.AddSingleton<FinancePlatform.API.Services.WalletService>();
 builder.Services.AddHostedService<FinancePlatform.API.Services.PredictionSettlementService>();
 builder.Services.AddHostedService<FinancePlatform.API.Services.BotBetSettlementService>();
 
+// Encryption Service — AES-256-GCM for sensitive data (e.g., TOTP secrets)
+var masterKey = builder.Configuration["Encryption:MasterKey"]
+    ?? Environment.GetEnvironmentVariable("MASTER_ENCRYPTION_KEY");
+if (!string.IsNullOrEmpty(masterKey))
+{
+    builder.Services.AddSingleton<IEncryptionService>(new EncryptionService(masterKey));
+}
+else
+{
+    // Dev fallback — generate a random key (data is not persistent across restarts)
+    var devKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    builder.Services.AddSingleton<IEncryptionService>(new EncryptionService(devKey));
+    Console.WriteLine("⚠️  WARNING: MASTER_ENCRYPTION_KEY not configured. Using ephemeral dev key (encrypted data lost on restart).");
+}
+
 var authOptions = builder.Configuration.GetSection("Auth").Get<AuthOptions>() ?? new AuthOptions();
 if (string.IsNullOrWhiteSpace(authOptions.SigningKey))
 {
@@ -158,6 +214,10 @@ if (string.IsNullOrWhiteSpace(authOptions.SigningKey))
     authOptions.SigningKey = fallbackKey;
     Console.WriteLine("⚠️  WARNING: Auth:SigningKey not configured. Using auto-generated fallback key (development only).");
 }
+
+var signingKey = authOptions.SigningKey;
+var previousKey = builder.Configuration["Auth:SigningKeyPrevious"]
+    ?? Environment.GetEnvironmentVariable("JWT_SIGNING_KEY_PREVIOUS");
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -174,12 +234,38 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateLifetime = true,
             ValidIssuer = authOptions.Issuer,
             ValidAudience = authOptions.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(authOptions.SigningKey)),
+            IssuerSigningKeyResolver = (token, securityToken, kid, parameters) =>
+            {
+                var keys = new List<SecurityKey> { new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)) };
+                if (!string.IsNullOrEmpty(previousKey))
+                    keys.Add(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(previousKey)));
+                return keys;
+            },
             ClockSkew = TimeSpan.FromSeconds(10)
+        };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Cookies["access_token"];
+                if (!string.IsNullOrEmpty(token))
+                {
+                    context.Token = token;
+                }
+                return Task.CompletedTask;
+            }
         };
     });
 
 builder.Services.AddAuthorization();
+
+builder.Services.AddHealthChecks()
+    .AddNpgSql(
+        connectionString: builder.Configuration.GetConnectionString("DefaultConnection")
+            ?? Environment.GetEnvironmentVariable("DATABASE_URL") ?? "",
+        name: "postgresql",
+        tags: new[] { "ready" });
 
 // Rate limiting — .NET 9 built-in
 builder.Services.AddRateLimiter(options =>
@@ -321,6 +407,17 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+app.UseSerilogRequestLogging(options =>
+{
+    options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
+    {
+        var userId = httpContext.User.FindFirst("sub")?.Value;
+        if (userId != null) diagnosticContext.Set("UserId", userId);
+        diagnosticContext.Set("RequestId", httpContext.TraceIdentifier);
+    };
+    options.MessageTemplate = "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000}ms";
+});
+
 app.UseCors("Default");
 
 app.UseWebSockets(new WebSocketOptions
@@ -329,10 +426,48 @@ app.UseWebSockets(new WebSocketOptions
 });
 
 app.UseAuthentication();
+app.UseMiddleware<FinancePlatform.API.Middleware.CsrfMiddleware>();
+app.UseMiddleware<FinancePlatform.API.Middleware.AuditMiddleware>();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-app.MapGet("/health", () => Results.Ok(new { ok = true }));
+app.UseHttpMetrics(options =>
+{
+    options.ReduceStatusCodeCardinality();
+});
+
+app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = _ => false,
+    ResponseWriter = async (context, _) =>
+    {
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsync("{\"status\":\"healthy\"}");
+    }
+});
+
+app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+        var result = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            status = report.Status.ToString(),
+            checks = report.Entries.Select(e => new { name = e.Key, status = e.Value.Status.ToString() })
+        });
+        await context.Response.WriteAsync(result);
+    }
+}).RequireAuthorization(policy => policy.RequireRole("admin"));
+
+app.MapGet("/health", context =>
+{
+    context.Response.Redirect("/health/live", permanent: true);
+    return Task.CompletedTask;
+});
+
+app.MapMetrics("/metrics").RequireAuthorization(policy => policy.RequireRole("admin"));
 
 // WebSocket endpoint — /ws/swarm
 app.Map("/ws/swarm", async (HttpContext context) =>

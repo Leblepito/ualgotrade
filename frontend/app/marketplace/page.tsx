@@ -183,11 +183,7 @@ export default function MarketplacePage() {
   const fetchIndicators = useCallback(async () => {
     setLoading(true);
     try {
-      const token = getAccessToken();
-      const headers: HeadersInit = {};
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-
-      const res = await fetch(`${API_BASE}/api/marketplace/indicators`, { headers, credentials: "include" });
+      const res = await fetch(`${API_BASE}/api/marketplace/indicators`, { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         setIndicators(data);

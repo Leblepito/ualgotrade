@@ -6,6 +6,7 @@ public sealed class AuthOptions
     public string Audience { get; init; } = "FinancePlatform";
 
     public string SigningKey { get; set; } = string.Empty;
+    public string? SigningKeyPrevious { get; set; }
 
     public int AccessTokenMinutes { get; init; } = 15;
     public int RefreshTokenDays { get; init; } = 30;

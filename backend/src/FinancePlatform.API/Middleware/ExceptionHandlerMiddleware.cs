@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using FluentValidation;
+using Sentry;
 
 namespace FinancePlatform.API.Middleware;
 
@@ -99,6 +100,17 @@ public sealed class ExceptionHandlerMiddleware
         catch (Exception ex)
         {
             _logger.LogError(ex, "Unhandled exception on {Method} {Path}", context.Request.Method, context.Request.Path);
+
+            SentrySdk.ConfigureScope(scope =>
+            {
+                var userId = context.User.FindFirst("sub")?.Value;
+                if (userId != null)
+                {
+                    scope.User = new SentryUser { Id = userId, Email = context.User.FindFirst("email")?.Value };
+                }
+                scope.SetTag("endpoint", context.Request.Path);
+            });
+            SentrySdk.CaptureException(ex);
 
             context.Response.StatusCode = 500;
             context.Response.ContentType = "application/json";
