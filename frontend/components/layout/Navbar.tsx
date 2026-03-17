@@ -1,0 +1,426 @@
+"use client";
+
+import { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { getAccessToken, setAccessToken, signOut as authSignOut, getMe } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n/context";
+import { LOCALES, LOCALE_FLAGS, LOCALE_NAMES, type Locale } from "@/lib/i18n/locales";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/Button";
+import { Menu, X, LogOut, Settings, User } from "lucide-react";
+
+/* ------------------------------------------------------------------ */
+/*  Language Switcher Dropdown                                          */
+/* ------------------------------------------------------------------ */
+
+function LanguageSwitcher() {
+    const { locale, setLocale } = useI18n();
+    const [open, setOpen] = useState(false);
+    const ref = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLButtonElement>(null);
+
+    useEffect(() => {
+        function handleClick(e: MouseEvent) {
+            if (ref.current && !ref.current.contains(e.target as Node)) {
+                setOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", handleClick);
+        return () => document.removeEventListener("mousedown", handleClick);
+    }, []);
+
+    const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+        if (e.key === "Escape") {
+            setOpen(false);
+            triggerRef.current?.focus();
+        }
+        if (!open) return;
+        const idx = LOCALES.indexOf(locale);
+        if (e.key === "ArrowDown") {
+            e.preventDefault();
+            const next = LOCALES[(idx + 1) % LOCALES.length] as Locale;
+            setLocale(next);
+        } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            const prev = LOCALES[(idx - 1 + LOCALES.length) % LOCALES.length] as Locale;
+            setLocale(prev);
+        }
+    }, [open, locale, setLocale]);
+
+    return (
+        <div ref={ref} className="relative" onKeyDown={handleKeyDown}>
+            <button
+                ref={triggerRef}
+                type="button"
+                onClick={() => setOpen((v) => !v)}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm font-medium rounded-lg transition-colors border"
+                style={{ color: 'var(--u2-text-muted)', borderColor: 'var(--u2-border-default)' }}
+                title="Change language"
+                aria-expanded={open}
+                aria-haspopup="listbox"
+                aria-label="Change language"
+            >
+                <span className="text-base leading-none">{LOCALE_FLAGS[locale]}</span>
+                <span className="uppercase text-[11px] font-bold tracking-wider">{locale}</span>
+                <svg
+                    className={`w-3 h-3 transition-transform ${open ? "rotate-180" : ""}`}
+                    style={{ color: 'var(--u2-text-muted)' }}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    aria-hidden="true"
+                >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+            </button>
+
+            {open && (
+                <div className="absolute right-0 top-full mt-1 w-40 rounded-lg shadow-2xl z-50 overflow-hidden border" style={{ background: 'var(--u2-surface-base)', borderColor: 'var(--u2-border-default)' }} role="listbox" aria-label="Select language">
+                    {LOCALES.map((loc) => (
+                        <button
+                            key={loc}
+                            type="button"
+                            role="option"
+                            aria-selected={loc === locale}
+                            onClick={() => {
+                                setLocale(loc as Locale);
+                                setOpen(false);
+                            }}
+                            className={`flex items-center gap-2.5 w-full px-3 py-2.5 text-sm transition-colors ${
+                                loc === locale
+                                    ? "bg-[#00f0ff]/10 text-[#00f0ff]"
+                                    : "nav-link-default"
+                            }`}
+                        >
+                            <span className="text-base">{LOCALE_FLAGS[loc as Locale]}</span>
+                            <span>{LOCALE_NAMES[loc as Locale]}</span>
+                            {loc === locale && (
+                                <svg className="w-3.5 h-3.5 ml-auto text-[#00f0ff]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                                </svg>
+                            )}
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Mobile Language Picker                                              */
+/* ------------------------------------------------------------------ */
+
+function MobileLangPicker({ onClose }: { onClose: () => void }) {
+    const { locale, setLocale } = useI18n();
+    return (
+        <div className="px-4 py-2">
+            <p className="text-[10px] mb-2 uppercase tracking-widest font-display font-bold" style={{ color: 'var(--u2-text-muted)' }}>Language</p>
+            <div className="grid grid-cols-3 gap-2">
+                {LOCALES.map((loc) => (
+                    <button
+                        key={loc}
+                        type="button"
+                        onClick={() => { setLocale(loc as Locale); onClose(); }}
+                        className={`flex flex-col items-center gap-1 py-2 px-1 rounded-lg border text-xs transition-colors ${
+                            loc === locale
+                                ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
+                                : ""
+                        }`}
+                        style={loc !== locale ? {
+                            background: 'var(--u2-surface-overlay)',
+                            borderColor: 'var(--u2-border-default)',
+                            color: 'var(--u2-text-muted)',
+                        } : undefined}
+                    >
+                        <span className="text-lg">{LOCALE_FLAGS[loc as Locale]}</span>
+                        <span className="uppercase font-bold">{loc}</span>
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Navbar                                                              */
+/* ------------------------------------------------------------------ */
+
+export const Navbar = () => {
+    const router = useRouter();
+    const { t } = useI18n();
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [user, setUser] = useState<{ displayName: string | null; email: string | null; isAdmin: boolean } | null>(null);
+    const [signingOut, setSigningOut] = useState(false);
+
+    const fetchUser = useCallback(async () => {
+        if (!getAccessToken()) {
+            setUser(null);
+            return;
+        }
+        try {
+            const me = await getMe();
+            setUser({
+                displayName: me.displayName || null,
+                email: me.email || null,
+                isAdmin: me.roles?.includes("admin") ?? false,
+            });
+        } catch {
+            setUser(null);
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchUser();
+    }, [fetchUser]);
+
+    useEffect(() => {
+        const onAuthChange = () => {
+            fetchUser();
+        };
+        window.addEventListener("auth-change", onAuthChange);
+        return () => {
+            window.removeEventListener("auth-change", onAuthChange);
+        };
+    }, [fetchUser]);
+
+    const handleSignOut = useCallback(async () => {
+        setSigningOut(true);
+        try {
+            await authSignOut();
+        } catch {
+            setAccessToken(null);
+        }
+        setUser(null);
+        setSigningOut(false);
+        router.push("/auth");
+    }, [router]);
+
+    const displayLabel = user?.displayName || user?.email || "Account";
+
+    const linkBase = "px-3 py-2 text-sm font-bold rounded-lg transition-all font-display";
+    const linkDefault = `${linkBase} nav-link-default`;
+
+    return (
+        <nav aria-label="Main navigation" className="w-full relative z-50 border-b backdrop-blur-xl" style={{ borderColor: 'var(--u2-border-default)', background: 'var(--u2-nav-bg)' }}>
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="flex items-center justify-between h-16 sm:h-20">
+                    <Link href="/" className="flex items-center gap-2 sm:gap-3 group">
+                        <div className="relative">
+                            <div className="absolute inset-0 bg-[#00f0ff] blur-lg opacity-20 group-hover:opacity-40 transition-opacity duration-300"></div>
+                            <Image
+                                src="/brand/logo-mark.svg"
+                                alt="U2Algo"
+                                width={40}
+                                height={40}
+                                priority
+                                className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg border relative"
+                                style={{ borderColor: 'var(--u2-border-default)', background: 'var(--u2-surface-raised)' }}
+                                draggable={false}
+                            />
+                        </div>
+                        <div className="flex flex-col">
+                            <span className="text-base sm:text-lg font-bold tracking-tight font-display leading-none" style={{ color: 'var(--u2-text-primary)' }}>
+                                U2ALGO
+                            </span>
+                            <span className="text-[9px] sm:text-[10px] font-bold tracking-widest uppercase font-display" style={{ color: 'var(--u2-text-muted)' }}>
+                                BACKTEST &amp; SIGNAL PLATFORM
+                            </span>
+                        </div>
+                    </Link>
+
+                    <div className="hidden sm:flex items-center gap-1">
+                        <Link href="/indicators" className={linkDefault}>
+                            {t("nav_indicators")}
+                        </Link>
+                        <Link href="/backtest" className={linkDefault}>
+                            {t("nav_backtest")}
+                        </Link>
+                        <Link href="/education" className={linkDefault}>
+                            {t("nav_education")}
+                        </Link>
+                        {user?.isAdmin && (
+                            <Link
+                                href="/swarm"
+                                className={`${linkBase} text-[#00f0ff] hover:text-white hover:bg-[#00f0ff]/10`}
+                            >
+                                {t("nav_ai_swarm")}
+                            </Link>
+                        )}
+                        <Link
+                            href="/marketplace"
+                            className={`${linkBase} text-purple-400 hover:text-white hover:bg-purple-500/10`}
+                        >
+                            {t("nav_store")}
+                        </Link>
+                        <Link
+                            href="/analysis"
+                            className={`${linkBase} text-[#ffaa00] hover:text-white hover:bg-[#ffaa00]/10`}
+                        >
+                            {t("nav_analysis")}
+                        </Link>
+                        <Link href="/signals" className={linkDefault}>
+                            {t("nav_signals")}
+                        </Link>
+                        {user?.isAdmin && (
+                            <Link
+                                href="/bot"
+                                className={`${linkBase} text-[#00ff88] hover:text-white hover:bg-[#00ff88]/10`}
+                            >
+                                Trading Bot
+                            </Link>
+                        )}
+                        <Link href="/pricing" className={linkDefault}>
+                            {t("nav_pricing")}
+                        </Link>
+
+                        <div className="h-8 w-[1px] mx-1" style={{ background: 'var(--u2-border-default)' }}></div>
+
+                        <ThemeToggle />
+                        <LanguageSwitcher />
+
+                        <div className="h-8 w-[1px] mx-1" style={{ background: 'var(--u2-border-default)' }}></div>
+
+                        {user ? (
+                            <DropdownMenu>
+                                <DropdownMenuTrigger className="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all outline-none" style={{ background: 'var(--u2-surface-overlay)', borderColor: 'var(--u2-border-default)' }}>
+                                    <Avatar size="sm" className="bg-gradient-to-br from-[#00f0ff] to-blue-500">
+                                        <AvatarFallback className="bg-gradient-to-br from-[#00f0ff] to-blue-500 text-[10px] font-bold text-black">
+                                            {(displayLabel[0] || "?").toUpperCase()}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    <span className="text-sm font-medium max-w-[120px] truncate" style={{ color: 'var(--u2-text-muted)' }}>
+                                        {displayLabel}
+                                    </span>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" sideOffset={8}>
+                                    <DropdownMenuItem onClick={() => router.push("/settings")}>
+                                        <Settings className="mr-2 h-4 w-4" />
+                                        Settings
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                        variant="destructive"
+                                        disabled={signingOut}
+                                        onClick={handleSignOut}
+                                    >
+                                        <LogOut className="mr-2 h-4 w-4" />
+                                        {signingOut ? "..." : t("nav_sign_out")}
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        ) : (
+                            <Link
+                                href="/auth"
+                                className="flex items-center gap-2 px-4 py-2 text-sm font-medium hover:text-[#00f0ff] transition-colors group"
+                                style={{ color: 'var(--u2-text-muted)' }}
+                            >
+                                <User className="w-5 h-5 group-hover:text-[#00f0ff] transition-colors" style={{ color: 'var(--u2-text-muted)' }} />
+                                <span>{t("nav_sign_in")}</span>
+                            </Link>
+                        )}
+                    </div>
+
+                    {/* Mobile hamburger — Sheet trigger */}
+                    <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+                        <SheetTrigger
+                            className="sm:hidden p-2 transition-colors"
+                            style={{ color: 'var(--u2-text-muted)' }}
+                            render={<Button variant="ghost" size="icon" />}
+                        >
+                            {mobileMenuOpen ? (
+                                <X className="w-6 h-6" />
+                            ) : (
+                                <Menu className="w-6 h-6" />
+                            )}
+                        </SheetTrigger>
+                        <SheetContent side="right" className="w-[300px] p-0 overflow-y-auto" style={{ background: 'var(--u2-surface-base)', borderColor: 'var(--u2-border-default)' }}>
+                            <SheetHeader className="p-4 border-b" style={{ borderColor: 'var(--u2-border-default)' }}>
+                                <SheetTitle className="text-sm font-bold font-display" style={{ color: 'var(--u2-text-primary)' }}>Menu</SheetTitle>
+                            </SheetHeader>
+                            <div className="py-3 space-y-1">
+                                <Link href="/indicators" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
+                                    {t("nav_indicators")}
+                                </Link>
+                                <Link href="/backtest" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
+                                    {t("nav_backtest")}
+                                </Link>
+                                <Link href="/education" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
+                                    {t("nav_education")}
+                                </Link>
+                                {user?.isAdmin && (
+                                    <Link href="/swarm" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-[#00f0ff] hover:text-white hover:bg-[#00f0ff]/10 rounded-lg transition-all font-display">
+                                        {t("nav_ai_swarm")}
+                                    </Link>
+                                )}
+                                <Link href="/marketplace" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-purple-400 hover:text-white hover:bg-purple-500/10 rounded-lg transition-all font-display">
+                                    {t("nav_store")}
+                                </Link>
+                                <Link href="/analysis" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-[#ffaa00] hover:text-white hover:bg-[#ffaa00]/10 rounded-lg transition-all font-display">
+                                    {t("nav_analysis")}
+                                </Link>
+                                <Link href="/signals" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
+                                    {t("nav_signals")}
+                                </Link>
+                                {user?.isAdmin && (
+                                    <Link href="/bot" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-[#00ff88] hover:text-white hover:bg-[#00ff88]/10 rounded-lg transition-all font-display">
+                                        Trading Bot
+                                    </Link>
+                                )}
+                                <Link href="/pricing" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
+                                    {t("nav_pricing")}
+                                </Link>
+
+                                <div className="flex items-center gap-2 px-4 py-2">
+                                    <ThemeToggle />
+                                    <span className="text-[10px] font-display" style={{ color: 'var(--u2-text-muted)' }}>Theme</span>
+                                </div>
+                                <MobileLangPicker onClose={() => setMobileMenuOpen(false)} />
+
+                                {user ? (
+                                    <>
+                                        <Link
+                                            href="/settings"
+                                            onClick={() => setMobileMenuOpen(false)}
+                                            className="flex items-center gap-2 px-4 py-2"
+                                        >
+                                            <Avatar size="sm" className="bg-gradient-to-br from-[#00f0ff] to-blue-500">
+                                                <AvatarFallback className="bg-gradient-to-br from-[#00f0ff] to-blue-500 text-[10px] font-bold text-black">
+                                                    {(displayLabel[0] || "?").toUpperCase()}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <span className="text-sm font-medium truncate" style={{ color: 'var(--u2-text-muted)' }}>{displayLabel}</span>
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            onClick={() => { setMobileMenuOpen(false); handleSignOut(); }}
+                                            disabled={signingOut}
+                                            className="block w-full text-left px-4 py-3 text-sm font-medium rounded-lg transition-colors disabled:opacity-50 nav-link-default"
+                                        >
+                                            {signingOut ? "Signing out..." : t("nav_sign_out")}
+                                        </button>
+                                    </>
+                                ) : (
+                                    <Link
+                                        href="/auth"
+                                        onClick={() => setMobileMenuOpen(false)}
+                                        className="flex items-center gap-2 px-4 py-3 text-sm font-medium hover:text-[#00f0ff] rounded-lg transition-colors"
+                                        style={{ color: 'var(--u2-text-muted)' }}
+                                    >
+                                        <User className="w-5 h-5" style={{ color: 'var(--u2-text-muted)' }} />
+                                        <span>{t("nav_sign_in")}</span>
+                                    </Link>
+                                )}
+                            </div>
+                        </SheetContent>
+                    </Sheet>
+                </div>
+            </div>
+        </nav>
+    );
+};

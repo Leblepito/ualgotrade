@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Navbar } from "@/components/Navbar";
+import { Navbar } from "@/components/layout/Navbar";
 const Footer = dynamic(() => import("@/components/Footer").then(m => m.Footer), { ssr: true });
 import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/Button";

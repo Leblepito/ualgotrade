@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { Navbar } from "@/components/Navbar";
+import { Navbar } from "@/components/layout/Navbar";
 import { addXP, getXP, getLevelInfo, XP_TABLE } from "@/lib/game-engine";
 
 // ==========================================

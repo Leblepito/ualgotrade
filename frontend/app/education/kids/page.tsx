@@ -5,7 +5,7 @@ import Link from "next/link";
 import kidsSlides from "@/lib/kids-slides.json";
 import { useI18n } from "@/lib/i18n/context";
 import { LOCALES, LOCALE_FLAGS, type Locale } from "@/lib/i18n/locales";
-import { Navbar } from "@/components/Navbar";
+import { Navbar } from "@/components/layout/Navbar";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
