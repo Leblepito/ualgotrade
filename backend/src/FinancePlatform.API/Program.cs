@@ -215,6 +215,10 @@ if (string.IsNullOrWhiteSpace(authOptions.SigningKey))
     Console.WriteLine("⚠️  WARNING: Auth:SigningKey not configured. Using auto-generated fallback key (development only).");
 }
 
+var signingKey = authOptions.SigningKey;
+var previousKey = builder.Configuration["Auth:SigningKeyPrevious"]
+    ?? Environment.GetEnvironmentVariable("JWT_SIGNING_KEY_PREVIOUS");
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -230,7 +234,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateLifetime = true,
             ValidIssuer = authOptions.Issuer,
             ValidAudience = authOptions.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(authOptions.SigningKey)),
+            IssuerSigningKeyResolver = (token, securityToken, kid, parameters) =>
+            {
+                var keys = new List<SecurityKey> { new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)) };
+                if (!string.IsNullOrEmpty(previousKey))
+                    keys.Add(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(previousKey)));
+                return keys;
+            },
             ClockSkew = TimeSpan.FromSeconds(10)
         };
 
