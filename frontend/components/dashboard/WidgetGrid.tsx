@@ -1,7 +1,7 @@
 "use client";
 import { useState, useCallback, useMemo } from "react";
-// react-grid-layout v2: ResponsiveGridLayout is exported directly, WidthProvider is removed
-import ReactGridLayout from "react-grid-layout";
+// react-grid-layout v2: proper named exports
+import { ResponsiveGridLayout, verticalCompactor, useContainerWidth, type LayoutItem, type Layout } from "react-grid-layout";
 import { Button } from "@/components/ui/Button";
 import {
   DropdownMenu,
@@ -13,21 +13,15 @@ import { Plus, RotateCcw } from "lucide-react";
 import WidgetWrapper from "./WidgetWrapper";
 import { WIDGET_REGISTRY, WIDGET_COMPONENTS, DEFAULT_LAYOUT } from "./WidgetRegistry";
 
-// v2 exports ResponsiveGridLayout as a named export on the default object
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { ResponsiveGridLayout } = ReactGridLayout as any;
-
-type Layout = ReactGridLayout.Layout;
-
 const STORAGE_KEY = "u2algo-dashboard-layout";
 const WIDGETS_KEY = "u2algo-dashboard-widgets";
 
-function loadLayout(): Layout[] {
-  if (typeof window === "undefined") return DEFAULT_LAYOUT;
+function loadLayout(): LayoutItem[] {
+  if (typeof window === "undefined") return [...DEFAULT_LAYOUT];
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : DEFAULT_LAYOUT;
-  } catch { return DEFAULT_LAYOUT; }
+    return saved ? JSON.parse(saved) : [...DEFAULT_LAYOUT];
+  } catch { return [...DEFAULT_LAYOUT]; }
 }
 
 function loadWidgets(): string[] {
@@ -39,27 +33,29 @@ function loadWidgets(): string[] {
 }
 
 export default function WidgetGrid() {
-  const [layouts, setLayouts] = useState<Layout[]>(loadLayout);
+  const { width, containerRef } = useContainerWidth();
+  const [layouts, setLayouts] = useState<LayoutItem[]>(loadLayout);
   const [activeWidgets, setActiveWidgets] = useState<string[]>(loadWidgets);
   const [minimized, setMinimized] = useState<Set<string>>(new Set());
 
-  const onLayoutChange = useCallback((layout: Layout[]) => {
-    setLayouts(layout);
+  const onLayoutChange = useCallback((layout: Layout) => {
+    const mutable = [...layout] as LayoutItem[];
+    setLayouts(mutable);
     if (typeof window !== "undefined") {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(mutable));
     }
   }, []);
 
   const addWidget = useCallback((type: string) => {
     const config = WIDGET_REGISTRY[type];
     if (!config || activeWidgets.includes(type)) return;
-    const newLayout: Layout = {
+    const newItem: LayoutItem = {
       i: type, x: 0, y: Infinity, w: config.defaultW, h: config.defaultH,
       minW: config.minW, minH: config.minH,
     };
     const updated = [...activeWidgets, type];
     setActiveWidgets(updated);
-    setLayouts((prev) => [...prev, newLayout]);
+    setLayouts((prev) => [...prev, newItem]);
     localStorage.setItem(WIDGETS_KEY, JSON.stringify(updated));
   }, [activeWidgets]);
 
@@ -72,7 +68,7 @@ export default function WidgetGrid() {
 
   const resetLayout = useCallback(() => {
     const defaultWidgets = DEFAULT_LAYOUT.map((l) => l.i);
-    setLayouts(DEFAULT_LAYOUT);
+    setLayouts([...DEFAULT_LAYOUT]);
     setActiveWidgets(defaultWidgets);
     setMinimized(new Set());
     localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_LAYOUT));
@@ -93,7 +89,7 @@ export default function WidgetGrid() {
   );
 
   return (
-    <div className="w-full">
+    <div className="w-full" ref={containerRef}>
       <div className="flex items-center justify-between mb-4 px-1">
         <h1 className="text-xl font-semibold">Dashboard</h1>
         <div className="flex gap-2">
@@ -118,13 +114,14 @@ export default function WidgetGrid() {
       </div>
 
       <ResponsiveGridLayout
+        width={width ?? 1200}
         layouts={{ lg: layouts }}
         breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480 }}
         cols={{ lg: 12, md: 8, sm: 4, xs: 2 }}
         rowHeight={80}
         onLayoutChange={onLayoutChange}
-        draggableHandle=".drag-handle"
-        compactType="vertical"
+        dragConfig={{ handle: ".drag-handle" }}
+        compactor={verticalCompactor}
         margin={[12, 12]}
       >
         {activeWidgets.map((type) => {

@@ -10,11 +10,9 @@ import { SwarmProvider } from "@/contexts/SwarmWebSocketContext";
 import { SignalNotificationTray } from "@/components/SignalNotificationTray";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { NotificationBanner } from "@/components/NotificationBanner";
-import { Geist, JetBrains_Mono } from "next/font/google";
+import { JetBrains_Mono } from "next/font/google";
 import { cn } from "@/lib/utils";
 import MobileNav from "@/components/layout/MobileNav";
-
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 const inter = localFont({
   src: "./fonts/inter-var.woff2",
@@ -161,7 +159,7 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="en" className={cn("dark", "font-sans", geist.variable)} suppressHydrationWarning>
+    <html lang="en" className={cn("dark", "font-sans")} suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://data-api.binance.vision" />
         <link rel="preconnect" href="https://stream.binance.com" />
