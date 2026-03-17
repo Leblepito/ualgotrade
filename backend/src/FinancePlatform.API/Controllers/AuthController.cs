@@ -43,7 +43,15 @@ public class AuthController : ControllerBase
                 response: Response,
                 ct: ct);
 
-            return Ok(result);
+            AuthService.SetAccessTokenCookie(Response, result.AccessToken, TimeSpan.FromMinutes(15));
+
+            return Ok(new
+            {
+                userId = result.UserId,
+                email = result.Email,
+                displayName = result.DisplayName,
+                roles = result.Roles,
+            });
         }
         catch (AuthException ex)
         {
@@ -67,7 +75,15 @@ public class AuthController : ControllerBase
                 response: Response,
                 ct: ct);
 
-            return Ok(result);
+            AuthService.SetAccessTokenCookie(Response, result.AccessToken, TimeSpan.FromMinutes(15));
+
+            return Ok(new
+            {
+                userId = result.UserId,
+                email = result.Email,
+                displayName = result.DisplayName,
+                roles = result.Roles,
+            });
         }
         catch (AuthException ex)
         {
@@ -88,7 +104,15 @@ public class AuthController : ControllerBase
                 response: Response,
                 ct: ct);
 
-            return Ok(result);
+            AuthService.SetAccessTokenCookie(Response, result.AccessToken, TimeSpan.FromMinutes(15));
+
+            return Ok(new
+            {
+                userId = result.UserId,
+                email = result.Email,
+                displayName = result.DisplayName,
+                roles = result.Roles,
+            });
         }
         catch (AuthException ex)
         {
@@ -103,6 +127,7 @@ public class AuthController : ControllerBase
         {
             var refreshToken = ResolveRefreshToken(request.RefreshToken);
             await _auth.SignOutAsync(refreshToken, Response, ct);
+            AuthService.ClearAccessTokenCookie(Response);
             return Ok(new { ok = true });
         }
         catch (AuthException ex)
@@ -119,6 +144,7 @@ public class AuthController : ControllerBase
         {
             var userId = AuthService.GetUserId(User);
             await _auth.SignOutAllAsync(userId, Response, ct);
+            AuthService.ClearAccessTokenCookie(Response);
             return Ok(new { ok = true });
         }
         catch (AuthException ex)

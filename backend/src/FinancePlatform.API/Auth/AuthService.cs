@@ -332,7 +332,7 @@ public sealed class AuthService : IAuthService
         {
             HttpOnly = true,
             Secure = true,
-            SameSite = SameSiteMode.None,
+            SameSite = SameSiteMode.Strict,
             Path = "/",
             Expires = expiresAt.UtcDateTime
         });
@@ -345,8 +345,31 @@ public sealed class AuthService : IAuthService
         {
             HttpOnly = true,
             Secure = true,
-            SameSite = SameSiteMode.None,
+            SameSite = SameSiteMode.Strict,
             Path = "/"
+        });
+    }
+
+    public static void SetAccessTokenCookie(HttpResponse response, string token, TimeSpan maxAge)
+    {
+        response.Cookies.Append("access_token", token, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Path = "/api",
+            MaxAge = maxAge,
+        });
+    }
+
+    public static void ClearAccessTokenCookie(HttpResponse response)
+    {
+        response.Cookies.Delete("access_token", new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Path = "/api",
         });
     }
 

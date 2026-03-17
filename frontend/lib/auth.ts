@@ -1,6 +1,4 @@
-﻿export type AuthResult = {
-  accessToken: string;
-  accessTokenExpiresAt: number;
+export type AuthResult = {
   userId: string;
   email: string;
   displayName: string | null;
@@ -19,29 +17,72 @@ export type MeResult = {
   maxBacktestsPerDay: number;
 };
 
-const ACCESS_TOKEN_KEY = "fp_access_token";
+const BASE = apiBaseUrl();
 
+/**
+ * @deprecated Access token is now stored in an httpOnly cookie and cannot be read from JS.
+ * This returns a sentinel value when the user is believed to be signed in (session flag),
+ * so existing call sites that check `if (getAccessToken())` continue to work.
+ */
 export function getAccessToken(): string | null {
   if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(ACCESS_TOKEN_KEY);
+  return window.sessionStorage.getItem("fp_signed_in") ? "__httponly__" : null;
 }
 
+/**
+ * @deprecated No-op — the access token is now managed as an httpOnly cookie by the backend.
+ * Kept for backward compatibility; sets/clears a session flag so getAccessToken() works.
+ */
 export function setAccessToken(token: string | null) {
   if (typeof window === "undefined") return;
-  if (!token) window.localStorage.removeItem(ACCESS_TOKEN_KEY);
-  else window.localStorage.setItem(ACCESS_TOKEN_KEY, token);
+  if (token) window.sessionStorage.setItem("fp_signed_in", "1");
+  else window.sessionStorage.removeItem("fp_signed_in");
   window.dispatchEvent(new CustomEvent("auth-change", { detail: { token } }));
 }
 
-async function postJson<T>(path: string, body: unknown): Promise<T> {
-  const base = apiBaseUrl();
-  const res = await fetch(`${base}${path}`, {
+function dispatchAuthChange() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("auth-change"));
+  }
+}
+
+async function tryRefresh(): Promise<boolean> {
+  try {
+    const res = await fetch(`${BASE}/api/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+      credentials: "include",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     credentials: "include",
   });
 
+  if (res.status === 401) {
+    const refreshed = await tryRefresh();
+    if (refreshed) {
+      const retry = await fetch(`${BASE}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        credentials: "include",
+      });
+      if (retry.ok) return (await retry.json()) as T;
+    }
+    dispatchAuthChange();
+    throw new Error("Unauthorized");
+  }
+
   if (!res.ok) {
     const data = await res.json().catch(() => null);
     const message = data?.error || `Request failed: ${res.status}`;
@@ -51,16 +92,26 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   return (await res.json()) as T;
 }
 
-async function getJson<T>(path: string, accessToken: string): Promise<T> {
-  const base = apiBaseUrl();
-  const res = await fetch(`${base}${path}`, {
+export async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
     method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
     credentials: "include",
     cache: "no-store",
   });
+
+  if (res.status === 401) {
+    const refreshed = await tryRefresh();
+    if (refreshed) {
+      const retry = await fetch(`${BASE}${path}`, {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (retry.ok) return (await retry.json()) as T;
+    }
+    dispatchAuthChange();
+    throw new Error("Unauthorized");
+  }
 
   if (!res.ok) {
     const data = await res.json().catch(() => null);
@@ -73,109 +124,118 @@ async function getJson<T>(path: string, accessToken: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-async function postJsonAuth<T>(path: string, body: unknown, accessToken: string): Promise<T> {
-  const base = apiBaseUrl();
-  const res = await fetch(`${base}${path}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
-    },
+export async function patchJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     credentials: "include",
   });
 
+  if (res.status === 401) {
+    const refreshed = await tryRefresh();
+    if (refreshed) {
+      const retry = await fetch(`${BASE}${path}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        credentials: "include",
+      });
+      if (retry.ok) return (await retry.json()) as T;
+    }
+    dispatchAuthChange();
+    throw new Error("Unauthorized");
+  }
+
   if (!res.ok) {
     const data = await res.json().catch(() => null);
     const message = data?.error || `Request failed: ${res.status}`;
-    const err = new Error(message) as Error & { status?: number };
-    err.status = res.status;
-    throw err;
+    throw new Error(message);
   }
 
   return (await res.json()) as T;
 }
 
 export async function signUp(email: string, password: string, displayName?: string, preferredLanguage?: string): Promise<AuthResult> {
-  const result = await postJson<AuthResult>("/api/auth/signup", {
-    email,
-    password,
-    displayName: displayName || null,
-    preferredLanguage: preferredLanguage || "en",
-  });
-  setAccessToken(result.accessToken);
-  return result;
-}
-
-export async function patchJson<T>(path: string, body: unknown, accessToken: string): Promise<T> {
   const base = apiBaseUrl();
-  const res = await fetch(`${base}${path}`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(body),
+  const res = await fetch(`${base}/api/auth/signup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email,
+      password,
+      displayName: displayName || null,
+      preferredLanguage: preferredLanguage || "en",
+    }),
     credentials: "include",
   });
+
   if (!res.ok) {
     const data = await res.json().catch(() => null);
     const message = data?.error || `Request failed: ${res.status}`;
     throw new Error(message);
   }
-  return (await res.json()) as T;
+
+  const result = (await res.json()) as AuthResult;
+  setAccessToken("__httponly__");
+  return result;
 }
 
 export async function signIn(email: string, password: string): Promise<AuthResult> {
-  const result = await postJson<AuthResult>("/api/auth/signin", { email, password });
-  setAccessToken(result.accessToken);
+  const base = apiBaseUrl();
+  const res = await fetch(`${base}/api/auth/signin`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    const message = data?.error || `Request failed: ${res.status}`;
+    throw new Error(message);
+  }
+
+  const result = (await res.json()) as AuthResult;
+  setAccessToken("__httponly__");
   return result;
 }
 
 export async function refreshAccessToken(): Promise<AuthResult> {
-  const result = await postJson<AuthResult>("/api/auth/refresh", {});
-  setAccessToken(result.accessToken);
+  const base = apiBaseUrl();
+  const res = await fetch(`${base}/api/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    const message = data?.error || `Request failed: ${res.status}`;
+    throw new Error(message);
+  }
+
+  const result = (await res.json()) as AuthResult;
+  setAccessToken("__httponly__");
   return result;
 }
 
 export async function signOut(): Promise<void> {
-  await postJson("/api/auth/signout", {});
+  const base = apiBaseUrl();
+  await fetch(`${base}/api/auth/signout`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+    credentials: "include",
+  });
   setAccessToken(null);
 }
 
 export async function getMe(): Promise<MeResult> {
-  let token = getAccessToken();
-
-  if (!token) {
-    const refreshed = await refreshAccessToken();
-    token = refreshed.accessToken;
-  }
-
-  try {
-    return await getJson<MeResult>("/api/account/me", token);
-  } catch (err) {
-    const status = err instanceof Error ? (err as Error & { status?: number }).status : undefined;
-    if (status !== 401) throw err;
-
-    const refreshed = await refreshAccessToken();
-    return await getJson<MeResult>("/api/account/me", refreshed.accessToken);
-  }
+  return getJson<MeResult>("/api/account/me");
 }
 
 export async function postAuthed<T>(path: string, body: unknown): Promise<T> {
-  let token = getAccessToken();
-  if (!token) {
-    const refreshed = await refreshAccessToken();
-    token = refreshed.accessToken;
-  }
-
-  try {
-    return await postJsonAuth<T>(path, body, token);
-  } catch (err) {
-    const status = err instanceof Error ? (err as Error & { status?: number }).status : undefined;
-    if (status !== 401) throw err;
-
-    const refreshed = await refreshAccessToken();
-    return await postJsonAuth<T>(path, body, refreshed.accessToken);
-  }
+  return postJson<T>(path, body);
 }

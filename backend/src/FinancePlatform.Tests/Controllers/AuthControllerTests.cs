@@ -70,7 +70,18 @@ public class AuthControllerTests
 
         var ok = result.Should().BeOfType<OkObjectResult>().Subject;
         ok.StatusCode.Should().Be(200);
-        ok.Value.Should().BeEquivalentTo(expected);
+        // Response body should contain user info but NOT the access token (now httpOnly cookie)
+        ok.Value.Should().BeEquivalentTo(new
+        {
+            userId,
+            email = ValidEmail,
+            displayName = "Test",
+            roles = new List<string>(),
+        });
+
+        // Access token should be set as an httpOnly cookie
+        var setCookie = controller.Response.Headers["Set-Cookie"].ToString();
+        setCookie.Should().Contain("access_token=jwt-token");
     }
 
     [Fact]
@@ -138,11 +149,18 @@ public class AuthControllerTests
         var ok = result.Should().BeOfType<OkObjectResult>().Subject;
         ok.StatusCode.Should().Be(200);
 
-        var response = ok.Value as AuthResponse;
-        response.Should().NotBeNull();
-        response!.AccessToken.Should().Be("jwt-token-here");
-        response.Email.Should().Be(ValidEmail);
-        response.UserId.Should().Be(userId);
+        // Response body should contain user info but NOT the access token
+        ok.Value.Should().BeEquivalentTo(new
+        {
+            userId,
+            email = ValidEmail,
+            displayName = (string?)null,
+            roles = new List<string> { "user" },
+        });
+
+        // Access token should be set as an httpOnly cookie
+        var setCookie = controller.Response.Headers["Set-Cookie"].ToString();
+        setCookie.Should().Contain("access_token=jwt-token-here");
     }
 
     [Fact]

@@ -98,15 +98,14 @@ function PricingContent() {
   }, [openPaymentMenu]);
 
   const apiCall = async (url: string, body: object) => {
-    const token = getAccessToken();
     const apiBase = apiBaseUrl();
     const res = await fetch(`${apiBase}${url}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(body),
+      credentials: "include",
     });
     if (!res.ok) {
       const data = await res.json().catch(() => null);
@@ -160,14 +159,13 @@ function PricingContent() {
   const handleManageSubscription = async () => {
     setLoading("manage");
     try {
-      const token = getAccessToken();
       const apiBase = apiBaseUrl();
       const res = await fetch(`${apiBase}/api/stripe/portal`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
+        credentials: "include",
       });
 
       if (!res.ok) {
