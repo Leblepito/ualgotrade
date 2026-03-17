@@ -35,6 +35,28 @@ public class AuditMiddleware
             await audit.LogAsync(
                 userId != null ? Guid.Parse(userId) : null,
                 action, "user", userId, ip, ua);
+
+            if (action == "login_failed" && ip != null)
+            {
+                var ds = context.RequestServices.GetService<Npgsql.NpgsqlDataSource>();
+                if (ds != null)
+                {
+                    await using var countCmd = ds.CreateCommand(
+                        "SELECT COUNT(*) FROM audit_log WHERE action = 'login_failed' AND ip_address = @ip::inet AND created_at > @since");
+                    countCmd.Parameters.AddWithValue("ip", ip);
+                    countCmd.Parameters.AddWithValue("since", DateTime.UtcNow.AddMinutes(-5));
+                    var count = Convert.ToInt32(await countCmd.ExecuteScalarAsync());
+                    if (count >= 5)
+                    {
+                        var telegram = context.RequestServices.GetService<TelegramSignalService>();
+                        if (telegram != null)
+                        {
+                            await telegram.SendMessageAsync(
+                                $"⚠️ Security Alert: {count} failed login attempts from IP {ip} in 5 minutes");
+                        }
+                    }
+                }
+            }
         }
     }
 }
