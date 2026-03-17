@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Navbar } from "@/components/Navbar";
+import { Navbar } from "@/components/layout/Navbar";
 import { useUser } from "@/hooks/useUser";
 import { BotGrid } from "@/components/BotGrid";
 import BotDashboard from "./BotDashboard";

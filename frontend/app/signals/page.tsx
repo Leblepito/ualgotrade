@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Navbar } from "@/components/Navbar";
+import { Navbar } from "@/components/layout/Navbar";
 import { SignalFeed } from "@/components/SignalFeed";
 import { LiveTickerBar } from "@/components/LiveTickerBar";
 import { FundingRateBanner } from "@/components/FundingRateBanner";

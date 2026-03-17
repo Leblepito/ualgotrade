@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { Navbar } from "@/components/Navbar";
+import { Navbar } from "@/components/layout/Navbar";
 import { LiveTickerBar } from "@/components/LiveTickerBar";
 import { SignalFeed } from "@/components/SignalFeed";
 import WSStatusIndicator from "@/components/WSStatusIndicator";
@@ -11,6 +11,7 @@ import { useBinanceStream } from "@/hooks/useBinanceStream";
 import { Footer } from "@/components/Footer";
 import type { TradingSignal } from "@/types/swarm";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/Tabs";
+import { Switch } from "@/components/ui/switch";
 
 /* ── Shared symbol list (synced with BotDashboard + Signals) ── */
 const AVAILABLE_SYMBOLS = [
@@ -72,6 +73,11 @@ export default function AnalysisPage() {
   const [scanError, setScanError] = useState<string | null>(null);
   const [botStatus, setBotStatus] = useState<BotStatus | null>(null);
   const [tab, setTab] = useState<"scan" | "signals" | "positions">("scan");
+
+  // SMC overlay toggles
+  const [showOrderBlocks, setShowOrderBlocks] = useState(true);
+  const [showFVG, setShowFVG] = useState(true);
+  const [showBreakerBlocks, setShowBreakerBlocks] = useState(false);
 
   useEffect(() => {
     const fetchBot = async () => {
@@ -252,6 +258,23 @@ export default function AnalysisPage() {
                     </span>
                   </div>
                 )}
+              </div>
+
+              {/* SMC Overlay Controls */}
+              <div className="flex flex-wrap items-center gap-4 mb-5 rounded-lg border px-4 py-2.5" style={{ borderColor: 'var(--u2-border-subtle)', background: 'var(--u2-surface-raised)' }}>
+                <span className="text-[10px] font-bold uppercase tracking-widest font-display" style={{ color: 'var(--u2-text-muted)' }}>SMC Overlays</span>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <Switch checked={showOrderBlocks} onCheckedChange={setShowOrderBlocks} size="sm" />
+                  <span className="text-xs font-medium" style={{ color: showOrderBlocks ? 'var(--u2-text-primary)' : 'var(--u2-text-muted)' }}>Order Blocks</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <Switch checked={showFVG} onCheckedChange={setShowFVG} size="sm" />
+                  <span className="text-xs font-medium" style={{ color: showFVG ? 'var(--u2-text-primary)' : 'var(--u2-text-muted)' }}>FVG</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <Switch checked={showBreakerBlocks} onCheckedChange={setShowBreakerBlocks} size="sm" />
+                  <span className="text-xs font-medium" style={{ color: showBreakerBlocks ? 'var(--u2-text-primary)' : 'var(--u2-text-muted)' }}>Breaker Blocks</span>
+                </label>
               </div>
 
               {scanError && (

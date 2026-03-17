@@ -2,6 +2,8 @@
 
 import { Component, ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/Button";
 
 interface Props {
   children: ReactNode;
@@ -31,22 +33,17 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback;
       return (
-        <div className="flex flex-col items-center justify-center min-h-[300px] p-8 text-center rounded-xl border border-destructive/20 bg-destructive/5">
-          <div className="flex items-center justify-center w-12 h-12 rounded-full bg-destructive/10 mb-4">
-            <AlertTriangle className="h-6 w-6 text-destructive" />
-          </div>
-          <h2 className="text-lg font-bold font-display mb-2" style={{ color: "var(--u2-text-primary)" }}>
-            Something went wrong
-          </h2>
-          <p className="text-sm mb-6 max-w-sm" style={{ color: "var(--u2-text-muted)" }}>
-            {this.state.error?.message || "An unexpected error occurred."}
-          </p>
-          <button
-            onClick={() => this.setState({ hasError: false, error: null })}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
-          >
-            Try Again
-          </button>
+        <div className="flex items-center justify-center min-h-[200px] p-6">
+          <Alert variant="destructive" className="max-w-md">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Bir hata oluştu</AlertTitle>
+            <AlertDescription>
+              Sayfa yüklenirken bir sorun yaşandı. Lütfen sayfayı yenileyin.
+            </AlertDescription>
+            <Button variant="outline" size="sm" className="mt-3" onClick={() => window.location.reload()}>
+              Sayfayı Yenile
+            </Button>
+          </Alert>
         </div>
       );
     }

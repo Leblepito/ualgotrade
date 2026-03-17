@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { EnabledIndicators } from "@/components/FinancialChart";
-import { Navbar } from "@/components/Navbar";
+import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/Footer";
 import { SymbolSelector } from "@/components/SymbolSelector";
 import { TimeframeSelector } from "@/components/TimeframeSelector";
