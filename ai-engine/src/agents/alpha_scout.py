@@ -371,5 +371,19 @@ class AlphaScoutAgent(BaseAgent):
         return "needs_recalibration"
 
 
+    async def revise(self, own_r1, context):
+        from src.core.pipeline import AgentAnalysis
+        revised_confidence = own_r1.confidence
+        tech = context.analyses.get("technical_analyst")
+        if tech:
+            if tech.direction == own_r1.direction:
+                revised_confidence *= 1.05
+            elif tech.confidence > 0.7:
+                revised_confidence *= 0.85
+        return AgentAnalysis(agent_name=self.name, direction=own_r1.direction,
+            confidence=min(1.0, revised_confidence), key_levels=own_r1.key_levels,
+            reasoning={**own_r1.reasoning, "r2_revised": True})
+
+
 # Global singleton
 alpha_scout = AlphaScoutAgent()

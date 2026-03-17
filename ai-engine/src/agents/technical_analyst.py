@@ -483,5 +483,19 @@ class TechnicalAnalystAgent(BaseAgent):
         return float(np.mean(tr[-period:]))
 
 
+    async def revise(self, own_r1, context):
+        from src.core.pipeline import AgentAnalysis
+        revised_confidence = own_r1.confidence
+        alpha = context.analyses.get("alpha_scout")
+        if alpha:
+            if alpha.direction != own_r1.direction and alpha.confidence > 0.5:
+                revised_confidence *= 0.80
+            elif alpha.direction == own_r1.direction and alpha.confidence > 0.6:
+                revised_confidence *= 1.10
+        return AgentAnalysis(agent_name=self.name, direction=own_r1.direction,
+            confidence=min(1.0, revised_confidence), key_levels=own_r1.key_levels,
+            reasoning={**own_r1.reasoning, "r2_revised": True})
+
+
 # Global singleton
 technical_analyst = TechnicalAnalystAgent()

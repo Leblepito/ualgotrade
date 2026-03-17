@@ -474,6 +474,16 @@ class RiskSentinelAgent(BaseAgent):
         """Increment daily trade counter after a signal is approved and executed."""
         self._daily_trade_count += 1
 
+    async def revise(self, own_r1, context):
+        from src.core.pipeline import AgentAnalysis
+        revised_confidence = own_r1.confidence
+        directions = [a.direction for a in context.analyses.values() if a.direction != "NEUTRAL"]
+        if len(set(directions)) > 1:
+            revised_confidence *= 0.85
+        return AgentAnalysis(agent_name=self.name, direction=own_r1.direction,
+            confidence=min(1.0, revised_confidence), key_levels=own_r1.key_levels,
+            reasoning={**own_r1.reasoning, "r2_revised": True, "consensus_weak": len(set(directions)) > 1})
+
     def record_loss(self):
         """Record a losing trade to activate cool-down period."""
         self._last_loss_at = datetime.now(timezone.utc)
