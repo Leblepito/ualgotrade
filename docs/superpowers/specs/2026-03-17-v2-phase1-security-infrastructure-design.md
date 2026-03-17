@@ -111,10 +111,12 @@ Bu spec, v2 yükseltmesinin ilk fazını tanımlar: platformun güvenlik ve alty
   - Path: `/api`
   - Max-Age: 900 (15 dakika)
 - Refresh token → SameSite=None → **SameSite=Strict** olarak güncellenir
-- Frontend `auth.ts`:
+- Frontend `auth.ts` (yüksek etkili refactor):
   - `localStorage` get/set kaldırılır
+  - `getAccessToken()`, `getJson()`, `postJsonAuth()`, `patchJson()`, `getMe()`, `postAuthed()` — tüm `Authorization: Bearer` header ekleme mantığı kaldırılır
   - Token otomatik cookie'den gider, header'a manuel ekleme yok
   - `credentials: "include"` korunur
+  - Retry logic (`getMe`, `postAuthed`) cookie-based akışa uyarlanır
 - Auth endpoint'ler:
   - `/api/auth/signin` response body'den token kaldırılır
   - Set-Cookie header ile access + refresh token set edilir
@@ -126,7 +128,7 @@ Bu spec, v2 yükseltmesinin ilk fazını tanımlar: platformun güvenlik ve alty
 
 **Akış:**
 1. Login'de backend `X-CSRF-Token` değeri üretir (crypto-random, 32 byte hex)
-2. Non-httpOnly cookie olarak set edilir (frontend JS'in okuması gerekir)
+2. Non-httpOnly, Secure, SameSite=Strict, Path=/ cookie olarak set edilir (frontend JS'in okuması gerekir)
 3. Frontend her POST/PUT/DELETE request'te cookie'den okuyup `X-CSRF-Token` header'ına koyar
 4. Backend `CsrfMiddleware`: cookie değeri ile header değerini karşılaştırır
 5. Eşleşmezse → 403 Forbidden
@@ -147,7 +149,7 @@ Content-Security-Policy:
   script-src 'self' 'nonce-{random}';
   style-src 'self' 'unsafe-inline';
   img-src 'self' data: https:;
-  connect-src 'self' wss: https://api.binance.com https://api.coingecko.com;
+  connect-src 'self' wss: https://api.binance.com https://api.coingecko.com https://api.u2algo.com;
   frame-ancestors 'none';
   base-uri 'self';
   form-action 'self';
@@ -161,12 +163,11 @@ Content-Security-Policy:
 
 ### 2.4 Ek Güvenlik Header'ları
 
-`SecurityHeadersMiddleware`'e eklenenler:
-- `Referrer-Policy: strict-origin-when-cross-origin`
-- `Permissions-Policy: camera=(), microphone=(), geolocation=()`
-- `Cache-Control: no-store` → auth endpoint response'larında
-- `X-Frame-Options: DENY` (CSP frame-ancestors ile yedekli)
-- Mevcut header'lar doğrulanır: `X-Content-Type-Options: nosniff`, `X-XSS-Protection`, HSTS
+`SecurityHeadersMiddleware` güncellemeleri:
+- `Referrer-Policy`, `Permissions-Policy` zaten mevcut — değerleri doğrulanır ve gerekirse genişletilir
+- **Yeni:** `Cache-Control: no-store` → auth endpoint response'larında
+- **Yeni:** `X-Frame-Options: DENY` (CSP frame-ancestors ile yedekli)
+- Doğrulanacak mevcutlar: `X-Content-Type-Options: nosniff`, `X-XSS-Protection: 0` (doğru — legacy XSS auditor devre dışı), HSTS
 
 ---
 
@@ -215,13 +216,13 @@ Content-Security-Policy:
 ### 3.4 DB Şema Değişiklikleri
 
 ```sql
--- Migration: 028_add_two_factor_auth.sql
-ALTER TABLE users ADD COLUMN totp_secret_encrypted BYTEA;
-ALTER TABLE users ADD COLUMN two_factor_enabled BOOLEAN DEFAULT FALSE;
+-- Migration: 030_add_two_factor_auth.sql
+ALTER TABLE app_user ADD COLUMN totp_secret_encrypted BYTEA;
+ALTER TABLE app_user ADD COLUMN two_factor_enabled BOOLEAN DEFAULT FALSE;
 
 CREATE TABLE backup_codes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES app_user(id) ON DELETE CASCADE,
     code_hash TEXT NOT NULL,
     used_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT NOW()
@@ -244,10 +245,10 @@ CREATE INDEX idx_backup_codes_user ON backup_codes(user_id) WHERE used_at IS NUL
 
 **DB Şeması:**
 ```sql
--- Migration: 029_add_audit_log.sql
+-- Migration: 031_add_audit_log.sql
 CREATE TABLE audit_log (
     id BIGSERIAL PRIMARY KEY,
-    user_id UUID REFERENCES users(id),
+    user_id UUID REFERENCES app_user(id),
     action TEXT NOT NULL,
     resource_type TEXT,
     resource_id TEXT,
@@ -257,13 +258,18 @@ CREATE TABLE audit_log (
     created_at TIMESTAMPTZ DEFAULT NOW()
 ) PARTITION BY RANGE (created_at);
 
--- İlk 3 ay partition
+-- İlk 3 ay partition + pg_partman extension for auto-creation
 CREATE TABLE audit_log_2026_03 PARTITION OF audit_log
     FOR VALUES FROM ('2026-03-01') TO ('2026-04-01');
 CREATE TABLE audit_log_2026_04 PARTITION OF audit_log
     FOR VALUES FROM ('2026-04-01') TO ('2026-05-01');
 CREATE TABLE audit_log_2026_05 PARTITION OF audit_log
     FOR VALUES FROM ('2026-05-01') TO ('2026-06-01');
+
+-- Auto partition creation: monthly cron job veya pg_partman ile yeni ayların
+-- partition'ları otomatik oluşturulur. Manuel oluşturma gerekirse:
+-- CREATE TABLE audit_log_YYYY_MM PARTITION OF audit_log
+--     FOR VALUES FROM ('YYYY-MM-01') TO ('YYYY-{MM+1}-01');
 
 CREATE INDEX idx_audit_user ON audit_log(user_id, created_at DESC);
 CREATE INDEX idx_audit_action ON audit_log(action, created_at DESC);
@@ -395,7 +401,7 @@ public interface IEncryptionService
 ### 5.4 Database İyileştirmeleri
 
 - Connection pooling: `NpgsqlDataSource` min/max pool size konfigürasyonu
-- `audit_log` monthly partition (5.1'de tanımlandı)
+- `audit_log` monthly partition (Modül 4.1'de tanımlandı)
 - Mevcut index'lerin audit'i — eksik index'ler eklenir
 - Weekly backup script: `pg_dump --format=custom` + encrypted storage
 
@@ -405,8 +411,8 @@ public interface IEncryptionService
 
 | Migration | İçerik |
 |-----------|--------|
-| `028_add_two_factor_auth.sql` | `users` tablosuna 2FA kolonları + `backup_codes` tablosu |
-| `029_add_audit_log.sql` | `audit_log` partitioned tablosu + index'ler |
+| `030_add_two_factor_auth.sql` | `app_user` tablosuna 2FA kolonları + `backup_codes` tablosu |
+| `031_add_audit_log.sql` | `audit_log` partitioned tablosu + index'ler + auto-partition notu |
 
 ## Yeni Paketler Özet
 
@@ -427,12 +433,15 @@ public interface IEncryptionService
 
 ## Yeni Dosyalar Özet
 
-**Backend:**
-- `Services/EncryptionService.cs` — AES-256-GCM encrypt/decrypt
+**Backend (FinancePlatform.Infrastructure):**
+- `Security/EncryptionService.cs` — AES-256-GCM encrypt/decrypt
+- `Auth/TwoFactorService.cs` — TOTP setup/validate
+
+**Backend (FinancePlatform.API):**
 - `Services/AuditService.cs` — Audit log yazma
 - `Services/PermissionService.cs` — Tier-based permission check
-- `Services/TwoFactorService.cs` — TOTP setup/validate
 - `Middleware/CsrfMiddleware.cs` — Double Submit Cookie CSRF
+- `Middleware/AuditMiddleware.cs` — Auth aksiyonları otomatik audit
 - `Filters/ResourceOwnerFilter.cs` — Resource-level auth
 - `Filters/RequirePermissionFilter.cs` — Permission check
 
@@ -443,8 +452,8 @@ public interface IEncryptionService
 - `components/TwoFactorInput.tsx` — 2FA login input
 
 **Database:**
-- `database/postgres/028_add_two_factor_auth.sql`
-- `database/postgres/029_add_audit_log.sql`
+- `database/postgres/030_add_two_factor_auth.sql`
+- `database/postgres/031_add_audit_log.sql`
 
 ## Kapsam Dışı (İlerideki fazlarda)
 
