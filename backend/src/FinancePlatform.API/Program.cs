@@ -1,6 +1,7 @@
 using Serilog;
 using Serilog.Events;
 using Microsoft.Extensions.Options;
+using Prometheus;
 using FinancePlatform.Infrastructure;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -386,6 +387,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
+app.UseHttpMetrics(options =>
+{
+    options.ReduceStatusCodeCardinality();
+});
+
 app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
     Predicate = _ => false,
@@ -416,6 +422,8 @@ app.MapGet("/health", context =>
     context.Response.Redirect("/health/live", permanent: true);
     return Task.CompletedTask;
 });
+
+app.MapMetrics("/metrics").RequireAuthorization(policy => policy.RequireRole("admin"));
 
 // WebSocket endpoint — /ws/swarm
 app.Map("/ws/swarm", async (HttpContext context) =>
