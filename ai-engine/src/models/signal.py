@@ -41,6 +41,8 @@ class Signal(BaseModel):
     strategy_id: str = "default"
     status: SignalStatus = SignalStatus.PENDING
     created_at: datetime | None = None
+    realized_pnl: float | None = None
+    outcome: str | None = None  # 'won' | 'lost' | None
 
 
 class ConsensusVote(BaseModel):

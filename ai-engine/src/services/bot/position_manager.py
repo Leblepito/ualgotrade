@@ -201,3 +201,17 @@ class PositionManager:
                 "strategy_id": trade.setup_type,
             },
         ))
+
+        if trade.signal_id:
+            outcome = "won" if trade.pnl_usdt > 0 else "lost"
+            asyncio.create_task(self._write_signal_outcome(trade.signal_id, trade.pnl_usdt, outcome))
+
+    async def _write_signal_outcome(self, signal_id: int, pnl: float, outcome: str):
+        try:
+            from src.services.db import db_pool
+            await db_pool.execute(
+                "UPDATE ualgo_signal SET realized_pnl = $1, outcome = $2 WHERE id = $3",
+                pnl, outcome, signal_id
+            )
+        except Exception as e:
+            logger.warning(f"Failed to update signal outcome: {e}")
