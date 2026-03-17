@@ -245,3 +245,25 @@ export async function getMe(): Promise<MeResult> {
 export async function postAuthed<T>(path: string, body: unknown): Promise<T> {
   return postJson<T>(path, body);
 }
+
+export async function validate2FA(tempToken: string, code: string) {
+  const res = await fetch(`${BASE}/api/auth/2fa/validate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
+    credentials: "include",
+    body: JSON.stringify({ tempToken, code }),
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+export async function validateBackupCode(tempToken: string, code: string) {
+  const res = await fetch(`${BASE}/api/auth/2fa/backup-validate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
+    credentials: "include",
+    body: JSON.stringify({ tempToken, code }),
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
