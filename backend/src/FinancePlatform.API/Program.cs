@@ -3,6 +3,7 @@ using Serilog.Events;
 using Microsoft.Extensions.Options;
 using Prometheus;
 using FinancePlatform.Infrastructure;
+using FinancePlatform.Infrastructure.Security;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text;
@@ -182,6 +183,21 @@ builder.Services.AddHostedService<FinancePlatform.API.Services.AdminSeedService>
 builder.Services.AddSingleton<FinancePlatform.API.Services.WalletService>();
 builder.Services.AddHostedService<FinancePlatform.API.Services.PredictionSettlementService>();
 builder.Services.AddHostedService<FinancePlatform.API.Services.BotBetSettlementService>();
+
+// Encryption Service — AES-256-GCM for sensitive data (e.g., TOTP secrets)
+var masterKey = builder.Configuration["Encryption:MasterKey"]
+    ?? Environment.GetEnvironmentVariable("MASTER_ENCRYPTION_KEY");
+if (!string.IsNullOrEmpty(masterKey))
+{
+    builder.Services.AddSingleton<IEncryptionService>(new EncryptionService(masterKey));
+}
+else
+{
+    // Dev fallback — generate a random key (data is not persistent across restarts)
+    var devKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    builder.Services.AddSingleton<IEncryptionService>(new EncryptionService(devKey));
+    Console.WriteLine("⚠️  WARNING: MASTER_ENCRYPTION_KEY not configured. Using ephemeral dev key (encrypted data lost on restart).");
+}
 
 var authOptions = builder.Configuration.GetSection("Auth").Get<AuthOptions>() ?? new AuthOptions();
 if (string.IsNullOrWhiteSpace(authOptions.SigningKey))
