@@ -116,6 +116,7 @@ builder.Services.AddSingleton<PostgresAuthRepository>();
 builder.Services.AddSingleton<IAuthRepository>(sp => sp.GetRequiredService<PostgresAuthRepository>());
 builder.Services.AddSingleton<AlertRepository>();
 builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.AddSingleton<ITwoFactorService, TwoFactorService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddSingleton<IPasswordHasher<AuthService.PasswordHasherUser>, PasswordHasher<AuthService.PasswordHasherUser>>();
 builder.Services.AddHttpClient<FinancePlatform.API.Services.ResendEmailService>();
