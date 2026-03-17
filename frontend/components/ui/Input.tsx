@@ -1,87 +1,42 @@
-"use client";
+import * as React from "react"
+import { Input as InputPrimitive } from "@base-ui/react/input"
 
-import { forwardRef, useState, useId, type InputHTMLAttributes, type ReactNode } from "react";
-import { cn } from "@/lib/cn";
-import { Eye, EyeOff } from "lucide-react";
+import { cn } from "@/lib/cn"
 
-export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
-  label?: string;
-  error?: string;
-  helper?: string;
-  iconLeft?: ReactNode;
-  iconRight?: ReactNode;
-  size?: "sm" | "md";
+// Extended props to support legacy label/size/error props from old API
+interface InputProps extends Omit<React.ComponentProps<"input">, "size"> {
+  label?: string
+  size?: "sm" | "md" | "lg" | "default"
+  error?: string
 }
 
-export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, helper, iconLeft, iconRight, size = "md", className, type, id: externalId, ...props }, ref) => {
-    const autoId = useId();
-    const id = externalId || autoId;
-    const errorId = `${id}-error`;
-    const helperId = `${id}-helper`;
-    const [showPassword, setShowPassword] = useState(false);
-    const isPassword = type === "password";
+function Input({ className, type, label, size: _size, error, ...props }: InputProps) {
+  const input = (
+    <InputPrimitive
+      type={type}
+      data-slot="input"
+      className={cn(
+        "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        className
+      )}
+      {...props}
+    />
+  )
 
+  // If legacy label/error props are present, wrap in a container
+  if (label || error) {
     return (
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1 w-full">
         {label && (
-          <label htmlFor={id} className="text-sm font-medium text-[var(--u2-text-secondary)]">
-            {label}
-          </label>
+          <label className="text-[10px] uppercase text-slate-600 font-bold tracking-wider">{label}</label>
         )}
-        <div className="relative">
-          {iconLeft && (
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--u2-text-muted)]" aria-hidden="true">
-              {iconLeft}
-            </span>
-          )}
-          <input
-            ref={ref}
-            id={id}
-            type={isPassword && showPassword ? "text" : type}
-            aria-invalid={!!error || undefined}
-            aria-describedby={error ? errorId : helper ? helperId : undefined}
-            className={cn(
-              "w-full rounded-lg border bg-[var(--u2-surface-overlay)] text-[var(--u2-text-primary)] placeholder:text-[var(--u2-text-muted)] outline-none transition-all",
-              "border-[var(--u2-border-default)] focus:border-[#00f0ff]/30 focus:ring-1 focus:ring-[#00f0ff]/20",
-              error && "border-[#ff3366]/50 focus:border-[#ff3366]/50 focus:ring-[#ff3366]/20",
-              size === "sm" ? "px-3 py-2 text-sm" : "px-4 py-3 text-sm",
-              iconLeft && "pl-10",
-              (iconRight || isPassword) && "pr-10",
-              "disabled:opacity-50 disabled:cursor-not-allowed",
-              className,
-            )}
-            {...props}
-          />
-          {isPassword && (
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={() => setShowPassword((v) => !v)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--u2-text-muted)] hover:text-[var(--u2-text-secondary)] transition-colors"
-              aria-label={showPassword ? "Hide password" : "Show password"}
-            >
-              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          )}
-          {!isPassword && iconRight && (
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--u2-text-muted)]" aria-hidden="true">
-              {iconRight}
-            </span>
-          )}
-        </div>
-        {error && (
-          <p id={errorId} role="alert" className="text-xs text-[#ff3366]">
-            {error}
-          </p>
-        )}
-        {!error && helper && (
-          <p id={helperId} className="text-xs text-[var(--u2-text-muted)]">
-            {helper}
-          </p>
-        )}
+        {input}
+        {error && <p className="text-xs text-rose-400">{error}</p>}
       </div>
-    );
-  },
-);
-Input.displayName = "Input";
+    )
+  }
+
+  return input
+}
+
+export { Input }

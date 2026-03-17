@@ -449,15 +449,9 @@ export function BacktestSettings({
         {/* Run button */}
         <Button
           onClick={onRunBacktest}
-          disabled={isMulti && formState.multiStrategies.length < 2}
-          loading={isLoading}
-          variant={canRunBacktest ? (isMulti ? "accent" : "primary") : "secondary"}
+          disabled={isLoading || (isMulti && formState.multiStrategies.length < 2)}
+          variant={canRunBacktest ? "default" : "secondary"}
           className="w-full"
-          icon={!canRunBacktest && !isLoading ? (
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 11V7a4 4 0 00-8 0v4m0 0h8m-8 0v8a2 2 0 002 2h4a2 2 0 002-2v-8" />
-            </svg>
-          ) : undefined}
         >
           {canRunBacktest ? (
             isMulti ? (

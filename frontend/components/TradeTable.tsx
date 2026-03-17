@@ -153,7 +153,7 @@ export function TradeTable({ trades }: TradeTableProps) {
                 <tr key={trade.id} className="hover:bg-[#00f0ff]/[0.02] transition-colors">
                   <td className="px-3 py-2.5 text-slate-400 font-mono-nums">{trade.id}</td>
                   <td className="px-3 py-2.5">
-                    <Badge variant={trade.direction === "LONG" ? "success" : "danger"} size="sm">
+                    <Badge variant={trade.direction === "LONG" ? "default" : "destructive"}>
                       {trade.direction}
                     </Badge>
                   </td>
@@ -198,17 +198,17 @@ export function TradeTable({ trades }: TradeTableProps) {
 }
 
 function ExitReasonBadge({ reason }: { reason: string }) {
-  const config: Record<string, { variant: "success" | "danger" | "info" | "neutral"; label: string }> = {
-    TP: { variant: "success", label: "TP" },
-    SL: { variant: "danger", label: "SL" },
-    Signal: { variant: "info", label: "Signal" },
-    EndOfData: { variant: "neutral", label: "End" },
+  const config: Record<string, { variant: "default" | "destructive" | "secondary" | "outline"; label: string }> = {
+    TP: { variant: "default", label: "TP" },
+    SL: { variant: "destructive", label: "SL" },
+    Signal: { variant: "secondary", label: "Signal" },
+    EndOfData: { variant: "outline", label: "End" },
   };
 
   const { variant, label } = config[reason] || config.EndOfData;
 
   return (
-    <Badge variant={variant} size="sm">
+    <Badge variant={variant}>
       {label}
     </Badge>
   );

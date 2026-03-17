@@ -10,7 +10,7 @@ import { LOCALES, LOCALE_FLAGS, LOCALE_NAMES, type Locale } from "@/lib/i18n/loc
 import { Navbar } from "@/components/Navbar";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { Card, CardHeader, CardBody } from "@/components/ui/Card";
+// Card components reserved for Task 3 redesign
 import { Badge } from "@/components/ui/Badge";
 
 /* ------------------------------------------------------------------ */
@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/Badge";
 
 function PlanBadge({ plan }: { plan: string }) {
   const key = (plan || "free").toLowerCase();
-  const variant = key === "premium" ? "warning" as const : key === "pro" ? "info" as const : "neutral" as const;
+  const variant = key === "premium" ? "default" as const : key === "pro" ? "secondary" as const : "outline" as const;
   const labels: Record<string, string> = { free: "Free", pro: "Pro", premium: "Premium" };
   return <Badge variant={variant}>{labels[key] || key}</Badge>;
 }
@@ -160,19 +160,16 @@ export default function SettingsPage() {
                 <div className="flex gap-3 items-end">
                   <div className="flex-1">
                     <Input
-                      label={t("settings_display_name")}
-                      size="sm"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder={me.email || "Your name"}
                     />
                   </div>
                   <Button
-                    variant="primary"
-                    size="md"
+                    variant="default"
+                    size="default"
                     onClick={saveDisplayName}
                     disabled={saving || !displayName.trim()}
-                    loading={saving}
                   >
                     {t("settings_save")}
                   </Button>
@@ -240,11 +237,7 @@ export default function SettingsPage() {
               </div>
               {me.planCode === "free" && (
                 <Link href="/pricing" className="mt-4 inline-block">
-                  <Button variant="primary" size="md" iconRight={
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  }>
+                  <Button variant="default" size="default">
                     {t("settings_upgrade")}
                   </Button>
                 </Link>
@@ -262,8 +255,8 @@ export default function SettingsPage() {
             <div className="p-6">
               <p className="text-sm mb-4" style={{ color: "var(--u2-text-muted)" }}>{t("settings_delete_desc")}</p>
               <Button
-                variant="danger"
-                size="md"
+                variant="destructive"
+                size="default"
                 onClick={() => {
                   if (confirm(t("settings_delete_confirm"))) {
                     alert(t("settings_delete_contact"));

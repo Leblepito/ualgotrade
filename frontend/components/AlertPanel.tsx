@@ -300,7 +300,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                         rel="noopener noreferrer"
                         className="w-full"
                     >
-                        <Button variant="primary" className="w-full">Open Telegram</Button>
+                        <Button variant="default" className="w-full">Open Telegram</Button>
                     </a>
                     <Button variant="secondary" className="w-full" onClick={confirmTelegramJoined}>
                         I Joined, Continue
@@ -351,7 +351,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                 </svg>
                 <span className="hidden xs:inline">Alerts</span>
                 {activeAlerts.length > 0 && (
-                    <Badge variant="info" size="sm">{activeAlerts.length}</Badge>
+                    <Badge variant="secondary">{activeAlerts.length}</Badge>
                 )}
                 {triggeredList.length > 0 && (
                     <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full animate-pulse" />
@@ -443,7 +443,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                                 <Button
                                     onClick={createPriceAlert}
-                                    loading={loading}
+                                    disabled={loading}
                                     className="w-full mt-2"
                                 >
                                     Create
@@ -502,8 +502,8 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                                 <Button
                                     onClick={createIndicatorAlert}
-                                    loading={loading}
-                                    variant="accent"
+                                    disabled={loading}
+                                    variant="default"
                                     className="w-full mt-2"
                                 >
                                     Create
@@ -605,9 +605,8 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                                 <Button
                                     onClick={createSetupAlert}
-                                    disabled={setupStrategies.length < 2}
-                                    loading={loading}
-                                    variant="accent"
+                                    disabled={setupStrategies.length < 2 || loading}
+                                    variant="default"
                                     className="w-full mt-2"
                                 >
                                     {`Create Setup Alert (${setupStrategies.length} strategies)`}

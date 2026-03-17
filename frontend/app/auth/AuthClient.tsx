@@ -193,42 +193,46 @@ export default function AuthClient() {
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {mode === "signup" && (
-              <Input
-                id="name"
-                label={t("auth_full_name")}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onBlur={() => setTouched((t) => ({ ...t, name: true }))}
-                placeholder="John Doe"
-                error={touched.name && !nameOk ? t("auth_name_hint") : undefined}
-                required
-              />
+              <div>
+                <label htmlFor="name" className="block text-sm font-medium mb-1" style={{ color: "var(--u2-text-secondary)" }}>{t("auth_full_name")}</label>
+                <Input
+                  id="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+                  placeholder="John Doe"
+                  required
+                />
+                {touched.name && !nameOk && <p className="mt-1 text-xs text-rose-400">{t("auth_name_hint")}</p>}
+              </div>
             )}
 
-            <Input
-              id="email"
-              type="email"
-              label={t("auth_email")}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              onBlur={() => setTouched((t) => ({ ...t, email: true }))}
-              placeholder="you@example.com"
-              error={touched.email && !emailOk ? t("auth_email_hint") : undefined}
-              required
-            />
+            <div>
+              <label htmlFor="email" className="block text-sm font-medium mb-1" style={{ color: "var(--u2-text-secondary)" }}>{t("auth_email")}</label>
+              <Input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+                placeholder="you@example.com"
+                required
+              />
+              {touched.email && !emailOk && <p className="mt-1 text-xs text-rose-400">{t("auth_email_hint")}</p>}
+            </div>
 
             <div>
+              <label htmlFor="password" className="block text-sm font-medium mb-1" style={{ color: "var(--u2-text-secondary)" }}>{t("auth_password")}</label>
               <Input
                 id="password"
                 type="password"
-                label={t("auth_password")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 onBlur={() => setTouched((t) => ({ ...t, password: true }))}
                 placeholder="••••••••••••"
-                error={touched.password && mode === "signup" && !passwordOk ? t("auth_pw_hint") : undefined}
                 required
               />
+              {touched.password && mode === "signup" && !passwordOk && <p className="mt-1 text-xs text-rose-400">{t("auth_pw_hint")}</p>}
 
               {mode === "signup" && (
                 <div className="mt-3 grid grid-cols-1 gap-1.5 text-[11px]">
@@ -270,7 +274,6 @@ export default function AuthClient() {
             <Button
               type="submit"
               disabled={!canSubmit}
-              loading={loading}
               size="lg"
               className="w-full"
             >

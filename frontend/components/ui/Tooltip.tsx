@@ -1,111 +1,66 @@
-"use client";
+"use client"
 
-import { useState, useRef, useEffect, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { cn } from "@/lib/cn";
+import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 
-export type TooltipPlacement = "top" | "bottom" | "left" | "right";
+import { cn } from "@/lib/cn"
 
-export interface TooltipProps {
-  content: ReactNode;
-  placement?: TooltipPlacement;
-  delay?: number;
-  children: ReactNode;
-  className?: string;
-}
-
-export function Tooltip({ content, placement = "top", delay = 300, children, className }: TooltipProps) {
-  const [visible, setVisible] = useState(false);
-  const [pos, setPos] = useState({ top: 0, left: 0 });
-  const triggerRef = useRef<HTMLSpanElement>(null);
-  const tooltipRef = useRef<HTMLDivElement>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // eslint-disable-next-line react-hooks/purity
-  const tooltipId = useRef(`tooltip-${Math.random().toString(36).slice(2, 8)}`);
-
-  const show = () => {
-    timerRef.current = setTimeout(() => setVisible(true), delay);
-  };
-  const hide = () => {
-    clearTimeout(timerRef.current);
-    setVisible(false);
-  };
-
-  useEffect(() => {
-    if (!visible || !triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    const gap = 8;
-    let top = 0;
-    let left = 0;
-
-    switch (placement) {
-      case "top":
-        top = rect.top - gap + window.scrollY;
-        left = rect.left + rect.width / 2 + window.scrollX;
-        break;
-      case "bottom":
-        top = rect.bottom + gap + window.scrollY;
-        left = rect.left + rect.width / 2 + window.scrollX;
-        break;
-      case "left":
-        top = rect.top + rect.height / 2 + window.scrollY;
-        left = rect.left - gap + window.scrollX;
-        break;
-      case "right":
-        top = rect.top + rect.height / 2 + window.scrollY;
-        left = rect.right + gap + window.scrollX;
-        break;
-    }
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPos({ top, left });
-  }, [visible, placement]);
-
-  useEffect(() => () => clearTimeout(timerRef.current), []);
-
-  const transformOrigin = {
-    top: "translateX(-50%) translateY(-100%)",
-    bottom: "translateX(-50%)",
-    left: "translateX(-100%) translateY(-50%)",
-    right: "translateY(-50%)",
-  };
-
+function TooltipProvider({
+  delay = 0,
+  ...props
+}: TooltipPrimitive.Provider.Props) {
   return (
-    <>
-      <span
-        ref={triggerRef}
-        onMouseEnter={show}
-        onMouseLeave={hide}
-        onFocus={show}
-        onBlur={hide}
-        aria-describedby={visible ? tooltipId.current : undefined}
-        className="inline-flex"
-      >
-        {children}
-      </span>
-      {visible &&
-        createPortal(
-          <div
-            ref={tooltipRef}
-            id={tooltipId.current}
-            role="tooltip"
-            style={{
-              position: "absolute",
-              top: pos.top,
-              left: pos.left,
-              transform: transformOrigin[placement],
-              zIndex: 70,
-            }}
-            className={cn(
-              "px-3 py-1.5 text-xs font-medium rounded-lg",
-              "bg-[#0d1117] text-slate-100 border border-[var(--u2-border-default)] shadow-lg",
-              "pointer-events-none animate-fade-in",
-              className,
-            )}
-          >
-            {content}
-          </div>,
-          document.body,
-        )}
-    </>
-  );
+    <TooltipPrimitive.Provider
+      data-slot="tooltip-provider"
+      delay={delay}
+      {...props}
+    />
+  )
 }
+
+function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
+  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />
+}
+
+function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
+  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
+}
+
+function TooltipContent({
+  className,
+  side = "top",
+  sideOffset = 4,
+  align = "center",
+  alignOffset = 0,
+  children,
+  ...props
+}: TooltipPrimitive.Popup.Props &
+  Pick<
+    TooltipPrimitive.Positioner.Props,
+    "align" | "alignOffset" | "side" | "sideOffset"
+  >) {
+  return (
+    <TooltipPrimitive.Portal>
+      <TooltipPrimitive.Positioner
+        align={align}
+        alignOffset={alignOffset}
+        side={side}
+        sideOffset={sideOffset}
+        className="isolate z-50"
+      >
+        <TooltipPrimitive.Popup
+          data-slot="tooltip-content"
+          className={cn(
+            "z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-xs text-background has-data-[slot=kbd]:pr-1.5 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            className
+          )}
+          {...props}
+        >
+          {children}
+          <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground data-[side=bottom]:top-1 data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5" />
+        </TooltipPrimitive.Popup>
+      </TooltipPrimitive.Positioner>
+    </TooltipPrimitive.Portal>
+  )
+}
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
