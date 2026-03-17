@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import withBundleAnalyzer from "@next/bundle-analyzer";
+import { withSentryConfig } from "@sentry/nextjs";
 
 const nextConfig: NextConfig = {
     output: "standalone",
@@ -44,4 +45,8 @@ const nextConfig: NextConfig = {
 };
 
 const analyze = withBundleAnalyzer({ enabled: process.env.ANALYZE === "true" });
-export default analyze(nextConfig);
+export default withSentryConfig(analyze(nextConfig), {
+  silent: true,
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+});
