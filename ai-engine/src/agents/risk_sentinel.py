@@ -474,6 +474,17 @@ class RiskSentinelAgent(BaseAgent):
         """Increment daily trade counter after a signal is approved and executed."""
         self._daily_trade_count += 1
 
+    def get_risk_level(self, risk_score: float) -> str:
+        thresholds = getattr(self, '_risk_thresholds', {"green_max": 0.4, "yellow_max": 0.7})
+        if risk_score > thresholds.get("yellow_max", 0.7):
+            return "red"
+        elif risk_score > thresholds.get("green_max", 0.4):
+            return "yellow"
+        return "green"
+
+    def get_position_multiplier(self, level: str) -> float:
+        return {"green": 1.0, "yellow": 0.5, "red": 0.0}.get(level, 1.0)
+
     async def revise(self, own_r1, context):
         from src.core.pipeline import AgentAnalysis
         revised_confidence = own_r1.confidence

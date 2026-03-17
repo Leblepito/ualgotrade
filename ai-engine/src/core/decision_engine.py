@@ -91,15 +91,20 @@ class DecisionEngine:
 
         net_confidence = (weighted_approve - weighted_reject) / total_weight if total_weight > 0 else 0.0
 
-        # Risk sentinel hard veto: only on critical risk (confidence > 0.85,
-        # i.e. risk_score > 0.85 — kill switch level events)
+        # Graduated risk veto: green/yellow/red based on risk sentinel confidence
         risk_vote = next((v for v in votes if v.agent_name == "risk_sentinel"), None)
-        risk_veto = risk_vote and risk_vote.vote == VoteType.REJECT and risk_vote.confidence > 0.85
+        risk_level = "green"
+        if risk_vote and risk_vote.vote == VoteType.REJECT:
+            if risk_vote.confidence > 0.7:
+                risk_level = "red"
+            elif risk_vote.confidence > 0.4:
+                risk_level = "yellow"
+        hard_veto = risk_level == "red"
 
         # Approve when net confidence meets threshold (net_confidence handles approve vs reject balance)
         approved = (
             net_confidence >= self.min_confidence
-            and not risk_veto
+            and not hard_veto
         )
 
         result = ConsensusResult(
@@ -120,7 +125,7 @@ class DecisionEngine:
         logger.info(
             f"Consensus for {signal.symbol}: "
             f"{'APPROVED' if approved else 'REJECTED'} "
-            f"(net_confidence={net_confidence:.2%}, veto={risk_veto})"
+            f"(net_confidence={net_confidence:.2%}, risk_level={risk_level}, hard_veto={hard_veto})"
         )
 
         # Emit signal.approved event for the Trade Execution Pipeline
