@@ -56,6 +56,9 @@ next-env.d.ts
 *.swo
 *~
 
+# Superpowers / internal tooling
+.superpowers/
+
 # Sensitive / temporary
 tmp_vars.json
 *.local.json
