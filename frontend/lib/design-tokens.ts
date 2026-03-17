@@ -9,31 +9,31 @@
 // ── Renkler ──────────────────────────────────────────────
 export const colors = {
   // Brand
-  primary: "#06b6d4", // cyan-500
-  primaryLight: "#22d3ee", // cyan-400 (hover)
-  primaryDark: "#0891b2", // cyan-600
-  primaryMuted: "rgba(6,182,212,0.1)",
-  primaryBorder: "rgba(6,182,212,0.3)",
+  primary: "#6366f1", // indigo-500
+  primaryLight: "#818cf8", // indigo-400 (hover)
+  primaryDark: "#4f46e5", // indigo-600
+  primaryMuted: "rgba(99,102,241,0.1)",
+  primaryBorder: "rgba(99,102,241,0.3)",
 
   secondary: "#3b82f6", // blue-500
   secondaryDark: "#2563eb", // blue-600
 
-  accent: "#a855f7", // violet-500
-  accentMuted: "rgba(168,85,247,0.1)",
-  accentBorder: "rgba(168,85,247,0.3)",
+  accent: "#8b5cf6", // violet-500
+  accentMuted: "rgba(139,92,246,0.1)",
+  accentBorder: "rgba(139,92,246,0.3)",
 
   // Semantic / status
-  success: "#34d399", // emerald-400
-  successBg: "rgba(52,211,153,0.1)",
-  danger: "#f87171", // red-400
-  dangerBg: "rgba(248,113,113,0.1)",
-  warning: "#fbbf24", // amber-400
-  warningBg: "rgba(251,191,36,0.1)",
-  info: "#22d3ee", // cyan-400
+  success: "#22c55e", // green-500
+  successBg: "rgba(34,197,94,0.1)",
+  danger: "#ef4444", // red-500
+  dangerBg: "rgba(239,68,68,0.1)",
+  warning: "#f59e0b", // amber-500
+  warningBg: "rgba(245,158,11,0.1)",
+  info: "#818cf8", // indigo-400
 
   // Trading
-  long: "#34d399",
-  short: "#f87171",
+  long: "#22c55e",
+  short: "#ef4444",
 
   // Surfaces (dark)
   surfaceBase: "#000000",
@@ -68,9 +68,8 @@ export const colors = {
 // ── Tipografi ────────────────────────────────────────────
 export const typography = {
   fontFamily: {
-    sans: "var(--font-inter), system-ui, -apple-system, sans-serif",
-    display: "var(--font-space), system-ui, sans-serif",
-    mono: "ui-monospace, 'Cascadia Code', 'Fira Code', monospace",
+    sans: "var(--font-sans), Inter, system-ui, sans-serif",
+    mono: "var(--font-mono), 'JetBrains Mono', monospace",
   },
   fontSize: {
     xs: "0.75rem", // 12px
@@ -120,7 +119,7 @@ export const effects = {
   glassBg: colors.surfaceRaised,
   glassBorder: colors.borderDefault,
 
-  shadowGlow: `0 0 20px rgba(6,182,212,0.25)`,
+  shadowGlow: `0 0 20px rgba(99,102,241,0.25)`,
   shadowLg: "0 25px 50px -12px rgba(0,0,0,0.25)",
   shadowSm: "0 1px 3px rgba(0,0,0,0.2)",
 } as const;

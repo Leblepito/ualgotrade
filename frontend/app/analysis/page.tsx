@@ -10,6 +10,7 @@ import { useSwarmContext } from "@/contexts/SwarmWebSocketContext";
 import { useBinanceStream } from "@/hooks/useBinanceStream";
 import { Footer } from "@/components/Footer";
 import type { TradingSignal } from "@/types/swarm";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/Tabs";
 
 /* ── Shared symbol list (synced with BotDashboard + Signals) ── */
 const AVAILABLE_SYMBOLS = [
@@ -218,43 +219,24 @@ export default function AnalysisPage() {
           )}
 
           {/* Tabs */}
-          <div className="flex gap-1.5 mb-5">
-            {(["scan", "signals", "positions"] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`px-4 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider transition-all border font-display ${
-                  tab === t
-                    ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
-                    : "bg-[var(--u2-surface-overlay)] border-[var(--u2-surface-hover)] text-[var(--u2-text-muted)] hover:text-[var(--u2-text-secondary)]"
-                }`}
-              >
-                {t === "scan" && "EW+SMC Scan"}
-                {t === "signals" && `Signals (${(wsSignals || []).length})`}
-                {t === "positions" && `Positions (${activePositions.length})`}
-              </button>
-            ))}
-          </div>
+          <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="mb-5">
+            <TabsList variant="line" className="mb-5">
+              <TabsTrigger value="scan">EW+SMC Scan</TabsTrigger>
+              <TabsTrigger value="signals">Signals ({(wsSignals || []).length})</TabsTrigger>
+              <TabsTrigger value="positions">Positions ({activePositions.length})</TabsTrigger>
+            </TabsList>
 
           {/* ── Tab: Scan ── */}
-          {tab === "scan" && (
+          <TabsContent value="scan">
             <div>
               <div className="flex flex-wrap items-center gap-3 mb-5">
-                <div className="flex gap-1.5">
-                  {TIMEFRAMES.map((tf) => (
-                    <button
-                      key={tf}
-                      onClick={() => setSelectedTf(tf)}
-                      className={`px-3 py-1.5 rounded text-[10px] font-bold font-mono-nums border transition-all ${
-                        selectedTf === tf
-                          ? "bg-[#ffaa00]/10 border-[#ffaa00]/30 text-[#ffaa00]"
-                          : "bg-[var(--u2-surface-overlay)] border-[var(--u2-surface-hover)] text-[var(--u2-text-muted)] hover:text-[var(--u2-text-secondary)]"
-                      }`}
-                    >
-                      {tf}
-                    </button>
-                  ))}
-                </div>
+                <Tabs value={selectedTf} onValueChange={setSelectedTf}>
+                  <TabsList variant="line">
+                    {TIMEFRAMES.map((tf) => (
+                      <TabsTrigger key={tf} value={tf}>{tf}</TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
                 <button
                   onClick={handleScan}
                   disabled={scanning}
@@ -365,10 +347,10 @@ export default function AnalysisPage() {
                 </div>
               )}
             </div>
-          )}
+          </TabsContent>
 
           {/* ── Tab: Signals ── */}
-          {tab === "signals" && (
+          <TabsContent value="signals">
             <div>
               <SignalFeed signals={symbolSignals} livePrices={tickers} />
               {symbolSignals.length === 0 && (
@@ -378,10 +360,10 @@ export default function AnalysisPage() {
                 </div>
               )}
             </div>
-          )}
+          </TabsContent>
 
           {/* ── Tab: Positions ── */}
-          {tab === "positions" && (
+          <TabsContent value="positions">
             <div>
               {activePositions.length === 0 ? (
                 <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-8 text-center">
@@ -459,7 +441,8 @@ export default function AnalysisPage() {
                 </div>
               )}
             </div>
-          )}
+          </TabsContent>
+          </Tabs>
 
           {/* Quick Links */}
           <div className="mt-8 flex gap-3">

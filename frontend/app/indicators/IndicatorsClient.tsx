@@ -20,7 +20,7 @@ import { type Drawing, type DrawingState, createDrawingState } from "@/lib/drawi
 import { Watchlist } from "@/components/Watchlist";
 import FundingMsbSetupPanel, { type TradeSetupData } from "@/components/FundingMsbSetupPanel";
 import type { IChartApi } from "lightweight-charts";
-import { SkeletonPulse } from "@/components/Skeleton";
+import { SkeletonPulse } from "@/components/SkeletonPatterns";
 
 const FinancialChart = dynamic(
   () => import("@/components/FinancialChart").then((mod) => mod.FinancialChart),

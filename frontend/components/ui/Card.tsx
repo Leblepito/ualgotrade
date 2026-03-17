@@ -1,56 +1,103 @@
-"use client";
+import * as React from "react"
 
-import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/cn"
 
-export type CardVariant = "panel" | "interactive" | "subtle";
-
-export interface CardProps extends HTMLAttributes<HTMLDivElement> {
-  variant?: CardVariant;
-}
-
-const variantStyles: Record<CardVariant, string> = {
-  panel: "glass-panel rounded-2xl",
-  interactive:
-    "glass-card rounded-2xl cursor-pointer hover:scale-[1.01]",
-  subtle:
-    "rounded-2xl border border-[var(--u2-border-default)] bg-[var(--u2-surface-overlay)] hover:bg-[var(--u2-surface-hover)] transition-all duration-300",
-};
-
-export const Card = forwardRef<HTMLDivElement, CardProps>(
-  ({ variant = "panel", className, children, ...props }, ref) => (
-    <div ref={ref} className={cn(variantStyles[variant], className)} {...props}>
-      {children}
-    </div>
-  ),
-);
-Card.displayName = "Card";
-
-// ── Sub-components ──────────────────────────────────────
-interface SlotProps extends HTMLAttributes<HTMLDivElement> {
-  children: ReactNode;
-}
-
-export function CardHeader({ className, children, ...props }: SlotProps) {
+function Card({
+  className,
+  size = "default",
+  ...props
+}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
   return (
-    <div className={cn("px-5 pt-5 pb-3", className)} {...props}>
-      {children}
-    </div>
-  );
+    <div
+      data-slot="card"
+      data-size={size}
+      className={cn(
+        "group/card flex flex-col gap-4 overflow-hidden rounded-xl bg-card py-4 text-sm text-card-foreground ring-1 ring-foreground/10 has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        className
+      )}
+      {...props}
+    />
+  )
 }
 
-export function CardBody({ className, children, ...props }: SlotProps) {
+function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div className={cn("px-5 py-3", className)} {...props}>
-      {children}
-    </div>
-  );
+    <div
+      data-slot="card-header"
+      className={cn(
+        "group/card-header @container/card-header grid auto-rows-min items-start gap-1 rounded-t-xl px-4 group-data-[size=sm]/card:px-3 has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-4 group-data-[size=sm]/card:[.border-b]:pb-3",
+        className
+      )}
+      {...props}
+    />
+  )
 }
 
-export function CardFooter({ className, children, ...props }: SlotProps) {
+function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div className={cn("px-5 pt-3 pb-5 border-t border-[var(--u2-border-subtle)]", className)} {...props}>
-      {children}
-    </div>
-  );
+    <div
+      data-slot="card-title"
+      className={cn(
+        "text-base leading-snug font-medium group-data-[size=sm]/card:text-sm",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-description"
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    />
+  )
+}
+
+function CardAction({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-action"
+      className={cn(
+        "col-start-2 row-span-2 row-start-1 self-start justify-self-end",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function CardContent({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-content"
+      className={cn("px-4 group-data-[size=sm]/card:px-3", className)}
+      {...props}
+    />
+  )
+}
+
+function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-footer"
+      className={cn(
+        "flex items-center rounded-b-xl border-t bg-muted/50 p-4 group-data-[size=sm]/card:p-3",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export {
+  Card,
+  CardHeader,
+  CardFooter,
+  CardTitle,
+  CardAction,
+  CardDescription,
+  CardContent,
 }

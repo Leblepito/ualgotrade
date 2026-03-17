@@ -10,8 +10,11 @@ import { LOCALES, LOCALE_FLAGS, LOCALE_NAMES, type Locale } from "@/lib/i18n/loc
 import { Navbar } from "@/components/Navbar";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { Card, CardHeader, CardBody } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/Tabs";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import TwoFactorSetup from "@/components/TwoFactorSetup";
+import { Info } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /*  Plan badge                                                          */
@@ -19,7 +22,7 @@ import { Badge } from "@/components/ui/Badge";
 
 function PlanBadge({ plan }: { plan: string }) {
   const key = (plan || "free").toLowerCase();
-  const variant = key === "premium" ? "warning" as const : key === "pro" ? "info" as const : "neutral" as const;
+  const variant = key === "premium" ? "default" as const : key === "pro" ? "secondary" as const : "outline" as const;
   const labels: Record<string, string> = { free: "Free", pro: "Pro", premium: "Premium" };
   return <Badge variant={variant}>{labels[key] || key}</Badge>;
 }
@@ -116,7 +119,7 @@ export default function SettingsPage() {
 
       <div className="max-w-2xl mx-auto px-6 py-12">
         {/* Header */}
-        <div className="mb-10">
+        <div className="mb-8">
           <Link
             href="/indicators"
             className="inline-flex items-center gap-1.5 text-sm mb-6 transition-colors hover:opacity-80"
@@ -149,132 +152,182 @@ export default function SettingsPage() {
           </div>
         )}
 
-        {/* ---- Profile section ---- */}
-        <section className="mb-6">
-          <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid var(--u2-border-subtle)" }}>
-            <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
-              <h2 className="text-sm font-semibold font-display uppercase tracking-wider" style={{ color: "var(--u2-text-primary)" }}>{t("settings_profile")}</h2>
-            </div>
-            <div className="p-6 space-y-4">
-              <div>
-                <div className="flex gap-3 items-end">
-                  <div className="flex-1">
-                    <Input
-                      label={t("settings_display_name")}
-                      size="sm"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder={me.email || "Your name"}
-                    />
+        {/* ---- Tabs ---- */}
+        <Tabs defaultValue="profil">
+          <TabsList variant="line" className="mb-6 w-full">
+            <TabsTrigger value="profil">Profil</TabsTrigger>
+            <TabsTrigger value="guvenlik">Güvenlik</TabsTrigger>
+            <TabsTrigger value="bildirimler">Bildirimler</TabsTrigger>
+            <TabsTrigger value="api">API Anahtarları</TabsTrigger>
+          </TabsList>
+
+          {/* ── Profil ── */}
+          <TabsContent value="profil">
+            <div className="space-y-6">
+              {/* Profile section */}
+              <section>
+                <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid var(--u2-border-subtle)" }}>
+                  <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
+                    <h2 className="text-sm font-semibold font-display uppercase tracking-wider" style={{ color: "var(--u2-text-primary)" }}>{t("settings_profile")}</h2>
                   </div>
-                  <Button
-                    variant="primary"
-                    size="md"
-                    onClick={saveDisplayName}
-                    disabled={saving || !displayName.trim()}
-                    loading={saving}
-                  >
-                    {t("settings_save")}
-                  </Button>
+                  <div className="p-6 space-y-4">
+                    <div>
+                      <div className="flex gap-3 items-end">
+                        <div className="flex-1">
+                          <Input
+                            value={displayName}
+                            onChange={(e) => setDisplayName(e.target.value)}
+                            placeholder={me.email || "Your name"}
+                          />
+                        </div>
+                        <Button
+                          variant="default"
+                          size="default"
+                          onClick={saveDisplayName}
+                          disabled={saving || !displayName.trim()}
+                        >
+                          {t("settings_save")}
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--u2-text-muted)" }}>{t("settings_email")}</label>
+                      <p className="px-4 py-2.5 rounded-lg text-sm" style={{ background: "var(--u2-surface-overlay)", border: "1px solid var(--u2-border-subtle)", color: "var(--u2-text-muted)" }}>
+                        {me.email}
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </section>
 
-              <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--u2-text-muted)" }}>{t("settings_email")}</label>
-                <p className="px-4 py-2.5 rounded-lg text-sm" style={{ background: "var(--u2-surface-overlay)", border: "1px solid var(--u2-border-subtle)", color: "var(--u2-text-muted)" }}>
-                  {me.email}
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
+              {/* Language section */}
+              <section>
+                <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid var(--u2-border-subtle)" }}>
+                  <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
+                    <h2 className="text-sm font-semibold font-display uppercase tracking-wider" style={{ color: "var(--u2-text-primary)" }}>{t("settings_language")}</h2>
+                  </div>
+                  <div className="p-6">
+                    <p className="text-sm mb-4" style={{ color: "var(--u2-text-muted)" }}>{t("settings_language_desc")}</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {LOCALES.map((loc) => (
+                        <button
+                          key={loc}
+                          type="button"
+                          onClick={() => handleLocaleChange(loc as Locale)}
+                          className={`flex items-center gap-3 px-4 py-3 rounded-lg border font-medium transition-all text-sm ${
+                            locale === loc
+                              ? "border-[#00f0ff]/60 bg-[#00f0ff]/10 text-[#00f0ff]"
+                              : "hover:opacity-80"
+                          }`}
+                          style={locale !== loc ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-overlay)", color: "var(--u2-text-muted)" } : undefined}
+                        >
+                          <span className="text-xl">{LOCALE_FLAGS[loc as Locale]}</span>
+                          <span>{LOCALE_NAMES[loc as Locale]}</span>
+                          {locale === loc && (
+                            <svg className="w-4 h-4 ml-auto text-[#00f0ff]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                            </svg>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </section>
 
-        {/* ---- Language section ---- */}
-        <section className="mb-6">
-          <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid var(--u2-border-subtle)" }}>
-            <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
-              <h2 className="text-sm font-semibold font-display uppercase tracking-wider" style={{ color: "var(--u2-text-primary)" }}>{t("settings_language")}</h2>
-            </div>
-            <div className="p-6">
-              <p className="text-sm mb-4" style={{ color: "var(--u2-text-muted)" }}>{t("settings_language_desc")}</p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {LOCALES.map((loc) => (
-                  <button
-                    key={loc}
-                    type="button"
-                    onClick={() => handleLocaleChange(loc as Locale)}
-                    className={`flex items-center gap-3 px-4 py-3 rounded-lg border font-medium transition-all text-sm ${
-                      locale === loc
-                        ? "border-[#00f0ff]/60 bg-[#00f0ff]/10 text-[#00f0ff]"
-                        : "hover:opacity-80"
-                    }`}
-                    style={locale !== loc ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-overlay)", color: "var(--u2-text-muted)" } : undefined}
-                  >
-                    <span className="text-xl">{LOCALE_FLAGS[loc as Locale]}</span>
-                    <span>{LOCALE_NAMES[loc as Locale]}</span>
-                    {locale === loc && (
-                      <svg className="w-4 h-4 ml-auto text-[#00f0ff]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                      </svg>
+              {/* Subscription section */}
+              <section>
+                <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid var(--u2-border-subtle)" }}>
+                  <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
+                    <h2 className="text-sm font-semibold font-display uppercase tracking-wider" style={{ color: "var(--u2-text-primary)" }}>{t("settings_subscription")}</h2>
+                  </div>
+                  <div className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium" style={{ color: "var(--u2-text-muted)" }}>{t("settings_current_plan")}</p>
+                        <p className="text-xs text-slate-600 mt-0.5">{t("settings_plan_desc")}</p>
+                      </div>
+                      <PlanBadge plan={me.planCode} />
+                    </div>
+                    {me.planCode === "free" && (
+                      <Link href="/pricing" className="mt-4 inline-block">
+                        <Button variant="default" size="default">
+                          {t("settings_upgrade")}
+                        </Button>
+                      </Link>
                     )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ---- Subscription section ---- */}
-        <section className="mb-6">
-          <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid var(--u2-border-subtle)" }}>
-            <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
-              <h2 className="text-sm font-semibold font-display uppercase tracking-wider" style={{ color: "var(--u2-text-primary)" }}>{t("settings_subscription")}</h2>
-            </div>
-            <div className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium" style={{ color: "var(--u2-text-muted)" }}>{t("settings_current_plan")}</p>
-                  <p className="text-xs text-slate-600 mt-0.5">{t("settings_plan_desc")}</p>
+                  </div>
                 </div>
-                <PlanBadge plan={me.planCode} />
-              </div>
-              {me.planCode === "free" && (
-                <Link href="/pricing" className="mt-4 inline-block">
-                  <Button variant="primary" size="md" iconRight={
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  }>
-                    {t("settings_upgrade")}
-                  </Button>
-                </Link>
-              )}
-            </div>
-          </div>
-        </section>
+              </section>
 
-        {/* ---- Danger zone ---- */}
-        <section>
-          <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid rgba(255, 51, 102, 0.1)" }}>
-            <div className="px-6 py-4" style={{ borderBottom: "1px solid rgba(255, 51, 102, 0.1)" }}>
-              <h2 className="text-sm font-semibold text-[#ff3366] uppercase tracking-wider">{t("settings_danger_zone")}</h2>
+              {/* Danger zone */}
+              <section>
+                <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid rgba(255, 51, 102, 0.1)" }}>
+                  <div className="px-6 py-4" style={{ borderBottom: "1px solid rgba(255, 51, 102, 0.1)" }}>
+                    <h2 className="text-sm font-semibold text-[#ff3366] uppercase tracking-wider">{t("settings_danger_zone")}</h2>
+                  </div>
+                  <div className="p-6">
+                    <p className="text-sm mb-4" style={{ color: "var(--u2-text-muted)" }}>{t("settings_delete_desc")}</p>
+                    <Button
+                      variant="destructive"
+                      size="default"
+                      onClick={() => {
+                        if (confirm(t("settings_delete_confirm"))) {
+                          alert(t("settings_delete_contact"));
+                        }
+                      }}
+                    >
+                      {t("settings_delete_account")}
+                    </Button>
+                  </div>
+                </div>
+              </section>
             </div>
-            <div className="p-6">
-              <p className="text-sm mb-4" style={{ color: "var(--u2-text-muted)" }}>{t("settings_delete_desc")}</p>
-              <Button
-                variant="danger"
-                size="md"
-                onClick={() => {
-                  if (confirm(t("settings_delete_confirm"))) {
-                    alert(t("settings_delete_contact"));
-                  }
-                }}
-              >
-                {t("settings_delete_account")}
-              </Button>
+          </TabsContent>
+
+          {/* ── Güvenlik ── */}
+          <TabsContent value="guvenlik">
+            <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid var(--u2-border-subtle)" }}>
+              <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
+                <h2 className="text-sm font-semibold font-display uppercase tracking-wider" style={{ color: "var(--u2-text-primary)" }}>İki Faktörlü Doğrulama</h2>
+              </div>
+              <div className="p-6">
+                <TwoFactorSetup />
+              </div>
             </div>
-          </div>
-        </section>
+          </TabsContent>
+
+          {/* ── Bildirimler ── */}
+          <TabsContent value="bildirimler">
+            <div className="rounded-lg overflow-hidden" style={{ background: "var(--u2-surface-raised)", border: "1px solid var(--u2-border-subtle)" }}>
+              <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
+                <h2 className="text-sm font-semibold font-display uppercase tracking-wider" style={{ color: "var(--u2-text-primary)" }}>Bildirimler</h2>
+              </div>
+              <div className="p-6 space-y-4">
+                <p className="text-sm" style={{ color: "var(--u2-text-muted)" }}>
+                  Sinyal bildirimleri, bot durum güncellemeleri ve fiyat alarmları yakında burada yapılandırılabilecek.
+                </p>
+                <div className="flex items-center gap-3 px-4 py-3 rounded-lg text-xs" style={{ background: "var(--u2-surface-overlay)", color: "var(--u2-text-muted)", border: "1px solid var(--u2-border-subtle)" }}>
+                  <span>Şu an bildirimler uygulama içi olarak çalışmaktadır. Yakında e-posta ve Telegram seçenekleri eklenecek.</span>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* ── API Anahtarları ── */}
+          <TabsContent value="api">
+            <div className="space-y-4">
+              <Alert>
+                <Info className="h-4 w-4" />
+                <AlertTitle>Yakında</AlertTitle>
+                <AlertDescription>
+                  API anahtar yönetimi yakında bu bölümde kullanıma açılacaktır. Exchange bağlantılarınızı güvenli şekilde yönetebileceksiniz.
+                </AlertDescription>
+              </Alert>
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );
