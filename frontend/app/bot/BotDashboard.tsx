@@ -10,6 +10,17 @@ import { LiveTickerBar } from "@/components/LiveTickerBar";
 import { FundingRateBanner } from "@/components/FundingRateBanner";
 import WSStatusIndicator from "@/components/WSStatusIndicator";
 import type { TradingSignal } from "@/types/swarm";
+import {
+  AlertDialog,
+  AlertDialogTrigger,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from "@/components/ui/alert-dialog";
 
 /* ================================================================== */
 /*  Types                                                               */
@@ -617,6 +628,7 @@ export default function BotDashboard() {
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [killSwitchDialogOpen, setKillSwitchDialogOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [tab, setTab] = useState<TabKey>("overview");
 
@@ -1986,10 +1998,35 @@ export default function BotDashboard() {
                         </button>
                       </div>
 
-                      <button onClick={handleStop} disabled={stopping}
-                        className="w-full sm:w-auto px-6 py-2.5 bg-[#ff3366] hover:bg-[#e02d5a] disabled:bg-slate-800 disabled:text-slate-600 text-white font-bold rounded-lg transition-colors font-display">
-                        {stopping ? "Stopping..." : "Stop Bot"}
-                      </button>
+                      <AlertDialog open={killSwitchDialogOpen} onOpenChange={setKillSwitchDialogOpen}>
+                        <AlertDialogTrigger
+                          render={
+                            <button
+                              disabled={stopping}
+                              className="w-full sm:w-auto px-6 py-2.5 bg-[#ff3366] hover:bg-[#e02d5a] disabled:bg-slate-800 disabled:text-slate-600 text-white font-bold rounded-lg transition-colors font-display"
+                            />
+                          }
+                        >
+                          {stopping ? "Stopping..." : "Kill Switch"}
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>{"Kill Switch'i Aktifleştir"}</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              {"Tüm botlar durdurulacak ve açık emirler iptal edilecek. Bu işlem geri alınamaz."}
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>{"İptal"}</AlertDialogCancel>
+                            <AlertDialogAction
+                              variant="destructive"
+                              onClick={() => { setKillSwitchDialogOpen(false); handleStop(); }}
+                            >
+                              {"Kill Switch'i Aktifleştir"}
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
                     </div>
                   )}
                 </div>
