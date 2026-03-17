@@ -1410,14 +1410,18 @@ class BotOrchestrator:
                         trade._original_qty = trade.quantity
 
                     # ── DECISION ──
-                    if sl_count == 1 and tp_count == 2:
-                        # Perfect — check if TP1 filled (qty dropped >40% from ORIGINAL)
+                    # Rule: place orders ONCE at entry, then NEVER touch again.
+                    # Only exception: TP1 fill → move SL to breakeven.
+                    # Valid states: (1,2)=normal, (1,1)=TP1 filled, (1,0)=TP1+TP2 filled,
+                    # (0,0)=no orders yet. Anything else with excess → cleanup only.
+
+                    if sl_count >= 1 and tp_count >= 1:
+                        # Has at least 1 SL and 1 TP → DO NOTHING (orders exist, don't touch)
+                        # Check TP1 fill: qty dropped >40% from original
                         if pos_amt < trade._original_qty * 0.55 and trade.status == "open":
-                            # TP1 filled — move SL to breakeven
                             trade.status = "tp1_hit"
                             be_price = trade.entry_price * (1.001 if trade.direction == "LONG" else 0.999)
                             be_price = self._trading_client.round_price(be_price, info)
-                            # Cancel old SL, place new at breakeven
                             for sl_o in sl_orders:
                                 oid = sl_o.get("algoId") or sl_o.get("orderId")
                                 if oid:
@@ -1436,10 +1440,18 @@ class BotOrchestrator:
                             except Exception as e:
                                 logger.error("[reconcile] Failed to move SL to BE for %s: %s", symbol, e)
                             state_changed = True
-                        # else: everything correct, do nothing
+                        # Cleanup excess only (>1 SL or >2 TP)
+                        elif sl_count > 1 or tp_count > 2:
+                            await self._cleanup_excess_orders(symbol, pos_side, sl_orders, tp_orders, expected_tp_count=2)
+                            state_changed = True
+                        # else: correct count, do nothing
+
+                    elif sl_count == 1 and tp_count == 0:
+                        # SL exists, TPs gone (both filled) → do nothing, SL protects
+                        pass
 
                     elif sl_count == 0 and tp_count == 0:
-                        # No orders — place initial SL + TP1 + TP2
+                        # No orders at all — place initial SL + TP1 + TP2
                         if trade.stop_loss <= 0:
                             if trade.direction == "LONG":
                                 trade.stop_loss = trade.entry_price * 0.97
@@ -1451,19 +1463,10 @@ class BotOrchestrator:
                         await self._replace_orders_for_trade(trade, position_qty, sl_side, pos_side, info, now)
                         state_changed = True
 
-                    else:
-                        # Wrong count — cancel all, re-place correct set
-                        # Ensure SL/TP defaults exist before placing
-                        if trade.stop_loss <= 0:
-                            if trade.direction == "LONG":
-                                trade.stop_loss = trade.entry_price * 0.97
-                                trade.take_profit_1 = trade.take_profit_1 or trade.entry_price * 1.04
-                            else:
-                                trade.stop_loss = trade.entry_price * 1.03
-                                trade.take_profit_1 = trade.take_profit_1 or trade.entry_price * 0.96
-                        logger.info("[reconcile] %s wrong order count (SL=%d TP=%d) — resetting to 1+2", symbol, sl_count, tp_count)
-                        await self._replace_orders_for_trade(trade, position_qty, sl_side, pos_side, info, now)
-                        state_changed = True
+                    elif sl_count == 0 and tp_count >= 1:
+                        # SL missing but TP exists → SL may have been cancelled, don't re-place
+                        # (SL fill = position closed, handled by stale trade removal)
+                        pass
 
                     # Sync qty AFTER decision (so TP1 detection uses original qty)
                     if abs(trade.quantity - pos_amt) / max(trade.quantity, 0.0001) > 0.01:
