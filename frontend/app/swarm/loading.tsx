@@ -1,4 +1,4 @@
-import { SkeletonPulse, SkeletonCard } from "@/components/Skeleton";
+import { SkeletonPulse, SkeletonCard } from "@/components/SkeletonPatterns";
 
 export default function SwarmLoading() {
   return (

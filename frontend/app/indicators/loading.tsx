@@ -1,4 +1,4 @@
-import { SkeletonChart, SkeletonPulse } from "@/components/Skeleton";
+import { SkeletonChart, SkeletonPulse } from "@/components/SkeletonPatterns";
 
 export default function IndicatorsLoading() {
   return (

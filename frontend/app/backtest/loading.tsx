@@ -1,4 +1,4 @@
-import { SkeletonPulse, SkeletonTable } from "@/components/Skeleton";
+import { SkeletonPulse, SkeletonTable } from "@/components/SkeletonPatterns";
 
 export default function BacktestLoading() {
   return (
