@@ -21,4 +21,5 @@ public interface IAuthService
     Task ResendVerificationEmailAsync(string email, CancellationToken ct);
     Task RequestPasswordResetAsync(string email, CancellationToken ct);
     Task ResetPasswordAsync(string token, string newPassword, CancellationToken ct);
+    Task<AuthResponse> CompleteSignInAsync(Guid userId, HttpContext context, CancellationToken ct = default);
 }

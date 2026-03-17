@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FinancePlatform.API.Auth;
 using FinancePlatform.API.Middleware;
+using FinancePlatform.Infrastructure.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -18,11 +19,25 @@ public class AuthController : ControllerBase
 {
     private readonly IAuthService _auth;
     private readonly AuthOptions _options;
+    private readonly JwtTokenService _jwt;
+    private readonly IAuthRepository _repo;
+    private readonly ITwoFactorService _twoFactor;
+    private readonly IEncryptionService _encryption;
 
-    public AuthController(IAuthService auth, IOptions<AuthOptions> options)
+    public AuthController(
+        IAuthService auth,
+        IOptions<AuthOptions> options,
+        JwtTokenService jwt,
+        IAuthRepository repo,
+        ITwoFactorService twoFactor,
+        IEncryptionService encryption)
     {
         _auth = auth;
         _options = options.Value;
+        _jwt = jwt;
+        _repo = repo;
+        _twoFactor = twoFactor;
+        _encryption = encryption;
     }
 
     [HttpPost("signup")]
@@ -77,6 +92,14 @@ public class AuthController : ControllerBase
                 ip: HttpContext.Connection.RemoteIpAddress,
                 response: Response,
                 ct: ct);
+
+            // Check if 2FA is enabled for this user
+            var (twoFactorEnabled, _) = await _repo.GetTwoFactorStatusAsync(result.UserId, ct);
+            if (twoFactorEnabled)
+            {
+                var tempToken = _jwt.GenerateTempToken(result.UserId);
+                return Ok(new { requires2FA = true, tempToken });
+            }
 
             AuthService.SetAccessTokenCookie(Response, result.AccessToken, TimeSpan.FromMinutes(15));
             var csrfToken = CsrfMiddleware.GenerateCsrfToken();
@@ -233,6 +256,55 @@ public class AuthController : ControllerBase
         }
     }
 
+    [HttpPost("2fa/validate")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> Validate2FA([FromBody] Validate2FARequest request, CancellationToken ct)
+    {
+        var userId = _jwt.ValidateTempToken(request.TempToken);
+        if (userId == null) return Unauthorized(new { error = "Invalid or expired token" });
+
+        var (enabled, encryptedSecret) = await _repo.GetTwoFactorStatusAsync(userId.Value, ct);
+        if (!enabled || encryptedSecret == null)
+            return BadRequest(new { error = "2FA not enabled" });
+
+        var secret = _encryption.Decrypt(System.Text.Encoding.UTF8.GetString(encryptedSecret));
+        if (!_twoFactor.ValidateTotp(secret, request.Code))
+            return Unauthorized(new { error = "Invalid 2FA code" });
+
+        var authResult = await _auth.CompleteSignInAsync(userId.Value, HttpContext, ct);
+        AuthService.SetAccessTokenCookie(Response, authResult.AccessToken, TimeSpan.FromMinutes(15));
+        var csrfToken = CsrfMiddleware.GenerateCsrfToken();
+        CsrfMiddleware.SetCsrfCookie(Response, csrfToken);
+        return Ok(new { userId = authResult.UserId, email = authResult.Email, displayName = authResult.DisplayName, roles = authResult.Roles });
+    }
+
+    [HttpPost("2fa/backup-validate")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ValidateBackup2FA([FromBody] ValidateBackupRequest request, CancellationToken ct)
+    {
+        var userId = _jwt.ValidateTempToken(request.TempToken);
+        if (userId == null) return Unauthorized(new { error = "Invalid or expired token" });
+
+        var (enabled, _) = await _repo.GetTwoFactorStatusAsync(userId.Value, ct);
+        if (!enabled)
+            return BadRequest(new { error = "2FA not enabled" });
+
+        var backupCodes = await _repo.GetUnusedBackupCodesAsync(userId.Value, ct);
+        var match = backupCodes.FirstOrDefault(bc => _twoFactor.VerifyBackupCode(request.Code, bc.hash));
+        if (match == default)
+            return Unauthorized(new { error = "Invalid backup code" });
+
+        await _repo.MarkBackupCodeUsedAsync(match.id, ct);
+
+        var authResult = await _auth.CompleteSignInAsync(userId.Value, HttpContext, ct);
+        AuthService.SetAccessTokenCookie(Response, authResult.AccessToken, TimeSpan.FromMinutes(15));
+        var csrfToken = CsrfMiddleware.GenerateCsrfToken();
+        CsrfMiddleware.SetCsrfCookie(Response, csrfToken);
+        return Ok(new { userId = authResult.UserId, email = authResult.Email, displayName = authResult.DisplayName, roles = authResult.Roles });
+    }
+
     private string ResolveRefreshToken(string? provided)
     {
         if (!string.IsNullOrWhiteSpace(provided)) return provided.Trim();
@@ -245,4 +317,7 @@ public class AuthController : ControllerBase
         return string.Empty;
     }
 }
+
+public record Validate2FARequest(string TempToken, string Code);
+public record ValidateBackupRequest(string TempToken, string Code);
 

@@ -153,6 +153,39 @@ public sealed class AuthService : IAuthService
             Roles: roles);
     }
 
+    public async Task<AuthResponse> CompleteSignInAsync(Guid userId, HttpContext context, CancellationToken ct = default)
+    {
+        var user = await _repo.FindUserByIdAsync(userId, ct);
+        if (user is null)
+        {
+            throw new AuthException(StatusCodes.Status401Unauthorized, "User not found.");
+        }
+
+        EnforceUserCanSignIn(user);
+
+        var roles = await _repo.GetRoleCodesAsync(user.Id, ct);
+
+        var refresh = RefreshToken.Generate();
+        var refreshHash = RefreshToken.Hash(refresh);
+        var refreshExpiresAt = DateTimeOffset.UtcNow.AddDays(_options.RefreshTokenDays);
+        var userAgent = context.Request.Headers.UserAgent.FirstOrDefault();
+        var ip = context.Connection.RemoteIpAddress;
+        var sessionId = await _repo.CreateSessionAsync(user.Id, refreshHash, refreshExpiresAt, userAgent, ip, ct);
+
+        SetRefreshCookie(context.Response, refresh, refreshExpiresAt);
+        var (accessToken, accessExpiresAt) = _jwt.CreateAccessToken(user.Id, user.Email, user.DisplayName, roles, sessionId);
+
+        await _repo.UpdateLoginSuccessAsync(user.Id, ct);
+
+        return new AuthResponse(
+            AccessToken: accessToken,
+            AccessTokenExpiresAt: accessExpiresAt.ToUnixTimeSeconds(),
+            UserId: user.Id,
+            Email: user.Email,
+            DisplayName: user.DisplayName,
+            Roles: roles);
+    }
+
     public async Task<AuthResponse> RefreshAsync(
         string refreshToken,
         string? userAgent,
