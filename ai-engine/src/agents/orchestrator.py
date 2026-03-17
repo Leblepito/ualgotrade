@@ -26,7 +26,9 @@ from datetime import datetime, timezone
 
 from src.agents.base_agent import BaseAgent
 from src.core.decision_engine import decision_engine
-from src.core.message_bus import message_bus
+from src.core.message_bus import message_bus, TOPIC_SIGNAL_APPROVED
+from src.core.pipeline import RoundPipeline
+from src.core.swarm_config import SwarmConfig
 from src.models.signal import ConsensusVote, Signal, SignalDirection, SignalStatus, VoteType
 from src.services.db import db_pool
 
@@ -80,6 +82,11 @@ class PrimeOrchestrator(BaseAgent):
             f"[{self.name}] cycle #{self._cycles_run}: {symbol} "
             f"(strategy={strategy_id}, tf={timeframe})"
         )
+
+        # Feature flag: round pipeline mode
+        config = await SwarmConfig.load_from_db()
+        if config.pipeline_mode == "round":
+            return await self._run_round_pipeline(symbol, timeframe)
 
         # Step 1: Fetch candle data
         candles = await self._get_candles(symbol, timeframe=timeframe)
@@ -366,6 +373,62 @@ class PrimeOrchestrator(BaseAgent):
                 pass  # trade_execution disabled
 
         return result
+
+    async def _run_round_pipeline(self, symbol: str, timeframe: str) -> dict:
+        """Execute round-based collaborative pipeline."""
+        from src.agents.alpha_scout import alpha_scout
+        from src.agents.risk_sentinel import risk_sentinel
+        from src.agents.technical_analyst import technical_analyst
+
+        pipeline = RoundPipeline({
+            "technical_analyst": technical_analyst,
+            "alpha_scout": alpha_scout,
+            "risk_sentinel": risk_sentinel,
+        })
+        r2_context = await pipeline.execute(symbol, timeframe)
+
+        # Determine direction from technical analyst
+        tech_r2 = r2_context.analyses.get("technical_analyst")
+        direction = tech_r2.direction if tech_r2 else "NEUTRAL"
+        if direction == "NEUTRAL":
+            return {"status": "no_signal", "reason": "neutral_direction"}
+
+        # Build votes from R2
+        votes = []
+        for name, analysis in r2_context.analyses.items():
+            vote_type = VoteType.APPROVE if analysis.confidence >= 0.3 else VoteType.REJECT
+            votes.append(ConsensusVote(
+                signal_id=0, agent_name=name,
+                vote=vote_type, confidence=analysis.confidence,
+                reasoning=analysis.reasoning
+            ))
+
+        # Get entry/SL/TP from technical R2
+        key_levels = tech_r2.key_levels if tech_r2 else {}
+
+        # Create signal
+        signal = Signal(
+            symbol=symbol, direction=SignalDirection(direction),
+            confidence=sum(a.confidence for a in r2_context.analyses.values()) / max(len(r2_context.analyses), 1),
+            source_agent="pipeline",
+            reasoning={"pipeline": "round", "r2": {n: a.confidence for n, a in r2_context.analyses.items()}},
+            entry_price=key_levels.get("entry", 0), stop_loss=key_levels.get("sl", 0),
+            take_profit=key_levels.get("tp1", 0), timeframe=timeframe, strategy_id="round_pipeline",
+        )
+        signal_id = await self._persist_signal(signal)
+        signal.id = signal_id
+        for v in votes:
+            v.signal_id = signal_id
+
+        consensus = await decision_engine.collect_votes(signal, votes)
+
+        if consensus.approved:
+            await self._update_signal_status(signal_id, SignalStatus.APPROVED)
+            await message_bus.broadcast("orchestrator", TOPIC_SIGNAL_APPROVED, {"signal": signal.__dict__})
+            return {"status": "approved", "signal_id": signal_id, "confidence": consensus.weighted_confidence}
+        else:
+            await self._update_signal_status(signal_id, SignalStatus.REJECTED)
+            return {"status": "rejected", "signal_id": signal_id, "confidence": consensus.weighted_confidence}
 
     def _compute_position_size(self, signal: Signal, risk_result_placeholder) -> float:
         """Compute position quantity using fixed fractional sizing.
