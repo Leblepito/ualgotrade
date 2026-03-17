@@ -68,9 +68,8 @@ export const colors = {
 // ── Tipografi ────────────────────────────────────────────
 export const typography = {
   fontFamily: {
-    sans: "var(--font-inter), system-ui, -apple-system, sans-serif",
-    display: "var(--font-space), system-ui, sans-serif",
-    mono: "ui-monospace, 'Cascadia Code', 'Fira Code', monospace",
+    sans: "var(--font-sans), Inter, system-ui, sans-serif",
+    mono: "var(--font-mono), 'JetBrains Mono', monospace",
   },
   fontSize: {
     xs: "0.75rem", // 12px

@@ -8,15 +8,19 @@ import { SwarmProvider } from "@/contexts/SwarmWebSocketContext";
 import { SignalNotificationTray } from "@/components/SignalNotificationTray";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { NotificationBanner } from "@/components/NotificationBanner";
+import { Geist, JetBrains_Mono } from "next/font/google";
+import { cn } from "@/lib/utils";
+
+const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 const inter = localFont({
   src: "./fonts/inter-var.woff2",
   variable: "--font-inter",
   display: "swap",
 });
-const spaceGrotesk = localFont({
-  src: "./fonts/space-grotesk-var.woff2",
-  variable: "--font-space",
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains",
   display: "swap",
 });
 
@@ -154,13 +158,13 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" className={cn("dark", "font-sans", geist.variable)} suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://data-api.binance.vision" />
         <link rel="preconnect" href="https://stream.binance.com" />
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('u2algo_theme');if(t==='light'){document.documentElement.classList.remove('dark');document.documentElement.classList.add('light')}}catch(e){}})()` }} />
       </head>
-      <body className={`${inter.variable} ${spaceGrotesk.variable} font-sans antialiased`} style={{ background: 'var(--u2-surface-base)', color: 'var(--u2-text-primary)' }}>
+      <body className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased bg-background text-foreground`}>
         <noscript>
           <div style={{ padding: '2rem', textAlign: 'center', fontFamily: 'system-ui', color: '#94a3b8', background: '#0a0a0f' }}>
             <h1 style={{ color: '#00f0ff', marginBottom: '1rem' }}>u2Algo</h1>
