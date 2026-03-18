@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
@@ -371,7 +372,7 @@ namespace FinancePlatform.API.Controllers
 
         /// <summary>Get leaderboard for a specific age group.</summary>
         [HttpGet("leaderboard")]
-        public async Task<IActionResult> GetLeaderboard([FromQuery] string ageGroup = null, [FromQuery] int limit = 20, CancellationToken ct = default)
+        public async Task<IActionResult> GetLeaderboard([FromQuery] string ageGroup = null, [FromQuery][Range(1, 100)] int limit = 20, CancellationToken ct = default)
         {
             await using var conn = await _db.OpenConnectionAsync(ct);
             await using var cmd = conn.CreateCommand();

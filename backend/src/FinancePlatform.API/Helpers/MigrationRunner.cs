@@ -80,7 +80,10 @@ public static class MigrationRunner
                     recordCmd.Parameters.AddWithValue("f", filename);
                     await recordCmd.ExecuteNonQueryAsync();
                 }
-                catch { }
+                catch (Exception recordEx)
+                {
+                    Console.WriteLine($"⚠️  Failed to record migration {filename}: {recordEx.Message}");
+                }
             }
         }
 

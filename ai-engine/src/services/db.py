@@ -1,8 +1,8 @@
 """Async database layer with in-memory fallback when PostgreSQL is unavailable."""
 
+import asyncio
 import logging
 from datetime import datetime, timezone
-from threading import Lock
 
 logger = logging.getLogger(__name__)
 
@@ -38,10 +38,10 @@ class InMemoryStore:
         self._memories: list[dict] = []
         self._next_id = 1
         self._next_mem_id = 1
-        self._lock = Lock()
+        self._lock = asyncio.Lock()
 
-    def insert_signal(self, **kwargs) -> int:
-        with self._lock:
+    async def insert_signal(self, **kwargs) -> int:
+        async with self._lock:
             sig_id = self._next_id
             self._next_id += 1
             row = {
@@ -52,15 +52,15 @@ class InMemoryStore:
             self._signals.append(row)
             return sig_id
 
-    def update_signal_status(self, signal_id: int, status: str):
-        with self._lock:
+    async def update_signal_status(self, signal_id: int, status: str) -> None:
+        async with self._lock:
             for sig in self._signals:
                 if sig["id"] == signal_id:
                     sig["status"] = status
                     break
 
-    def get_recent_signals(self, limit: int = 20, symbol: str | None = None, status: str | None = None) -> list[dict]:
-        with self._lock:
+    async def get_recent_signals(self, limit: int = 20, symbol: str | None = None, status: str | None = None) -> list[dict]:
+        async with self._lock:
             results = list(self._signals)
         if symbol:
             results = [s for s in results if s.get("symbol") == symbol]
@@ -69,31 +69,31 @@ class InMemoryStore:
         results.sort(key=lambda s: s.get("created_at", datetime.min.replace(tzinfo=timezone.utc)), reverse=True)
         return results[:limit]
 
-    def insert_vote(self, **kwargs):
-        with self._lock:
+    async def insert_vote(self, **kwargs) -> None:
+        async with self._lock:
             self._votes.append({
                 "created_at": datetime.now(timezone.utc),
                 **kwargs,
             })
 
-    def upsert_heartbeat(self, agent_name: str, **kwargs):
-        with self._lock:
+    async def upsert_heartbeat(self, agent_name: str, **kwargs) -> None:
+        async with self._lock:
             self._heartbeats[agent_name] = {
                 "agent_name": agent_name,
                 "last_heartbeat": datetime.now(timezone.utc),
                 **kwargs,
             }
 
-    def get_heartbeats(self) -> list[dict]:
-        with self._lock:
+    async def get_heartbeats(self) -> list[dict]:
+        async with self._lock:
             return list(self._heartbeats.values())
 
-    def get_heartbeat(self, agent_name: str) -> dict | None:
-        with self._lock:
+    async def get_heartbeat(self, agent_name: str) -> dict | None:
+        async with self._lock:
             return self._heartbeats.get(agent_name)
 
-    def insert_memory(self, **kwargs) -> int:
-        with self._lock:
+    async def insert_memory(self, **kwargs) -> int:
+        async with self._lock:
             mem_id = self._next_mem_id
             self._next_mem_id += 1
             row = {
@@ -104,9 +104,9 @@ class InMemoryStore:
             self._memories.append(row)
             return mem_id
 
-    def get_memories(self, agent_name: str, memory_type: str | None = None,
-                     symbol: str | None = None, limit: int = 10) -> list[dict]:
-        with self._lock:
+    async def get_memories(self, agent_name: str, memory_type: str | None = None,
+                           symbol: str | None = None, limit: int = 10) -> list[dict]:
+        async with self._lock:
             results = [m for m in self._memories if m.get("agent_name") == agent_name]
         if memory_type:
             results = [m for m in results if m.get("memory_type") == memory_type]
@@ -153,7 +153,7 @@ class DatabasePool:
             return True
         return False
 
-    async def connect(self, dsn: str, min_size: int = 2, max_size: int = 10):
+    async def connect(self, dsn: str, min_size: int = 2, max_size: int = 10) -> None:
         if not dsn or asyncpg is None:
             logger.warning("No database URL or asyncpg not installed — using in-memory store")
             self._in_memory = True
@@ -167,7 +167,7 @@ class DatabasePool:
             logger.warning("Database connection failed, falling back to in-memory store: %s", e)
             self._in_memory = True
 
-    async def _ensure_tables(self):
+    async def _ensure_tables(self) -> None:
         """Create required tables if they don't exist."""
         ddl = """
         CREATE TABLE IF NOT EXISTS ualgo_signal (
@@ -400,7 +400,7 @@ class DatabasePool:
             await conn.execute(ddl)
         logger.info("Database tables ensured (with source_agent column)")
 
-    async def disconnect(self):
+    async def disconnect(self) -> None:
         if self.pool:
             await self.pool.close()
             self.pool = None
@@ -408,13 +408,17 @@ class DatabasePool:
     async def fetch(self, query: str, *args) -> list:
         return await self._with_retry("fetch", self._mem_fetch, query, *args)
 
-    async def fetchrow(self, query: str, *args):
+    async def fetchrow(self, query: str, *args) -> dict | None:
         if self._should_use_memory:
-            rows = self._mem_fetch(query, *args)
+            rows = await self._mem_fetch(query, *args)
             return rows[0] if rows else None
-        return await self._with_retry("fetchrow", lambda q, *a: None, query, *args)
+        return await self._with_retry("fetchrow", self._async_none, query, *args)
 
-    async def fetchval(self, query: str, *args):
+    @staticmethod
+    async def _async_none(query: str, *args) -> None:
+        return None
+
+    async def fetchval(self, query: str, *args) -> object:
         return await self._with_retry("fetchval", self._mem_fetchval, query, *args)
 
     async def execute(self, query: str, *args) -> str:
@@ -423,14 +427,17 @@ class DatabasePool:
     async def _with_retry(self, method_name: str, mem_fallback, query: str, *args):
         """Execute a pool query with single retry on connection failure."""
         if self._should_use_memory:
-            return mem_fallback(query, *args)
+            return await mem_fallback(query, *args)
         try:
             async with self.pool.acquire() as conn:
                 return await getattr(conn, method_name)(query, *args)
         except Exception as e:
             if not self._dsn or asyncpg is None:
+                logger.critical(
+                    "Database connection lost, falling back to in-memory storage. DATA LOSS RISK!"
+                )
                 self._in_memory = True
-                return mem_fallback(query, *args)
+                return await mem_fallback(query, *args)
             err_name = type(e).__name__
             if "Connection" not in err_name and "OS" not in err_name and "Interface" not in err_name:
                 raise  # not a connection error — re-raise
@@ -442,9 +449,11 @@ class DatabasePool:
                 async with self.pool.acquire() as conn:
                     return await getattr(conn, method_name)(query, *args)
             except Exception as e2:
-                logger.error("DB reconnect failed, falling back to in-memory: %s", e2)
+                logger.critical(
+                    "Database reconnect failed, falling back to in-memory storage. DATA LOSS RISK! Error: %s", e2
+                )
                 self._in_memory = True
-                return mem_fallback(query, *args)
+                return await mem_fallback(query, *args)
 
     # -- Kill switch persistence --
 
@@ -457,7 +466,7 @@ class DatabasePool:
         )
         return bool(row["active"]) if row else False
 
-    async def set_kill_switch_state(self, active: bool, reason: str, operator: str = "system"):
+    async def set_kill_switch_state(self, active: bool, reason: str, operator: str = "system") -> None:
         """Insert a new kill switch state record (audit trail)."""
         if self._should_use_memory:
             return
@@ -473,7 +482,7 @@ class DatabasePool:
 
     # -- Trade history --
 
-    async def insert_trade_history(self, trade: dict):
+    async def insert_trade_history(self, trade: dict) -> None:
         """Insert a completed trade into history."""
         if self._should_use_memory:
             return
@@ -491,7 +500,7 @@ class DatabasePool:
             trade.get("duration_seconds"), trade.get("signal_id")
         )
 
-    async def get_trade_history(self, user_id=None, page: int = 1, size: int = 20):
+    async def get_trade_history(self, user_id=None, page: int = 1, size: int = 20) -> list:
         """Get paginated trade history."""
         if self._should_use_memory:
             return []
@@ -506,7 +515,7 @@ class DatabasePool:
             size, offset
         )
 
-    async def get_daily_pnl(self, days: int = 30, strategy_id: str = "default"):
+    async def get_daily_pnl(self, days: int = 30, strategy_id: str = "default") -> list:
         """Get daily PnL from portfolio snapshots."""
         if self._should_use_memory:
             return []
@@ -569,7 +578,7 @@ class DatabasePool:
 
     # -- In-memory SQL-like handlers --
 
-    def _mem_fetch(self, query: str, *args) -> list:
+    async def _mem_fetch(self, query: str, *args) -> list:
         q = query.lower()
         if "ualgo_signal" in q and "select" in q:
             # Parse limit, symbol, status from args based on query placeholders
@@ -584,13 +593,13 @@ class DatabasePool:
                         status = arg
                     else:
                         symbol = arg
-            rows = _mem_store.get_recent_signals(limit, symbol, status)
+            rows = await _mem_store.get_recent_signals(limit, symbol, status)
             return [_InMemoryRow(r) for r in rows]
         if "ualgo_agent_heartbeat" in q:
             if "where" in q and args:
-                hb = _mem_store.get_heartbeat(args[0])
+                hb = await _mem_store.get_heartbeat(args[0])
                 return [_InMemoryRow(hb)] if hb else []
-            return [_InMemoryRow(h) for h in _mem_store.get_heartbeats()]
+            return [_InMemoryRow(h) for h in await _mem_store.get_heartbeats()]
         if "ualgo_agent_memory" in q and "select" in q:
             agent_name = args[0] if args else ""
             memory_type = None
@@ -604,11 +613,11 @@ class DatabasePool:
                         memory_type = arg
                     else:
                         symbol = arg
-            rows = _mem_store.get_memories(agent_name, memory_type, symbol, limit)
+            rows = await _mem_store.get_memories(agent_name, memory_type, symbol, limit)
             return [_InMemoryRow(r) for r in rows]
         return []
 
-    def _mem_fetchval(self, query: str, *args):
+    async def _mem_fetchval(self, query: str, *args):
         q = query.lower()
         if "insert" in q and "ualgo_signal" in q and "returning id" in q:
             # INSERT INTO ualgo_signal (...) VALUES ($1..$12) RETURNING id
@@ -619,30 +628,30 @@ class DatabasePool:
             for i, field in enumerate(fields):
                 if i < len(args):
                     kwargs[field] = args[i]
-            return _mem_store.insert_signal(**kwargs)
+            return await _mem_store.insert_signal(**kwargs)
         if "insert" in q and "ualgo_agent_memory" in q and "returning id" in q:
             fields = ["agent_name", "memory_type", "symbol", "content", "importance", "ttl_hours"]
             kwargs = {}
             for i, field in enumerate(fields):
                 if i < len(args):
                     kwargs[field] = args[i]
-            return _mem_store.insert_memory(**kwargs)
+            return await _mem_store.insert_memory(**kwargs)
         if "count" in q:
             return 0
         return None
 
-    def _mem_execute(self, query: str, *args) -> str:
+    async def _mem_execute(self, query: str, *args) -> str:
         q = query.lower()
         if "update" in q and "ualgo_signal" in q and "status" in q:
             if len(args) >= 2:
-                _mem_store.update_signal_status(args[1], args[0])
+                await _mem_store.update_signal_status(args[1], args[0])
         elif "insert" in q and "ualgo_consensus_vote" in q:
             fields = ["signal_id", "agent_name", "vote", "confidence", "reasoning"]
             kwargs = {}
             for i, field in enumerate(fields):
                 if i < len(args):
                     kwargs[field] = args[i]
-            _mem_store.insert_vote(**kwargs)
+            await _mem_store.insert_vote(**kwargs)
         elif "insert" in q and "ualgo_agent_heartbeat" in q:
             if args:
                 extra: dict = {"status": "alive"}
@@ -652,7 +661,7 @@ class DatabasePool:
                     extra["version"] = args[2]
                 if len(args) > 3:
                     extra["uptime_seconds"] = args[3]
-                _mem_store.upsert_heartbeat(args[0], **extra)
+                await _mem_store.upsert_heartbeat(args[0], **extra)
         return "OK"
 
 

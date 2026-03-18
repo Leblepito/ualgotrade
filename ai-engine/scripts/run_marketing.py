@@ -50,19 +50,19 @@ async def run_weekly_cycle(args: argparse.Namespace) -> None:
         primary_locale=args.locale,
     )
 
-    print("\n" + "=" * 60)
-    print("✅ WEEKLY CONTENT CYCLE COMPLETE")
-    print("=" * 60)
-    print(f"  Articles produced: {report['articles_produced']}/{report['articles_planned']}")
-    print(f"  Total content pieces: {report['total_content_pieces']}")
-    print(f"  Locales: {', '.join(report['locales_targeted'])}")
-    print(f"  Duration: {report['duration_seconds']:.1f}s")
-    print("\nArticles:")
+    logger.info("=" * 60)
+    logger.info("WEEKLY CONTENT CYCLE COMPLETE")
+    logger.info("=" * 60)
+    logger.info("  Articles produced: %s/%s", report['articles_produced'], report['articles_planned'])
+    logger.info("  Total content pieces: %s", report['total_content_pieces'])
+    logger.info("  Locales: %s", ', '.join(report['locales_targeted']))
+    logger.info("  Duration: %.1fs", report['duration_seconds'])
+    logger.info("Articles:")
     for article in report.get("articles", []):
-        print(f"  - [{article['slug']}] {article['title']}")
-        print(f"    Keywords: {article['primary_keyword']}")
-        print(f"    Locales: {', '.join(article['locales_available'])}")
-        print(f"    Words: {article['word_count']}")
+        logger.info("  - [%s] %s", article['slug'], article['title'])
+        logger.info("    Keywords: %s", article['primary_keyword'])
+        logger.info("    Locales: %s", ', '.join(article['locales_available']))
+        logger.info("    Words: %s", article['word_count'])
 
 
 async def run_seo_audit(args: argparse.Namespace) -> None:
@@ -73,11 +73,11 @@ async def run_seo_audit(args: argparse.Namespace) -> None:
     report = await analytics_agent.generate_seo_audit_report()
     filepath = analytics_agent.save_report(report, "seo-audit")
 
-    print("\n" + "=" * 60)
-    print("✅ SEO AUDIT COMPLETE")
-    print("=" * 60)
-    print(f"  Overall score: {report.get('overall_score', 0)}/100")
-    print(f"  Pages audited: {len(report.get('pages', []))}")
+    logger.info("=" * 60)
+    logger.info("SEO AUDIT COMPLETE")
+    logger.info("=" * 60)
+    logger.info("  Overall score: %s/100", report.get('overall_score', 0))
+    logger.info("  Pages audited: %s", len(report.get('pages', [])))
 
     total_issues = sum(len(p.get("issues", [])) for p in report.get("pages", []))
     critical = sum(
@@ -86,11 +86,11 @@ async def run_seo_audit(args: argparse.Namespace) -> None:
         for i in p.get("issues", [])
         if i.get("severity") == "critical"
     )
-    print(f"  Total issues: {total_issues} ({critical} critical)")
-    print(f"\nQuick wins:")
+    logger.info("  Total issues: %s (%s critical)", total_issues, critical)
+    logger.info("Quick wins:")
     for win in report.get("quick_wins", [])[:5]:
-        print(f"  • {win}")
-    print(f"\nReport saved to: {filepath}")
+        logger.info("  - %s", win)
+    logger.info("Report saved to: %s", filepath)
 
 
 async def generate_content_plan(args: argparse.Namespace) -> None:
@@ -108,18 +108,18 @@ async def generate_content_plan(args: argparse.Namespace) -> None:
         target_locale=args.locale,
     )
 
-    print("\n" + "=" * 60)
-    print(f"📋 CONTENT PLAN — Week of {plan.get('week_of', 'N/A')}")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("CONTENT PLAN — Week of %s", plan.get('week_of', 'N/A'))
+    logger.info("=" * 60)
     for i, article in enumerate(plan.get("articles", []), 1):
-        print(f"\n{i}. {article.get('title', 'Untitled')}")
-        print(f"   Primary keyword: {article.get('primary_keyword', '')}")
-        print(f"   Secondary: {', '.join(article.get('secondary_keywords', []))}")
-        print(f"   Audience: {article.get('target_audience', '')}")
-        print(f"   Angle: {article.get('content_angle', '')}")
-        print(f"   Word count: {article.get('estimated_word_count', 0)}")
-        print(f"   Sections: {', '.join(article.get('sections', []))}")
-        print(f"   CTA: {article.get('cta', '')}")
+        logger.info("%d. %s", i, article.get('title', 'Untitled'))
+        logger.info("   Primary keyword: %s", article.get('primary_keyword', ''))
+        logger.info("   Secondary: %s", ', '.join(article.get('secondary_keywords', [])))
+        logger.info("   Audience: %s", article.get('target_audience', ''))
+        logger.info("   Angle: %s", article.get('content_angle', ''))
+        logger.info("   Word count: %s", article.get('estimated_word_count', 0))
+        logger.info("   Sections: %s", ', '.join(article.get('sections', [])))
+        logger.info("   CTA: %s", article.get('cta', ''))
 
 
 async def generate_meta_tags(args: argparse.Namespace) -> None:
@@ -129,21 +129,21 @@ async def generate_meta_tags(args: argparse.Namespace) -> None:
     logger.info("Generating meta tags for all key pages...")
     results = await marketing_orchestrator.generate_meta_tags_for_all_pages()
 
-    print("\n" + "=" * 60)
-    print("🏷️  META TAGS GENERATED")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("META TAGS GENERATED")
+    logger.info("=" * 60)
     for page_path, locales in results.items():
-        print(f"\n{page_path}:")
+        logger.info("%s:", page_path)
         for locale, meta in locales.items():
             if isinstance(meta, dict) and "title" in meta:
-                print(f"  [{locale}] {meta['title'][:60]}")
+                logger.info("  [%s] %s", locale, meta['title'][:60])
 
     # Save to file
     output_path = "docs/marketing/meta-tags.json"
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(results, f, ensure_ascii=False, indent=2)
-    print(f"\nFull results saved to: {output_path}")
+    logger.info("Full results saved to: %s", output_path)
 
 
 def main():

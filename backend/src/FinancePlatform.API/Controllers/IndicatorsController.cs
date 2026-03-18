@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel.DataAnnotations;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using FinancePlatform.Application.Interfaces;
@@ -37,12 +38,12 @@ namespace FinancePlatform.API.Controllers
 
         [HttpGet("support-resistance/{symbol}")]
         public async Task<IActionResult> GetSupportResistance(
-            string symbol,
+            [Required] string symbol,
             [FromQuery] string interval = "1h",
             [FromQuery] float multiplicativeFactor = 8.0f,
             [FromQuery] int atrLength = 50,
             [FromQuery] int extendLast = 4,
-            [FromQuery] int limit = 500)
+            [FromQuery][Range(1, 1000)] int limit = 500)
         {
             try
             {
@@ -64,7 +65,7 @@ namespace FinancePlatform.API.Controllers
 
         [HttpGet("elliott-wave/{symbol}")]
         public async Task<IActionResult> GetElliottWave(
-            string symbol,
+            [Required] string symbol,
             [FromQuery] string timeframe = "1h",
             [FromQuery] int length1 = 4,
             [FromQuery] int length2 = 8,
@@ -72,7 +73,7 @@ namespace FinancePlatform.API.Controllers
             [FromQuery] bool useLength1 = true,
             [FromQuery] bool useLength2 = true,
             [FromQuery] bool useLength3 = true,
-            [FromQuery] int limit = 1000)
+            [FromQuery][Range(1, 1000)] int limit = 1000)
         {
             try
             {
@@ -100,9 +101,9 @@ namespace FinancePlatform.API.Controllers
 
         [HttpGet("market-structure/{symbol}")]
         public async Task<IActionResult> GetMarketStructure(
-            string symbol,
+            [Required] string symbol,
             [FromQuery] string timeframe = "1h",
-            [FromQuery] int limit = 500,
+            [FromQuery][Range(1, 1000)] int limit = 500,
             [FromQuery] int zigZagLength = 7,
             [FromQuery] float fibFactor = 0.33f)
         {

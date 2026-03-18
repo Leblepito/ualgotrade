@@ -207,7 +207,7 @@ class AlphaScoutAgent(BaseAgent):
         async def fetch_feed(url: str) -> list[dict]:
             try:
                 # feedparser is sync — run in thread pool to avoid blocking
-                feed = await asyncio.get_event_loop().run_in_executor(
+                feed = await asyncio.get_running_loop().run_in_executor(
                     None, feedparser.parse, url
                 )
                 results = []
@@ -313,7 +313,7 @@ class AlphaScoutAgent(BaseAgent):
         """Assess macro risk-off/risk-on environment from recent headlines."""
         articles = []
         try:
-            feed = await asyncio.get_event_loop().run_in_executor(
+            feed = await asyncio.get_running_loop().run_in_executor(
                 None, feedparser.parse, "https://feeds.reuters.com/reuters/businessNews"
             )
             for entry in feed.entries[:10]:

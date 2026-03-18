@@ -22,5 +22,7 @@ RUN mkdir -p logs data
 # Railway PORT env var kullanır
 EXPOSE ${PORT:-8080}
 
+USER 1001
+
 # Tek entry point: FastAPI + Bot birlikte
 CMD ["python", "run.py"]

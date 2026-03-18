@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Linq;
 using System.Net.Http;
@@ -34,7 +35,7 @@ namespace FinancePlatform.API.Controllers
 
         [HttpGet("{symbol}")]
         public async Task<IActionResult> GetCandles(
-            string symbol,
+            [Required][RegularExpression(@"^[A-Z]{2,20}$")] string symbol,
             [FromQuery] string interval = "1h",
             [FromQuery] int limit = 500,
             [FromQuery] long? endTimeMs = null,
@@ -91,7 +92,7 @@ namespace FinancePlatform.API.Controllers
         [HttpGet("price/{symbol}")]
         [ProducesResponseType(200)]
         [ProducesResponseType(502)]
-        public async Task<IActionResult> GetLatestPrice(string symbol)
+        public async Task<IActionResult> GetLatestPrice([Required][RegularExpression(@"^[A-Z]{2,20}$")] string symbol)
         {
             var upperSymbol = symbol.ToUpperInvariant();
             var cacheKey = $"price:{upperSymbol}";
@@ -134,9 +135,9 @@ namespace FinancePlatform.API.Controllers
                         return Ok(result);
                     }
                 }
-                catch
+                catch (Exception)
                 {
-                    // Mirror failed, try next
+                    // Mirror failed — fall through to next mirror or CoinGecko
                 }
             }
 

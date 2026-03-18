@@ -1,6 +1,7 @@
 using System.Reflection;
 using FinancePlatform.API.Services;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using Moq;
 
 namespace FinancePlatform.Tests.Services;
@@ -12,7 +13,7 @@ public class FundingRateServiceTests : IDisposable
 
     public FundingRateServiceTests()
     {
-        _scraperMock = new Mock<CoinalyzeFundingScraper>();
+        _scraperMock = new Mock<CoinalyzeFundingScraper>(Mock.Of<ILogger<CoinalyzeFundingScraper>>());
         _sut = new FundingRateService(_scraperMock.Object);
         ClearStaticCache();
     }

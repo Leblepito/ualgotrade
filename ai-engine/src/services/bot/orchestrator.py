@@ -2,6 +2,10 @@
 
 Extracted from the monolith ew_smc_bot.py (Task 8/10).
 All business logic lives here; ew_smc_bot.py is now a thin re-export shim.
+
+# NOTE: This file needs refactoring into smaller modules (orchestrator_core,
+# lifecycle, position_mgmt, hedge_coord)
+# Tracked for future sprint
 """
 
 import asyncio

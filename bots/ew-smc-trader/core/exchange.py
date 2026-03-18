@@ -487,7 +487,8 @@ class ExchangeManager:
         try:
             market = self.exchange.market(symbol)
             return market.get('limits', {}).get('amount', {}).get('min', 0.001)
-        except:
+        except (KeyError, IndexError, TypeError, ccxt.BaseError) as e:
+            logger.warning("Failed to get min order amount for %s: %s", symbol, e)
             return 0.001
     
     def get_price_precision(self, symbol: str) -> int:
@@ -503,7 +504,8 @@ class ExchangeManager:
         try:
             market = self.exchange.market(symbol)
             return market.get('precision', {}).get('price', 2)
-        except:
+        except (KeyError, IndexError, TypeError, ccxt.BaseError) as e:
+            logger.warning("Failed to get price precision for %s: %s", symbol, e)
             return 2
     
     def get_amount_precision(self, symbol: str) -> int:
@@ -519,7 +521,8 @@ class ExchangeManager:
         try:
             market = self.exchange.market(symbol)
             return market.get('precision', {}).get('amount', 6)
-        except:
+        except (KeyError, IndexError, TypeError, ccxt.BaseError) as e:
+            logger.warning("Failed to get amount precision for %s: %s", symbol, e)
             return 6
     
     def is_connected(self) -> bool:
@@ -527,7 +530,8 @@ class ExchangeManager:
         try:
             self.exchange.fetch_time()
             return True
-        except:
+        except (ccxt.BaseError, ConnectionError, TimeoutError, OSError) as e:
+            logger.warning("Exchange connection check failed: %s", e)
             return False
     
     def close(self) -> None:

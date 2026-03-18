@@ -90,8 +90,8 @@ class BinanceTradingClient:
                         except Exception as e:
                             logger.debug("Hedge mode detection failed: %s", e)
                     return
-            except Exception:
-                pass
+            except (ConnectionError, TimeoutError, httpx.ConnectError, httpx.TimeoutException) as e:
+                logger.warning("Binance connection failed: %s", e)
 
             # If testnet spot is blocked, try futures testnet
             if self.testnet and self.market_type == "spot":
@@ -104,8 +104,8 @@ class BinanceTradingClient:
                         self.market_type = "futures"
                         self._base_tested = True
                         return
-                except Exception:
-                    pass
+                except (ConnectionError, TimeoutError, httpx.ConnectError, httpx.TimeoutException) as e:
+                    logger.warning("Futures testnet connection failed: %s", e)
 
             # If testnet is fully blocked, try live endpoints
             if not self.testnet:
@@ -117,7 +117,8 @@ class BinanceTradingClient:
                             self._base_tested = True
                             logger.info("Using live endpoint: %s", base)
                             return
-                    except Exception:
+                    except Exception as e:
+                        logger.debug("Live endpoint %s unreachable: %s", base, e)
                         continue
 
             logger.warning("No working Binance endpoint found from this region")
@@ -314,8 +315,8 @@ class BinanceTradingClient:
         try:
             info = await self.get_exchange_info(symbol)
             quantity = self.round_quantity(quantity, info)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug("Exchange info fetch failed for %s, using raw quantity: %s", symbol, e)
 
         order_params: dict = {
             "symbol": symbol,

@@ -85,7 +85,7 @@ export default function AnalysisPage() {
       try {
         const res = await fetch("/api/bot?action=status");
         if (res.ok) setBotStatus(await res.json());
-      } catch { /* ignore */ }
+      } catch (err) { console.error("Failed to fetch bot status:", err); }
     };
     fetchBot();
     const iv = setInterval(fetchBot, 15_000);
@@ -104,7 +104,8 @@ export default function AnalysisPage() {
       } else {
         setScanError(`No setups found for ${selectedSymbol} ${selectedTf}`);
       }
-    } catch {
+    } catch (err) {
+      console.error("Scan failed:", err);
       setScanError("Scan failed — check if bot is running");
     } finally {
       setScanning(false);

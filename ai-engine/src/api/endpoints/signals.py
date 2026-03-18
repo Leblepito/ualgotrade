@@ -52,7 +52,7 @@ async def scan_signals(request: Request, body: ScanRequest | None = None):
 async def get_recent_signals(
     limit: int = Query(20, ge=1, le=100),
     symbol: str | None = None,
-    status: str | None = None,
+    status: str | None = Query(None, pattern="^(pending|approved|rejected|executed)$"),
 ):
     """Retrieve recent signals from the database."""
     query = "SELECT * FROM ualgo_signal WHERE 1=1"

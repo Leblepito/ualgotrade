@@ -1,11 +1,7 @@
-﻿"use client";
+"use client";
 
 import {
-  CandlestickSeries,
-  HistogramSeries,
   LineSeries,
-  ColorType,
-  createChart,
   type IChartApi,
   type ISeriesApi,
   type Time,
@@ -14,7 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import type { IndicatorParameters } from "@/types/indicators";
 import type { DrawingTool } from "@/components/DrawingToolbar";
-import { type Drawing, type DrawingState, renderDrawings, generateDrawingId, nextDrawingColor, createDrawingState } from "@/lib/drawings";
+import { type Drawing, type DrawingState, generateDrawingId, nextDrawingColor, createDrawingState } from "@/lib/drawings";
 import { fetcher } from "@/lib/fetcher";
 import type { TradeSetupData } from "@/components/FundingMsbSetupPanel";
 import { mapVolumeData } from "@/components/indicators/volume";
@@ -22,6 +18,26 @@ import { computeSMA, computeEMA } from "@/components/indicators/moving-average";
 import { computeRSI } from "@/components/indicators/rsi";
 import { computeBollingerBands } from "@/components/indicators/bollinger";
 import { useKlineWebSocket, type KlineUpdate } from "@/components/chart/useWebSocket";
+
+import {
+  type SupportResistanceResponse,
+  type MarketStructureResponse,
+  type ElliottWaveResponse,
+  drawIndicatorOverlays,
+  unixSecondsAsTime,
+  timeAsUnixSeconds,
+} from "@/components/chart/IndicatorOverlays";
+import { ChartControls, type OHLCData } from "@/components/chart/ChartControls";
+import {
+  type CandleDto,
+  type MappedCandle,
+  createChartSetup,
+  mapCandles,
+  fetchCandles,
+  fetchLatestPrice,
+  CANDLE_POLL_MS,
+  PRICE_POLL_MS,
+} from "@/components/chart/ChartCore";
 
 export type IndicatorId = string;
 export type EnabledIndicators = Record<IndicatorId, boolean>;
@@ -38,119 +54,6 @@ interface FinancialChartProps {
   onCandleTimesReady?: (times: number[]) => void;
   activeSetup?: TradeSetupData | null;
 }
-
-type SrLevel = {
-  y: number;
-  area: number;
-  date: string;
-  isSupport: boolean;
-};
-
-type SupportResistanceResponse = {
-  symbol: string;
-  timeframe: string;
-  levels: SrLevel[];
-};
-
-type SwingPointDto = {
-  price: number;
-  date: string;
-  index: number;
-  type: string;
-};
-
-type MarketStructureResponse = {
-  orderBlocks: Array<{
-    orderBlockType: string;
-    high: number;
-    low: number;
-    candleDate: string;
-    isMitigated: boolean;
-  }>;
-  breakerBlocks: Array<{
-    breakerBlockType: string;
-    high: number;
-    low: number;
-    candleDate: string;
-    isMitigated: boolean;
-  }>;
-  marketStructureBreaks: Array<{
-    type: string;
-    date: string;
-    breakCandleDate: string;
-    brokenSwingPoint: SwingPointDto;
-    precedingSwingPoint: SwingPointDto;
-    h0_at_break: SwingPointDto;
-    l0_at_break: SwingPointDto;
-    h1_at_break: SwingPointDto;
-    l1_at_break: SwingPointDto;
-  }>;
-};
-
-type ElliottWaveResponse = {
-  zigZagPoints: Array<{
-    price: number;
-    date: string;
-  }>;
-  wavePatterns: Array<{
-    type: string;
-    direction: string;
-    points: Array<{
-      label: string;
-      price: number;
-      date: string;
-    }>;
-  }>;
-};
-
-type CandleDto = {
-  time: number;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume?: number;
-};
-
-function parseApiDateToUnixSeconds(dateString: string): number | null {
-  const trimmed = dateString.trim();
-  const hasTimezone = /Z$|[+-]\d\d:\d\d$/.test(trimmed);
-  const iso = hasTimezone ? trimmed : `${trimmed}Z`;
-  const ms = Date.parse(iso);
-  if (Number.isNaN(ms)) return null;
-  return Math.floor(ms / 1000);
-}
-
-function snapToSeriesTime(unixSeconds: number, sortedTimes: number[]): number | null {
-  if (!sortedTimes.length) return null;
-  if (unixSeconds <= sortedTimes[0]) return sortedTimes[0];
-  const last = sortedTimes[sortedTimes.length - 1];
-  if (unixSeconds >= last) return last;
-
-  let lo = 0;
-  let hi = sortedTimes.length - 1;
-
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    const v = sortedTimes[mid];
-    if (v === unixSeconds) return v;
-    if (v < unixSeconds) lo = mid + 1;
-    else hi = mid - 1;
-  }
-
-  const left = sortedTimes[Math.max(0, hi)];
-  const right = sortedTimes[Math.min(sortedTimes.length - 1, lo)];
-  return Math.abs(unixSeconds - left) <= Math.abs(right - unixSeconds) ? left : right;
-}
-
-type OHLCData = {
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  change: number;
-  changePercent: number;
-} | null;
 
 export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval, enabledIndicators, indicatorParams = {}, activeTool = "cursor", drawingState, onDrawingComplete, onChartReady, onCandleTimesReady, activeSetup }) => {
   const drawingStateRef = useRef<DrawingState>(drawingState ?? createDrawingState());
@@ -179,7 +82,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
   const [chartError, setChartError] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
 
-  const allCandlesRef = useRef<Array<{ time: Time; open: number; high: number; low: number; close: number; volume?: number }>>([]);
+  const allCandlesRef = useRef<MappedCandle[]>([]);
   const isLoadingHistoryRef = useRef(false);
   const earliestTimestampRef = useRef<number | null>(null);
   const hasMoreHistoryRef = useRef(true);
@@ -304,8 +207,13 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     // Volume data
     const volumeSeries = volumeSeriesRef.current;
     if (volumeSeries) {
-      const volData = mapVolumeData(candles as unknown as { time: number; open: number; close: number; volume?: number }[]);
-      volumeSeries.setData(volData.map((v) => ({ time: v.time as unknown as Time, value: v.value, color: v.color })));
+      const volData = mapVolumeData(candles.map((c) => ({
+        time: timeAsUnixSeconds(c.time),
+        open: c.open,
+        close: c.close,
+        volume: c.volume,
+      })));
+      volumeSeries.setData(volData.map((v) => ({ time: unixSecondsAsTime(v.time), value: v.value, color: v.color })));
     }
 
     // Moving Average
@@ -439,430 +347,19 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    const timeScale = chart.timeScale();
-    const paneWidth = timeScale.width() || width;
-    const paneHeight = height;
-
-    const xEnd = paneWidth - 1;
-
-    const isCompact = paneWidth < 420;
-    const px = (n: number) => Math.round(n) + 0.5;
-
-    const formatPrice = (value: number) => {
-      if (!Number.isFinite(value)) return "";
-      if (value >= 1000) return value.toFixed(2);
-      if (value >= 1) return value.toFixed(4);
-      return value.toFixed(6);
-    };
-
-    const roundRect = (x: number, y: number, w: number, h: number, r: number) => {
-      const radius = Math.max(0, Math.min(r, w / 2, h / 2));
-      ctx.beginPath();
-      ctx.moveTo(x + radius, y);
-      ctx.arcTo(x + w, y, x + w, y + h, radius);
-      ctx.arcTo(x + w, y + h, x, y + h, radius);
-      ctx.arcTo(x, y + h, x, y, radius);
-      ctx.arcTo(x, y, x + w, y, radius);
-      ctx.closePath();
-    };
-
-    const drawBox = (x1: number, x2: number, topPrice: number, bottomPrice: number, fill: string, stroke: string) => {
-      const yTop = candleSeries.priceToCoordinate(topPrice);
-      const yBottom = candleSeries.priceToCoordinate(bottomPrice);
-      if (yTop === null || yBottom === null) return;
-
-      const left = Math.min(x1, x2);
-      const right = Math.max(x1, x2);
-      const top = Math.min(yTop, yBottom);
-      const bottom = Math.max(yTop, yBottom);
-      const w = right - left;
-      const h = bottom - top;
-      if (w <= 1 || h <= 1) return;
-
-      ctx.fillStyle = fill;
-      ctx.fillRect(left, top, w, h);
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(px(left), px(top), Math.max(0, w - 1), Math.max(0, h - 1));
-    };
-
-    const drawHLine = (y: number, x1: number, x2: number, stroke: string, widthPx = 1) => {
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = widthPx;
-      ctx.beginPath();
-      ctx.moveTo(px(x1), px(y));
-      ctx.lineTo(px(x2), px(y));
-      ctx.stroke();
-    };
-
-    const drawText = (x: number, y: number, text: string, color: string, font = "12px ui-sans-serif, system-ui, -apple-system") => {
-      ctx.font = font;
-      ctx.fillStyle = color;
-      ctx.fillText(text, x, y);
-    };
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, paneWidth, paneHeight);
-    ctx.clip();
-
-    const xForDate = (dateString: string): number | null => {
-      const t = parseApiDateToUnixSeconds(dateString);
-      if (t === null) return null;
-      const snapped = snapToSeriesTime(t, candleTimes);
-      if (snapped === null) return null;
-      return timeScale.timeToCoordinate(snapped as unknown as Time);
-    };
-
-    const xForUnixSeconds = (t: number): number | null => {
-      const snapped = snapToSeriesTime(t, candleTimes);
-      if (snapped === null) return null;
-      return timeScale.timeToCoordinate(snapped as unknown as Time);
-    };
-
-    const xRightForBlocks = (() => {
-      const lastUnix = candleTimes[candleTimes.length - 1];
-      const prevUnix = candleTimes.length > 1 ? candleTimes[candleTimes.length - 2] : null;
-      const xLast = timeScale.timeToCoordinate(lastUnix as unknown as Time);
-      const xPrev = prevUnix !== null ? timeScale.timeToCoordinate(prevUnix as unknown as Time) : null;
-      const barStep = xLast !== null && xPrev !== null ? Math.max(1, Math.abs(xLast - xPrev)) : 8;
-      const xFuture = xLast !== null ? xLast + barStep * 10 : xEnd;
-      return Math.min(xEnd, xFuture);
-    })();
-
-    if (enabledIndicatorsRef.current["support-resistance"] && srRef.current?.levels?.length) {
-      for (const level of srRef.current.levels) {
-        const xStart = xForDate(level.date);
-        if (xStart === null) continue;
-
-        const top = Math.max(level.y, level.area);
-        const bottom = Math.min(level.y, level.area);
-        const isSupport = level.isSupport;
-
-        const fill = isSupport ? "rgba(34, 197, 94, 0.06)" : "rgba(239, 68, 68, 0.06)";
-        const stroke = isSupport ? "rgba(34, 197, 94, 0.45)" : "rgba(239, 68, 68, 0.45)";
-        const strokeBright = isSupport ? "rgba(34, 197, 94, 0.75)" : "rgba(239, 68, 68, 0.75)";
-
-        drawBox(xStart, xEnd, top, bottom, fill, stroke);
-
-        const yTop = candleSeries.priceToCoordinate(top);
-        const yBottom = candleSeries.priceToCoordinate(bottom);
-
-        if (yTop !== null && yBottom !== null) {
-          ctx.save();
-          ctx.setLineDash([4, 4]);
-          drawHLine(yTop, xStart, xEnd, stroke, 1);
-          drawHLine(yBottom, xStart, xEnd, stroke, 1);
-          ctx.restore();
-
-          const labelX = Math.max(8, xStart + 6);
-          const labelY = (yTop + yBottom) / 2;
-          const label = isSupport ? "SUP" : "RES";
-
-          ctx.font = "bold 9px ui-sans-serif, system-ui, -apple-system";
-          const metrics = ctx.measureText(label);
-          const pillW = metrics.width + 8;
-          const pillH = 14;
-          const pillX = labelX - 4;
-          const pillY = labelY - 7;
-
-          ctx.fillStyle = isSupport ? "rgba(34, 197, 94, 0.15)" : "rgba(239, 68, 68, 0.15)";
-          roundRect(pillX, pillY, pillW, pillH, 3);
-          ctx.fill();
-          ctx.strokeStyle = stroke;
-          ctx.lineWidth = 1;
-          roundRect(pillX, pillY, pillW, pillH, 3);
-          ctx.stroke();
-
-          ctx.fillStyle = strokeBright;
-          ctx.fillText(label, labelX, labelY + 3);
-
-          if (!isCompact) {
-            const priceFont = "9px ui-sans-serif, system-ui, -apple-system";
-            ctx.font = priceFont;
-
-            const topPriceText = formatPrice(top);
-            const topMetrics = ctx.measureText(topPriceText);
-            const priceX = paneWidth - topMetrics.width - 8;
-
-            ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
-            roundRect(priceX - 4, yTop - 8, topMetrics.width + 8, 13, 3);
-            ctx.fill();
-            ctx.fillStyle = stroke;
-            ctx.fillText(topPriceText, priceX, yTop + 2);
-
-            const bottomPriceText = formatPrice(bottom);
-            const bottomMetrics = ctx.measureText(bottomPriceText);
-            const bottomPriceX = paneWidth - bottomMetrics.width - 8;
-
-            ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
-            roundRect(bottomPriceX - 4, yBottom - 8, bottomMetrics.width + 8, 13, 3);
-            ctx.fill();
-            ctx.fillStyle = stroke;
-            ctx.fillText(bottomPriceText, bottomPriceX, yBottom + 2);
-          }
-        }
-      }
-    }
-
-    if (enabledIndicatorsRef.current["market-structure"] && msRef.current) {
-      for (const ob of (msRef.current.orderBlocks ?? []).filter((x) => !x.isMitigated)) {
-        const xStart = xForDate(ob.candleDate);
-        if (xStart === null) continue;
-
-        const isBullish = ob.orderBlockType.startsWith("Bu");
-        const fill = isBullish ? "rgba(34, 197, 94, 0.18)" : "rgba(239, 68, 68, 0.18)";
-        const stroke = isBullish ? "rgba(34, 197, 94, 0.9)" : "rgba(239, 68, 68, 0.9)";
-        drawBox(xStart, xRightForBlocks, ob.high, ob.low, fill, stroke);
-
-        if (!isCompact && xStart > 0 && xStart < paneWidth) {
-          const yTop = candleSeries.priceToCoordinate(ob.high);
-          if (yTop !== null) {
-            ctx.font = "bold 9px ui-sans-serif, system-ui, -apple-system";
-            const metrics = ctx.measureText(ob.orderBlockType);
-            const xText = Math.max(6, Math.min(xRightForBlocks - metrics.width - 6, paneWidth - metrics.width - 6));
-            drawText(Math.max(xStart + 6, xText), Math.max(14, yTop + 14), ob.orderBlockType, stroke, ctx.font);
-          }
-        }
-      }
-
-      for (const bb of (msRef.current.breakerBlocks ?? []).filter((x) => !x.isMitigated)) {
-        const xStart = xForDate(bb.candleDate);
-        if (xStart === null) continue;
-
-        const isBullish = bb.breakerBlockType.startsWith("Bu");
-        const fill = isBullish ? "rgba(34, 197, 94, 0.18)" : "rgba(239, 68, 68, 0.18)";
-        const stroke = isBullish ? "rgba(34, 197, 94, 0.9)" : "rgba(239, 68, 68, 0.9)";
-        drawBox(xStart, xRightForBlocks, bb.high, bb.low, fill, stroke);
-
-        if (!isCompact && xStart > 0 && xStart < paneWidth) {
-          const yTop = candleSeries.priceToCoordinate(bb.high);
-          if (yTop !== null) {
-            ctx.font = "bold 9px ui-sans-serif, system-ui, -apple-system";
-            const metrics = ctx.measureText(bb.breakerBlockType);
-            const xText = Math.max(6, Math.min(xRightForBlocks - metrics.width - 6, paneWidth - metrics.width - 6));
-            drawText(Math.max(xStart + 6, xText), Math.max(14, yTop + 14), bb.breakerBlockType, stroke, ctx.font);
-          }
-        }
-      }
-
-      for (const msb of msRef.current.marketStructureBreaks ?? []) {
-        const isBullish = msb.type === "Bullish";
-        const stroke = isBullish ? "rgba(34, 197, 94, 0.9)" : "rgba(239, 68, 68, 0.9)";
-
-        const h0 = msb.h0_at_break;
-        const h1 = msb.h1_at_break;
-        const l0 = msb.l0_at_break;
-        const l1 = msb.l1_at_break;
-
-        const x1 = xForDate(isBullish ? h1.date : l1.date);
-        const x2 = xForDate(isBullish ? h0.date : l0.date);
-        const yLevel = candleSeries.priceToCoordinate(isBullish ? h1.price : l1.price);
-        if (x1 === null || x2 === null || yLevel === null) continue;
-
-        ctx.save();
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.moveTo(px(Math.min(x1, x2)), px(yLevel));
-        ctx.lineTo(px(Math.max(x1, x2)), px(yLevel));
-        ctx.stroke();
-
-        if (!isCompact) {
-          const xLabelA = xForDate(isBullish ? h1.date : l1.date);
-          const xLabelB = xForDate(isBullish ? l0.date : h0.date);
-          if (xLabelA !== null && xLabelB !== null) {
-            const label = "MSB";
-            const xLabel = (xLabelA + xLabelB) / 2;
-            const labelY = isBullish ? yLevel - 10 : yLevel + 16;
-
-            ctx.font = "bold 10px ui-sans-serif, system-ui, -apple-system";
-            const w = ctx.measureText(label).width;
-            const xText = xLabel - w / 2;
-
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
-            ctx.strokeText(label, xText, labelY);
-            ctx.fillStyle = stroke;
-            ctx.fillText(label, xText, labelY);
-          }
-        }
-
-        ctx.restore();
-      }
-    }
-
-    if (enabledIndicatorsRef.current["elliott-wave"] && ewRef.current) {
-      // Determine visible candle time range for filtering
-      const chartFirstTime = candleTimesRef.current[0] ?? 0;
-      const chartLastTime = candleTimesRef.current[candleTimesRef.current.length - 1] ?? Infinity;
-
-      for (const pattern of ewRef.current.wavePatterns ?? []) {
-        const pts = [...(pattern.points ?? [])]
-          .map((p) => ({ t: parseApiDateToUnixSeconds(p.date), price: p.price, label: p.label }))
-          .filter((p): p is { t: number; price: number; label: string } => p.t !== null)
-          .sort((a, b) => a.t - b.t);
-
-        if (pts.length < 2) continue;
-
-        // Skip patterns entirely outside the chart's candle range
-        const patternEnd = pts[pts.length - 1].t;
-        const patternStart = pts[0].t;
-        if (patternEnd < chartFirstTime || patternStart > chartLastTime) continue;
-
-        const color = pattern.direction === "Bullish" ? "rgba(34, 211, 238, 0.65)" : "rgba(251, 113, 133, 0.65)";
-
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (let i = 0; i < pts.length; i++) {
-          const x = xForUnixSeconds(pts[i].t);
-          const y = candleSeries.priceToCoordinate(pts[i].price);
-          if (x === null || y === null) continue;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-
-        if (!isCompact) {
-          const first = pts[0];
-          const x0 = xForUnixSeconds(first.t);
-          const y0 = candleSeries.priceToCoordinate(first.price);
-          if (x0 !== null && y0 !== null) {
-            drawText(
-              x0 + 6,
-              y0 - 10,
-              `${pattern.type} (${pattern.direction})`,
-              "rgba(226, 232, 240, 0.85)",
-              "11px ui-sans-serif, system-ui, -apple-system"
-            );
-          }
-        }
-
-        for (const p of pts) {
-          const x = xForUnixSeconds(p.t);
-          const y = candleSeries.priceToCoordinate(p.price);
-          if (x === null || y === null) continue;
-          if (!isCompact) drawText(x + 4, y - 6, p.label, color);
-        }
-      }
-    }
-
-    const priceToYFn = (price: number) => candleSeries.priceToCoordinate(price) as number | null;
-    const timeToXFn = (time: number) => {
-      const coord = timeScale.timeToCoordinate(time as Time);
-      return coord as number | null;
-    };
-    const ds = drawingStateRef.current;
-    const stateForRender: DrawingState = tempDrawingRef.current
-      ? { ...ds, activeDrawing: tempDrawingRef.current, isDrawing: true }
-      : ds;
-    renderDrawings(ctx, stateForRender, priceToYFn, timeToXFn, paneWidth, paneHeight);
-
-    // ── Trade Setup Lines (Entry / SL / TP) ──
-    const setup = activeSetupRef.current;
-    if (setup) {
-      const yEntry = candleSeries.priceToCoordinate(setup.entryPrice);
-      const ySl = candleSeries.priceToCoordinate(setup.stopLoss);
-      const yTp = candleSeries.priceToCoordinate(setup.takeProfit);
-
-      if (yEntry !== null && ySl !== null && yTp !== null) {
-        // Risk zone fill (Entry → SL): semi-transparent red
-        const riskTop = Math.min(yEntry, ySl);
-        const riskBottom = Math.max(yEntry, ySl);
-        ctx.fillStyle = "rgba(239, 68, 68, 0.04)";
-        ctx.fillRect(0, riskTop, paneWidth, riskBottom - riskTop);
-
-        // Reward zone fill (Entry → TP): semi-transparent green
-        const rewardTop = Math.min(yEntry, yTp);
-        const rewardBottom = Math.max(yEntry, yTp);
-        ctx.fillStyle = "rgba(34, 197, 94, 0.04)";
-        ctx.fillRect(0, rewardTop, paneWidth, rewardBottom - rewardTop);
-
-        // Entry line (blue dashed)
-        ctx.save();
-        ctx.setLineDash([6, 4]);
-        ctx.strokeStyle = "rgba(59, 130, 246, 0.8)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(0, px(yEntry));
-        ctx.lineTo(paneWidth, px(yEntry));
-        ctx.stroke();
-        ctx.restore();
-
-        // SL line (red dashed)
-        ctx.save();
-        ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = "rgba(239, 68, 68, 0.8)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(0, px(ySl));
-        ctx.lineTo(paneWidth, px(ySl));
-        ctx.stroke();
-        ctx.restore();
-
-        // TP line (green dashed)
-        ctx.save();
-        ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = "rgba(34, 197, 94, 0.8)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(0, px(yTp));
-        ctx.lineTo(paneWidth, px(yTp));
-        ctx.stroke();
-        ctx.restore();
-
-        // Labels
-        const labelFont = "bold 9px ui-sans-serif, system-ui, -apple-system";
-
-        // Entry label
-        ctx.font = labelFont;
-        const entryLabel = `ENTRY ${formatPrice(setup.entryPrice)}`;
-        const entryMetrics = ctx.measureText(entryLabel);
-        ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
-        roundRect(paneWidth - entryMetrics.width - 12, yEntry - 8, entryMetrics.width + 8, 14, 3);
-        ctx.fill();
-        ctx.fillStyle = "rgba(59, 130, 246, 0.9)";
-        ctx.fillText(entryLabel, paneWidth - entryMetrics.width - 8, yEntry + 3);
-
-        // SL label
-        const slLabel = `SL ${formatPrice(setup.stopLoss)}`;
-        const slMetrics = ctx.measureText(slLabel);
-        ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
-        roundRect(paneWidth - slMetrics.width - 12, ySl - 8, slMetrics.width + 8, 14, 3);
-        ctx.fill();
-        ctx.fillStyle = "rgba(239, 68, 68, 0.9)";
-        ctx.fillText(slLabel, paneWidth - slMetrics.width - 8, ySl + 3);
-
-        // TP label
-        const tpLabel = `TP ${formatPrice(setup.takeProfit)}`;
-        const tpMetrics = ctx.measureText(tpLabel);
-        ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
-        roundRect(paneWidth - tpMetrics.width - 12, yTp - 8, tpMetrics.width + 8, 14, 3);
-        ctx.fill();
-        ctx.fillStyle = "rgba(34, 197, 94, 0.9)";
-        ctx.fillText(tpLabel, paneWidth - tpMetrics.width - 8, yTp + 3);
-
-        // R:R badge
-        const rrLabel = "1:2 R:R";
-        ctx.font = "bold 10px ui-sans-serif, system-ui, -apple-system";
-        const rrMetrics = ctx.measureText(rrLabel);
-        const rrX = 8;
-        const rrY = (yEntry + yTp) / 2;
-        ctx.fillStyle = "rgba(34, 197, 94, 0.15)";
-        roundRect(rrX, rrY - 8, rrMetrics.width + 10, 16, 4);
-        ctx.fill();
-        ctx.strokeStyle = "rgba(34, 197, 94, 0.4)";
-        ctx.lineWidth = 1;
-        roundRect(rrX, rrY - 8, rrMetrics.width + 10, 16, 4);
-        ctx.stroke();
-        ctx.fillStyle = "rgba(34, 197, 94, 0.9)";
-        ctx.fillText(rrLabel, rrX + 5, rrY + 4);
-      }
-    }
-
-    ctx.restore();
+    drawIndicatorOverlays(
+      { chart, candleSeries, candleTimes },
+      {
+        enabledIndicators: enabledIndicatorsRef.current,
+        sr: srRef.current,
+        ms: msRef.current,
+        ew: ewRef.current,
+        activeSetup: activeSetupRef.current,
+        drawingState: drawingStateRef.current,
+        tempDrawing: tempDrawingRef.current,
+      },
+      { ctx, width, height, dpr },
+    );
   }, []);
 
   const scheduleDraw = useCallback(() => {
@@ -878,49 +375,12 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
 
     let disposed = false;
 
-    const chart = createChart(chartHostRef.current, {
-      layout: {
-        background: { type: ColorType.Solid, color: "#000000" },
-        textColor: "#e2e8f0",
-      },
-      width: chartHostRef.current.clientWidth,
-      height: chartHostRef.current.clientHeight,
-      grid: {
-        vertLines: { visible: false },
-        horzLines: { visible: false },
-      },
-      timeScale: {
-        timeVisible: true,
-        secondsVisible: false,
-        rightOffset: 10,
-      },
-      rightPriceScale: {
-        borderColor: "rgba(148, 163, 184, 0.25)",
-      },
-    });
+    const { chart, candleSeries, volumeSeries } = createChartSetup(chartHostRef.current);
 
     chartRef.current = chart;
     onChartReady?.(chart);
 
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: "#26a69a",
-      downColor: "#ef5350",
-      borderVisible: false,
-      wickUpColor: "#26a69a",
-      wickDownColor: "#ef5350",
-      priceLineVisible: true,
-      lastValueVisible: true,
-    });
-
     candleSeriesRef.current = candleSeries;
-
-    const volumeSeries = chart.addSeries(HistogramSeries, {
-      priceScaleId: "volume",
-      priceFormat: { type: "volume" },
-    });
-    chart.priceScale("volume").applyOptions({
-      scaleMargins: { top: 0.8, bottom: 0 },
-    });
     volumeSeriesRef.current = volumeSeries;
 
     const handleResize = () => {
@@ -1015,8 +475,6 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
 
     const currentDataKey = `${symbol}-${interval}`;
 
-    const CANDLE_POLL_MS = 15000;
-    const PRICE_POLL_MS = 3000;
     const INDICATOR_REFRESH_ON_NEW_CANDLE = true;
 
     if (lastFetchedKeyRef.current !== currentDataKey) {
@@ -1036,16 +494,6 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       candleSeries.setData([]);
     }
 
-    const mapCandles = (candles: CandleDto[]) =>
-      candles.map((c) => ({
-        time: c.time as Time,
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-        volume: c.volume ?? 0,
-      }));
-
     const fetchIndicators = async (limit = 500, clearFirst = true) => {
       await fetchIndicatorsShared(abortController.signal, limit, clearFirst, () => cancelled);
     };
@@ -1058,10 +506,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
 
       try {
         const endTimeMs = earliestTimestampRef.current * 1000 - 1;
-        const olderCandles = await fetcher<CandleDto[]>(
-          `/api/MarketData/${symbol}?interval=${encodeURIComponent(interval)}&limit=500&endTimeMs=${endTimeMs}`,
-          { signal: abortController.signal }
-        );
+        const olderCandles = await fetchCandles(symbol, interval, 500, abortController.signal, endTimeMs);
 
         if (cancelled || lastFetchedKeyRef.current !== currentDataKey) {
           return;
@@ -1074,14 +519,14 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
 
         const mappedOlder = mapCandles(olderCandles);
 
-        const existingTimes = new Set(allCandlesRef.current.map(c => c.time as unknown as number));
-        const newCandles = mappedOlder.filter(c => !existingTimes.has(c.time as unknown as number));
+        const existingTimes = new Set(allCandlesRef.current.map(c => timeAsUnixSeconds(c.time)));
+        const newCandles = mappedOlder.filter(c => !existingTimes.has(timeAsUnixSeconds(c.time)));
 
         const allCandles = [...newCandles, ...allCandlesRef.current]
-          .sort((a, b) => (a.time as unknown as number) - (b.time as unknown as number));
+          .sort((a, b) => timeAsUnixSeconds(a.time) - timeAsUnixSeconds(b.time));
 
         allCandlesRef.current = allCandles;
-        candleTimesRef.current = allCandles.map((c) => c.time as unknown as number);
+        candleTimesRef.current = allCandles.map((c) => timeAsUnixSeconds(c.time));
         onCandleTimesReady?.(candleTimesRef.current);
         earliestTimestampRef.current = candleTimesRef.current[0] ?? null;
 
@@ -1115,10 +560,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
 
     const fetchAll = async () => {
       try {
-        const candles = await fetcher<CandleDto[]>(
-          `/api/MarketData/${symbol}?interval=${encodeURIComponent(interval)}&limit=200`,
-          { signal: abortController.signal }
-        );
+        const candles = await fetchCandles(symbol, interval, 200, abortController.signal);
 
         if (cancelled) return;
 
@@ -1127,7 +569,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
         allCandlesRef.current = mappedCandles;
         candleSeries.setData(mappedCandles);
         candleTimesRef.current = mappedCandles
-          .map((c) => c.time as unknown as number)
+          .map((c) => timeAsUnixSeconds(c.time))
           .sort((a, b) => a - b);
         onCandleTimesReady?.(candleTimesRef.current);
         lastCandleTimeRef.current = (candleTimesRef.current.at(-1) ?? null) as unknown as Time | null;
@@ -1154,10 +596,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
           try {
             if (cancelled || lastFetchedKeyRef.current !== currentDataKey) return;
 
-            const latest = await fetcher<{ symbol: string; price: number; time: number }>(
-              `/api/MarketData/price/${symbol}`,
-              { signal: abortController.signal }
-            );
+            const latest = await fetchLatestPrice(symbol, abortController.signal);
 
             if (cancelled || lastFetchedKeyRef.current !== currentDataKey) return;
 
@@ -1183,34 +622,31 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
           try {
             if (cancelled || lastFetchedKeyRef.current !== currentDataKey) return;
 
-            const latest = await fetcher<CandleDto[]>(
-              `/api/MarketData/${symbol}?interval=${encodeURIComponent(interval)}&limit=2`,
-              { signal: abortController.signal }
-            );
+            const latest = await fetchCandles(symbol, interval, 2, abortController.signal);
 
             if (cancelled || lastFetchedKeyRef.current !== currentDataKey) return;
 
-            const mapped = mapCandles(latest).sort((a, b) => (a.time as unknown as number) - (b.time as unknown as number));
+            const mapped = mapCandles(latest).sort((a, b) => timeAsUnixSeconds(a.time) - timeAsUnixSeconds(b.time));
             if (!mapped.length) return;
 
             const prevLast = candleTimesRef.current.at(-1) ?? null;
             let sawNewCandle = false;
 
             for (const item of mapped) {
-              const t = item.time as unknown as number;
+              const t = timeAsUnixSeconds(item.time);
               if (prevLast === null || t > prevLast) {
                 candleTimesRef.current.push(t);
                 allCandlesRef.current.push(item);
                 sawNewCandle = true;
               } else {
-                const idx = allCandlesRef.current.findIndex((c) => (c.time as unknown as number) === t);
+                const idx = allCandlesRef.current.findIndex((c) => timeAsUnixSeconds(c.time) === t);
                 if (idx !== -1) allCandlesRef.current[idx] = item;
               }
               candleSeries.update(item);
             }
 
             if (candleTimesRef.current.length) {
-              lastCandleTimeRef.current = candleTimesRef.current.at(-1) as unknown as Time;
+              lastCandleTimeRef.current = unixSecondsAsTime(candleTimesRef.current.at(-1)!);
               currentCandleRef.current = mapped.at(-1) ?? currentCandleRef.current;
               // eslint-disable-next-line react-hooks/set-state-in-effect
               if (!isHoveringRef.current) setOhlcData(toOhlcData(currentCandleRef.current));
@@ -1284,13 +720,6 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     };
   }, [enabledIndicators, indicatorParams, symbol, interval, scheduleDraw, fetchIndicatorsShared, updateFrontendIndicators]);
 
-  const formatPrice = (value: number) => {
-    if (!Number.isFinite(value)) return "0";
-    if (value >= 1000) return value.toFixed(2);
-    if (value >= 1) return value.toFixed(4);
-    return value.toFixed(6);
-  };
-
   // WebSocket live updates
   const handleKlineUpdate = useCallback((kline: KlineUpdate) => {
     const candleSeries = candleSeriesRef.current;
@@ -1298,7 +727,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     if (!candleSeries) return;
 
     const update = {
-      time: kline.time as unknown as Time,
+      time: unixSecondsAsTime(kline.time),
       open: kline.open,
       high: kline.high,
       low: kline.low,
@@ -1310,7 +739,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       const upColor = "rgba(34, 197, 94, 0.5)";
       const downColor = "rgba(239, 68, 68, 0.5)";
       volumeSeries.update({
-        time: kline.time as unknown as Time,
+        time: unixSecondsAsTime(kline.time),
         value: kline.volume,
         color: kline.close >= kline.open ? upColor : downColor,
       });
@@ -1325,7 +754,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     // If candle closed, update allCandlesRef and re-render indicators
     if (kline.isClosed) {
       const t = kline.time;
-      const idx = allCandlesRef.current.findIndex((c) => (c.time as unknown as number) === t);
+      const idx = allCandlesRef.current.findIndex((c) => timeAsUnixSeconds(c.time) === t);
       const candleData = { ...update, volume: kline.volume };
       if (idx >= 0) {
         allCandlesRef.current[idx] = candleData;
@@ -1333,7 +762,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
         allCandlesRef.current.push(candleData);
         candleTimesRef.current.push(t);
       }
-      lastCandleTimeRef.current = t as unknown as Time;
+      lastCandleTimeRef.current = unixSecondsAsTime(t);
       updateFrontendIndicators();
     }
 
@@ -1452,49 +881,12 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
         onContextMenu={(e) => e.preventDefault()}
       ></canvas>
 
-      {/* WS Connection Badge */}
-      <div className="absolute top-1 right-1 sm:top-2 sm:right-14 z-20 pointer-events-none">
-        <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${
-          wsConnected
-            ? "bg-[#00ff88]/10 text-[#00ff88] border border-[#00ff88]/20"
-            : "bg-slate-800/50 text-slate-500 border border-slate-700/30"
-        }`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${wsConnected ? "bg-[#00ff88] animate-pulse" : "bg-slate-600"}`} />
-          {wsConnected ? "WS" : "REST"}
-        </div>
-      </div>
-
-      {ohlcData && (
-        <div
-          className="absolute top-1 left-1 sm:top-2 sm:left-2 pointer-events-none z-20 max-w-[calc(100%-0.5rem)] sm:max-w-[calc(100%-1rem)]"
-          style={{ fontFamily: 'ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace' }}
-        >
-          <div className="flex flex-wrap items-center gap-x-1 sm:gap-x-2 text-[10px] sm:text-xs">
-            <span className="text-slate-400 font-medium">{symbol}</span>
-            <span className="text-slate-600">{"\u2022"}</span>
-            <span className="text-slate-600">{interval}</span>
-            <span className="text-slate-600 ml-1">O</span>
-            <span className={ohlcData.close >= ohlcData.open ? "text-[#00ff88]" : "text-[#ff3366]"}>
-              {formatPrice(ohlcData.open)}
-            </span>
-            <span className="text-slate-600">H</span>
-            <span className={ohlcData.close >= ohlcData.open ? "text-[#00ff88]" : "text-[#ff3366]"}>
-              {formatPrice(ohlcData.high)}
-            </span>
-            <span className="text-slate-600">L</span>
-            <span className={ohlcData.close >= ohlcData.open ? "text-[#00ff88]" : "text-[#ff3366]"}>
-              {formatPrice(ohlcData.low)}
-            </span>
-            <span className="text-slate-600">C</span>
-            <span className={ohlcData.close >= ohlcData.open ? "text-[#00ff88]" : "text-[#ff3366]"}>
-              {formatPrice(ohlcData.close)}
-            </span>
-            <span className={ohlcData.change >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}>
-              {ohlcData.change >= 0 ? "+" : ""}{formatPrice(ohlcData.change)} ({ohlcData.changePercent >= 0 ? "+" : ""}{ohlcData.changePercent.toFixed(2)}%)
-            </span>
-          </div>
-        </div>
-      )}
+      <ChartControls
+        symbol={symbol}
+        interval={interval}
+        ohlcData={ohlcData}
+        wsConnected={wsConnected}
+      />
     </div>
   );
 };

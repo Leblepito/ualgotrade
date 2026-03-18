@@ -7,12 +7,14 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 
 namespace FinancePlatform.API.Services
 {
     public class CoinalyzeFundingScraper
     {
         private readonly HttpClient _httpClient;
+        private readonly ILogger<CoinalyzeFundingScraper> _logger;
 
         public record FundingData(decimal Rate, decimal OpenInterest, string Source)
         {
@@ -21,8 +23,9 @@ namespace FinancePlatform.API.Services
 
         public record FundingRateHistoryDto(long Time, decimal Rate, decimal RatePercent);
 
-        public CoinalyzeFundingScraper()
+        public CoinalyzeFundingScraper(ILogger<CoinalyzeFundingScraper> logger)
         {
+            _logger = logger;
             _httpClient = new HttpClient();
             _httpClient.Timeout = TimeSpan.FromSeconds(20);
             _httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
@@ -82,8 +85,9 @@ namespace FinancePlatform.API.Services
 
                 return result;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "Binance historical funding rate fetch failed for {Symbol}", symbol);
                 return new List<FundingRateHistoryDto>();
             }
         }
@@ -155,8 +159,9 @@ namespace FinancePlatform.API.Services
                 result.Sort((a, b) => a.Time.CompareTo(b.Time));
                 return result;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "Bybit historical funding rate fetch failed for {Symbol}", symbol);
                 return new List<FundingRateHistoryDto>();
             }
         }
@@ -236,8 +241,9 @@ namespace FinancePlatform.API.Services
                 result.Sort((a, b) => a.Time.CompareTo(b.Time));
                 return result;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "OKX historical funding rate fetch failed for {Symbol}", symbol);
                 return new List<FundingRateHistoryDto>();
             }
         }
@@ -487,7 +493,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "Binance-USDT"); }
         }
 
         private async Task FetchBinanceCoinMAsync(List<FundingData> current, List<FundingData> predicted, CancellationToken ct)
@@ -543,7 +549,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "Binance-COINM"); }
         }
 
         #endregion
@@ -578,7 +584,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "BitMEX-XBTUSDT"); }
         }
 
         private async Task FetchBitmexUsdAsync(List<FundingData> current, List<FundingData> predicted, CancellationToken ct)
@@ -609,7 +615,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "BitMEX-XBTUSD"); }
         }
 
         #endregion
@@ -676,7 +682,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "Bybit-USDT"); }
         }
 
         private async Task FetchBybitInverseAsync(List<FundingData> current, List<FundingData> predicted, CancellationToken ct)
@@ -739,7 +745,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "Bybit-USD"); }
         }
 
         #endregion
@@ -773,7 +779,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "Deribit"); }
         }
 
         #endregion
@@ -804,7 +810,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "Huobi-USD"); }
         }
 
         private async Task FetchHuobiUsdtAsync(List<FundingData> current, List<FundingData> predicted, CancellationToken ct)
@@ -831,7 +837,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "Huobi-USDT"); }
         }
 
         #endregion
@@ -921,7 +927,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "Hyperliquid"); }
         }
 
         #endregion
@@ -984,7 +990,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "Kraken-PF"); }
         }
 
         private async Task FetchKrakenUsdAsync(List<FundingData> current, List<FundingData> predicted, CancellationToken ct)
@@ -1043,7 +1049,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "Kraken-PI"); }
         }
 
         #endregion
@@ -1077,7 +1083,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "OKX-USDT"); }
         }
 
         private async Task FetchOkxUsdAsync(List<FundingData> current, List<FundingData> predicted, CancellationToken ct)
@@ -1107,7 +1113,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "OKX-USD"); }
         }
 
         #endregion
@@ -1137,7 +1143,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _logger.LogWarning(ex, "Failed to fetch funding rate from {Exchange}", "WooX"); }
         }
 
         #endregion
