@@ -17,7 +17,11 @@ using Microsoft.IdentityModel.Tokens;
 using FluentValidation;
 using FluentValidation.AspNetCore;
 
-Log.Logger = new LoggerConfiguration()
+var sentryDsn = Environment.GetEnvironmentVariable("SENTRY_DSN")
+    ?? Environment.GetEnvironmentVariable("Sentry__Dsn")
+    ?? "";
+
+var logConfig = new LoggerConfiguration()
     .MinimumLevel.Information()
     .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
     .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
@@ -29,29 +33,41 @@ Log.Logger = new LoggerConfiguration()
         path: "logs/u2algo-.log",
         rollingInterval: RollingInterval.Day,
         retainedFileCountLimit: 7,
-        outputTemplate: "{Timestamp:o} [{Level:u3}] {Message:lj} {Properties:j}{NewLine}{Exception}")
-    .WriteTo.Sentry(o =>
+        outputTemplate: "{Timestamp:o} [{Level:u3}] {Message:lj} {Properties:j}{NewLine}{Exception}");
+
+if (!string.IsNullOrEmpty(sentryDsn))
+{
+    logConfig = logConfig.WriteTo.Sentry(o =>
     {
+        o.Dsn = sentryDsn;
         o.MinimumBreadcrumbLevel = LogEventLevel.Information;
         o.MinimumEventLevel = LogEventLevel.Error;
-    })
-    .CreateLogger();
+    });
+}
+
+Log.Logger = logConfig.CreateLogger();
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.UseSerilog();
 
-builder.WebHost.UseSentry(o =>
+var webSentryDsn = builder.Configuration["Sentry:Dsn"]
+    ?? Environment.GetEnvironmentVariable("SENTRY_DSN")
+    ?? "";
+if (!string.IsNullOrEmpty(webSentryDsn))
 {
-    o.Dsn = builder.Configuration["Sentry:Dsn"] ?? "";
-    o.Environment = builder.Environment.EnvironmentName;
-    o.TracesSampleRate = builder.Environment.IsProduction() ? 0.2 : 1.0;
-    o.SendDefaultPii = false;
-    o.MinimumBreadcrumbLevel = LogLevel.Information;
-    o.MinimumEventLevel = LogLevel.Error;
-    o.AttachStacktrace = true;
-    o.MaxBreadcrumbs = 50;
-});
+    builder.WebHost.UseSentry(o =>
+    {
+        o.Dsn = webSentryDsn;
+        o.Environment = builder.Environment.EnvironmentName;
+        o.TracesSampleRate = builder.Environment.IsProduction() ? 0.2 : 1.0;
+        o.SendDefaultPii = false;
+        o.MinimumBreadcrumbLevel = LogLevel.Information;
+        o.MinimumEventLevel = LogLevel.Error;
+        o.AttachStacktrace = true;
+        o.MaxBreadcrumbs = 50;
+    });
+}
 
 var portEnv = Environment.GetEnvironmentVariable("PORT");
 if (int.TryParse(portEnv, out var port) && port > 0)
