@@ -1,7 +1,7 @@
 # Phase 1: Cross-Page Integration — Analysis ↔ Bot ↔ Swarm ↔ Signals
 
 **Date:** 2026-03-19
-**Status:** Approved
+**Status:** Approved (Rev 2 — C1/C2/C3 resolved)
 **Author:** Claude + User consensus
 **Phase:** 1 of 5
 
@@ -50,8 +50,10 @@ interface TradingState {
 
   // Navigation helpers
   navigateToChart: (symbol: string, timeframe?: string) => void;
-  navigateToSignal: (signalId: number) => void;
 }
+
+// C3 FIX: Use bot-types.ts BotStatus as canonical type.
+// All pages must remove their local BotStatus redeclarations and import from bot-types.ts.
 ```
 
 ### Data fetching
@@ -60,26 +62,27 @@ interface TradingState {
 - Signals: WebSocket primary (existing useSwarmContext), REST fallback
 - No duplicate fetches — context owns all polling
 
-### Integration
-Wrap trading pages in provider at layout level:
+### Integration (C2 FIX)
+Do NOT use a `(trading)` route group (requires file-system migration, risky for production).
+Instead, add TradingProvider to the existing root layout alongside SwarmProvider:
 ```
-/app/(trading)/layout.tsx → <TradingProvider>
+/app/layout.tsx → <SwarmProvider> → <TradingProvider>
   /analysis, /bot, /signals, /swarm, /indicators, /backtest, /performance
 ```
+This is a single-line change in layout.tsx — no file moves required.
 
 ---
 
 ## 2. Cross-Page Navigation
 
-### Signal → Chart
+### Signal → Chart (W3 FIX: merged navigateToSignal into navigateToChart)
 When user clicks a signal in /signals or /analysis:
 ```
-signal.click → TradingContext.setSelectedSymbol(signal.symbol)
-             → TradingContext.setSelectedTimeframe(signal.timeframe)
-             → router.push("/analysis?tab=chart")
+signal.click → TradingContext.navigateToChart(signal.symbol, signal.timeframe)
+             → router.push("/analysis?tab=chart&symbol=X&tf=Y")
 ```
 
-The analysis chart auto-loads the signal's symbol with sealed order overlay.
+The analysis chart auto-loads the signal's symbol with sealed order overlay. No separate signal detail page — chart IS the detail view.
 
 ### Position → Chart
 Already implemented (position click → symbol change → overlay). Enhance with:
@@ -143,7 +146,13 @@ Replace mock entries with real events from message bus:
 - Kill switch events
 - Agent errors
 
-Source: New SSE endpoint `/api/swarm?action=events` (proxies to AI engine's existing `/events` SSE endpoint)
+Source (C1 FIX): Route through existing WebSocket message bus (SwarmWebSocketContext), NOT a new SSE proxy. The existing WS connection already streams agent events. Add event types to the WS handler:
+- `signal.approved`, `signal.rejected` → signal events
+- `order.placed`, `order.filled` → trade events
+- `reconciliation.fix_applied` → reconciliation events
+- `order.sealed` → seal events
+
+No new SSE endpoint needed — WS is already live and multi-consumer safe.
 
 **4b. Agent Status Cards**
 Show each agent's current state:
@@ -241,3 +250,18 @@ Each position card gets a "View Chart" button:
 - **Admin vs user**: Swarm page kill switch only for admins, other sections visible to all authenticated users (or plan-gated)
 - **Mobile**: Portfolio bar collapses to single line, swarm cards stack vertically
 - **URL deep link with invalid symbol**: Falls back to BTCUSDT default
+- **useSearchParams**: Wrapped in Suspense boundary per Next.js 16 requirement (S2)
+
+---
+
+## 9. Review Issues Resolution Log
+
+| ID | Fix |
+|----|-----|
+| C1 | Drop SSE proxy; route activity feed through existing WebSocket message bus |
+| C2 | No route group; add TradingProvider to root layout.tsx alongside SwarmProvider |
+| C3 | Use bot-types.ts BotStatus as canonical; pages remove local redeclarations |
+| W1 | Add plan-gate check to consensus proxy (premium-only data) |
+| W3 | Remove navigateToSignal; merge into navigateToChart |
+| S1 | Confirmed: React Context is sufficient, no zustand needed |
+| S2 | Note: useSearchParams requires Suspense boundary in client components |
