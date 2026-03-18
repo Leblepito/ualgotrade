@@ -13,6 +13,8 @@ import type { TradingSignal } from "@/types/swarm";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/Tabs";
 import { Switch } from "@/components/ui/switch";
 import { FinancialChart, type EnabledIndicators } from "@/components/FinancialChart";
+import type { SealedOrderData } from "@/app/bot/bot-types";
+import { PositionInfoBar } from "@/components/PositionInfoBar";
 
 /* ── Shared symbol list (synced with BotDashboard + Signals) ── */
 const AVAILABLE_SYMBOLS = [
@@ -69,6 +71,7 @@ export default function AnalysisPage() {
   const { tickers, status: binanceStatus } = useBinanceStream(allSymbolIds);
 
   const [selectedSymbol, setSelectedSymbol] = useState("BTCUSDT");
+  const [sealedOrders, setSealedOrders] = useState<SealedOrderData[] | null>(null);
   const [selectedTf, setSelectedTf] = useState("1h");
   const [multiTfMode, setMultiTfMode] = useState(false);
   const [multiTfResults, setMultiTfResults] = useState<Record<string, { setups: ScanSetup[]; error: string | null; loading: boolean }>>({});
@@ -95,6 +98,26 @@ export default function AnalysisPage() {
     const iv = setInterval(fetchBot, 15_000);
     return () => clearInterval(iv);
   }, []);
+
+  useEffect(() => {
+    if (!selectedSymbol) return;
+    const fetchSealed = async () => {
+      try {
+        const res = await fetch(`/api/bot?action=sealed-orders&symbol=${selectedSymbol}`);
+        if (res.ok) {
+          const data = await res.json();
+          setSealedOrders(data.seals?.length ? data.seals : null);
+        } else {
+          setSealedOrders(null);
+        }
+      } catch {
+        setSealedOrders(null);
+      }
+    };
+    fetchSealed();
+    const iv = setInterval(fetchSealed, 15_000);
+    return () => clearInterval(iv);
+  }, [selectedSymbol]);
 
   const handleScan = useCallback(async () => {
     if (multiTfMode) {
@@ -563,11 +586,15 @@ export default function AnalysisPage() {
                 )}
               </div>
 
+              {sealedOrders && sealedOrders.length > 0 && (
+                <PositionInfoBar seals={sealedOrders} />
+              )}
               <div className="rounded-lg border overflow-hidden" style={{ borderColor: 'var(--u2-border-subtle)', height: '560px' }}>
                 <FinancialChart
                   symbol={selectedSymbol}
                   interval={chartTf}
                   enabledIndicators={chartIndicators}
+                  sealedOrders={sealedOrders}
                 />
               </div>
             </div>

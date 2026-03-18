@@ -4,10 +4,13 @@ import {
   LineSeries,
   type IChartApi,
   type ISeriesApi,
+  type IPriceLine,
   type Time,
 } from "lightweight-charts";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
+import type { SealedOrderData } from "@/app/bot/bot-types";
+import { addPositionOverlay, removePositionOverlay } from "./chart/PositionOverlay";
 import type { IndicatorParameters } from "@/types/indicators";
 import type { DrawingTool } from "@/components/DrawingToolbar";
 import { type Drawing, type DrawingState, generateDrawingId, nextDrawingColor, createDrawingState } from "@/lib/drawings";
@@ -53,9 +56,10 @@ interface FinancialChartProps {
   onChartReady?: (chart: IChartApi) => void;
   onCandleTimesReady?: (times: number[]) => void;
   activeSetup?: TradeSetupData | null;
+  sealedOrders?: SealedOrderData[] | null;
 }
 
-export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval, enabledIndicators, indicatorParams = {}, activeTool = "cursor", drawingState, onDrawingComplete, onChartReady, onCandleTimesReady, activeSetup }) => {
+export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval, enabledIndicators, indicatorParams = {}, activeTool = "cursor", drawingState, onDrawingComplete, onChartReady, onCandleTimesReady, activeSetup, sealedOrders }) => {
   const drawingStateRef = useRef<DrawingState>(drawingState ?? createDrawingState());
   const activeToolRef = useRef(activeTool);
   // eslint-disable-next-line react-hooks/immutability
@@ -73,6 +77,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
 
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  const positionLinesRef = useRef<IPriceLine[]>([]);
   const lastCandleTimeRef = useRef<Time | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -462,6 +467,36 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       indicatorSeriesRef.current = [];
     };
   }, [scheduleDraw]);
+
+  useEffect(() => {
+    const series = candleSeriesRef.current;
+    if (!series) return;
+
+    removePositionOverlay(series, positionLinesRef.current);
+    positionLinesRef.current = [];
+
+    if (!sealedOrders?.length) return;
+
+    for (const seal of sealedOrders) {
+      const newLines = addPositionOverlay(series, {
+        entry: seal.entry_price,
+        tp1: seal.take_profit_1,
+        tp2: seal.take_profit_2,
+        sl: seal.stop_loss,
+        side: seal.position_side as "LONG" | "SHORT" | "BOTH",
+        tp1Filled: seal.tp1_filled,
+        tp2Filled: seal.tp2_filled,
+      });
+      positionLinesRef.current.push(...newLines);
+    }
+
+    return () => {
+      if (candleSeriesRef.current) {
+        removePositionOverlay(candleSeriesRef.current, positionLinesRef.current);
+        positionLinesRef.current = [];
+      }
+    };
+  }, [sealedOrders]);
 
   useEffect(() => {
     const chart = chartRef.current;
