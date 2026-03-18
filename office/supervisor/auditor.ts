@@ -4,14 +4,14 @@
  * checks domain scope violations, and broadcasts results via WebSocket.
  */
 
-import { getBlueprint, BLUEPRINTS } from "./blueprints";
+import { getBlueprint, BLUEPRINTS } from "./blueprints.js";
 import type {
   AgentBlueprint,
   AgentName,
   AuditResult,
   Task,
   WsEvent,
-} from "./types";
+} from "./types.js";
 
 /* ================================================================== */
 /*  Helpers                                                            */
@@ -183,14 +183,14 @@ export class Auditor {
 
     sections.push(
       "## Domain scope",
-      `Allowed patterns:\n${blueprint.domainPaths.map((p) => `- \`${p}\``).join("\n")}`,
+      `Allowed patterns:\n${blueprint.domainPaths.map((p: string) => `- \`${p}\``).join("\n")}`,
       "",
       "Flag any file that falls outside these patterns.",
     );
 
     sections.push(
       "## Audit criteria — check each one",
-      blueprint.auditCriteria.map((c, i) => `${i + 1}. ${c}`).join("\n"),
+      blueprint.auditCriteria.map((c: string, i: number) => `${i + 1}. ${c}`).join("\n"),
     );
 
     sections.push(

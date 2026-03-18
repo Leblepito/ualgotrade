@@ -4,7 +4,7 @@
  * criteria for every agent type the Supervisor can spawn.
  */
 
-import type { AgentBlueprint, AgentName, Task } from "./types";
+import type { AgentBlueprint, AgentName, Task } from "./types.js";
 
 /* ================================================================== */
 /*  Blueprint Definitions                                              */
@@ -306,20 +306,20 @@ export function generateAgentPrompt(
 
   // 2 — Expertise
   sections.push(
-    `# Expertise\n${blueprint.expertise.map((e) => `- ${e}`).join("\n")}`,
+    `# Expertise\n${blueprint.expertise.map((e: string) => `- ${e}`).join("\n")}`,
   );
 
   // 3 — Rules
   sections.push(
-    `# Rules — you MUST follow every rule below\n${blueprint.rules.map((r, i) => `${i + 1}. ${r}`).join("\n")}`,
+    `# Rules — you MUST follow every rule below\n${blueprint.rules.map((r: string, i: number) => `${i + 1}. ${r}`).join("\n")}`,
   );
 
   // 4 — Superpowers skills protocol
   const beforeList = blueprint.skillsBefore
-    .map((s) => `  /${s}`)
+    .map((s: string) => `  /${s}`)
     .join("\n");
   const afterList = blueprint.skillsAfter
-    .map((s) => `  /${s}`)
+    .map((s: string) => `  /${s}`)
     .join("\n");
 
   sections.push(
@@ -336,7 +336,7 @@ export function generateAgentPrompt(
   // 5 — Task
   const scopeNote =
     task.scopePaths && task.scopePaths.length > 0
-      ? `\n\nExpected file scope:\n${task.scopePaths.map((p) => `- ${p}`).join("\n")}`
+      ? `\n\nExpected file scope:\n${task.scopePaths.map((p: string) => `- ${p}`).join("\n")}`
       : "";
 
   sections.push(
