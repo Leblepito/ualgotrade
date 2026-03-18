@@ -1,0 +1,196 @@
+"""ReconciliationService — 30s cycle comparing exchange orders with sealed DB state."""
+
+import asyncio
+import logging
+from datetime import datetime, timezone
+
+from src.models.signal import OrderSeal
+
+logger = logging.getLogger(__name__)
+
+
+class ReconciliationService:
+    INTERVAL = 30  # seconds
+
+    def __init__(self, db, client, order_placer, seal_service, message_bus):
+        self._db = db
+        self._client = client
+        self._order_placer = order_placer
+        self._seal_service = seal_service
+        self._bus = message_bus
+
+    async def start(self):
+        """Start reconciliation loop. Runs immediate recovery on startup."""
+        logger.info("ReconciliationService starting — initial recovery cycle")
+        await self.run_cycle()
+        while True:
+            await asyncio.sleep(self.INTERVAL)
+            try:
+                await self.run_cycle()
+            except Exception as e:
+                logger.error(f"Reconciliation cycle failed: {e}", exc_info=True)
+                await self._bus.publish("reconciliation.error", {"error": str(e)})
+
+    async def run_cycle(self):
+        active_seals = await self._db.get_active_seals()
+        stats = {"checked": 0, "fixes": 0}
+
+        for seal in active_seals:
+            async with self._order_placer.get_symbol_lock(seal.symbol):
+                try:
+                    exchange_orders = await self._client.get_open_orders(seal.symbol)
+                    position = await self._client.get_position(seal.symbol)
+
+                    if not position or float(getattr(position, 'quantity', 0)) == 0:
+                        await self._cleanup_closed(seal, exchange_orders)
+                        stats["fixes"] += 1
+                        continue
+
+                    fixes = await self._reconcile_orders(seal, exchange_orders)
+                    stats["fixes"] += fixes
+                    stats["checked"] += 1
+                except Exception as e:
+                    logger.error(f"Reconcile failed for {seal.symbol}: {e}", exc_info=True)
+
+        await self._bus.publish("reconciliation.cycle_complete", stats)
+
+    async def reconcile_single(self, trade_id: str):
+        """Called by OrderPlacer when sealed trade needs reconciliation."""
+        seal = await self._db.get_seal_by_trade(trade_id)
+        if not seal or not seal.is_active:
+            return
+        async with self._order_placer.get_symbol_lock(seal.symbol):
+            exchange_orders = await self._client.get_open_orders(seal.symbol)
+            await self._reconcile_orders(seal, exchange_orders)
+
+    async def _reconcile_orders(self, seal: OrderSeal, exchange_orders: list) -> int:
+        fixes = 0
+        side_orders = [
+            o for o in exchange_orders
+            if self._matches_position_side(o, seal.position_side)
+        ]
+        exchange_map = self._categorize(side_orders, seal)
+
+        for purpose, sealed_price, sealed_qty, sealed_oid in [
+            ("STOP_LOSS", seal.stop_loss, seal.sl_quantity, seal.sl_order_id),
+            ("TAKE_PROFIT_1", seal.take_profit_1, seal.tp1_quantity, seal.tp1_order_id),
+            ("TAKE_PROFIT_2", seal.take_profit_2, seal.tp2_quantity, seal.tp2_order_id),
+        ]:
+            if sealed_oid == "FILLED":
+                continue
+
+            exchange_order = exchange_map.get(purpose)
+            if not exchange_order:
+                new_oid = await self._place_order(seal, purpose, sealed_price, sealed_qty)
+                await self._update_seal_oid(seal, purpose, new_oid)
+                await self._log(seal.id, "MISSING_ORDER_PLACED", {
+                    "purpose": purpose, "price": str(sealed_price), "new_order_id": str(new_oid),
+                })
+                fixes += 1
+            elif abs(float(exchange_order.quantity) - float(sealed_qty)) > 0.0001:
+                await self._client.cancel_order(seal.symbol, exchange_order.order_id)
+                new_oid = await self._place_order(seal, purpose, sealed_price, sealed_qty)
+                await self._update_seal_oid(seal, purpose, new_oid)
+                await self._log(seal.id, "QUANTITY_FIXED", {
+                    "purpose": purpose,
+                    "old_qty": str(exchange_order.quantity),
+                    "correct_qty": str(sealed_qty),
+                })
+                fixes += 1
+
+        # Excess orders (same position_side only)
+        seal_oids = {str(seal.sl_order_id), str(seal.tp1_order_id), str(seal.tp2_order_id)}
+        for order in side_orders:
+            if str(order.order_id) not in seal_oids:
+                await self._client.cancel_order(seal.symbol, order.order_id)
+                await self._log(seal.id, "EXCESS_ORDER_CANCELLED", {
+                    "order_id": str(order.order_id), "type": getattr(order, 'type', 'unknown'),
+                })
+                fixes += 1
+
+        return fixes
+
+    def _categorize(self, exchange_orders: list, seal: OrderSeal) -> dict:
+        """Map exchange orders to purpose using seal order IDs + price fallback."""
+        result = {}
+        oid_map = {
+            str(seal.sl_order_id): "STOP_LOSS",
+            str(seal.tp1_order_id): "TAKE_PROFIT_1",
+            str(seal.tp2_order_id): "TAKE_PROFIT_2",
+        }
+
+        unmatched = []
+        for order in exchange_orders:
+            purpose = oid_map.get(str(order.order_id))
+            if purpose:
+                result[purpose] = order
+            else:
+                unmatched.append(order)
+
+        # Price proximity fallback
+        for order in unmatched:
+            price = float(getattr(order, 'stop_price', 0) or 0)
+            otype = getattr(order, 'type', '')
+            if otype in ("STOP_MARKET", "STOP") and "STOP_LOSS" not in result:
+                if float(seal.stop_loss) > 0 and abs(price - float(seal.stop_loss)) / float(seal.stop_loss) < 0.001:
+                    result["STOP_LOSS"] = order
+            elif otype in ("TAKE_PROFIT_MARKET", "TAKE_PROFIT"):
+                if "TAKE_PROFIT_1" not in result:
+                    if float(seal.take_profit_1) > 0 and abs(price - float(seal.take_profit_1)) / float(seal.take_profit_1) < 0.001:
+                        result["TAKE_PROFIT_1"] = order
+                        continue
+                if "TAKE_PROFIT_2" not in result:
+                    if float(seal.take_profit_2) > 0 and abs(price - float(seal.take_profit_2)) / float(seal.take_profit_2) < 0.001:
+                        result["TAKE_PROFIT_2"] = order
+
+        return result
+
+    def _matches_position_side(self, order, seal_position_side: str) -> bool:
+        if seal_position_side == "BOTH":
+            return True
+        return getattr(order, 'positionSide', 'BOTH') == seal_position_side
+
+    async def _place_order(self, seal: OrderSeal, purpose: str, price: float, qty: float) -> str:
+        # Derive side from position_side
+        if seal.position_side == "SHORT":
+            side = "BUY"
+        else:
+            side = "SELL"
+
+        if purpose == "STOP_LOSS":
+            result = await self._client.create_stop_loss_order(
+                seal.symbol, side, qty, price
+            )
+        else:
+            result = await self._client.create_take_profit_order(
+                seal.symbol, side, qty, price
+            )
+        return str(getattr(result, 'order_id', result.get('orderId', '') if isinstance(result, dict) else ''))
+
+    async def _update_seal_oid(self, seal: OrderSeal, purpose: str, new_oid: str):
+        if purpose == "STOP_LOSS":
+            seal.sl_order_id = new_oid
+        elif purpose == "TAKE_PROFIT_1":
+            seal.tp1_order_id = new_oid
+        elif purpose == "TAKE_PROFIT_2":
+            seal.tp2_order_id = new_oid
+        await self._db.update_seal(seal)
+
+    async def _cleanup_closed(self, seal: OrderSeal, exchange_orders: list):
+        side_orders = [
+            o for o in exchange_orders
+            if self._matches_position_side(o, seal.position_side)
+        ]
+        for order in side_orders:
+            try:
+                await self._client.cancel_order(seal.symbol, order.order_id)
+            except Exception as e:
+                logger.warning(f"Failed to cancel order {order.order_id}: {e}")
+        await self._seal_service.deactivate(seal.trade_id)
+        await self._log(seal.id, "POSITION_CLOSED", {
+            "remaining_orders_cancelled": len(side_orders),
+        })
+
+    async def _log(self, seal_id: int, action: str, details: dict):
+        await self._db.log_reconciliation(seal_id=seal_id, action=action, details=details)
+        logger.info(f"RECONCILIATION: {action} seal={seal_id} {details}")
