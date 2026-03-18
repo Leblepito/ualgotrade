@@ -34,6 +34,7 @@ export function TradingProvider({ children }: { children: ReactNode }) {
     const fetchBot = async () => {
       try {
         const res = await fetch("/api/bot?action=status");
+        if (res.status === 401) return; // not authenticated, skip
         if (res.ok) setBotStatus(await res.json());
       } catch { /* silent */ }
     };
@@ -48,6 +49,7 @@ export function TradingProvider({ children }: { children: ReactNode }) {
     const fetchSealed = async () => {
       try {
         const res = await fetch(`/api/bot?action=sealed-orders&symbol=${selectedSymbol}`);
+        if (res.status === 401) return; // not authenticated, skip
         if (res.ok) {
           const data = await res.json();
           setSealedOrders(data.seals?.length ? data.seals : null);

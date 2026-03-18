@@ -441,6 +441,18 @@ export default function SwarmDashboard() {
     [signals]
   );
 
+  const [consensusData, setConsensusData] = useState<{ votes?: Array<{ agent: string; vote: string; confidence: number }> } | null>(null);
+
+  useEffect(() => {
+    if (!latestApprovedSignal?.id) return;
+    fetch(`/api/swarm?action=consensus&signal_id=${latestApprovedSignal.id}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data) setConsensusData(data);
+      })
+      .catch(() => {});
+  }, [latestApprovedSignal?.id]);
+
   return (
     <div className="min-h-screen bg-[var(--u2-surface-base)] bot-grid-bg text-[var(--u2-text-primary)]">
       <Navbar />
@@ -556,7 +568,7 @@ export default function SwarmDashboard() {
             </section>
 
             {/* Consensus viewer for latest signal */}
-            {latestApprovedSignal && (
+            {latestApprovedSignal && consensusData?.votes && (
               <section aria-label="Latest Signal Consensus">
                 <h2 className="text-[10px] font-bold text-[var(--u2-text-muted)] uppercase tracking-widest font-display mb-3">
                   Latest Consensus
@@ -565,11 +577,7 @@ export default function SwarmDashboard() {
                   signalId={latestApprovedSignal.id}
                   symbol={latestApprovedSignal.symbol}
                   direction={latestApprovedSignal.direction}
-                  votes={[
-                    { agent: "AlphaScout", vote: "approve", confidence: latestApprovedSignal.confidence },
-                    { agent: "TechnicalAnalyst", vote: "approve", confidence: latestApprovedSignal.confidence * 0.9 },
-                    { agent: "RiskSentinel", vote: latestApprovedSignal.status === "approved" ? "approve" : "reject", confidence: latestApprovedSignal.confidence * 0.85 },
-                  ]}
+                  votes={consensusData.votes}
                   weightedConfidence={latestApprovedSignal.confidence}
                   approved={latestApprovedSignal.status === "approved" || latestApprovedSignal.status === "executed"}
                 />

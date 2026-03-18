@@ -135,7 +135,9 @@ export default function BotDashboard() {
         body: JSON.stringify({ binance_testnet: true }),
       });
       await refresh();
-    } catch { /* ignore */ } finally {
+    } catch (e) {
+      setOrderResult(`Error switching to Demo mode: ${e}`);
+    } finally {
       setModeSwitching(false);
     }
   };
@@ -150,7 +152,9 @@ export default function BotDashboard() {
         body: JSON.stringify({ binance_testnet: false }),
       });
       await refresh();
-    } catch { /* ignore */ } finally {
+    } catch (e) {
+      setOrderResult(`Error switching to Live mode: ${e}`);
+    } finally {
       setModeSwitching(false);
     }
   };
@@ -400,7 +404,9 @@ export default function BotDashboard() {
                       body: JSON.stringify({ operator: user?.email ?? "admin" }),
                     });
                     await refresh();
-                  } catch { /* ignore */ }
+                  } catch (e) {
+                    setOrderResult(`Error deactivating kill switch: ${e}`);
+                  }
                 }}
               />
             )}
@@ -560,27 +566,29 @@ export default function BotDashboard() {
 
             {tab === "settings" && (
               <div className="space-y-5">
-                {/* Trading Mode + Telegram */}
+                {/* Trading Mode + Telegram — admin only */}
                 <div className="rounded-lg border border-white/10 p-4 bg-[#0d1117] space-y-3">
-                  <div>
-                    <h3 className="text-sm font-semibold text-white mb-2">Trading Mode</h3>
-                    <div className="flex gap-2">
-                      <button
-                        disabled={modeSwitching}
-                        className={`px-3 py-1.5 rounded text-xs ${isDemo ? "bg-amber-500/20 text-amber-400 border border-amber-500/30" : "bg-white/5 text-slate-400"}`}
-                        onClick={() => handleModeSwitch(true)}
-                      >
-                        DEMO (Testnet)
-                      </button>
-                      <button
-                        disabled={modeSwitching}
-                        className={`px-3 py-1.5 rounded text-xs ${isDemo === false ? "bg-red-500/20 text-red-400 border border-red-500/30" : "bg-white/5 text-slate-400"}`}
-                        onClick={() => handleModeSwitch(false)}
-                      >
-                        LIVE
-                      </button>
+                  {isAdmin && (
+                    <div>
+                      <h3 className="text-sm font-semibold text-white mb-2">Trading Mode</h3>
+                      <div className="flex gap-2">
+                        <button
+                          disabled={modeSwitching}
+                          className={`px-3 py-1.5 rounded text-xs ${isDemo ? "bg-amber-500/20 text-amber-400 border border-amber-500/30" : "bg-white/5 text-slate-400"}`}
+                          onClick={() => handleModeSwitch(true)}
+                        >
+                          DEMO (Testnet)
+                        </button>
+                        <button
+                          disabled={modeSwitching}
+                          className={`px-3 py-1.5 rounded text-xs ${isDemo === false ? "bg-red-500/20 text-red-400 border border-red-500/30" : "bg-white/5 text-slate-400"}`}
+                          onClick={() => handleModeSwitch(false)}
+                        >
+                          LIVE
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  )}
                   <div className="text-xs text-slate-400">
                     Telegram:{" "}
                     {status?.telegram_connected
