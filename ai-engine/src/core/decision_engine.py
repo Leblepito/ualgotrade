@@ -16,10 +16,9 @@ class DecisionEngine:
 
     # Default (fallback) weights — used when DB has no overrides
     DEFAULT_WEIGHTS = {
-        "alpha_scout": 0.20,
-        "technical_analyst": 0.35,
-        "risk_sentinel": 0.30,
-        "orchestrator": 0.15,
+        "alpha_scout": 0.25,
+        "technical_analyst": 0.40,
+        "risk_sentinel": 0.35,
     }
 
     # Kept for backward compat — alias to DEFAULT_WEIGHTS
@@ -35,14 +34,19 @@ class DecisionEngine:
         return self._active_weights or self.DEFAULT_WEIGHTS
 
     async def load_weights_from_db(self):
-        """Load agent weights from ualgo_agent_weights table."""
+        """Load agent weights from ualgo_swarm_config (preferred) or ualgo_agent_weights (fallback)."""
         try:
-            rows = await db_pool.fetch(
-                "SELECT agent_name, weight FROM ualgo_agent_weights"
-            )
+            import json
+            row = await db_pool.fetchrow("SELECT value FROM ualgo_swarm_config WHERE key = 'agent_weights'")
+            if row:
+                self._active_weights = json.loads(row["value"]) if isinstance(row["value"], str) else row["value"]
+                logger.info("Loaded agent weights from swarm_config: %s", self._active_weights)
+                return
+            # Fallback to legacy table
+            rows = await db_pool.fetch("SELECT agent_name, weight FROM ualgo_agent_weights")
             if rows:
                 self._active_weights = {r["agent_name"]: float(r["weight"]) for r in rows}
-                logger.info("Loaded agent weights from DB: %s", self._active_weights)
+                logger.info("Loaded agent weights from ualgo_agent_weights: %s", self._active_weights)
             else:
                 self._active_weights = None
                 logger.info("No agent weights in DB, using defaults")
@@ -65,35 +69,42 @@ class DecisionEngine:
 
     async def collect_votes(self, signal: Signal, votes: list[ConsensusVote]) -> ConsensusResult:
         """Process votes and determine if a signal is approved."""
-        approve_count = sum(1 for v in votes if v.vote == VoteType.APPROVE)
-        reject_count = sum(1 for v in votes if v.vote == VoteType.REJECT)
-        abstain_count = sum(1 for v in votes if v.vote == VoteType.ABSTAIN)
+        approve_count = 0
+        reject_count = 0
+        abstain_count = 0
 
-        # Weighted confidence: only APPROVE votes contribute to the score.
-        # REJECT votes influence outcome via count comparison, not by
-        # dragging down the weighted average with inverted scores.
-        weighted_sum = 0.0
-        weight_total = 0.0
+        weighted_approve = 0.0
+        weighted_reject = 0.0
+        total_weight = 0.0
+
         for vote in votes:
-            if vote.vote != VoteType.APPROVE:
-                continue
             w = self.active_weights.get(vote.agent_name, 0.1)
-            weighted_sum += vote.confidence * w
-            weight_total += w
+            total_weight += w
+            if vote.vote == VoteType.APPROVE:
+                weighted_approve += vote.confidence * w
+                approve_count += 1
+            elif vote.vote == VoteType.REJECT:
+                weighted_reject += vote.confidence * w
+                reject_count += 1
+            else:
+                abstain_count += 1
 
-        weighted_confidence = weighted_sum / weight_total if weight_total > 0 else 0.0
+        net_confidence = (weighted_approve - weighted_reject) / total_weight if total_weight > 0 else 0.0
 
-        # Risk sentinel hard veto: only on critical risk (confidence > 0.85,
-        # i.e. risk_score > 0.85 — kill switch level events)
+        # Graduated risk veto: green/yellow/red based on risk sentinel confidence
         risk_vote = next((v for v in votes if v.agent_name == "risk_sentinel"), None)
-        risk_veto = risk_vote and risk_vote.vote == VoteType.REJECT and risk_vote.confidence > 0.85
+        risk_level = "green"
+        if risk_vote and risk_vote.vote == VoteType.REJECT:
+            if risk_vote.confidence > 0.7:
+                risk_level = "red"
+            elif risk_vote.confidence > 0.4:
+                risk_level = "yellow"
+        hard_veto = risk_level == "red"
 
-        # Approve when confidence meets threshold and approvals >= rejections.
-        # Ties (e.g. 1 approve, 1 reject, 1 abstain) are resolved by weighted confidence.
+        # Approve when net confidence meets threshold (net_confidence handles approve vs reject balance)
         approved = (
-            weighted_confidence >= self.min_confidence
-            and approve_count >= reject_count
-            and not risk_veto
+            net_confidence >= self.min_confidence
+            and not hard_veto
         )
 
         result = ConsensusResult(
@@ -103,7 +114,7 @@ class DecisionEngine:
             approve_count=approve_count,
             reject_count=reject_count,
             abstain_count=abstain_count,
-            weighted_confidence=round(weighted_confidence, 4),
+            weighted_confidence=round(net_confidence, 4),
             votes=votes,
         )
 
@@ -114,7 +125,7 @@ class DecisionEngine:
         logger.info(
             f"Consensus for {signal.symbol}: "
             f"{'APPROVED' if approved else 'REJECTED'} "
-            f"(confidence={weighted_confidence:.2%}, veto={risk_veto})"
+            f"(net_confidence={net_confidence:.2%}, risk_level={risk_level}, hard_veto={hard_veto})"
         )
 
         # Emit signal.approved event for the Trade Execution Pipeline
@@ -129,7 +140,7 @@ class DecisionEngine:
                     "entry_price": signal.entry_price,
                     "stop_loss": signal.stop_loss,
                     "take_profit": signal.take_profit,
-                    "confidence": result.weighted_confidence,
+                    "confidence": round(net_confidence, 4),
                 },
             )
 

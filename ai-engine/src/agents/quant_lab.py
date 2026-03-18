@@ -92,8 +92,9 @@ class QuantLabAgent(BaseAgent):
         # Run all analyses
         performance = await self._compute_performance(strategy_id, lookback_days)
         agent_accuracy = await self._analyze_agent_accuracy(lookback_days=7)
+        await self._update_agent_weights(agent_accuracy)
         signal_health = await self._analyze_signal_health(lookback_days)
-        regime = self._classify_regime(performance)
+        regime = await self._classify_regime()
         recommendations = self._generate_recommendations(performance, agent_accuracy, signal_health)
         await self._create_snapshot(performance)
 
@@ -251,11 +252,11 @@ class QuantLabAgent(BaseAgent):
         try:
             # Only consider signals that have a realized outcome (won/lost)
             rows = await db_pool.fetch(
-                """SELECT cv.agent_name, cv.vote, cv.confidence, s.status
+                """SELECT cv.agent_name, cv.vote, cv.confidence, s.outcome
                    FROM ualgo_consensus_vote cv
                    JOIN ualgo_signal s ON s.id = cv.signal_id
                    WHERE cv.agent_name = ANY($1)
-                   AND s.status IN ('won', 'lost')
+                   AND s.outcome IN ('won', 'lost')
                    AND s.created_at >= NOW() - INTERVAL '1 day' * $2
                    ORDER BY s.created_at DESC""",
                 agents,
@@ -280,12 +281,13 @@ class QuantLabAgent(BaseAgent):
             # Correct = approved a winner OR rejected a loser
             correct = sum(
                 1 for r in agent_data
-                if (r["vote"] == "approve" and r["status"] == "won")
-                or (r["vote"] == "reject" and r["status"] == "lost")
+                if (r["vote"] == "approve" and r["outcome"] == "won")
+                or (r["vote"] == "reject" and r["outcome"] == "lost")
             )
             confidences = [float(r["confidence"]) for r in agent_data if r["confidence"] is not None]
 
             accuracy[agent_name] = {
+                "total": total,
                 "total_votes": total,
                 "correct_votes": correct,
                 "accuracy": round(correct / total, 4) if total > 0 else None,
@@ -297,6 +299,38 @@ class QuantLabAgent(BaseAgent):
             }
 
         return accuracy
+
+    async def _update_agent_weights(self, accuracy_results: dict):
+        """Update agent weights based on accuracy. Max ±10% change per day."""
+        import json
+        from src.core.decision_engine import decision_engine
+
+        current_weights = decision_engine.active_weights.copy()
+        new_weights = {}
+
+        for agent_name, metrics in accuracy_results.items():
+            accuracy = metrics.get("accuracy", 0.5)
+            sample_size = metrics.get("total", 0)
+            if sample_size < 20:
+                new_weights[agent_name] = current_weights.get(agent_name, 0.1)
+                continue
+            current_w = current_weights.get(agent_name, 0.1)
+            adjustment = (accuracy - 0.5) * 0.2
+            adjustment = max(-0.1, min(0.1, adjustment))
+            new_w = max(0.05, current_w * (1 + adjustment))
+            new_weights[agent_name] = round(new_w, 4)
+
+        # Normalize
+        total = sum(new_weights.values())
+        if total > 0:
+            new_weights = {k: round(v / total, 4) for k, v in new_weights.items()}
+
+        await db_pool.execute(
+            "INSERT INTO ualgo_swarm_config (key, value, updated_by) VALUES ('agent_weights', $1, 'quant_lab') "
+            "ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW()",
+            json.dumps(new_weights)
+        )
+        await decision_engine.load_weights_from_db()
 
     async def _analyze_signal_health(self, lookback_days: int) -> dict:
         """Analyze signal generation patterns for quality and balance."""
@@ -344,24 +378,37 @@ class QuantLabAgent(BaseAgent):
             "unique_symbols": len(symbol_counts),
         }
 
-    def _classify_regime(self, performance: dict) -> str:
-        """Classify current market regime based on performance metrics."""
-        win_rate = performance.get("win_rate", 0)
-        sharpe = performance.get("sharpe_ratio")
-        max_dd = performance.get("max_drawdown") or 0
-        total = performance.get("total_trades", 0)
-
-        if total == 0:
-            return "UNKNOWN"
-        if win_rate >= 0.6 and (sharpe is None or sharpe >= 1.0):
-            return "TRENDING_FAVORABLE"
-        if win_rate >= 0.5 and max_dd > -0.05:
-            return "STABLE"
-        if win_rate < 0.4 or max_dd < -0.10:
-            return "UNFAVORABLE"
-        if abs(max_dd) < 0.03 and win_rate < 0.55:
-            return "RANGING"
-        return "MIXED"
+    async def _classify_regime(self, symbol: str = "BTCUSDT") -> str:
+        """Classify current market regime using live Binance candle data."""
+        try:
+            import httpx
+            async with httpx.AsyncClient(timeout=10) as client:
+                resp = await client.get(
+                    "https://api.binance.com/api/v3/klines",
+                    params={"symbol": symbol, "interval": "1h", "limit": 30}
+                )
+                klines = resp.json() if resp.status_code == 200 else []
+            if not klines or len(klines) < 20:
+                return "TRENDING"
+            closes = np.array([float(k[4]) for k in klines])
+            returns = np.diff(closes) / closes[:-1]
+            current_vol = np.std(returns[-5:])
+            historical_vol = np.std(returns)
+            vol_ratio = (current_vol / historical_vol) if historical_vol > 0 else 1.0
+            # Simple bandwidth proxy
+            std20 = np.std(closes[-20:])
+            mean20 = np.mean(closes[-20:])
+            bb_bandwidth = (2 * std20) / mean20 if mean20 > 0 else 0.03
+            if vol_ratio > 1.8 and bb_bandwidth > 0.06:
+                return "VOLATILE"
+            elif bb_bandwidth > 0.04 and vol_ratio > 1.4:
+                return "TRENDING"
+            elif bb_bandwidth < 0.02:
+                return "RANGING"
+            return "TRENDING"
+        except Exception as e:
+            logger.warning(f"Regime detection failed: {e}")
+            return "TRENDING"
 
     def _generate_recommendations(
         self,

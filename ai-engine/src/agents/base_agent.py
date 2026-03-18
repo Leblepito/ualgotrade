@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from datetime import datetime, timezone
 
 from src.core.memory import MemoryCore
-from src.core.message_bus import message_bus
+from src.core.message_bus import AgentMessage, TOPIC_TRADE_CLOSED, message_bus
 from src.services.db import db_pool
 
 
@@ -28,6 +28,30 @@ class BaseAgent(ABC):
         self.logger = logging.getLogger(f"agent.{name}")
         self._start_time = time.monotonic()
         self._active_tasks = 0
+        message_bus.subscribe(TOPIC_TRADE_CLOSED, self.on_trade_closed)
+
+    async def on_trade_closed(self, msg: AgentMessage):
+        """Handle trade close event — track own accuracy."""
+        signal_id = msg.payload.get("signal_id")
+        outcome = msg.payload.get("outcome")
+        if not signal_id or not outcome:
+            return
+        try:
+            vote_row = await db_pool.fetchrow(
+                "SELECT vote, confidence FROM ualgo_consensus_vote WHERE signal_id = $1 AND agent_name = $2",
+                signal_id, self.name
+            )
+            if not vote_row:
+                return
+            correct = (vote_row["vote"] == "approve" and outcome == "won") or \
+                      (vote_row["vote"] == "reject" and outcome == "lost")
+            await self.memory.store("accuracy", {
+                "signal_id": signal_id, "correct": correct,
+                "outcome": outcome, "my_vote": vote_row["vote"],
+                "my_confidence": float(vote_row["confidence"])
+            }, importance=0.6)
+        except Exception as e:
+            self.logger.warning(f"Failed to process trade outcome: {e}")
 
     @abstractmethod
     async def analyze(self, symbol: str, **kwargs) -> dict:
