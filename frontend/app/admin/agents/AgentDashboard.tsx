@@ -24,13 +24,6 @@ interface ActivityEntry {
   type: "task_complete" | "task_start" | "message" | "thinking" | "error";
 }
 
-interface ChatMessage {
-  id: string;
-  from: "user" | "agent";
-  text: string;
-  timestamp: Date;
-}
-
 interface Agent {
   id: string;
   name: string;
@@ -43,105 +36,22 @@ interface Agent {
   currentTask: string;
   completedTasks: number;
   totalTasks: number;
-  messages: ChatMessage[];
+  messages: { id: string; from: "user" | "agent"; text: string; timestamp: Date }[];
 }
 
 /* ═══════════════════════════════════════════════════════════
    MOCK DATA — replace with real WebSocket feeds
    ═══════════════════════════════════════════════════════════ */
 
-const INITIAL_AGENTS: Agent[] = [
-  {
-    id: "trading-core",
-    name: "Trading Core",
-    nameTr: "İşlem Çekirdeği",
-    color: "#3b82f6",
-    colorMuted: "rgba(59, 130, 246, 0.12)",
-    glowColor: "rgba(59, 130, 246, 0.4)",
-    icon: "⚡",
-    status: "working",
-    currentTask: "Signal strength heatmap ekleniyor",
-    completedTasks: 2,
-    totalTasks: 8,
-    messages: [],
-  },
-  {
-    id: "education-games",
-    name: "Education & Games",
-    nameTr: "Eğitim & Oyunlar",
-    color: "#34d399",
-    colorMuted: "rgba(52, 211, 153, 0.12)",
-    glowColor: "rgba(52, 211, 153, 0.4)",
-    icon: "🎓",
-    status: "working",
-    currentTask: "Kids curriculum genişletiliyor",
-    completedTasks: 1,
-    totalTasks: 7,
-    messages: [],
-  },
-  {
-    id: "marketing-social",
-    name: "Marketing & Social",
-    nameTr: "Pazarlama & Sosyal",
-    color: "#f59e0b",
-    colorMuted: "rgba(245, 158, 11, 0.12)",
-    glowColor: "rgba(245, 158, 11, 0.4)",
-    icon: "📢",
-    status: "thinking",
-    currentTask: "Blog social CTA bileşeni tasarlanıyor",
-    completedTasks: 2,
-    totalTasks: 7,
-    messages: [],
-  },
-  {
-    id: "platform-infra",
-    name: "Platform Infrastructure",
-    nameTr: "Platform Altyapı",
-    color: "#a855f7",
-    colorMuted: "rgba(168, 85, 247, 0.12)",
-    glowColor: "rgba(168, 85, 247, 0.4)",
-    icon: "🏗️",
-    status: "working",
-    currentTask: "Admin cockpit backend endpoint'leri",
-    completedTasks: 0,
-    totalTasks: 6,
-    messages: [],
-  },
-];
+const AGENT_COLORS: Record<string, { color: string; colorMuted: string; glowColor: string; icon: string; nameTr: string }> = {
+  "trading-core": { color: "#3b82f6", colorMuted: "rgba(59,130,246,0.12)", glowColor: "rgba(59,130,246,0.4)", icon: "⚡", nameTr: "İşlem Çekirdeği" },
+  "education-games": { color: "#34d399", colorMuted: "rgba(52,211,153,0.12)", glowColor: "rgba(52,211,153,0.4)", icon: "🎓", nameTr: "Eğitim & Oyunlar" },
+  "marketing-seo": { color: "#f59e0b", colorMuted: "rgba(245,158,11,0.12)", glowColor: "rgba(245,158,11,0.4)", icon: "📢", nameTr: "Pazarlama & Sosyal" },
+  "platform-infra": { color: "#a855f7", colorMuted: "rgba(168,85,247,0.12)", glowColor: "rgba(168,85,247,0.4)", icon: "🏗️", nameTr: "Platform Altyapı" },
+  "frontend-ui": { color: "#06b6d4", colorMuted: "rgba(6,182,212,0.12)", glowColor: "rgba(6,182,212,0.4)", icon: "🎨", nameTr: "Frontend UI" },
+};
 
-const INITIAL_TASKS: AgentTask[] = [
-  { id: "13", subject: "Signal Terminal'e sinyal gücü ısı haritası ekle", status: "in_progress", owner: "trading-core" },
-  { id: "14", subject: "BotDashboard'a kill switch durum banner'ı ekle", status: "pending", owner: "trading-core" },
-  { id: "16", subject: "Performance Dashboard'a Profit Factor ve Calmar Ratio ekle", status: "pending", owner: "trading-core" },
-  { id: "18", subject: "Backtest Engine'e strateji karşılaştırma modu ekle", status: "pending", owner: "trading-core" },
-  { id: "20", subject: "IndicatorsClient'a favori ve son kullanılan listesi ekle", status: "pending", owner: "trading-core" },
-  { id: "21", subject: "AlphaScout sinyal çıktısına duyarlılık momentum grafiği ekle", status: "pending", owner: "trading-core" },
-  { id: "15", subject: "Kids müfredatı genişlet: 5 yeni iki dilli SMC slaytı", status: "in_progress", owner: "education-games" },
-  { id: "9", subject: "Eğitim sayfalarına Dr. Wave AI Tutor sohbet paneli ekle", status: "pending", owner: "education-games" },
-  { id: "12", subject: "Eğitim hub'ına XP skor tablosu ve ilerleme panosu ekle", status: "pending", owner: "education-games" },
-  { id: "17", subject: "Oyun hub sayfasını canlı oyuncu sayısıyla parlat", status: "pending", owner: "education-games" },
-  { id: "19", subject: "Okul müfredat sayfasına başarı rozet sistemi ekle", status: "pending", owner: "education-games" },
-  { id: "22", subject: "Eğitim layout'una seri takipçisi ve günlük meydan okuma ekle", status: "pending", owner: "education-games" },
-  { id: "11", subject: "Blog listesi için sosyal takip CTA bileşeni oluştur", status: "in_progress", owner: "marketing-social" },
-  { id: "7", subject: "Admin pazarlama dashboard sayfası oluştur", status: "pending", owner: "marketing-social" },
-  { id: "8", subject: "Pazarlama API sosyal medya döngüsü endpoint'i ekle", status: "pending", owner: "marketing-social" },
-  { id: "10", subject: "Blog sayfalarına SEO yapılandırılmış veri (JSON-LD) ekle", status: "pending", owner: "marketing-social" },
-  { id: "23", subject: "Admin cockpit backend endpoint'leri oluştur", status: "in_progress", owner: "platform-infra" },
-  { id: "25", subject: "Ayarlar sayfası i18n düzelt + paylaşılan TypeScript türleri", status: "in_progress", owner: "platform-infra" },
-  { id: "24", subject: "Admin cockpit frontend UI oluştur", status: "pending", owner: "platform-infra" },
-  { id: "26", subject: "Marketplace satın alma akışını bağla", status: "pending", owner: "platform-infra" },
-  { id: "27", subject: "Ayarlar stub'larını tamamla (bildirimler + API anahtarları)", status: "pending", owner: "platform-infra" },
-  { id: "28", subject: "Auth güçlendirme: parola değiştirme + oturum yönetimi", status: "pending", owner: "platform-infra" },
-];
 
-const INITIAL_ACTIVITY: ActivityEntry[] = [
-  { id: "a1", agentId: "trading-core", message: "Signal strength heatmap üzerinde çalışmaya başladı", timestamp: new Date(Date.now() - 180000), type: "task_start" },
-  { id: "a2", agentId: "marketing-social", message: "Footer sosyal takip butonları tamamlandı ✓", timestamp: new Date(Date.now() - 120000), type: "task_complete" },
-  { id: "a3", agentId: "education-games", message: "Kids müfredatı genişletme başladı", timestamp: new Date(Date.now() - 90000), type: "task_start" },
-  { id: "a4", agentId: "platform-infra", message: "Plan onaylandı — backend + i18n paralel başlıyor", timestamp: new Date(Date.now() - 60000), type: "message" },
-  { id: "a5", agentId: "marketing-social", message: "Blog social share sidebar düşünülüyor...", timestamp: new Date(Date.now() - 30000), type: "thinking" },
-  { id: "a6", agentId: "platform-infra", message: "AdminController'a yeni endpoint'ler ekleniyor", timestamp: new Date(Date.now() - 10000), type: "task_start" },
-];
 
 /* ═══════════════════════════════════════════════════════════
    UTILITY
@@ -509,125 +419,6 @@ function TaskBoard({
    CHAT PANEL (slide-in sidebar)
    ═══════════════════════════════════════════════════════════ */
 
-function ChatPanel({
-  agent,
-  onClose,
-  onSend,
-}: {
-  agent: Agent;
-  onClose: () => void;
-  onSend: (text: string) => void;
-}) {
-  const [input, setInput] = useState("");
-  const chatRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
-  }, [agent.messages.length]);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim()) return;
-    onSend(input.trim());
-    setInput("");
-  };
-
-  return (
-    <div
-      className="fixed inset-y-0 right-0 w-full max-w-md z-50 flex flex-col border-l backdrop-blur-2xl"
-      style={{
-        background: `linear-gradient(180deg, ${agent.colorMuted}, rgba(0,0,0,0.95))`,
-        borderColor: `${agent.color}30`,
-        animation: "slide-in-right 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
-      }}
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: `${agent.color}20` }}>
-        <div className="flex items-center gap-3">
-          <div
-            className="flex items-center justify-center w-9 h-9 rounded-lg text-lg"
-            style={{ background: agent.colorMuted }}
-          >
-            {agent.icon}
-          </div>
-          <div>
-            <div className="font-semibold text-sm text-white/90">{agent.nameTr}</div>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <StatusLight status={agent.status} color={agent.color} />
-              <span className="text-[11px]" style={{ color: agent.color }}>
-                {statusLabel(agent.status)}
-              </span>
-            </div>
-          </div>
-        </div>
-        <button
-          onClick={onClose}
-          className="flex items-center justify-center w-8 h-8 rounded-lg text-white/40 hover:text-white/80 hover:bg-white/[0.06] transition-all"
-        >
-          ✕
-        </button>
-      </div>
-
-      {/* Messages */}
-      <div ref={chatRef} className="flex-1 overflow-y-auto px-5 py-4 space-y-3 scrollbar-thin">
-        {agent.messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full text-center gap-3 py-12">
-            <div className="text-4xl opacity-40">{agent.icon}</div>
-            <p className="text-xs text-white/30 max-w-[200px]">
-              {agent.nameTr} ile iletişim kurmak için bir mesaj gönderin
-            </p>
-          </div>
-        )}
-        {agent.messages.map((msg) => (
-          <div
-            key={msg.id}
-            className={cn("flex", msg.from === "user" ? "justify-end" : "justify-start")}
-          >
-            <div
-              className={cn(
-                "max-w-[80%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed",
-                msg.from === "user"
-                  ? "rounded-br-md text-white/90"
-                  : "rounded-bl-md text-white/70"
-              )}
-              style={{
-                background:
-                  msg.from === "user"
-                    ? `${agent.color}30`
-                    : "rgba(255,255,255,0.05)",
-              }}
-            >
-              {msg.text}
-              <div className="text-[10px] text-white/20 mt-1">{timeAgo(msg.timestamp)}</div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Input */}
-      <form onSubmit={handleSubmit} className="px-4 py-3 border-t" style={{ borderColor: `${agent.color}15` }}>
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Mesaj veya görev yaz..."
-            className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-white/80 placeholder:text-white/25 outline-none focus:border-opacity-40 transition-colors"
-            style={{ borderColor: undefined }}
-          />
-          <button
-            type="submit"
-            disabled={!input.trim()}
-            className="flex items-center justify-center w-10 h-10 rounded-xl text-white font-bold text-sm transition-all disabled:opacity-30 disabled:scale-95 hover:scale-105 active:scale-95"
-            style={{ background: input.trim() ? agent.color : `${agent.color}40` }}
-          >
-            ↑
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
 
 /* ═══════════════════════════════════════════════════════════
    STATS BAR
@@ -672,96 +463,66 @@ function StatsBar({ agents, tasks }: { agents: Agent[]; tasks: AgentTask[] }) {
    ═══════════════════════════════════════════════════════════ */
 
 export function AgentDashboard() {
-  const [agents, setAgents] = useState(INITIAL_AGENTS);
-  const [tasks] = useState(INITIAL_TASKS);
-  const [activity, setActivity] = useState(INITIAL_ACTIVITY);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [tasks, setTasks] = useState<AgentTask[]>([]);
+  const [activity, setActivity] = useState<ActivityEntry[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
   const [taskFilter, setTaskFilter] = useState("all");
-  const [chatOpen, setChatOpen] = useState(false);
 
-  const activeAgent = agents.find((a) => a.id === selectedAgent) ?? null;
-
-  // Simulated live activity cycle
   useEffect(() => {
-    const messages = [
-      { agentId: "trading-core", message: "Heatmap renk gradyanları optimize ediliyor...", type: "thinking" as const },
-      { agentId: "education-games", message: "Yeni SMC slaytları ekleniyor...", type: "task_start" as const },
-      { agentId: "platform-infra", message: "DB migration hazırlanıyor...", type: "task_start" as const },
-      { agentId: "marketing-social", message: "CTA bileşeni Figma'dan implemente ediliyor...", type: "task_start" as const },
-      { agentId: "trading-core", message: "SignalTerminal.tsx güncellendi", type: "message" as const },
-      { agentId: "platform-infra", message: "AdminController.cs endpoint'leri eklendi", type: "task_complete" as const },
-    ];
-    let idx = 0;
-
-    const interval = setInterval(() => {
-      const msg = messages[idx % messages.length];
-      setActivity((prev) => [
-        ...prev,
-        {
-          id: `live-${Date.now()}`,
-          agentId: msg.agentId,
-          message: msg.message,
-          timestamp: new Date(),
-          type: msg.type,
-        },
-      ]);
-      idx++;
-    }, 8000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  // Cycle agent statuses for demo
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setAgents((prev) =>
-        prev.map((a) => {
-          const rand = Math.random();
-          if (rand < 0.15) return { ...a, status: "thinking" as AgentStatus };
-          if (rand < 0.25) return { ...a, status: "idle" as AgentStatus };
-          return { ...a, status: "working" as AgentStatus };
-        })
-      );
-    }, 6000);
-    return () => clearInterval(interval);
+    const fetchSwarm = async () => {
+      try {
+        const res = await fetch("/api/swarm?action=status");
+        if (res.ok) {
+          const data = await res.json();
+          const agentList = Array.isArray(data.agents) ? data.agents : [];
+          setAgents(agentList.map((a: any) => {
+            const colors = AGENT_COLORS[a.name] ?? AGENT_COLORS[a.agent_name] ?? {
+              color: "#64748b", colorMuted: "rgba(100,116,139,0.12)", glowColor: "rgba(100,116,139,0.4)", icon: "◆", nameTr: a.name ?? "Agent",
+            };
+            return {
+              id: a.name || a.agent_name,
+              name: a.name || a.agent_name,
+              nameTr: colors.nameTr,
+              color: colors.color,
+              colorMuted: colors.colorMuted,
+              glowColor: colors.glowColor,
+              icon: colors.icon,
+              status: (a.status as AgentStatus) || "idle",
+              currentTask: a.current_task || "—",
+              completedTasks: a.completed_tasks ?? 0,
+              totalTasks: a.total_tasks ?? 0,
+              messages: [],
+            };
+          }));
+          const taskList = Array.isArray(data.tasks) ? data.tasks : [];
+          setTasks(taskList.map((t: any) => ({
+            id: String(t.id),
+            subject: t.subject || t.title || "Task",
+            status: t.status || "pending",
+            owner: t.owner || t.agent_name,
+          })));
+          const activityList = Array.isArray(data.activity) ? data.activity : [];
+          setActivity(activityList.map((e: any) => ({
+            id: String(e.id ?? Math.random()),
+            agentId: e.agent_id || e.agentId || "",
+            message: e.message || e.description || "",
+            timestamp: e.timestamp ? new Date(e.timestamp) : new Date(),
+            type: (e.type as ActivityEntry["type"]) || "message",
+          })));
+        }
+      } catch { /* silent */ }
+      setLoading(false);
+    };
+    fetchSwarm();
+    const iv = setInterval(fetchSwarm, 10_000);
+    return () => clearInterval(iv);
   }, []);
 
   const handleCardClick = useCallback((agentId: string) => {
-    setSelectedAgent(agentId);
-    setChatOpen(true);
+    setSelectedAgent((prev) => prev === agentId ? null : agentId);
   }, []);
-
-  const handleSendMessage = useCallback(
-    (text: string) => {
-      if (!selectedAgent) return;
-      const msg: ChatMessage = {
-        id: `msg-${Date.now()}`,
-        from: "user",
-        text,
-        timestamp: new Date(),
-      };
-      setAgents((prev) =>
-        prev.map((a) =>
-          a.id === selectedAgent ? { ...a, messages: [...a.messages, msg] } : a
-        )
-      );
-      // Simulate agent response after delay
-      setTimeout(() => {
-        const reply: ChatMessage = {
-          id: `msg-${Date.now()}-reply`,
-          from: "agent",
-          text: `Anladım! "${text}" üzerinde çalışıyorum.`,
-          timestamp: new Date(),
-        };
-        setAgents((prev) =>
-          prev.map((a) =>
-            a.id === selectedAgent ? { ...a, messages: [...a.messages, reply] } : a
-          )
-        );
-      }, 1500);
-    },
-    [selectedAgent]
-  );
 
   return (
     <div className="relative min-h-screen overflow-hidden">
@@ -863,17 +624,23 @@ export function AgentDashboard() {
           <h2 className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/30 mb-4">
             Agent Takımı
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {agents.map((agent, i) => (
-              <div key={agent.id} style={{ animation: `fade-up 0.5s ease-out ${0.3 + i * 0.08}s both` }}>
-                <AgentCard
-                  agent={agent}
-                  isSelected={selectedAgent === agent.id}
-                  onClick={() => handleCardClick(agent.id)}
-                />
-              </div>
-            ))}
-          </div>
+          {loading ? (
+            <p className="text-xs text-white/30 py-8 text-center">Yükleniyor...</p>
+          ) : agents.length === 0 ? (
+            <p className="text-xs text-white/30 py-8 text-center">Supervisor bağlantısı yok — ws://localhost:3334</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {agents.map((agent, i) => (
+                <div key={agent.id} style={{ animation: `fade-up 0.5s ease-out ${0.3 + i * 0.08}s both` }}>
+                  <AgentCard
+                    agent={agent}
+                    isSelected={selectedAgent === agent.id}
+                    onClick={() => handleCardClick(agent.id)}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Activity Feed + Task Board — side by side */}
@@ -895,25 +662,23 @@ export function AgentDashboard() {
               <span className="text-xs font-semibold uppercase tracking-widest text-white/40">Görev Panosu</span>
               <span className="text-[10px] text-white/20 font-mono">({tasks.length})</span>
             </div>
-            <TaskBoard tasks={tasks} agents={agents} filter={taskFilter} onFilterChange={setTaskFilter} />
+            {tasks.length === 0 ? (
+              <p className="text-xs text-white/30 py-8 text-center">No active tasks</p>
+            ) : (
+              <TaskBoard tasks={tasks} agents={agents} filter={taskFilter} onFilterChange={setTaskFilter} />
+            )}
           </div>
         </section>
-      </div>
 
-      {/* ── Chat Panel Overlay ── */}
-      {chatOpen && activeAgent && (
-        <>
-          <div
-            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
-            onClick={() => setChatOpen(false)}
-          />
-          <ChatPanel
-            agent={activeAgent}
-            onClose={() => setChatOpen(false)}
-            onSend={handleSendMessage}
-          />
-        </>
-      )}
+        {/* Agent communication info */}
+        {selectedAgent && (
+          <div className="mt-4 rounded-2xl border border-white/[0.06] px-4 py-3" style={{ background: "rgba(15,23,42,0.3)" }}>
+            <div className="text-xs text-slate-500 text-center">
+              Agent communication available via Office Supervisor (ws://localhost:3334)
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
