@@ -4,13 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "supervisor:start": "pm2 start supervisor/dist/index.js --name u2algo-supervisor --watch supervisor/dist",
+    "supervisor:stop": "pm2 stop u2algo-supervisor",
+    "supervisor:restart": "pm2 restart u2algo-supervisor",
+    "supervisor:status": "pm2 status u2algo-supervisor",
+    "supervisor:logs": "pm2 logs u2algo-supervisor",
+    "supervisor:startup": "pm2 startup && pm2 save",
     "dev": "tsx watch supervisor/index.ts",
-    "start": "tsx supervisor/index.ts",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run"
   },
   "dependencies": {
     "chokidar": "^4.0.0",
+    "pm2": "^5.4.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {
