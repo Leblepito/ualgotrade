@@ -5,6 +5,11 @@
 import crypto from "node:crypto";
 import type { Agent } from "./types.js";
 import type { OfficeState } from "./state.js";
+import type {
+  MasterConsultant,
+  ConsultationRequest,
+  ConsultationResponse,
+} from "./master-consultant.js";
 import {
   PERMANENT_AGENTS,
   CONTRACT_AGENTS,
@@ -18,7 +23,14 @@ import {
  * creating temporary helpers, and domain-based lookups.
  */
 export class Orchestrator {
+  private master: MasterConsultant | null = null;
+
   constructor(private readonly state: OfficeState) {}
+
+  /** Inject the Master Consultant (called after both are constructed). */
+  setMaster(master: MasterConsultant): void {
+    this.master = master;
+  }
 
   /* ---------------------------------------------------------------- */
   /*  Boot                                                            */
@@ -158,6 +170,57 @@ export class Orchestrator {
 
     this.state.addAgent(agent);
     return agent;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /*  Master Consultation                                              */
+  /* ---------------------------------------------------------------- */
+
+  /**
+   * Before asking the user a question, consult the Master Consultant.
+   * If Master answers with confidence > 70 and does not escalate,
+   * the answer is used directly. Otherwise, a PendingAction is created
+   * for user review.
+   */
+  async consultBeforeAsking(
+    question: string,
+    context: string,
+    from: string,
+  ): Promise<{ answered: boolean; response?: ConsultationResponse }> {
+    if (!this.master) {
+      // Master not yet initialised — fall through to user
+      this.state.addPendingAction({
+        id: crypto.randomUUID(),
+        type: "wake",
+        payload: { question, from, context },
+        createdAt: new Date().toISOString(),
+      });
+      return { answered: false };
+    }
+
+    const request: ConsultationRequest = {
+      id: crypto.randomUUID(),
+      from,
+      question,
+      context,
+      urgency: "medium",
+      timestamp: Date.now(),
+    };
+
+    const response = await this.master.consult(request);
+
+    if (!response.escalateToUser && response.confidence > 70) {
+      return { answered: true, response };
+    }
+
+    // Escalate to user via pending action
+    this.state.addPendingAction({
+      id: crypto.randomUUID(),
+      type: "wake",
+      payload: { question, from, context, masterReasoning: response.reasoning },
+      createdAt: new Date().toISOString(),
+    });
+    return { answered: false };
   }
 
   /* ---------------------------------------------------------------- */

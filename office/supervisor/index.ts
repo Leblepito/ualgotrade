@@ -6,6 +6,7 @@ import http from "node:http";
 import path from "node:path";
 import { OfficeState } from "./state.js";
 import { Orchestrator } from "./orchestrator.js";
+import { MasterConsultant } from "./master-consultant.js";
 import { OfficeWSServer } from "./ws-server.js";
 import { ProjectWatcher } from "./watcher.js";
 import { STATE_FILE, WS_PORT } from "./config.js";
@@ -41,6 +42,11 @@ async function main(): Promise<void> {
   /* 3. WebSocket server --------------------------------------------- */
   const wsServer = new OfficeWSServer(state, orchestrator, WS_PORT);
   wsServer.start();
+
+  /* 3b. Master Consultant ------------------------------------------- */
+  const master = new MasterConsultant(state, wsServer);
+  orchestrator.setMaster(master);
+  console.log("   Master Consultant: ready (trading + marketing expert)");
 
   /* 4. File watcher ------------------------------------------------- */
   const watcher = new ProjectWatcher(PROJECT_ROOT);
