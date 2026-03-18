@@ -395,6 +395,45 @@ class DatabasePool:
         CREATE INDEX IF NOT EXISTS idx_ualgo_order_trade_id ON ualgo_order(trade_id);
         CREATE INDEX IF NOT EXISTS idx_ualgo_order_status ON ualgo_order(status);
         CREATE INDEX IF NOT EXISTS idx_ualgo_order_symbol ON ualgo_order(symbol);
+
+        -- Order seal — one immutable seal per trade position
+        CREATE TABLE IF NOT EXISTS order_seal (
+            id            SERIAL PRIMARY KEY,
+            trade_id      VARCHAR(100) UNIQUE NOT NULL,
+            symbol        VARCHAR(20) NOT NULL,
+            position_side VARCHAR(10) NOT NULL DEFAULT 'BOTH',
+            sealed_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            sealed_by     VARCHAR(50) NOT NULL DEFAULT 'consensus',
+            entry_price   NUMERIC(20,8) NOT NULL,
+            stop_loss     NUMERIC(20,8) NOT NULL,
+            take_profit_1 NUMERIC(20,8) NOT NULL,
+            take_profit_2 NUMERIC(20,8) NOT NULL DEFAULT 0,
+            sl_order_id   VARCHAR(50),
+            tp1_order_id  VARCHAR(50),
+            tp2_order_id  VARCHAR(50),
+            sl_quantity   NUMERIC(20,8) NOT NULL DEFAULT 0,
+            tp1_quantity  NUMERIC(20,8) NOT NULL DEFAULT 0,
+            tp2_quantity  NUMERIC(20,8) NOT NULL DEFAULT 0,
+            tp1_filled    BOOLEAN NOT NULL DEFAULT FALSE,
+            tp2_filled    BOOLEAN NOT NULL DEFAULT FALSE,
+            is_active     BOOLEAN NOT NULL DEFAULT TRUE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_order_seal_symbol_side
+            ON order_seal(symbol, position_side) WHERE is_active = TRUE;
+        CREATE INDEX IF NOT EXISTS idx_order_seal_trade_id ON order_seal(trade_id);
+
+        -- Reconciliation audit log
+        CREATE TABLE IF NOT EXISTS reconciliation_log (
+            id         BIGSERIAL PRIMARY KEY,
+            seal_id    INT NOT NULL REFERENCES order_seal(id) ON DELETE CASCADE,
+            action     VARCHAR(100) NOT NULL,
+            details    JSONB NOT NULL DEFAULT '{}',
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_reconciliation_log_seal_id
+            ON reconciliation_log(seal_id);
         """
         async with self.pool.acquire() as conn:
             await conn.execute(ddl)
@@ -574,6 +613,108 @@ class DatabasePool:
             """SELECT * FROM ualgo_order
                WHERE trade_id = $1 ORDER BY created_at""",
             trade_id,
+        )
+
+    # -- Order seal --
+
+    def _row_to_seal(self, row) -> "OrderSeal":
+        """Convert a DB row to an OrderSeal model."""
+        from src.models.signal import OrderSeal
+        return OrderSeal(
+            id=row["id"],
+            trade_id=row["trade_id"],
+            symbol=row["symbol"],
+            position_side=row["position_side"],
+            sealed_at=row["sealed_at"],
+            sealed_by=row["sealed_by"],
+            entry_price=float(row["entry_price"]),
+            stop_loss=float(row["stop_loss"]),
+            take_profit_1=float(row["take_profit_1"]),
+            take_profit_2=float(row["take_profit_2"]),
+            sl_order_id=row["sl_order_id"],
+            tp1_order_id=row["tp1_order_id"],
+            tp2_order_id=row["tp2_order_id"],
+            sl_quantity=float(row["sl_quantity"]),
+            tp1_quantity=float(row["tp1_quantity"]),
+            tp2_quantity=float(row["tp2_quantity"]),
+            tp1_filled=row["tp1_filled"],
+            tp2_filled=row["tp2_filled"],
+            is_active=row["is_active"],
+        )
+
+    async def get_active_seal_by_symbol_side(self, symbol: str, position_side: str):
+        """Return the active seal for a symbol/side pair, or None."""
+        if self._should_use_memory:
+            return None
+        row = await self.fetchrow(
+            "SELECT * FROM order_seal WHERE symbol=$1 AND position_side=$2 AND is_active=TRUE",
+            symbol, position_side,
+        )
+        return self._row_to_seal(row) if row else None
+
+    async def get_seal_by_trade(self, trade_id: str):
+        """Return the seal for a given trade_id, or None."""
+        if self._should_use_memory:
+            return None
+        row = await self.fetchrow(
+            "SELECT * FROM order_seal WHERE trade_id=$1", trade_id,
+        )
+        return self._row_to_seal(row) if row else None
+
+    async def get_active_seals(self) -> list:
+        """Return all currently active seals."""
+        if self._should_use_memory:
+            return []
+        rows = await self.fetch("SELECT * FROM order_seal WHERE is_active=TRUE")
+        return [self._row_to_seal(r) for r in rows]
+
+    async def insert_seal(self, seal) -> None:
+        """Persist a new OrderSeal to the database."""
+        if self._should_use_memory:
+            return
+        await self.execute(
+            """INSERT INTO order_seal
+               (trade_id, symbol, position_side, sealed_by,
+                entry_price, stop_loss, take_profit_1, take_profit_2,
+                sl_order_id, tp1_order_id, tp2_order_id,
+                sl_quantity, tp1_quantity, tp2_quantity)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)""",
+            seal.trade_id, seal.symbol, seal.position_side, seal.sealed_by,
+            seal.entry_price, seal.stop_loss, seal.take_profit_1, seal.take_profit_2,
+            seal.sl_order_id, seal.tp1_order_id, seal.tp2_order_id,
+            seal.sl_quantity, seal.tp1_quantity, seal.tp2_quantity,
+        )
+
+    async def update_seal(self, seal) -> None:
+        """Update mutable fields on an existing seal (order IDs, fill flags, active state)."""
+        if self._should_use_memory:
+            return
+        await self.execute(
+            """UPDATE order_seal SET
+               sl_order_id=$2, tp1_order_id=$3, tp2_order_id=$4,
+               sl_quantity=$5, tp1_filled=$6, tp2_filled=$7, is_active=$8
+            WHERE id=$1""",
+            seal.id, seal.sl_order_id, seal.tp1_order_id, seal.tp2_order_id,
+            seal.sl_quantity, seal.tp1_filled, seal.tp2_filled, seal.is_active,
+        )
+
+    async def deactivate_seal(self, trade_id: str) -> None:
+        """Mark a seal as inactive when its trade closes."""
+        if self._should_use_memory:
+            return
+        await self.execute(
+            "UPDATE order_seal SET is_active=FALSE WHERE trade_id=$1", trade_id,
+        )
+
+    async def log_reconciliation(self, seal_id: int, action: str, details: dict) -> None:
+        """Append a reconciliation audit entry."""
+        if self._should_use_memory:
+            return
+        import json
+        await self.execute(
+            """INSERT INTO reconciliation_log (seal_id, action, details)
+               VALUES ($1, $2, $3::jsonb)""",
+            seal_id, action, json.dumps(details),
         )
 
     # -- In-memory SQL-like handlers --
