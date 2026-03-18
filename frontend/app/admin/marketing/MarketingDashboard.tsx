@@ -19,26 +19,6 @@ interface ActionResult {
     message: string;
 }
 
-function useAction() {
-    const [result, setResult] = useState<ActionResult>({ status: "idle", message: "" });
-
-    const run = async (action: () => Promise<Response>) => {
-        setResult({ status: "loading", message: "" });
-        try {
-            const res = await action();
-            const data = await res.json();
-            if (res.ok) {
-                setResult({ status: "success", message: data.message || "Started successfully." });
-            } else {
-                setResult({ status: "error", message: data.detail || data.error || "Request failed." });
-            }
-        } catch (err) {
-            setResult({ status: "error", message: String(err) });
-        }
-    };
-
-    return { result, run };
-}
 
 function StatusBadge({ status, message }: { status: ActionStatus; message: string }) {
     if (status === "idle") return null;
@@ -67,6 +47,7 @@ function ActionCard({
     buttonColor,
     onRun,
     result,
+    disabled,
     children,
 }: {
     icon: React.ElementType;
@@ -76,6 +57,7 @@ function ActionCard({
     buttonColor: string;
     onRun: () => void;
     result: ActionResult;
+    disabled?: boolean;
     children?: React.ReactNode;
 }) {
     return (
@@ -94,25 +76,21 @@ function ActionCard({
                 <button
                     type="button"
                     onClick={onRun}
-                    disabled={result.status === "loading"}
-                    className={`px-4 py-1.5 text-xs font-semibold rounded-lg border transition-all disabled:opacity-50 ${buttonColor}`}
+                    disabled={disabled || result.status === "loading"}
+                    className={`px-4 py-1.5 text-xs font-semibold rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed ${buttonColor}`}
                 >
-                    {result.status === "loading" ? "Running..." : buttonLabel}
+                    {disabled ? `${buttonLabel} (Phase 5)` : result.status === "loading" ? "Running..." : buttonLabel}
                 </button>
-                <StatusBadge status={result.status} message={result.message} />
+                {!disabled && <StatusBadge status={result.status} message={result.message} />}
             </div>
         </div>
     );
 }
 
 export default function MarketingDashboard() {
-    const weeklyCycle = useAction();
-    const socialCycle = useAction();
-    const seoAudit = useAction();
-    const metaTags = useAction();
-
-    const [socialTopic, setSocialTopic] = useState("");
     const [numArticles, setNumArticles] = useState(3);
+    const [socialTopic, setSocialTopic] = useState("");
+    const noopResult: ActionResult = { status: "idle", message: "" };
 
     return (
         <div className="min-h-screen" style={{ background: 'var(--u2-bg-base)' }}>
@@ -127,6 +105,10 @@ export default function MarketingDashboard() {
                     </p>
                 </div>
 
+                <div className="mb-4 px-4 py-3 rounded-xl border text-xs text-[var(--u2-text-muted)]" style={{ borderColor: 'var(--u2-border-default)', background: 'var(--u2-surface-raised)' }}>
+                    Marketing API integration is planned for Phase 5. Actions below are currently disabled.
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     {/* Weekly Content Cycle */}
                     <ActionCard
@@ -135,16 +117,9 @@ export default function MarketingDashboard() {
                         description="Run the full 5-step pipeline: SEO plan → article writing → localization (6 languages) → social posts → analytics."
                         buttonLabel="Run Weekly Cycle"
                         buttonColor="border-[#00f0ff]/30 text-[#00f0ff] hover:bg-[#00f0ff]/10"
-                        onRun={() =>
-                            weeklyCycle.run(() =>
-                                fetch("/api/marketing?action=run-weekly-cycle", {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({ num_articles: numArticles }),
-                                })
-                            )
-                        }
-                        result={weeklyCycle.result}
+                        onRun={() => {}}
+                        result={noopResult}
+                        disabled
                     >
                         <div className="mt-2 mb-1">
                             <label className="text-xs text-[var(--u2-text-muted)] mb-1 block">Articles to produce</label>
@@ -154,7 +129,8 @@ export default function MarketingDashboard() {
                                 max={10}
                                 value={numArticles}
                                 onChange={(e) => setNumArticles(Number(e.target.value))}
-                                className="w-20 px-2 py-1 text-xs rounded-lg border outline-none"
+                                disabled
+                                className="w-20 px-2 py-1 text-xs rounded-lg border outline-none opacity-50 cursor-not-allowed"
                                 style={{
                                     borderColor: 'var(--u2-border-default)',
                                     background: 'var(--u2-surface-overlay)',
@@ -171,17 +147,9 @@ export default function MarketingDashboard() {
                         description="Generate X, Facebook, Instagram, and TradingView posts for a single topic without writing a full article."
                         buttonLabel="Generate Social Posts"
                         buttonColor="border-pink-500/30 text-pink-400 hover:bg-pink-500/10"
-                        onRun={() => {
-                            if (!socialTopic.trim()) return;
-                            socialCycle.run(() =>
-                                fetch("/api/marketing?action=run-social-cycle", {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({ topic: socialTopic }),
-                                })
-                            );
-                        }}
-                        result={socialCycle.result}
+                        onRun={() => {}}
+                        result={noopResult}
+                        disabled
                     >
                         <div className="mt-2 mb-1">
                             <label className="text-xs text-[var(--u2-text-muted)] mb-1 block">Topic</label>
@@ -190,7 +158,8 @@ export default function MarketingDashboard() {
                                 placeholder="e.g. BTC Elliott Wave breakout"
                                 value={socialTopic}
                                 onChange={(e) => setSocialTopic(e.target.value)}
-                                className="w-full px-2 py-1 text-xs rounded-lg border outline-none"
+                                disabled
+                                className="w-full px-2 py-1 text-xs rounded-lg border outline-none opacity-50 cursor-not-allowed"
                                 style={{
                                     borderColor: 'var(--u2-border-default)',
                                     background: 'var(--u2-surface-overlay)',
@@ -207,14 +176,9 @@ export default function MarketingDashboard() {
                         description="Run a full SEO audit of u2algo.com. Results saved to docs/marketing/reports/. Analyzes keyword rankings, meta tags, and content gaps."
                         buttonLabel="Run SEO Audit"
                         buttonColor="border-[#ffaa00]/30 text-[#ffaa00] hover:bg-[#ffaa00]/10"
-                        onRun={() =>
-                            seoAudit.run(() =>
-                                fetch("/api/marketing?action=seo-audit", {
-                                    method: "POST",
-                                })
-                            )
-                        }
-                        result={seoAudit.result}
+                        onRun={() => {}}
+                        result={noopResult}
+                        disabled
                     />
 
                     {/* Meta Tags */}
@@ -224,14 +188,9 @@ export default function MarketingDashboard() {
                         description="Generate optimized meta tags for all key pages (/, /indicators, /backtest, /pricing, /education, /blog) in all 6 languages."
                         buttonLabel="Generate Meta Tags"
                         buttonColor="border-purple-500/30 text-purple-400 hover:bg-purple-500/10"
-                        onRun={() =>
-                            metaTags.run(() =>
-                                fetch("/api/marketing?action=generate-all-meta-tags", {
-                                    method: "POST",
-                                })
-                            )
-                        }
-                        result={metaTags.result}
+                        onRun={() => {}}
+                        result={noopResult}
+                        disabled
                     />
                 </div>
 
