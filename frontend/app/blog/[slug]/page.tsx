@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import Script from "next/script";
 import { getBlogPost, getBlogPosts } from "@/lib/blog";
-import { SITE_NAME } from "@/lib/site";
+import { SITE_NAME, getSiteUrl } from "@/lib/site";
+import { ShareButtons } from "@/components/marketing/ShareButtons";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -45,8 +47,40 @@ export default async function BlogPostPage({ params }: Props) {
     notFound();
   }
 
+  const siteUrl = getSiteUrl();
+  const articleJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: post.title,
+    description: post.description,
+    datePublished: post.date,
+    author: {
+      "@type": "Person",
+      name: post.author || "u2Algo Team",
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "u2Algo",
+      url: siteUrl,
+      logo: {
+        "@type": "ImageObject",
+        url: `${siteUrl}/brand/logo-mark.svg`,
+      },
+    },
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": `${siteUrl}/blog/${slug}`,
+    },
+    keywords: post.keywords?.join(", "),
+  };
+
   return (
     <main className="min-h-screen bg-background">
+      <Script
+        id="article-jsonld"
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
+      />
       <div className="container mx-auto px-4 py-16 max-w-3xl">
         {/* Breadcrumb */}
         <nav className="text-sm text-muted-foreground mb-8">
@@ -85,6 +119,9 @@ export default async function BlogPostPage({ params }: Props) {
               By <span className="font-medium text-foreground">{post.author}</span>
             </p>
           )}
+          <div className="mt-4">
+            <ShareButtons title={post.title} />
+          </div>
         </header>
 
         {/* Article Content */}

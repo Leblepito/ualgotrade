@@ -222,7 +222,7 @@ class AlphaScoutAgent(BaseAgent):
                             "published": entry.get("published", ""),
                         })
                 return results
-            except Exception as e:
+            except (OSError, ConnectionError, TimeoutError, ValueError, KeyError) as e:
                 logger.warning(f"[{self.name}] feed error ({url}): {e}")
                 return []
 
@@ -256,7 +256,7 @@ class AlphaScoutAgent(BaseAgent):
         try:
             blob = TextBlob(article["title"] + " " + article.get("summary", ""))
             nlp_score = blob.sentiment.polarity
-        except Exception as e:
+        except (ValueError, AttributeError, UnicodeDecodeError) as e:
             logger.debug("TextBlob analysis failed: %s", e)
             nlp_score = 0.0
 
@@ -273,7 +273,7 @@ class AlphaScoutAgent(BaseAgent):
                 pub_dt = parsedate_to_datetime(published)
                 age_hours = (datetime.now(timezone.utc) - pub_dt).total_seconds() / 3600
                 time_weight = max(0.3, 1.0 - (age_hours / 72))  # Decay over 72h, floor at 0.3
-            except Exception as e:
+            except (ValueError, OverflowError, TypeError) as e:
                 logger.debug("Date parsing failed for '%s': %s", published, e)
                 time_weight = 0.7
 
@@ -305,7 +305,7 @@ class AlphaScoutAgent(BaseAgent):
             avg_past = sum(past_scores) / len(past_scores)
             momentum = current_score - avg_past
             return max(-0.5, min(0.5, momentum))
-        except Exception as e:
+        except (OSError, ConnectionError, TimeoutError, ValueError, KeyError, TypeError) as e:
             logger.warning(f"[{self.name}] sentiment momentum calc failed: {e}")
             return 0.0
 
@@ -318,7 +318,7 @@ class AlphaScoutAgent(BaseAgent):
             )
             for entry in feed.entries[:10]:
                 articles.append(entry.get("title", "").lower())
-        except Exception as e:
+        except (OSError, ConnectionError, TimeoutError, ValueError, KeyError) as e:
             logger.warning("Macro overlay feed fetch failed: %s", e)
             return 0.0
 

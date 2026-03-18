@@ -344,6 +344,21 @@ async def get_bot_status():
     return status
 
 
+@router.post("/bot/kill-switch/deactivate")
+async def deactivate_kill_switch(body: dict = {}):
+    """Manually deactivate the kill switch (admin only). Restores trading capability."""
+    from src.services.bot.orchestrator import get_bot
+    operator = body.get("operator", "admin") if body else "admin"
+    bot = get_bot()
+    if bot is None:
+        raise HTTPException(status_code=404, detail="Bot not initialized")
+    bot.state.kill_switch_triggered = False
+    bot.state.kill_switch_reason = None
+    bot.state.kill_switch_activated_at = None
+    logger.info("Kill switch manually deactivated by %s", operator)
+    return {"ok": True, "operator": operator, "message": "Kill switch deactivated"}
+
+
 @router.post("/bot/close-all")
 async def close_all_positions():
     """Close ALL open positions and cancel all orders. Emergency stop."""

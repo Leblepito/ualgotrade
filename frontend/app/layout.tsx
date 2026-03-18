@@ -10,7 +10,7 @@ import { SwarmProvider } from "@/contexts/SwarmWebSocketContext";
 import { SignalNotificationTray } from "@/components/SignalNotificationTray";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { NotificationBanner } from "@/components/NotificationBanner";
-import { JetBrains_Mono } from "next/font/google";
+import { JetBrains_Mono, Outfit } from "next/font/google";
 import { cn } from "@/lib/utils";
 import MobileNav from "@/components/layout/MobileNav";
 
@@ -22,6 +22,11 @@ const inter = localFont({
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-jetbrains",
+  display: "swap",
+});
+const outfit = Outfit({
+  subsets: ["latin"],
+  variable: "--font-outfit",
   display: "swap",
 });
 
@@ -165,7 +170,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://stream.binance.com" />
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('u2algo_theme');if(t==='light'){document.documentElement.classList.remove('dark');document.documentElement.classList.add('light')}}catch(e){}})()` }} />
       </head>
-      <body className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased bg-background text-foreground pb-16 md:pb-0`}>
+      <body className={`${inter.variable} ${jetbrainsMono.variable} ${outfit.variable} font-sans antialiased bg-background text-foreground pb-16 md:pb-0`}>
         <noscript>
           <div style={{ padding: '2rem', textAlign: 'center', fontFamily: 'system-ui', color: '#94a3b8', background: '#0a0a0f' }}>
             <h1 style={{ color: '#00f0ff', marginBottom: '1rem' }}>u2Algo</h1>

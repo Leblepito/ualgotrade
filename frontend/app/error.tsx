@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
@@ -23,13 +24,13 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
         >
           Try Again
         </button>
-        <a
+        <Link
           href="/"
           className="px-6 py-2.5 rounded-lg text-sm font-medium transition-colors"
           style={{ background: "var(--u2-surface-overlay)", color: "var(--u2-text-primary)", border: "1px solid var(--u2-border-subtle)" }}
         >
           Go Home
-        </a>
+        </Link>
       </div>
     </div>
   );

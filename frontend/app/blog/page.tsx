@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getBlogPosts } from "@/lib/blog";
 import { SITE_NAME } from "@/lib/site";
+import { SocialFollowCTA } from "@/components/marketing/SocialFollowCTA";
 
 export const metadata: Metadata = {
   title: `Blog | ${SITE_NAME}`,
@@ -31,6 +32,9 @@ export default async function BlogPage() {
             trading, and algorithmic strategies.
           </p>
         </div>
+
+        {/* Social Follow CTA */}
+        <SocialFollowCTA />
 
         {/* Posts Grid */}
         {posts.length === 0 ? (

@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using FinancePlatform.Application.Interfaces;
@@ -11,6 +12,10 @@ namespace FinancePlatform.API.Controllers
     [Route("api/[controller]")]
     public class IndicatorsController : ControllerBase
     {
+        private static readonly Regex ValidTimeframe = new Regex(
+            @"^((1|3|5|15|30)m|(1|2|4|6|8|12)h|(1|3)d|1[wM])$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
         private readonly ISupportResistanceService _supportResistanceService;
         private readonly IElliottWaveService _elliottWaveService;
         private readonly IMarketStructureService _marketStructureService;
@@ -45,6 +50,10 @@ namespace FinancePlatform.API.Controllers
             [FromQuery] int extendLast = 4,
             [FromQuery][Range(1, 1000)] int limit = 500)
         {
+            if (!ValidTimeframe.IsMatch(interval ?? ""))
+                return BadRequest(new { error = "Invalid interval. Valid values: 1m,3m,5m,15m,30m,1h,2h,4h,6h,8h,12h,1d,3d,1w,1M" });
+            if (multiplicativeFactor < 0.1f || multiplicativeFactor > 100.0f)
+                return BadRequest(new { error = "multiplicativeFactor must be between 0.1 and 100." });
             try
             {
                 var response = await _supportResistanceService.CalculateSupportResistance(
@@ -75,6 +84,8 @@ namespace FinancePlatform.API.Controllers
             [FromQuery] bool useLength3 = true,
             [FromQuery][Range(1, 1000)] int limit = 1000)
         {
+            if (!ValidTimeframe.IsMatch(timeframe ?? ""))
+                return BadRequest(new { error = "Invalid timeframe. Valid values: 1m,3m,5m,15m,30m,1h,2h,4h,6h,8h,12h,1d,3d,1w,1M" });
             try
             {
                 var request = new ElliottWaveRequest
@@ -107,6 +118,8 @@ namespace FinancePlatform.API.Controllers
             [FromQuery] int zigZagLength = 7,
             [FromQuery] float fibFactor = 0.33f)
         {
+            if (!ValidTimeframe.IsMatch(timeframe ?? ""))
+                return BadRequest(new { error = "Invalid timeframe. Valid values: 1m,3m,5m,15m,30m,1h,2h,4h,6h,8h,12h,1d,3d,1w,1M" });
             try
             {
                 var request = new MarketStructureRequest

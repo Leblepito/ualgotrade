@@ -13,7 +13,9 @@ type EventHandler = (event: BotEvent) => void;
 export function useBotEvents(onEvent?: EventHandler) {
   const eventSourceRef = useRef<EventSource | null>(null);
   const onEventRef = useRef(onEvent);
+  // eslint-disable-next-line react-hooks/refs
   onEventRef.current = onEvent;
+  const connectRef = useRef<() => void>(() => {});
 
   const connect = useCallback(() => {
     if (eventSourceRef.current) return;
@@ -34,7 +36,7 @@ export function useBotEvents(onEvent?: EventHandler) {
       es.close();
       eventSourceRef.current = null;
       // Reconnect after 5s
-      setTimeout(connect, 5000);
+      setTimeout(() => connectRef.current(), 5000);
     };
   }, []);
 

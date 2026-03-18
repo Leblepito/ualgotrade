@@ -13,7 +13,7 @@ namespace FinancePlatform.API.Services
 {
     public class CoinalyzeFundingScraper
     {
-        private readonly HttpClient _httpClient;
+        private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<CoinalyzeFundingScraper> _logger;
 
         public record FundingData(decimal Rate, decimal OpenInterest, string Source)
@@ -23,13 +23,13 @@ namespace FinancePlatform.API.Services
 
         public record FundingRateHistoryDto(long Time, decimal Rate, decimal RatePercent);
 
-        public CoinalyzeFundingScraper(ILogger<CoinalyzeFundingScraper> logger)
+        public CoinalyzeFundingScraper(ILogger<CoinalyzeFundingScraper> logger, IHttpClientFactory httpClientFactory)
         {
             _logger = logger;
-            _httpClient = new HttpClient();
-            _httpClient.Timeout = TimeSpan.FromSeconds(20);
-            _httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+            _httpClientFactory = httpClientFactory;
         }
+
+        private HttpClient CreateClient() => _httpClientFactory.CreateClient("CoinalyzeFunding");
 
         public virtual async Task<List<FundingRateHistoryDto>> GetBinanceHistoricalFundingRatesAsync(
             string symbol, int limit, long? startTimeMs, long? endTimeMs, CancellationToken ct)
@@ -59,7 +59,7 @@ namespace FinancePlatform.API.Services
                 if (startTimeMs.HasValue) url += $"&startTime={startTimeMs.Value}";
                 if (endTimeMs.HasValue) url += $"&endTime={endTimeMs.Value}";
 
-                using var res = await _httpClient.GetAsync(url, ct);
+                using var res = await CreateClient().GetAsync(url, ct);
                 if (!res.IsSuccessStatusCode)
                     return new List<FundingRateHistoryDto>();
 
@@ -109,7 +109,7 @@ namespace FinancePlatform.API.Services
                     if (startTimeMs.HasValue) url += $"&startTime={startTimeMs.Value}";
                     if (cursor.HasValue) url += $"&endTime={cursor.Value}";
 
-                    using var res = await _httpClient.GetAsync(url, ct);
+                    using var res = await CreateClient().GetAsync(url, ct);
                     if (!res.IsSuccessStatusCode) break;
 
                     using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
@@ -196,7 +196,7 @@ namespace FinancePlatform.API.Services
                     var url = $"https://www.okx.com/api/v5/public/funding-rate-history?instId={instId}&limit={pageSize}";
                     if (afterParam != null) url += $"&after={afterParam}";
 
-                    using var res = await _httpClient.GetAsync(url, ct);
+                    using var res = await CreateClient().GetAsync(url, ct);
                     if (!res.IsSuccessStatusCode) break;
 
                     using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
@@ -288,7 +288,7 @@ namespace FinancePlatform.API.Services
             try
             {
                 var url = $"https://fapi.binance.com/fapi/v1/fundingRate?symbol={normalized}&limit=1";
-                using var res = await _httpClient.GetAsync(url, cancellationToken);
+                using var res = await CreateClient().GetAsync(url, cancellationToken);
                 if (res.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(cancellationToken));
@@ -309,7 +309,7 @@ namespace FinancePlatform.API.Services
             try
             {
                 var bybitUrl = $"https://api.bybit.com/v5/market/funding/history?category=linear&symbol={normalized}&limit=1";
-                using var bybitRes = await _httpClient.GetAsync(bybitUrl, cancellationToken);
+                using var bybitRes = await CreateClient().GetAsync(bybitUrl, cancellationToken);
                 if (bybitRes.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await bybitRes.Content.ReadAsStringAsync(cancellationToken));
@@ -333,7 +333,7 @@ namespace FinancePlatform.API.Services
             {
                 var okxInstId = ToOkxInstId(normalized);
                 var okxUrl = $"https://www.okx.com/api/v5/public/funding-rate?instId={okxInstId}";
-                using var okxRes = await _httpClient.GetAsync(okxUrl, cancellationToken);
+                using var okxRes = await CreateClient().GetAsync(okxUrl, cancellationToken);
                 if (okxRes.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await okxRes.Content.ReadAsStringAsync(cancellationToken));
@@ -452,7 +452,7 @@ namespace FinancePlatform.API.Services
             try
             {
                 decimal oi = 0;
-                var resOi = await _httpClient.GetAsync("https://fapi.binance.com/fapi/v1/openInterest?symbol=BTCUSDT", ct);
+                var resOi = await CreateClient().GetAsync("https://fapi.binance.com/fapi/v1/openInterest?symbol=BTCUSDT", ct);
                 if (resOi.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await resOi.Content.ReadAsStringAsync(ct));
@@ -462,7 +462,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
 
-                var res = await _httpClient.GetAsync("https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=1", ct);
+                var res = await CreateClient().GetAsync("https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=1", ct);
                 if (res.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
@@ -479,7 +479,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
                 
-                var res2 = await _httpClient.GetAsync("https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT", ct);
+                var res2 = await CreateClient().GetAsync("https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT", ct);
                 if (res2.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await res2.Content.ReadAsStringAsync(ct));
@@ -501,7 +501,7 @@ namespace FinancePlatform.API.Services
             try
             {
                 decimal oi = 0;
-                var resOi = await _httpClient.GetAsync("https://dapi.binance.com/dapi/v1/openInterest?symbol=BTCUSD_PERP", ct);
+                var resOi = await CreateClient().GetAsync("https://dapi.binance.com/dapi/v1/openInterest?symbol=BTCUSD_PERP", ct);
                 if (resOi.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await resOi.Content.ReadAsStringAsync(ct));
@@ -511,7 +511,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
 
-                var res = await _httpClient.GetAsync("https://dapi.binance.com/dapi/v1/fundingRate?symbol=BTCUSD_PERP&limit=1", ct);
+                var res = await CreateClient().GetAsync("https://dapi.binance.com/dapi/v1/fundingRate?symbol=BTCUSD_PERP&limit=1", ct);
                 if (res.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
@@ -528,7 +528,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
                 
-                var res2 = await _httpClient.GetAsync("https://dapi.binance.com/dapi/v1/premiumIndex?symbol=BTCUSD_PERP", ct);
+                var res2 = await CreateClient().GetAsync("https://dapi.binance.com/dapi/v1/premiumIndex?symbol=BTCUSD_PERP", ct);
                 if (res2.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await res2.Content.ReadAsStringAsync(ct));
@@ -560,7 +560,7 @@ namespace FinancePlatform.API.Services
         {
             try
             {
-                var res = await _httpClient.GetAsync("https://www.bitmex.com/api/v1/instrument?symbol=XBTUSDT", ct);
+                var res = await CreateClient().GetAsync("https://www.bitmex.com/api/v1/instrument?symbol=XBTUSDT", ct);
                 if (res.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
@@ -591,7 +591,7 @@ namespace FinancePlatform.API.Services
         {
             try
             {
-                var res = await _httpClient.GetAsync("https://www.bitmex.com/api/v1/instrument?symbol=XBTUSD", ct);
+                var res = await CreateClient().GetAsync("https://www.bitmex.com/api/v1/instrument?symbol=XBTUSD", ct);
                 if (res.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
@@ -627,7 +627,7 @@ namespace FinancePlatform.API.Services
             try
             {
                 decimal oi = 0;
-                var resTicker = await _httpClient.GetAsync("https://api.bybit.com/v5/market/tickers?category=linear&symbol=BTCUSDT", ct);
+                var resTicker = await CreateClient().GetAsync("https://api.bybit.com/v5/market/tickers?category=linear&symbol=BTCUSDT", ct);
                 if (resTicker.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await resTicker.Content.ReadAsStringAsync(ct));
@@ -643,7 +643,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
 
-                var histRes = await _httpClient.GetAsync("https://api.bybit.com/v5/market/funding/history?category=linear&symbol=BTCUSDT&limit=1", ct);
+                var histRes = await CreateClient().GetAsync("https://api.bybit.com/v5/market/funding/history?category=linear&symbol=BTCUSDT&limit=1", ct);
                 if (histRes.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await histRes.Content.ReadAsStringAsync(ct));
@@ -690,7 +690,7 @@ namespace FinancePlatform.API.Services
             try
             {
                 decimal oi = 0;
-                var resTicker = await _httpClient.GetAsync("https://api.bybit.com/v5/market/tickers?category=inverse&symbol=BTCUSD", ct);
+                var resTicker = await CreateClient().GetAsync("https://api.bybit.com/v5/market/tickers?category=inverse&symbol=BTCUSD", ct);
                 if (resTicker.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await resTicker.Content.ReadAsStringAsync(ct));
@@ -706,7 +706,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
 
-                var histRes = await _httpClient.GetAsync("https://api.bybit.com/v5/market/funding/history?category=inverse&symbol=BTCUSD&limit=1", ct);
+                var histRes = await CreateClient().GetAsync("https://api.bybit.com/v5/market/funding/history?category=inverse&symbol=BTCUSD&limit=1", ct);
                 if (histRes.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await histRes.Content.ReadAsStringAsync(ct));
@@ -756,7 +756,7 @@ namespace FinancePlatform.API.Services
         {
             try
             {
-                var res = await _httpClient.GetAsync("https://www.deribit.com/api/v2/public/ticker?instrument_name=BTC-PERPETUAL", ct);
+                var res = await CreateClient().GetAsync("https://www.deribit.com/api/v2/public/ticker?instrument_name=BTC-PERPETUAL", ct);
                 if (res.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
@@ -790,7 +790,7 @@ namespace FinancePlatform.API.Services
         {
             try
             {
-                var res = await _httpClient.GetAsync("https://api.hbdm.com/swap-api/v1/swap_funding_rate?contract_code=BTC-USD", ct);
+                var res = await CreateClient().GetAsync("https://api.hbdm.com/swap-api/v1/swap_funding_rate?contract_code=BTC-USD", ct);
                 if (res.IsSuccessStatusCode)
                 {
                     var json = await res.Content.ReadAsStringAsync(ct);
@@ -817,7 +817,7 @@ namespace FinancePlatform.API.Services
         {
             try
             {
-                var res = await _httpClient.GetAsync("https://api.hbdm.com/linear-swap-api/v1/swap_funding_rate?contract_code=BTC-USDT", ct);
+                var res = await CreateClient().GetAsync("https://api.hbdm.com/linear-swap-api/v1/swap_funding_rate?contract_code=BTC-USDT", ct);
                 if (res.IsSuccessStatusCode)
                 {
                     var json = await res.Content.ReadAsStringAsync(ct);
@@ -851,7 +851,7 @@ namespace FinancePlatform.API.Services
                 var metaRequest = new HttpRequestMessage(HttpMethod.Post, "https://api.hyperliquid.xyz/info");
                 metaRequest.Content = new StringContent("{\"type\":\"metaAndAssetCtxs\"}", Encoding.UTF8, "application/json");
                 
-                var metaRes = await _httpClient.SendAsync(metaRequest, ct);
+                var metaRes = await CreateClient().SendAsync(metaRequest, ct);
                 if (metaRes.IsSuccessStatusCode)
                 {
                     var json = await metaRes.Content.ReadAsStringAsync(ct);
@@ -902,7 +902,7 @@ namespace FinancePlatform.API.Services
                 var histRequest = new HttpRequestMessage(HttpMethod.Post, "https://api.hyperliquid.xyz/info");
                 histRequest.Content = new StringContent($"{{\"type\":\"fundingHistory\",\"coin\":\"BTC\",\"startTime\":{startTime}}}", Encoding.UTF8, "application/json");
                 
-                var histRes = await _httpClient.SendAsync(histRequest, ct);
+                var histRes = await CreateClient().SendAsync(histRequest, ct);
                 if (histRes.IsSuccessStatusCode)
                 {
                     var json = await histRes.Content.ReadAsStringAsync(ct);
@@ -941,7 +941,7 @@ namespace FinancePlatform.API.Services
                 decimal lastRelativeRate = 0;
                 decimal lastFundingRate = 0;
                 
-                var histRes = await _httpClient.GetAsync("https://futures.kraken.com/derivatives/api/v3/historical-funding-rates?symbol=PF_XBTUSD", ct);
+                var histRes = await CreateClient().GetAsync("https://futures.kraken.com/derivatives/api/v3/historical-funding-rates?symbol=PF_XBTUSD", ct);
                 if (histRes.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await histRes.Content.ReadAsStringAsync(ct));
@@ -966,7 +966,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
                 
-                var tickerRes = await _httpClient.GetAsync("https://futures.kraken.com/derivatives/api/v3/tickers", ct);
+                var tickerRes = await CreateClient().GetAsync("https://futures.kraken.com/derivatives/api/v3/tickers", ct);
                 if (tickerRes.IsSuccessStatusCode && lastFundingRate != 0)
                 {
                     using var doc = JsonDocument.Parse(await tickerRes.Content.ReadAsStringAsync(ct));
@@ -1000,7 +1000,7 @@ namespace FinancePlatform.API.Services
                 decimal lastRelativeRate = 0;
                 decimal lastFundingRate = 0;
                 
-                var histRes = await _httpClient.GetAsync("https://futures.kraken.com/derivatives/api/v3/historical-funding-rates?symbol=PI_XBTUSD", ct);
+                var histRes = await CreateClient().GetAsync("https://futures.kraken.com/derivatives/api/v3/historical-funding-rates?symbol=PI_XBTUSD", ct);
                 if (histRes.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await histRes.Content.ReadAsStringAsync(ct));
@@ -1025,7 +1025,7 @@ namespace FinancePlatform.API.Services
                     }
                 }
                 
-                var tickerRes = await _httpClient.GetAsync("https://futures.kraken.com/derivatives/api/v3/tickers", ct);
+                var tickerRes = await CreateClient().GetAsync("https://futures.kraken.com/derivatives/api/v3/tickers", ct);
                 if (tickerRes.IsSuccessStatusCode && lastFundingRate != 0)
                 {
                     using var doc = JsonDocument.Parse(await tickerRes.Content.ReadAsStringAsync(ct));
@@ -1060,7 +1060,7 @@ namespace FinancePlatform.API.Services
         {
             try
             {
-                var res = await _httpClient.GetAsync("https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP", ct);
+                var res = await CreateClient().GetAsync("https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP", ct);
                 if (res.IsSuccessStatusCode)
                 {
                     var json = await res.Content.ReadAsStringAsync(ct);
@@ -1090,7 +1090,7 @@ namespace FinancePlatform.API.Services
         {
             try
             {
-                var res = await _httpClient.GetAsync("https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USD-SWAP", ct);
+                var res = await CreateClient().GetAsync("https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USD-SWAP", ct);
                 if (res.IsSuccessStatusCode)
                 {
                     var json = await res.Content.ReadAsStringAsync(ct);
@@ -1124,7 +1124,7 @@ namespace FinancePlatform.API.Services
         {
             try
             {
-                var res = await _httpClient.GetAsync("https://api.woo.org/v1/public/funding_rate/PERP_BTC_USDT", ct);
+                var res = await CreateClient().GetAsync("https://api.woo.org/v1/public/funding_rate/PERP_BTC_USDT", ct);
                 if (res.IsSuccessStatusCode)
                 {
                     var json = await res.Content.ReadAsStringAsync(ct);

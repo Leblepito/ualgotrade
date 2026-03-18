@@ -128,6 +128,8 @@ export default function SignalsPage() {
     }
   };
 
+  const [heatmapOpen, setHeatmapOpen] = useState(true);
+
   const filteredSignals = filter === "all" ? signals : signals.filter((s) => s.status === filter);
   const counts: Record<string, number> = {
     all: signals.length,
@@ -136,6 +138,19 @@ export default function SignalsPage() {
     pending: signals.filter((s) => s.status === "pending").length,
     executed: signals.filter((s) => s.status === "executed").length,
   };
+
+  // Heatmap: strongest approved/pending signal per symbol, sorted by confidence desc
+  const heatmapData = useMemo(() => {
+    const bySymbol = new Map<string, typeof signals[number]>();
+    for (const sig of signals) {
+      if (sig.status === "rejected" || sig.status === "expired") continue;
+      const existing = bySymbol.get(sig.symbol);
+      if (!existing || sig.confidence > existing.confidence) {
+        bySymbol.set(sig.symbol, sig);
+      }
+    }
+    return Array.from(bySymbol.values()).sort((a, b) => b.confidence - a.confidence).slice(0, 30);
+  }, [signals]);
 
   return (
     <div className="min-h-screen bot-grid-bg" style={{ background: "var(--u2-surface-base)", color: "var(--u2-text-primary)" }}>
@@ -176,6 +191,68 @@ export default function SignalsPage() {
             </div>
           </div>
         </div>
+
+        {/* ── Signal Strength Heatmap ── */}
+        {heatmapData.length > 0 && (
+          <div className="mb-5 rounded-lg animate-stagger-in" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", animationDelay: "0.05s" }}>
+            <button
+              type="button"
+              onClick={() => setHeatmapOpen((o) => !o)}
+              className="w-full flex items-center justify-between px-4 py-2.5 text-left"
+            >
+              <span className="text-[10px] font-semibold uppercase tracking-widest font-display" style={{ color: "var(--u2-text-muted)" }}>
+                Signal Heatmap
+                <span className="ml-2 font-mono-nums text-[#00f0ff]">{heatmapData.length}</span>
+              </span>
+              <span className="text-[10px]" style={{ color: "var(--u2-text-muted)" }}>{heatmapOpen ? "▲" : "▼"}</span>
+            </button>
+            {heatmapOpen && (
+              <div className="px-3 pb-3 grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 gap-1.5 border-t border-[var(--u2-border-subtle)] pt-3">
+                {heatmapData.map((sig) => {
+                  const ticker = tickers[sig.symbol.endsWith("USDT") ? sig.symbol : `${sig.symbol}USDT`];
+                  const confPct = Math.round(sig.confidence * 100);
+                  const isLong = sig.direction === "LONG";
+                  const isShort = sig.direction === "SHORT";
+                  const dirColor = isLong ? "#00ff88" : isShort ? "#ff3366" : "#ffaa00";
+                  const bgAlpha = isLong ? "rgba(0,255,136,0.05)" : isShort ? "rgba(255,51,102,0.05)" : "rgba(255,170,0,0.05)";
+                  const borderColor = isLong ? "rgba(0,255,136,0.2)" : isShort ? "rgba(255,51,102,0.2)" : "rgba(255,170,0,0.2)";
+                  return (
+                    <div
+                      key={sig.id}
+                      className="rounded p-2 flex flex-col gap-1"
+                      style={{ background: bgAlpha, border: `1px solid ${borderColor}` }}
+                      title={`${sig.symbol} — ${sig.direction} ${confPct}% confidence (${sig.status})`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold font-mono-nums text-white truncate">
+                          {sig.symbol.replace("USDT", "")}
+                        </span>
+                        <span className="text-[9px] font-bold font-display" style={{ color: dirColor }}>
+                          {sig.direction === "NEUTRAL" ? "—" : sig.direction === "LONG" ? "L" : "S"}
+                        </span>
+                      </div>
+                      {/* Confidence bar */}
+                      <div className="h-1 rounded-full bg-white/10 overflow-hidden">
+                        <div
+                          className="h-full rounded-full"
+                          style={{ width: `${confPct}%`, background: dirColor, opacity: 0.7 }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[9px] font-mono-nums" style={{ color: dirColor }}>{confPct}%</span>
+                        {ticker && (
+                          <span className={`text-[8px] font-mono-nums ${ticker.priceChangePct24h >= 0 ? "text-[#00ff88]/60" : "text-[#ff3366]/60"}`}>
+                            {ticker.priceChangePct24h >= 0 ? "+" : ""}{ticker.priceChangePct24h.toFixed(1)}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ── Live Ticker ── */}
         <LiveTickerBar tickers={tickers} status={binanceStatus} symbols={allSymbols} />

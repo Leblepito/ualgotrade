@@ -68,6 +68,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Whether disconnect() was called intentionally (skip auto-reconnect). */
   const intentionalCloseRef = useRef(false);
+  const connectRef = useRef<() => void>(() => {});
   const [status, setStatus] = useState<WSStatus>("disconnected");
   const [lastMessage, setLastMessage] = useState<WSMessage | null>(null);
 
@@ -75,16 +76,22 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
   const onMessageRef = useRef(onMessage);
   const onOpenRef = useRef(onOpen);
   const onCloseRef = useRef(onClose);
+  // eslint-disable-next-line react-hooks/refs
   onMessageRef.current = onMessage;
+  // eslint-disable-next-line react-hooks/refs
   onOpenRef.current = onOpen;
+  // eslint-disable-next-line react-hooks/refs
   onCloseRef.current = onClose;
 
   // Keep stable refs for reconnect config so connect() doesn't change identity
   const reconnectDelayRef = useRef(reconnectDelay);
   const maxReconnectDelayRef = useRef(maxReconnectDelay);
   const maxReconnectsRef = useRef(maxReconnects);
+  // eslint-disable-next-line react-hooks/refs
   reconnectDelayRef.current = reconnectDelay;
+  // eslint-disable-next-line react-hooks/refs
   maxReconnectDelayRef.current = maxReconnectDelay;
+  // eslint-disable-next-line react-hooks/refs
   maxReconnectsRef.current = maxReconnects;
 
   const connect = useCallback(() => {
@@ -140,8 +147,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
           maxReconnectDelayRef.current,
         );
         setStatus("reconnecting");
-        // eslint-disable-next-line react-hooks/immutability
-        reconnectTimerRef.current = setTimeout(connect, delay);
+        reconnectTimerRef.current = setTimeout(() => connectRef.current(), delay);
       } else {
         // Exhausted all retries
         setStatus("disconnected");
@@ -152,8 +158,10 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
       setStatus("error");
       ws.close();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // eslint-disable-next-line react-hooks/refs
+  connectRef.current = connect;
 
   const disconnect = useCallback(() => {
     intentionalCloseRef.current = true;

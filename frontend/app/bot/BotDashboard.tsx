@@ -16,7 +16,7 @@ import type {
 import {
   fetchBotStatus, fetchTrades, fetchBalance, fetchWallet, fetchOpenOrders, fmtUsd, pnlColor,
 } from "./bot-types";
-import BotStatusPanel, { KpiCard } from "./BotStatusPanel";
+import BotStatusPanel, { KpiCard, KillSwitchBanner } from "./BotStatusPanel";
 import BotWalletPanel from "./BotWalletPanel";
 import BotTradeControls from "./BotTradeControls";
 import BotConfigPanel from "./BotConfigPanel";
@@ -26,7 +26,7 @@ import BotConfigPanel from "./BotConfigPanel";
 /* ================================================================== */
 
 export default function BotDashboard() {
-  const { user, isLoading: userLoading, isLoggedIn } = useUser();
+  const { user, isLoading: userLoading, isLoggedIn, isAdmin } = useUser();
 
   // Swarm Context
   const { signals: wsSignals, rawSignals, wsStatus, killSwitch: wsKillSwitch, delayMs, isRealtime, planCode } = useSwarmContext();
@@ -259,6 +259,25 @@ export default function BotDashboard() {
           </div>
         ) : (
           <>
+            {/* ── Kill Switch Banner ───────────────────────── */}
+            {status?.kill_switch_triggered && (
+              <KillSwitchBanner
+                reason={status.kill_switch_reason ?? null}
+                activatedAt={status.kill_switch_activated_at ?? null}
+                isAdmin={isAdmin}
+                onDeactivate={async () => {
+                  try {
+                    await fetch("/api/bot?action=kill_switch_deactivate", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ operator: user?.email ?? "admin" }),
+                    });
+                    await refresh();
+                  } catch { /* ignore */ }
+                }}
+              />
+            )}
+
             {/* ── Wallet Error Banner ──────────────────────── */}
             {status?.wallet_error && (
               <div className="mt-4 mb-3 rounded-lg border border-[#ffaa00]/30 bg-[#ffaa00]/10 px-4 py-3 flex items-start gap-3 animate-stagger-in">

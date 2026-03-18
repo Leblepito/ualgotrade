@@ -50,7 +50,7 @@ class BaseAgent(ABC):
                 "outcome": outcome, "my_vote": vote_row["vote"],
                 "my_confidence": float(vote_row["confidence"])
             }, importance=0.6)
-        except Exception as e:
+        except (OSError, ConnectionError, TimeoutError, ValueError, KeyError, TypeError) as e:
             self.logger.warning(f"Failed to process trade outcome: {e}")
 
     @abstractmethod
@@ -85,7 +85,7 @@ class BaseAgent(ABC):
                 payload={"symbol": symbol, "result": result},
             )
             return result
-        except Exception as e:
+        except (OSError, ConnectionError, TimeoutError, ValueError, KeyError, TypeError, RuntimeError) as e:
             self.logger.error(f"Analysis error for {symbol}: {e}")
             await self.memory.store_error({
                 "symbol": symbol,

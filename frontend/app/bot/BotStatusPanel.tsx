@@ -411,3 +411,82 @@ export default function BotStatusPanel({
     </div>
   );
 }
+
+/* ================================================================== */
+/*  Kill Switch Banner                                                   */
+/* ================================================================== */
+
+export function KillSwitchBanner({
+  reason,
+  activatedAt,
+  isAdmin,
+  onDeactivate,
+}: {
+  reason: string | null;
+  activatedAt: string | null;
+  isAdmin: boolean;
+  onDeactivate: () => Promise<void>;
+}) {
+  const [deactivating, setDeactivating] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+
+  const handleDeactivate = async () => {
+    if (!confirmed) {
+      setConfirmed(true);
+      return;
+    }
+    setDeactivating(true);
+    try {
+      await onDeactivate();
+    } finally {
+      setDeactivating(false);
+      setConfirmed(false);
+    }
+  };
+
+  const activatedTime = activatedAt
+    ? new Date(activatedAt).toLocaleString("en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+    : null;
+
+  return (
+    <div className="mt-4 mb-3 rounded-lg border-2 border-[#ff3366]/40 bg-[#ff3366]/10 px-4 py-3 animate-stagger-in">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <span className="text-xl mt-0.5 shrink-0">&#x1F6D1;</span>
+          <div>
+            <p className="text-sm font-bold text-[#ff3366] font-display mb-1">
+              KILL SWITCH ACTIVE — All trading halted
+            </p>
+            {reason && (
+              <p className="text-xs text-slate-300 mb-1">
+                Reason: <span className="text-[#ff3366]/80">{reason}</span>
+              </p>
+            )}
+            {activatedTime && (
+              <p className="text-[10px] text-slate-500 font-mono-nums">
+                Activated: {activatedTime}
+              </p>
+            )}
+            <p className="text-[10px] text-slate-500 mt-1">
+              No new trades will be opened until the kill switch is manually deactivated by an admin.
+            </p>
+          </div>
+        </div>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={handleDeactivate}
+            disabled={deactivating}
+            className={`shrink-0 px-3 py-1.5 rounded text-xs font-bold font-display transition-colors ${
+              confirmed
+                ? "bg-[#ff3366] text-white hover:bg-[#e0002a]"
+                : "border border-[#ff3366]/40 text-[#ff3366] hover:bg-[#ff3366]/10"
+            } disabled:opacity-50`}
+          >
+            {deactivating ? "Deactivating..." : confirmed ? "Confirm Deactivate" : "Deactivate"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

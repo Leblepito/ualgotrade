@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-html-link-for-pages */
 "use client";
 
 import { useEffect } from "react";
@@ -30,8 +31,7 @@ export default function GlobalError({
               style={{ padding: "0.625rem 1.5rem", borderRadius: "0.5rem", fontSize: "0.875rem", fontWeight: 700, background: "#00f0ff", color: "#000", border: "none", cursor: "pointer" }}
             >
               Try Again
-            </button>
-            <a
+            </button><a
               href="/"
               style={{ padding: "0.625rem 1.5rem", borderRadius: "0.5rem", fontSize: "0.875rem", fontWeight: 500, background: "rgba(30, 41, 59, 0.4)", color: "#f8fafc", border: "1px solid rgba(255,255,255,0.05)", textDecoration: "none" }}
             >

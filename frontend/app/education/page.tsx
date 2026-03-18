@@ -1,7 +1,10 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
+import { getXP, getLevelInfo, getLevelProgress, LEVELS } from "@/lib/game-engine";
+import { useUser } from "@/hooks/useUser";
 
 /* ------------------------------------------------------------------ */
 /*  Age Group Tracks                                                    */
@@ -115,6 +118,220 @@ const stats = [
     { value: "3", label: "AI Mentors", icon: "🤖" },
     { value: "24/7", label: "AI Analysis", icon: "⚡" },
 ];
+
+/* ------------------------------------------------------------------ */
+/*  Leaderboard types                                                   */
+/* ------------------------------------------------------------------ */
+
+interface LeaderboardEntry {
+    rank: number;
+    displayName: string;
+    avatarEmoji: string;
+    xpTotal: number;
+    level: number;
+    streakDays: number;
+    ageGroup: string;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Progress + Leaderboard section                                      */
+/* ------------------------------------------------------------------ */
+
+function ProgressLeaderboard() {
+    const { isLoggedIn } = useUser();
+    const [activeTab, setActiveTab] = useState<"all" | "kids" | "teens" | "adults">("all");
+    const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+    const [loadingLb, setLoadingLb] = useState(false);
+    const [xp, setXp] = useState(0);
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+        setXp(getXP());
+    }, []);
+
+    useEffect(() => {
+        const fetchLb = async () => {
+            setLoadingLb(true);
+            try {
+                const url = activeTab === "all"
+                    ? "/api/education/leaderboard?limit=10"
+                    : `/api/education/leaderboard?ageGroup=${activeTab}&limit=10`;
+                const res = await fetch(url);
+                if (res.ok) {
+                    const data = await res.json();
+                    setLeaderboard(data);
+                }
+            } catch {
+                /* network error */
+            } finally {
+                setLoadingLb(false);
+            }
+        };
+        fetchLb();
+    }, [activeTab]);
+
+    const levelInfo = getLevelInfo(xp);
+    const levelPct = getLevelProgress(xp);
+    const nextLevel = LEVELS.find((l) => l.level === levelInfo.level + 1);
+
+    const TABS = [
+        { key: "all" as const, label: "All" },
+        { key: "kids" as const, label: "Kids" },
+        { key: "teens" as const, label: "Teens" },
+        { key: "adults" as const, label: "Adults" },
+    ];
+
+    return (
+        <section className="max-w-6xl mx-auto px-6 pb-16">
+            <div className="grid lg:grid-cols-3 gap-6">
+                {/* My Progress card */}
+                <div className="lg:col-span-1">
+                    <h2 className="text-xl font-bold text-slate-200 mb-2">My Progress</h2>
+                    <p className="text-sm text-slate-400 mb-4">Your XP and level across all games and lessons.</p>
+
+                    {!mounted || !isLoggedIn ? (
+                        <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 text-center">
+                            <div className="text-3xl mb-3">🎓</div>
+                            <p className="text-sm text-slate-400 mb-4">Sign in to track your progress and appear on the leaderboard.</p>
+                            <Link
+                                href="/auth/login"
+                                className="inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
+                            >
+                                Sign In →
+                            </Link>
+                        </div>
+                    ) : (
+                        <div className="rounded-2xl border border-white/[0.06] bg-gradient-to-br from-slate-900/70 to-slate-800/30 p-6">
+                            {/* Level badge */}
+                            <div className="flex items-center gap-3 mb-5">
+                                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-violet-500/20 border border-cyan-500/30 flex items-center justify-center text-2xl">
+                                    {levelInfo.level === 1 ? "🌱" : levelInfo.level === 2 ? "📘" : levelInfo.level === 3 ? "⚡" : levelInfo.level === 4 ? "🔥" : "🏆"}
+                                </div>
+                                <div>
+                                    <div className="text-lg font-bold text-white">{levelInfo.title}</div>
+                                    <div className="text-xs text-slate-400">Level {levelInfo.level}</div>
+                                </div>
+                            </div>
+
+                            {/* XP */}
+                            <div className="mb-4">
+                                <div className="flex justify-between items-center mb-1.5">
+                                    <span className="text-sm text-slate-400">XP</span>
+                                    <span className="text-sm font-bold text-cyan-300 tabular-nums">{xp.toLocaleString()}</span>
+                                </div>
+                                <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                                    <div
+                                        className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-violet-500 transition-all duration-700"
+                                        style={{ width: `${levelPct}%` }}
+                                    />
+                                </div>
+                                {nextLevel && (
+                                    <div className="text-[10px] text-slate-600 mt-1">
+                                        {(nextLevel.min - xp).toLocaleString()} XP to {nextLevel.title}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Stats row */}
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3 text-center">
+                                    <div className="text-lg font-bold text-white tabular-nums">{xp.toLocaleString()}</div>
+                                    <div className="text-[10px] text-slate-500">Total XP</div>
+                                </div>
+                                <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3 text-center">
+                                    <div className="text-lg font-bold text-white">Lv. {levelInfo.level}</div>
+                                    <div className="text-[10px] text-slate-500">{levelInfo.title}</div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* Leaderboard */}
+                <div className="lg:col-span-2">
+                    <div className="flex items-center justify-between mb-2">
+                        <h2 className="text-xl font-bold text-slate-200">Top Traders</h2>
+                    </div>
+                    <p className="text-sm text-slate-400 mb-4">Global XP leaderboard across all education tracks.</p>
+
+                    {/* Tabs */}
+                    <div className="flex gap-1.5 mb-4">
+                        {TABS.map((tab) => (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                onClick={() => setActiveTab(tab.key)}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                    activeTab === tab.key
+                                        ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30"
+                                        : "bg-white/[0.02] text-slate-400 border border-white/[0.06] hover:text-white"
+                                }`}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] overflow-hidden">
+                        {loadingLb ? (
+                            <div className="py-10 text-center text-slate-500 text-sm">Loading leaderboard...</div>
+                        ) : leaderboard.length === 0 ? (
+                            <div className="py-10 text-center">
+                                <div className="text-3xl mb-2">🏆</div>
+                                <p className="text-sm text-slate-500">No traders on the board yet.<br />Be the first to earn XP!</p>
+                            </div>
+                        ) : (
+                            <div className="divide-y divide-white/[0.04]">
+                                {leaderboard.map((entry, i) => (
+                                    <div
+                                        key={i}
+                                        className={`flex items-center gap-3 px-4 py-3 ${i < 3 ? "bg-gradient-to-r" : ""} ${
+                                            i === 0 ? "from-amber-500/5 to-transparent" :
+                                            i === 1 ? "from-slate-400/5 to-transparent" :
+                                            i === 2 ? "from-amber-700/5 to-transparent" : ""
+                                        }`}
+                                    >
+                                        {/* Rank */}
+                                        <div className="w-7 text-center shrink-0">
+                                            {i === 0 ? <span className="text-amber-400 text-base">🥇</span> :
+                                             i === 1 ? <span className="text-slate-300 text-base">🥈</span> :
+                                             i === 2 ? <span className="text-amber-600 text-base">🥉</span> :
+                                             <span className="text-xs font-bold text-slate-600">#{entry.rank}</span>}
+                                        </div>
+
+                                        {/* Avatar */}
+                                        <div className="w-8 h-8 rounded-full bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-base shrink-0">
+                                            {entry.avatarEmoji}
+                                        </div>
+
+                                        {/* Name + group */}
+                                        <div className="flex-1 min-w-0">
+                                            <div className="text-sm font-semibold text-white truncate">{entry.displayName}</div>
+                                            <div className="text-[10px] text-slate-500 capitalize">{entry.ageGroup} · Lv.{entry.level}</div>
+                                        </div>
+
+                                        {/* Streak */}
+                                        {entry.streakDays > 0 && (
+                                            <div className="text-xs text-orange-400 font-medium shrink-0">
+                                                🔥{entry.streakDays}
+                                            </div>
+                                        )}
+
+                                        {/* XP */}
+                                        <div className="text-sm font-bold text-cyan-300 tabular-nums shrink-0">
+                                            {entry.xpTotal.toLocaleString()} XP
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+}
 
 export default function EducationPage() {
     return (
@@ -236,6 +453,9 @@ export default function EducationPage() {
                     ))}
                 </div>
             </section>
+
+            {/* Progress & Leaderboard */}
+            <ProgressLeaderboard />
 
             {/* Membership CTA */}
             <section className="border-t border-white/[0.06] bg-gradient-to-b from-transparent to-slate-900/50">

@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Reflection;
 using FinancePlatform.API.Services;
 using FluentAssertions;
@@ -13,7 +14,7 @@ public class FundingRateServiceTests : IDisposable
 
     public FundingRateServiceTests()
     {
-        _scraperMock = new Mock<CoinalyzeFundingScraper>(Mock.Of<ILogger<CoinalyzeFundingScraper>>());
+        _scraperMock = new Mock<CoinalyzeFundingScraper>(Mock.Of<ILogger<CoinalyzeFundingScraper>>(), Mock.Of<IHttpClientFactory>());
         _sut = new FundingRateService(_scraperMock.Object);
         ClearStaticCache();
     }

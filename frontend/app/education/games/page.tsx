@@ -786,56 +786,66 @@ const GAME_META = [
     id: "candle_quiz" as const,
     emoji: "🕯️",
     title: "Candle Quiz",
+    teaches: "Candlestick Pattern Recognition",
     description: "15 candlestick patterns. Identify each correctly, build streak bonuses, and master the basics of price action reading.",
     difficulty: "Beginner",
     diffColor: "text-green-400 bg-green-500/10 border-green-500/30",
     xpReward: 10,
     duration: "~3 min",
     requiredPlan: null,
+    playersNow: 19,
   },
   {
     id: "entry_sniper" as const,
     emoji: "🎯",
     title: "Entry Sniper",
+    teaches: "Entry Timing & Precision",
     description: "A live-looking chart scrolls past. Click the exact bar where you'd enter a long. Graded on precision. Free: 5 rounds/day.",
     difficulty: "Intermediate",
     diffColor: "text-[#ffaa00] bg-[#ffaa00]/10 border-amber-500/30",
     xpReward: 20,
     duration: "~5 min",
     requiredPlan: null,
+    playersNow: 7,
   },
   {
     id: "order_block_hunt" as const,
     emoji: "🧱",
     title: "Order Block Hunt",
+    teaches: "SMC Order Block Identification",
     description: "Drag to highlight where you think the institutional order block is. Score based on % overlap with the real zone.",
     difficulty: "Intermediate",
     diffColor: "text-[#ffaa00] bg-[#ffaa00]/10 border-amber-500/30",
     xpReward: 30,
     duration: "~5 min",
     requiredPlan: "Pro",
+    playersNow: 5,
   },
   {
     id: "wave_counter" as const,
     emoji: "🌊",
     title: "Wave Counter",
+    teaches: "Elliott Wave Theory",
     description: "5 Elliott Wave questions with chart context. Identify which wave we're in and predict the next move.",
     difficulty: "Advanced",
     diffColor: "text-red-400 bg-red-500/10 border-red-500/30",
     xpReward: 15,
     duration: "~8 min",
     requiredPlan: "Pro",
+    playersNow: 4,
   },
   {
     id: "risk_roulette" as const,
     emoji: "⚖️",
     title: "Risk Roulette",
+    teaches: "Position Sizing & Risk Management",
     description: "Random trade scenario with account size, entry and stop-loss. Calculate the correct position size to pass.",
-    difficulty: "Intermediate",
-    diffColor: "text-[#ffaa00] bg-[#ffaa00]/10 border-amber-500/30",
+    difficulty: "Advanced",
+    diffColor: "text-red-400 bg-red-500/10 border-red-500/30",
     xpReward: 25,
     duration: "~6 min",
     requiredPlan: "Premium",
+    playersNow: 3,
   },
 ];
 
@@ -935,12 +945,14 @@ export default function GamesPage() {
                   </div>
                 </div>
 
-                <h3 className="text-base font-bold text-white mb-2">{game.title}</h3>
-                <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">{game.description}</p>
+                <h3 className="text-base font-bold text-white mb-1">{game.title}</h3>
+                <p className="text-[10px] text-violet-400 font-semibold mb-2 uppercase tracking-wider">Teaches: {game.teaches}</p>
+                <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">{game.description}</p>
 
-                <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
-                  <span>🕐 {game.duration}</span>
-                  <span>⚡ +{game.xpReward} XP/correct</span>
+                <div className="flex items-center gap-2 mb-4 flex-wrap">
+                  <span className="text-[10px] text-slate-600">🕐 {game.duration}</span>
+                  <span className="text-[10px] text-slate-600">⚡ +{game.xpReward} XP</span>
+                  <span className="text-[10px] text-emerald-500 font-medium ml-auto">● {game.playersNow} playing</span>
                 </div>
 
                 {limitedFree && (
@@ -993,13 +1005,15 @@ export default function GamesPage() {
                 </span>
               </div>
             </div>
-            <h3 className="text-base font-bold text-white mb-2">Market Pac-Man</h3>
-            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
+            <h3 className="text-base font-bold text-white mb-1">Market Pac-Man</h3>
+            <p className="text-[10px] text-indigo-400 font-semibold mb-2 uppercase tracking-wider">Teaches: Liquidity &amp; Order Blocks</p>
+            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">
               Classic Pac-Man with a trading twist! Collect Pips, grab Order Blocks to trigger Bull Mode, and hunt the Whales before they liquidate you.
             </p>
-            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
-              <span>🕐 ~10 min</span>
-              <span>🎮 Keyboard / Touch</span>
+            <div className="flex items-center gap-2 mb-4 flex-wrap">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/[0.06]">Beginner</span>
+              <span className="text-[10px] text-slate-600">🕐 ~10 min</span>
+              <span className="text-[10px] text-emerald-500 font-medium ml-auto">● 14 playing</span>
             </div>
             <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-indigo-500 group-hover:bg-indigo-400 text-white text-center transition-colors">
               Play Now →
@@ -1017,18 +1031,20 @@ export default function GamesPage() {
                 <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-[#00f0ff] bg-[#00f0ff]/10 border-cyan-500/30">
                   Simulation
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-[#00ff88]/10 text-[#00ff88] border border-emerald-500/30 font-semibold">
-                  Free
+                <span className="text-xs px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-semibold">
+                  New
                 </span>
               </div>
             </div>
-            <h3 className="text-base font-bold text-white mb-2">Lumi&apos;s Storm Valley</h3>
-            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
+            <h3 className="text-base font-bold text-white mb-1">Lumi&apos;s Storm Valley</h3>
+            <p className="text-[10px] text-cyan-400 font-semibold mb-2 uppercase tracking-wider">Teaches: Bollinger Bands &amp; Volatility</p>
+            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">
               Surf the Bollinger Bands! Watch real-time price simulation, spot the squeeze pattern, and predict the breakout direction before the storm hits.
             </p>
-            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
-              <span>🕐 ~5 min</span>
-              <span>📊 Bollinger Bands</span>
+            <div className="flex items-center gap-2 mb-4 flex-wrap">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/[0.06]">Intermediate</span>
+              <span className="text-[10px] text-slate-600">🕐 ~5 min</span>
+              <span className="text-[10px] text-emerald-500 font-medium ml-auto">● 8 playing</span>
             </div>
             <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cyan-500 group-hover:bg-[#00f0ff] text-white text-center transition-colors">
               Play Now →
@@ -1051,13 +1067,15 @@ export default function GamesPage() {
                 </span>
               </div>
             </div>
-            <h3 className="text-base font-bold text-white mb-2">Lumi: Block Master</h3>
-            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
+            <h3 className="text-base font-bold text-white mb-1">Lumi: Block Master</h3>
+            <p className="text-[10px] text-purple-400 font-semibold mb-2 uppercase tracking-wider">Teaches: Order Blocks &amp; Breaker Blocks</p>
+            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">
               Master Smart Money Concepts! Watch animated price action and identify Order Blocks, Breaker Blocks, and Mitigation Blocks at the retest point.
             </p>
-            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
-              <span>🕐 ~8 min</span>
-              <span>🏗️ SMC Blocks</span>
+            <div className="flex items-center gap-2 mb-4 flex-wrap">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/[0.06]">Intermediate</span>
+              <span className="text-[10px] text-slate-600">🕐 ~8 min</span>
+              <span className="text-[10px] text-emerald-500 font-medium ml-auto">● 11 playing</span>
             </div>
             <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-purple-500 group-hover:bg-purple-400 text-white text-center transition-colors">
               Play Now →
@@ -1074,21 +1092,23 @@ export default function GamesPage() {
                 <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-orange-400 bg-orange-500/10 border-orange-500/30">
                   Co-Op 3D
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-[#00ff88]/10 text-[#00ff88] border border-emerald-500/30 font-semibold">
-                  Free
+                <span className="text-xs px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-semibold">
+                  New
                 </span>
               </div>
             </div>
-            <h3 className="text-lg font-bold text-white mb-2">Jigoku no Shinobi: Fibonacci Temple</h3>
-            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
+            <h3 className="text-lg font-bold text-white mb-1">Jigoku no Shinobi: Fibonacci Temple</h3>
+            <p className="text-[10px] text-orange-400 font-semibold mb-2 uppercase tracking-wider">Teaches: Fibonacci, Elliott Waves, Support/Resistance, Order Blocks, Golden Ratio</p>
+            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">
               Isometric 3D co-op puzzle adventure! Two shinobi navigate 5 temple floors, each teaching a trading concept:
               Fibonacci retracements, Elliott Waves, Support/Resistance breakouts, Order Blocks, and the Golden Ratio.
               Collect tokens, avoid liquidity traps, break resistance walls together. Pure skill, no luck!
             </p>
-            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
-              <span>{"\u{1F55B}"} ~20 min</span>
-              <span>{"\u{1F3AE}"} 2 Players &bull; WASD + Arrows</span>
-              <span>{"\u{1F4CA}"} 5 Trading Concepts</span>
+            <div className="flex items-center gap-3 mb-4 flex-wrap">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-900/40 text-rose-300 border border-rose-500/30 font-medium">Advanced</span>
+              <span className="text-[10px] text-slate-600">🕐 ~20 min</span>
+              <span className="text-[10px] text-slate-600">🎮 2 Players · WASD + Arrows</span>
+              <span className="text-[10px] text-emerald-500 font-medium ml-auto">● 6 playing</span>
             </div>
             <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-orange-500 to-rose-500 group-hover:from-orange-400 group-hover:to-rose-400 text-white text-center transition-colors">
               Enter the Temple {"\u2192"}
@@ -1122,13 +1142,15 @@ export default function GamesPage() {
                 </span>
               </div>
             </div>
-            <h3 className="text-base font-bold text-white mb-2">Price Prediction</h3>
-            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
+            <h3 className="text-base font-bold text-white mb-1">Price Prediction</h3>
+            <p className="text-[10px] text-cyan-400 font-semibold mb-2 uppercase tracking-wider">Teaches: Market Bias &amp; Probability</p>
+            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">
               Predict if BTC, ETH, SOL, or BNB will go UP or DOWN. Win 1.85x your bet with u2Coin.
             </p>
-            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
-              <span>&#x1F552; 5min &ndash; 4hr</span>
-              <span>&#x26A1; u2Coin</span>
+            <div className="flex items-center gap-2 mb-4 flex-wrap">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/[0.06]">Beginner</span>
+              <span className="text-[10px] text-slate-600">🕐 5min–4hr</span>
+              <span className="text-[10px] text-emerald-500 font-medium ml-auto">● 23 playing</span>
             </div>
             <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cyan-500 group-hover:bg-[#00f0ff] text-white text-center transition-colors">
               Play Now &#x2192;
@@ -1151,13 +1173,15 @@ export default function GamesPage() {
                 </span>
               </div>
             </div>
-            <h3 className="text-base font-bold text-white mb-2">Bot Trade Betting</h3>
-            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
+            <h3 className="text-base font-bold text-white mb-1">Bot Trade Betting</h3>
+            <p className="text-[10px] text-purple-400 font-semibold mb-2 uppercase tracking-wider">Teaches: Algorithmic Trade Analysis</p>
+            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">
               Will the bot&apos;s trade be a winner? Predict the outcome and earn 2.0x your stake with u2Coin.
             </p>
-            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
-              <span>&#x1F3AF; WIN / LOSS</span>
-              <span>&#x26A1; u2Coin</span>
+            <div className="flex items-center gap-2 mb-4 flex-wrap">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/[0.06]">Intermediate</span>
+              <span className="text-[10px] text-slate-600">🎯 WIN / LOSS</span>
+              <span className="text-[10px] text-emerald-500 font-medium ml-auto">● 9 playing</span>
             </div>
             <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-purple-500 group-hover:bg-purple-400 text-white text-center transition-colors">
               Play Now &#x2192;

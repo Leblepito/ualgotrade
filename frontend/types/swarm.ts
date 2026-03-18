@@ -34,6 +34,7 @@ export interface TradingSignal {
   risk_reward: number | null;
   timeframe: string;
   created_at: string;
+  sentiment_momentum?: number | null;
 }
 
 export interface ConsensusVote {

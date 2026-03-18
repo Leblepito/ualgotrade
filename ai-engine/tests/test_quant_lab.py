@@ -52,8 +52,8 @@ async def test_on_signal_outcome_caps_at_200(quant_lab_agent):
 @pytest.mark.asyncio
 async def test_analyze_agent_accuracy_uses_realized_pnl(quant_lab_agent, mock_db):
     mock_db.fetch.return_value = [
-        {"agent_name": "alpha_scout", "vote": "approve", "confidence": 0.8, "status": "won"},
-        {"agent_name": "alpha_scout", "vote": "approve", "confidence": 0.7, "status": "lost"},
+        {"agent_name": "alpha_scout", "vote": "approve", "confidence": 0.8, "outcome": "won"},
+        {"agent_name": "alpha_scout", "vote": "approve", "confidence": 0.7, "outcome": "lost"},
     ]
     with patch("src.agents.quant_lab.db_pool", mock_db):
         result = await quant_lab_agent._analyze_agent_accuracy(lookback_days=7)

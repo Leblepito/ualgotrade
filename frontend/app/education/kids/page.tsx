@@ -6,6 +6,7 @@ import kidsSlides from "@/lib/kids-slides.json";
 import { useI18n } from "@/lib/i18n/context";
 import { LOCALES, LOCALE_FLAGS, type Locale } from "@/lib/i18n/locales";
 import { Navbar } from "@/components/layout/Navbar";
+import DrWaveChat from "@/components/education/DrWaveChat";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -293,6 +294,16 @@ export default function KidsPage() {
             </button>
           </div>
         </SlideTransition>
+
+        {/* Dr. Wave AI Tutor */}
+        <DrWaveChat
+          pageContext="Kids Corner — teaching market basics, candles, Order Blocks, and Elliott Waves to children ages 7-12"
+          quickQuestions={[
+            "What is a candle on a chart?",
+            "Why do prices go up and down?",
+            "What is a Giant's Footprint (Order Block)?",
+          ]}
+        />
 
         {/* Completion banner */}
         {allComplete && (

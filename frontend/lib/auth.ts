@@ -187,7 +187,9 @@ export async function signUp(email: string, password: string, displayName?: stri
   return result;
 }
 
-export async function signIn(email: string, password: string) {
+type SignInResult = AuthResult | { requires2FA: true; tempToken: string };
+
+export async function signIn(email: string, password: string): Promise<SignInResult> {
   const base = apiBaseUrl();
   const res = await fetch(`${base}/api/auth/signin`, {
     method: "POST",
@@ -206,7 +208,7 @@ export async function signIn(email: string, password: string) {
 
   // Check if 2FA is required
   if (data.requires2FA) {
-    return { requires2FA: true, tempToken: data.tempToken } as any;
+    return { requires2FA: true, tempToken: data.tempToken };
   }
 
   setAccessToken("__httponly__");

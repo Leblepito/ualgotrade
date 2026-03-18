@@ -258,5 +258,205 @@
       "options": { "en": ["Paper trading (fake money)", "Real money right away", "Your parent's credit card", "Nothing, just jump in"], "tr": ["Paper trading (sahte para)", "Hemen gerçek para", "Ebeveyninin kredi kartı", "Hiçbir şey, hemen atla"], "th": ["Paper trading (เงินปลอม)", "ใช้เงินจริงเลย", "บัตรเครดิตของพ่อแม่", "ไม่มีอะไร แค่ลงมือทำ"], "ru": ["Бумажная торговля (виртуальные деньги)", "Сразу реальные деньги", "Кредитную карту родителей", "Ничего, просто начинай"], "zh": ["模拟交易（假钱）", "立即使用真实资金", "父母的信用卡", "什么都不用，直接开始"], "es": ["Paper trading (dinero falso)", "Dinero real de inmediato", "La tarjeta de crédito de tus padres", "Nada, solo entra"] },
       "correct": 0
     }
+  },
+  {
+    "id": 10,
+    "emoji": "👣",
+    "title": {
+      "en": "Giant's Footprints (Order Blocks)",
+      "tr": "Devin Ayak İzleri (Order Block'lar)",
+      "th": "รอยเท้ายักษ์ (Order Blocks)",
+      "ru": "Следы Гигантов (Order Blocks)",
+      "zh": "巨人的脚印（订单块）",
+      "es": "Las Huellas del Gigante (Order Blocks)"
+    },
+    "content": {
+      "en": "When a Giant buys or sells a LOT at once, they leave a big footprint 👣 on the chart — this is an Order Block! Later, the price almost always RETURNS to that footprint zone, just like a dog returns to where it buried its bone. When you see price come back to a Giant's footprint, that is a great place to trade!",
+      "tr": "Bir Dev bir anda ÇOK alım ya da satış yaptığında, grafikte büyük bir ayak izi 👣 bırakır — buna Order Block denir! Sonradan fiyat neredeyse her zaman o ayak izi bölgesine GERİ DÖNER, tıpkı bir köpeğin kemiğini gömdüğü yere geri dönmesi gibi. Fiyatın Devin ayak izine geri geldiğini gördüğünde, işlem için harika bir nokta orası!",
+      "th": "เมื่อยักษ์ซื้อหรือขายจำนวนมากพร้อมกัน พวกเขาจะทิ้งรอยเท้าขนาดใหญ่ 👣 บนกราฟ — นี่คือ Order Block! ต่อมา ราคาเกือบทุกครั้งจะ กลับมา ที่โซนรอยเท้านั้น เหมือนสุนัขที่กลับมาที่ที่มันฝังกระดูก เมื่อคุณเห็นราคากลับมาที่รอยเท้าของยักษ์ นั่นเป็นจุดที่ดีมากในการเทรด!",
+      "ru": "Когда Гигант покупает или продаёт МНОГО сразу, он оставляет большой след 👣 на графике — это Order Block! Позже цена почти всегда ВОЗВРАЩАЕТСЯ в эту зону следа, как собака возвращается туда, где закопала кость. Когда видишь, что цена вернулась к следу Гиганта — это отличное место для сделки!",
+      "zh": "当巨人一次性买入或卖出很多时，他们会在图表上留下一个大脚印 👣 ——这就是订单块！后来，价格几乎总会回到那个脚印区域，就像狗会回到埋骨头的地方一样。当你看到价格回到巨人的脚印时，那就是一个很好的交易位置！",
+      "es": "Cuando un Gigante compra o vende MUCHO a la vez, deja una gran huella 👣 en el gráfico — ¡esto es un Order Block! Más tarde, el precio casi siempre REGRESA a esa zona de la huella, como un perro que regresa donde enterró su hueso. Cuando ves que el precio vuelve a la huella del Gigante, ¡ese es un gran lugar para operar!"
+    },
+    "visual_cue": "Giant footprint glowing on a price chart with an arrow showing price returning to it, and a friendly dog sniffing the footprint.",
+    "quiz": {
+      "question": {
+        "en": "What happens to price after an Order Block forms?",
+        "tr": "Order Block oluştuktan sonra fiyata ne olur?",
+        "th": "หลังจาก Order Block เกิดขึ้น ราคาจะเป็นอย่างไร?",
+        "ru": "Что происходит с ценой после формирования Order Block?",
+        "zh": "订单块形成后价格会怎样？",
+        "es": "¿Qué pasa con el precio después de que se forma un Order Block?"
+      },
+      "options": {
+        "en": ["Price usually returns to that zone", "Price never comes back", "Price disappears forever", "Price turns into gold"],
+        "tr": ["Fiyat genellikle o bölgeye geri döner", "Fiyat bir daha gelmez", "Fiyat sonsuza kadar kaybolur", "Fiyat altına dönüşür"],
+        "th": ["ราคามักจะกลับมาที่โซนนั้น", "ราคาไม่เคยกลับมา", "ราคาหายไปตลอดกาล", "ราคากลายเป็นทอง"],
+        "ru": ["Цена обычно возвращается в эту зону", "Цена больше не возвращается", "Цена исчезает навсегда", "Цена превращается в золото"],
+        "zh": ["价格通常会回到那个区域", "价格永远不会回来", "价格永远消失", "价格变成黄金"],
+        "es": ["El precio usualmente regresa a esa zona", "El precio nunca regresa", "El precio desaparece para siempre", "El precio se convierte en oro"]
+      },
+      "correct": 0
+    }
+  },
+  {
+    "id": 11,
+    "emoji": "🌊🏄",
+    "title": {
+      "en": "The Sea Breathes (Elliott Waves)",
+      "tr": "Deniz Nefes Alır (Elliott Dalgaları)",
+      "th": "ทะเลหายใจ (คลื่นเอลเลียต)",
+      "ru": "Море Дышит (Волны Эллиотта)",
+      "zh": "大海在呼吸（艾略特波浪）",
+      "es": "El Mar Respira (Ondas de Elliott)"
+    },
+    "content": {
+      "en": "The ocean breathes in and out. INHALE = 5 waves going UP (1-2-3-4-5). EXHALE = 3 waves going DOWN (A-B-C). Markets breathe the same way! Wave 3 is always the BIGGEST and strongest — that's where surfers catch the best ride! 🏄 After 5 waves up and 3 waves down, the breathing pattern starts all over again.",
+      "tr": "Okyanus içeri ve dışarı nefes alır. NEFESİ İÇİNE ÇEKME = 5 dalga YUKARI gider (1-2-3-4-5). NEFESİ DIŞARI VERME = 3 dalga AŞAĞI gider (A-B-C). Piyasalar aynı şekilde nefes alır! 3. Dalga her zaman EN BÜYÜK ve en güçlüdür — sörf yapanlar en iyi sörfü orada yakalar! 🏄 5 yukarı ve 3 aşağı dalganın ardından nefes kalıbı yeniden başlar.",
+      "th": "มหาสมุทรหายใจเข้าและออก หายใจเข้า = คลื่น 5 ลูกที่ขึ้น (1-2-3-4-5) หายใจออก = คลื่น 3 ลูกที่ลง (A-B-C) ตลาดก็หายใจแบบเดียวกัน! คลื่นที่ 3 เป็นคลื่นที่ใหญ่ที่สุดและแข็งแกร่งที่สุดเสมอ — นั่นคือที่ที่นักเซิร์ฟจับคลื่นที่ดีที่สุด! 🏄 หลังจาก 5 คลื่นขึ้นและ 3 คลื่นลง รูปแบบการหายใจก็เริ่มใหม่อีกครั้ง",
+      "ru": "Океан дышит вдохом и выдохом. ВДОХ = 5 волн идут ВВЕРХ (1-2-3-4-5). ВЫДОХ = 3 волны идут ВНИЗ (A-B-C). Рынки дышат так же! Волна 3 всегда САМАЯ БОЛЬШАЯ и сильная — именно там серфисты ловят лучшую волну! 🏄 После 5 волн вверх и 3 волн вниз дыхательный паттерн начинается заново.",
+      "zh": "海洋吸气和呼气。吸气 = 5个上升波（1-2-3-4-5）。呼气 = 3个下降波（A-B-C）。市场也是同样的呼吸方式！第3浪总是最大、最强的——那是冲浪者捕捉最好浪的地方！🏄 经过5个上升波和3个下降波后，呼吸模式重新开始。",
+      "es": "El océano respira hacia dentro y hacia fuera. INHALAR = 5 olas subiendo (1-2-3-4-5). EXHALAR = 3 olas bajando (A-B-C). ¡Los mercados respiran de la misma manera! La ola 3 siempre es la MÁS GRANDE y fuerte — ¡ahí es donde los surfistas atrapan el mejor paseo! 🏄 Después de 5 olas arriba y 3 olas abajo, el patrón de respiración comienza de nuevo."
+    },
+    "visual_cue": "Ocean with numbered waves 1-5 going up (with a surfer on wave 3) and A-B-C going down, with lungs icon showing inhale/exhale.",
+    "quiz": {
+      "question": {
+        "en": "Which Elliott Wave is the biggest and strongest?",
+        "tr": "Hangi Elliott Dalgası en büyük ve en güçlüdür?",
+        "th": "คลื่นเอลเลียตคลื่นไหนที่ใหญ่และแข็งแกร่งที่สุด?",
+        "ru": "Какая волна Эллиотта самая большая и сильная?",
+        "zh": "哪个艾略特波浪最大最强？",
+        "es": "¿Qué onda de Elliott es la más grande y fuerte?"
+      },
+      "options": {
+        "en": ["Wave 3", "Wave 1", "Wave A", "Wave 5"],
+        "tr": ["3. Dalga", "1. Dalga", "A Dalgası", "5. Dalga"],
+        "th": ["คลื่นที่ 3", "คลื่นที่ 1", "คลื่น A", "คลื่นที่ 5"],
+        "ru": ["Волна 3", "Волна 1", "Волна A", "Волна 5"],
+        "zh": ["第3浪", "第1浪", "A浪", "第5浪"],
+        "es": ["Ola 3", "Ola 1", "Ola A", "Ola 5"]
+      },
+      "correct": 0
+    }
+  },
+  {
+    "id": 12,
+    "emoji": "🗺️💎",
+    "title": {
+      "en": "Hidden Treasure (Fair Value Gaps)",
+      "tr": "Gizli Hazine (Adil Değer Boşlukları)",
+      "th": "สมบัติที่ซ่อนอยู่ (Fair Value Gaps)",
+      "ru": "Скрытое Сокровище (Fair Value Gaps)",
+      "zh": "隐藏的宝藏（公允价值缺口）",
+      "es": "Tesoro Escondido (Fair Value Gaps)"
+    },
+    "content": {
+      "en": "Sometimes prices move SO fast that they leave a GAP — like jumping over a treasure chest without looking inside! 🗺️ This gap is called a Fair Value Gap (FVG). The market is like a treasure hunter: it almost ALWAYS goes back to fill those gaps and grab the treasure. Patient traders wait at the gap and collect their coins! 💎",
+      "tr": "Bazen fiyatlar O KADAR hızlı hareket eder ki bir BOŞLUK bırakırlar — içine bakmadan bir hazine sandığının üzerinden atlamak gibi! 🗺️ Bu boşluğa Fair Value Gap (FVG) denir. Piyasa bir hazine avcısı gibidir: neredeyse HER ZAMAN bu boşlukları doldurmaya ve hazineyi almaya geri döner. Sabırlı traderlar boşlukta bekler ve paralarını toplar! 💎",
+      "th": "บางครั้งราคาเคลื่อนที่เร็วมากจนทิ้งช่องว่าง — เหมือนกับการกระโดดข้ามหีบสมบัติโดยไม่มองข้างใน! 🗺️ ช่องว่างนี้เรียกว่า Fair Value Gap (FVG) ตลาดเหมือนนักล่าสมบัติ: มันแทบจะ กลับไปเติมช่องว่างเหล่านั้นและเก็บสมบัติเสมอ นักเทรดที่อดทนรอที่ช่องว่างและเก็บเหรียญของตัวเอง! 💎",
+      "ru": "Иногда цены движутся ТАК быстро, что оставляют ПРОБЕЛ — как будто прыгая через сундук с сокровищами, не заглядывая внутрь! 🗺️ Этот пробел называется Fair Value Gap (FVG). Рынок как охотник за сокровищами: он почти ВСЕГДА возвращается, чтобы заполнить эти пробелы и забрать сокровище. Терпеливые трейдеры ждут у пробела и собирают монеты! 💎",
+      "zh": "有时价格移动得太快，留下一个缺口——就像跳过宝箱而不看里面一样！🗺️ 这个缺口被称为公允价值缺口（FVG）。市场就像寻宝者：它几乎总是会回去填补这些缺口并拿走宝藏。耐心的交易者在缺口处等待并收集他们的金币！💎",
+      "es": "A veces los precios se mueven TAN rápido que dejan un GAP — ¡como saltar sobre un cofre del tesoro sin mirar adentro! 🗺️ Este gap se llama Fair Value Gap (FVG). El mercado es como un cazador de tesoros: casi SIEMPRE regresa para llenar esos gaps y agarrar el tesoro. ¡Los traders pacientes esperan en el gap y recogen sus monedas! 💎"
+    },
+    "visual_cue": "A treasure map with a gap marked, price line jumping over a glowing treasure chest and then an arrow looping back to fill the gap.",
+    "quiz": {
+      "question": {
+        "en": "What is a Fair Value Gap (FVG)?",
+        "tr": "Fair Value Gap (FVG) nedir?",
+        "th": "Fair Value Gap (FVG) คืออะไร?",
+        "ru": "Что такое Fair Value Gap (FVG)?",
+        "zh": "什么是公允价值缺口（FVG）？",
+        "es": "¿Qué es un Fair Value Gap (FVG)?"
+      },
+      "options": {
+        "en": ["A price gap the market usually fills", "A type of treasure chest", "A gap in a fence", "A missing homework page"],
+        "tr": ["Piyasanın genellikle doldurduğu bir fiyat boşluğu", "Bir hazine sandığı türü", "Bir çitteki boşluk", "Eksik bir ödev sayfası"],
+        "th": ["ช่องว่างราคาที่ตลาดมักจะเติม", "ประเภทของหีบสมบัติ", "ช่องว่างในรั้ว", "หน้าการบ้านที่หายไป"],
+        "ru": ["Ценовой пробел, который рынок обычно заполняет", "Вид сундука с сокровищами", "Дырка в заборе", "Пропущенная страница домашнего задания"],
+        "zh": ["市场通常会填补的价格缺口", "一种宝箱", "围栏上的缺口", "遗失的作业页"],
+        "es": ["Un gap de precio que el mercado usualmente llena", "Un tipo de cofre del tesoro", "Un espacio en una cerca", "Una página de tarea perdida"]
+      },
+      "correct": 0
+    }
+  },
+  {
+    "id": 13,
+    "emoji": "🐳🐟",
+    "title": {
+      "en": "Big Fish Little Fish (Liquidity)",
+      "tr": "Büyük Balık Küçük Balık (Likidite)",
+      "th": "ปลาใหญ่ปลาเล็ก (Liquidity)",
+      "ru": "Большая Рыба Маленькая Рыба (Ликвидность)",
+      "zh": "大鱼小鱼（流动性）",
+      "es": "Pez Grande Pez Pequeño (Liquidez)"
+    },
+    "content": {
+      "en": "In the ocean, big whales 🐳 need to eat a LOT of fish 🐟. Small fish place their stop-losses at obvious places like round numbers ($100, $50). The whale KNOWS this! The whale swims to those spots, eats all the small fish's stop-losses (this is called a Liquidity Hunt), then swims the other way. Smart traders hide their stop-losses in less obvious places!",
+      "tr": "Okyanusta, büyük balinalar 🐳 çok fazla balık 🐟 yemek zorundadır. Küçük balıklar stop-loss'larını $100, $50 gibi belirgin yerlere koyar. Balina bunu BİLİR! Balina o noktalara yüzer, küçük balıkların stop-loss'larını yer (buna Likidite Avı denir), sonra diğer tarafa yüzer. Akıllı traderlar stop-loss'larını daha az belirgin yerlere saklar!",
+      "th": "ในมหาสมุทร วาฬตัวใหญ่ 🐳 ต้องการกินปลา 🐟 จำนวนมาก ปลาตัวเล็กวางสต็อปล็อสไว้ในจุดที่ชัดเจน เช่น ตัวเลขกลมๆ ($100, $50) วาฬ รู้เรื่องนี้! วาฬว่ายไปยังจุดเหล่านั้น กินสต็อปล็อสของปลาตัวเล็ก (เรียกว่า Liquidity Hunt) แล้วว่ายไปทางอื่น นักเทรดที่ฉลาดซ่อนสต็อปล็อสไว้ในจุดที่ไม่ชัดเจน!",
+      "ru": "В океане большим китам 🐳 нужно съесть МНОГО рыбы 🐟. Маленькие рыбки ставят стоп-лоссы на очевидные места — круглые числа ($100, $50). Кит ЗНАЕТ это! Кит плывёт к этим точкам, съедает стоп-лоссы маленьких рыбок (это называется охота на ликвидность), а потом плывёт в другую сторону. Умные трейдеры прячут стоп-лоссы в менее очевидных местах!",
+      "zh": "在海洋中，大鲸鱼 🐳 需要吃很多鱼 🐟。小鱼在明显的地方设置止损，如整数（$100，$50）。鲸鱼知道这一点！鲸鱼游向那些地方，吃掉小鱼的止损（这被称为流动性猎杀），然后游向另一个方向。聪明的交易者把止损放在不那么明显的地方！",
+      "es": "En el océano, las grandes ballenas 🐳 necesitan comer MUCHO pez 🐟. Los peces pequeños ponen sus stop-losses en lugares obvios como números redondos ($100, $50). ¡La ballena SABE esto! La ballena nada hacia esos puntos, se come todos los stop-losses de los peces pequeños (esto se llama Caza de Liquidez), luego nada en la dirección opuesta. ¡Los traders inteligentes esconden sus stop-losses en lugares menos obvios!"
+    },
+    "visual_cue": "A cartoon whale swimming toward clusters of small fish (labeled 'stop losses') near round number price levels, then turning direction.",
+    "quiz": {
+      "question": {
+        "en": "Why do whales (big institutions) hunt stop-losses?",
+        "tr": "Neden balinalar (büyük kurumlar) stop-loss'ları avlar?",
+        "th": "ทำไมวาฬ (สถาบันใหญ่) ถึงล่าสต็อปล็อส?",
+        "ru": "Почему киты (крупные институты) охотятся за стоп-лоссами?",
+        "zh": "为什么鲸鱼（大型机构）要猎杀止损？",
+        "es": "¿Por qué las ballenas (grandes instituciones) cazan stop-losses?"
+      },
+      "options": {
+        "en": ["To get liquidity — they need orders to fill their big trades", "Because they are mean", "Because stop-losses taste good", "They do it by accident"],
+        "tr": ["Likidite almak için — büyük işlemlerini doldurmak için emirlere ihtiyaçları var", "Kötü oldukları için", "Stop-loss'lar iyi tadı olduğu için", "Kazara yapıyorlar"],
+        "th": ["เพื่อรับสภาพคล่อง — พวกเขาต้องการคำสั่งเพื่อเติมเต็มการเทรดขนาดใหญ่", "เพราะพวกเขาใจร้าย", "เพราะสต็อปล็อสมีรสชาติดี", "พวกเขาทำโดยบังเอิญ"],
+        "ru": ["Для получения ликвидности — им нужны ордера для заполнения крупных сделок", "Потому что они злые", "Потому что стоп-лоссы вкусные", "Они делают это случайно"],
+        "zh": ["为了获得流动性——他们需要订单来填充他们的大交易", "因为他们很坏", "因为止损很好吃", "他们是偶然这样做的"],
+        "es": ["Para obtener liquidez — necesitan órdenes para llenar sus grandes operaciones", "Porque son malos", "Porque los stop-losses saben bien", "Lo hacen por accidente"]
+      },
+      "correct": 0
+    }
+  },
+  {
+    "id": 14,
+    "emoji": "🏞️🌊",
+    "title": {
+      "en": "The River Finds Its Way (Trend Following)",
+      "tr": "Nehir Yolunu Bulur (Trend Takibi)",
+      "th": "แม่น้ำหาทางของมัน (Trend Following)",
+      "ru": "Река Находит Свой Путь (Следование за Трендом)",
+      "zh": "河流找到它的路（趋势跟随）",
+      "es": "El Río Encuentra su Camino (Seguimiento de Tendencia)"
+    },
+    "content": {
+      "en": "A river always flows downhill — it cannot go uphill no matter what! 🏞️ Markets have trends just like rivers. An UPTREND is like a river flowing downhill to the right: higher highs AND higher lows each time. A DOWNTREND goes the opposite way. The golden rule of trading: 'The trend is your friend!' Don't fight the river — surf it! 🏄",
+      "tr": "Bir nehir her zaman aşağı doğru akar — ne olursa olsun yukarı gidemez! 🏞️ Piyasaların da nehirler gibi trendleri vardır. YÜKSELİŞ TRENDI, sağa doğru aşağı akan bir nehir gibidir: her seferinde daha yüksek zirveler VE daha yüksek dipler. DÜŞÜŞ TRENDI tam tersi yönde gider. Ticaretin altın kuralı: 'Trend senin arkadaşın!' Nehirle savaşma — üzerinde sörf yap! 🏄",
+      "th": "แม่น้ำไหลลงเสมอ — ไม่ว่าจะเกิดอะไรขึ้นมันก็ไม่สามารถไหลขึ้นได้! 🏞️ ตลาดมีแนวโน้มเช่นเดียวกับแม่น้ำ แนวโน้มขาขึ้นเหมือนแม่น้ำที่ไหลลงทางขวา: จุดสูงสุดที่สูงขึ้นและจุดต่ำสุดที่สูงขึ้นทุกครั้ง แนวโน้มขาลงไปในทิศทางตรงข้าม กฎทองของการเทรด: 'เทรนด์คือเพื่อนของคุณ!' อย่าต่อสู้กับแม่น้ำ — เซิร์ฟมัน! 🏄",
+      "ru": "Река всегда течёт вниз по склону — она не может течь вверх, что бы ни случилось! 🏞️ Рынки имеют тренды, как и реки. ВОСХОДЯЩИЙ ТРЕНД — это как река, текущая вниз по склону вправо: каждый раз более высокие максимумы И более высокие минимумы. НИСХОДЯЩИЙ ТРЕНД идёт в противоположном направлении. Золотое правило торговли: «Тренд — твой друг!» Не воюй с рекой — плыви по ней! 🏄",
+      "zh": "河流总是向下流——无论如何都不能向上流! 市场和河流一样有趋势。上升趋势就像向右向下流的河流：每次都有更高的高点和更高的低点。下降趋势方向相反。交易的黄金法则：趋势是你的朋友! 不要与河流对抗——在它上面冲浪!",
+      "es": "¡Un río siempre fluye cuesta abajo — no puede ir cuesta arriba sin importar qué! 🏞️ Los mercados tienen tendencias al igual que los ríos. Una TENDENCIA ALCISTA es como un río que fluye cuesta abajo hacia la derecha: máximos más altos Y mínimos más altos cada vez. Una TENDENCIA BAJISTA va en dirección opuesta. La regla de oro del trading: '¡La tendencia es tu amiga!' No luches contra el río — ¡surfea en él! 🏄"
+    },
+    "visual_cue": "A river flowing from mountains to the sea with an upward-sloping path, next to a simple chart showing higher highs and higher lows labeled as an uptrend.",
+    "quiz": {
+      "question": {
+        "en": "What does 'The trend is your friend' mean?",
+        "tr": "'Trend senin arkadaşın' ne anlama gelir?",
+        "th": "'เทรนด์คือเพื่อนของคุณ' หมายความว่าอะไร?",
+        "ru": "Что означает «Тренд — твой друг»?",
+        "zh": "'趋势是你的朋友'是什么意思？",
+        "es": "¿Qué significa 'La tendencia es tu amiga'?"
+      },
+      "options": {
+        "en": ["Trade in the same direction as the trend, not against it", "Make friends with a calendar", "The market is always right", "Never sell anything"],
+        "tr": ["Trende karşı değil, trendin aynı yönünde işlem yap", "Bir takviyle arkadaş ol", "Piyasa her zaman haklıdır", "Hiçbir şey satma"],
+        "th": ["เทรดในทิศทางเดียวกับเทรนด์ ไม่ใช่ต่อต้านมัน", "คบเป็นเพื่อนกับปฏิทิน", "ตลาดถูกเสมอ", "อย่าขายอะไรเลย"],
+        "ru": ["Торгуй в том же направлении, что и тренд, а не против него", "Подружись с календарём", "Рынок всегда прав", "Никогда ничего не продавай"],
+        "zh": ["顺着趋势方向交易，而不是逆势而为", "和日历做朋友", "市场总是对的", "永远不要卖任何东西"],
+        "es": ["Opera en la misma dirección que la tendencia, no en contra", "Hacerse amigo de un calendario", "El mercado siempre tiene razón", "Nunca vender nada"]
+      },
+      "correct": 0
+    }
   }
 ]

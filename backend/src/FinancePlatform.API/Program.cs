@@ -121,6 +121,11 @@ builder.Services.AddSwaggerGen(options =>
 
 builder.Services.AddMemoryCache();
 builder.Services.AddInfrastructure();
+builder.Services.AddHttpClient("CoinalyzeFunding", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(20);
+    client.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+});
 builder.Services.AddSingleton<FinancePlatform.API.Services.CoinalyzeFundingScraper>();
 builder.Services.AddSingleton<FinancePlatform.API.Services.FundingRateService>();
 builder.Services.Configure<FinancePlatform.API.Services.TelegramOptions>(builder.Configuration.GetSection("Telegram"));

@@ -16,12 +16,31 @@ const agentIcons: Record<string, string> = {
   quant_lab: "\u2697\uFE0F",
 };
 
+/** Bouncing thinking dots — shown when agent is alive and has active tasks. */
+function ThinkingDots() {
+  return (
+    <span className="inline-flex items-end gap-[3px] h-3" aria-label="thinking">
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className="w-1 h-1 rounded-full bg-[#00f0ff] opacity-80"
+          style={{
+            animation: "thinkingBounce 1.2s ease-in-out infinite",
+            animationDelay: `${i * 0.2}s`,
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
 export function AgentStatusCard({ agent }: { agent: AgentInfo }) {
   const icon = agentIcons[agent.name] || "\uD83E\uDD16";
   const dotColor = statusColors[agent.status] || "bg-gray-500";
   const timeSince = agent.last_heartbeat
     ? formatTimeSince(new Date(agent.last_heartbeat))
     : "Never";
+  const isThinking = agent.status === "alive" && (agent.active_tasks ?? 0) > 0;
 
   return (
     <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg p-4 hover:border-[#00f0ff]/20 transition-colors">
@@ -31,6 +50,7 @@ export function AgentStatusCard({ agent }: { agent: AgentInfo }) {
           <h3 className="text-sm font-semibold text-white capitalize font-display">
             {agent.name.replace("_", " ")}
           </h3>
+          {isThinking && <ThinkingDots />}
         </div>
         <div className="flex items-center gap-1.5" role="status" aria-label={`${agent.name.replace("_", " ")} status: ${agent.status}`}>
           <div className={`w-2 h-2 rounded-full ${dotColor} ${agent.status === "alive" ? "animate-live-dot" : "animate-pulse"}`} aria-hidden="true" />

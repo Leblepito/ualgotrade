@@ -490,7 +490,7 @@ class PrimeOrchestrator(BaseAgent):
         try:
             from src.services.binance_ws import get_recent_candles
             return await get_recent_candles(symbol, interval=timeframe, limit=limit)
-        except Exception as e:
+        except (OSError, ConnectionError, TimeoutError, ValueError, KeyError) as e:
             logger.warning(f"[{self.name}] candle fetch failed for {symbol}: {e}")
             return []
 

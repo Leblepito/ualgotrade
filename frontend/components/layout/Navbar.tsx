@@ -275,6 +275,14 @@ export const Navbar = () => {
                                 Trading Bot
                             </Link>
                         )}
+                        {user?.isAdmin && (
+                            <Link
+                                href="/admin/marketing"
+                                className={`${linkBase} text-pink-400 hover:text-white hover:bg-pink-500/10`}
+                            >
+                                Marketing
+                            </Link>
+                        )}
                         <Link href="/pricing" className={linkDefault}>
                             {t("nav_pricing")}
                         </Link>
@@ -370,6 +378,11 @@ export const Navbar = () => {
                                 {user?.isAdmin && (
                                     <Link href="/bot" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-[#00ff88] hover:text-white hover:bg-[#00ff88]/10 rounded-lg transition-all font-display">
                                         Trading Bot
+                                    </Link>
+                                )}
+                                {user?.isAdmin && (
+                                    <Link href="/admin/marketing" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-pink-400 hover:text-white hover:bg-pink-500/10 rounded-lg transition-all font-display">
+                                        Marketing
                                     </Link>
                                 )}
                                 <Link href="/pricing" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">

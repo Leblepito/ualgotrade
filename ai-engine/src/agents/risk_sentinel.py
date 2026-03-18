@@ -273,7 +273,7 @@ class RiskSentinelAgent(BaseAgent):
                 "daily_pnl_pct": daily_pnl_pct,
                 "max_drawdown_pct": max_dd,
             }
-        except Exception as e:
+        except (OSError, ConnectionError, TimeoutError, ValueError, KeyError, TypeError) as e:
             logger.error(f"[{self.name}] portfolio query failed: {e}")
             return {
                 "open_positions": 0,
@@ -304,7 +304,7 @@ class RiskSentinelAgent(BaseAgent):
                 "is_extreme": volatility > self.volatility_threshold,
                 "sample_size": len(confidences),
             }
-        except Exception as e:
+        except (OSError, ConnectionError, TimeoutError, ValueError, KeyError, TypeError) as e:
             logger.error(f"[{self.name}] volatility check failed: {e}")
             return {"value": 0.0, "is_extreme": False, "sample_size": 0}
 
@@ -327,7 +327,7 @@ class RiskSentinelAgent(BaseAgent):
             else:
                 ratio = (symbol_open + 1) / (total_open + 1)  # +1 for the proposed trade
             return {"symbol": symbol, "current": int(symbol_open), "ratio": ratio}
-        except Exception as e:
+        except (OSError, ConnectionError, TimeoutError, ValueError, KeyError, TypeError) as e:
             logger.error(f"[{self.name}] concentration check failed: {e}")
             return {"symbol": symbol, "current": 0, "ratio": 0.0}
 
@@ -427,7 +427,7 @@ class RiskSentinelAgent(BaseAgent):
         # Persist to DB for restart survival
         try:
             await db_pool.set_kill_switch_state(True, reason, "risk_sentinel")
-        except Exception as e:
+        except (OSError, ConnectionError, TimeoutError, ValueError, KeyError, TypeError) as e:
             logger.error(f"Failed to persist kill switch activation to DB: {e}")
 
     async def deactivate_kill_switch(self, operator: str = "manual"):
@@ -453,7 +453,7 @@ class RiskSentinelAgent(BaseAgent):
         # Persist to DB
         try:
             await db_pool.set_kill_switch_state(False, f"deactivated by {operator}", operator)
-        except Exception as e:
+        except (OSError, ConnectionError, TimeoutError, ValueError, KeyError, TypeError) as e:
             logger.error(f"Failed to persist kill switch deactivation to DB: {e}")
 
     async def load_kill_switch_from_db(self):
@@ -467,7 +467,7 @@ class RiskSentinelAgent(BaseAgent):
                 logger.warning("Kill switch loaded from DB: ACTIVE")
             else:
                 logger.info("Kill switch loaded from DB: inactive")
-        except Exception as e:
+        except (OSError, ConnectionError, TimeoutError, ValueError, KeyError, TypeError) as e:
             logger.error(f"Failed to load kill switch state from DB: {e}")
 
     def record_trade_executed(self):
@@ -505,7 +505,7 @@ class RiskSentinelAgent(BaseAgent):
             half_kelly = kelly / 2
             risk_pct = max(0.005, min(0.03, half_kelly))
             return portfolio_value * risk_pct
-        except Exception as e:
+        except (OSError, ConnectionError, TimeoutError, ValueError, KeyError, TypeError, ZeroDivisionError) as e:
             logger.warning(f"Kelly sizing failed: {e}")
             return portfolio_value * 0.015
 

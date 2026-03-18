@@ -70,7 +70,7 @@ function parseFrontmatter(content: string): {
  * For production, consider using remark/rehype or next-mdx-remote.
  */
 function markdownToHtml(markdown: string): string {
-  let html = markdown
+  const html = markdown
     // Headers
     .replace(/^### (.+)$/gm, "<h3>$1</h3>")
     .replace(/^## (.+)$/gm, "<h2>$1</h2>")

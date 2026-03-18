@@ -1,4 +1,4 @@
-﻿
+
 export type DrawingType = "horizontal_line" | "trend_line" | "rectangle" | "fibonacci";
 
 export interface Drawing {
@@ -41,7 +41,8 @@ export function renderDrawings(
     priceToY: (price: number) => number | null,
     timeToX: (time: number) => number | null,
     paneWidth: number,
-    paneHeight: number,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    _paneHeight: number,
 ): void {
     const allDrawings = [...state.drawings];
     if (state.activeDrawing) allDrawings.push(state.activeDrawing);

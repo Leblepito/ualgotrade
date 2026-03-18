@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
+import { getXP } from "@/lib/game-engine";
+import DrWaveChat from "@/components/education/DrWaveChat";
 
 /* ------------------------------------------------------------------ */
 /*  Full curriculum data                                                */
@@ -838,11 +840,14 @@ function LessonView({ lesson, onBack }: { lesson: typeof CURRICULUM[0]["lessons"
 /*  Module card                                                         */
 /* ------------------------------------------------------------------ */
 
-function ModuleCard({ mod, index }: { mod: typeof CURRICULUM[0]; index: number }) {
+function ModuleCard({ mod, index, onComplete }: { mod: typeof CURRICULUM[0]; index: number; onComplete?: () => void }) {
   const [open, setOpen] = useState(false);
   const [activeLesson, setActiveLesson] = useState<number | null>(null);
   const [showQuiz, setShowQuiz] = useState(false);
-  const [completed, setCompleted] = useState(false);
+  const [completed, setCompleted] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem(`u2algo_quiz_${mod.module}`) === "1";
+  });
 
   return (
     <div className={`rounded-2xl border overflow-hidden transition-all ${mod.border} bg-[#0d1117]/60`}>
@@ -879,7 +884,12 @@ function ModuleCard({ mod, index }: { mod: typeof CURRICULUM[0]; index: number }
           {activeLesson !== null ? (
             <LessonView lesson={mod.lessons[activeLesson]} onBack={() => setActiveLesson(null)} />
           ) : showQuiz ? (
-            <ModuleQuiz quiz={mod.quiz} onPass={() => { setCompleted(true); setShowQuiz(false); }} />
+            <ModuleQuiz quiz={mod.quiz} onPass={() => {
+              setCompleted(true);
+              setShowQuiz(false);
+              localStorage.setItem(`u2algo_quiz_${mod.module}`, "1");
+              onComplete?.();
+            }} />
           ) : (
             <div className="space-y-2">
               {mod.lessons.map((lesson, li) => (
@@ -918,10 +928,152 @@ function ModuleCard({ mod, index }: { mod: typeof CURRICULUM[0]; index: number }
 }
 
 /* ------------------------------------------------------------------ */
+/*  Achievement badge system                                            */
+/* ------------------------------------------------------------------ */
+
+interface Badge {
+  id: string;
+  emoji: string;
+  name: string;
+  description: string;
+  unlockHint: string;
+}
+
+const BADGES: Badge[] = [
+  { id: "first_step", emoji: "👣", name: "First Step", description: "Complete your first lesson", unlockHint: "Finish any lesson" },
+  { id: "candle_reader", emoji: "🕯️", name: "Candle Reader", description: "Identify 10 candlestick patterns correctly", unlockHint: "Score 10+ in Candle Quiz" },
+  { id: "ob_hunter", emoji: "🎯", name: "Order Block Hunter", description: "Find 5 Order Blocks in the game", unlockHint: "Play Order Block Hunt" },
+  { id: "wave_rider", emoji: "🌊", name: "Wave Rider", description: "Complete the Elliott Wave module", unlockHint: "Finish Module 4" },
+  { id: "risk_manager", emoji: "🛡️", name: "Risk Manager", description: "Complete the Risk Management module", unlockHint: "Finish Module 3" },
+  { id: "streak_master", emoji: "🔥", name: "Streak Master", description: "Maintain a 7-day learning streak", unlockHint: "Study 7 days in a row" },
+  { id: "market_scholar", emoji: "🎓", name: "Market Scholar", description: "Complete all 6 school modules", unlockHint: "Finish all modules" },
+  { id: "master_trader", emoji: "🏆", name: "Master Trader", description: "Reach Level 5 (Master)", unlockHint: "Earn 7000+ XP" },
+];
+
+function AchievementBadges({ completedModules }: { completedModules: Set<string> }) {
+  const [unlockedBadges, setUnlockedBadges] = useState<Set<string>>(new Set());
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    const unlocked = new Set<string>();
+
+    // first_step: any lesson progress key exists
+    const hasProgress = Object.keys(localStorage).some((k) =>
+      k.startsWith("u2algo_quiz_")
+    );
+    if (hasProgress) unlocked.add("first_step");
+
+    // candle_reader: candle quiz score >= 10
+    const candleScore = parseInt(localStorage.getItem("u2algo_xp") || "0", 10);
+    if (candleScore >= 100) unlocked.add("candle_reader"); // 10 correct × 10 XP each
+
+    // ob_hunter: order_block_hunt rounds >= 5
+    const todayKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2,"0")}-${String(new Date().getDate()).padStart(2,"0")}`;
+    // Check cumulative, not just today
+    const obBadge = localStorage.getItem("u2algo_badge_ob_hunter") === "1";
+    if (obBadge) unlocked.add("ob_hunter");
+
+    // wave_rider: module 4 completed
+    if (completedModules.has("Module 4")) unlocked.add("wave_rider");
+
+    // risk_manager: module 3 completed
+    if (completedModules.has("Module 3")) unlocked.add("risk_manager");
+
+    // streak_master: 7+ streak days
+    const streak = parseInt(localStorage.getItem("u2algo_streak_days") || "0", 10);
+    if (streak >= 7) unlocked.add("streak_master");
+
+    // market_scholar: all 6 modules completed
+    if (completedModules.size >= 6) unlocked.add("market_scholar");
+
+    // master_trader: XP >= 7000
+    const xp = getXP();
+    if (xp >= 7000) unlocked.add("master_trader");
+
+    // Persist manually-unlocked badges too
+    BADGES.forEach((b) => {
+      if (localStorage.getItem(`u2algo_badge_${b.id}`) === "1") {
+        unlocked.add(b.id);
+      }
+    });
+
+    setUnlockedBadges(unlocked);
+    void todayKey; // suppress unused warning
+  }, [completedModules]);
+
+  if (!mounted) return null;
+
+  return (
+    <section className="max-w-5xl mx-auto px-6 pb-12">
+      <h2 className="text-xl font-bold text-slate-200 mb-2">Achievements</h2>
+      <p className="text-sm text-slate-400 mb-6">
+        Earn badges by completing lessons, playing games, and maintaining streaks.
+        {unlockedBadges.size > 0 && (
+          <span className="ml-2 text-cyan-400 font-semibold">
+            {unlockedBadges.size}/{BADGES.length} unlocked
+          </span>
+        )}
+      </p>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        {BADGES.map((badge) => {
+          const isUnlocked = unlockedBadges.has(badge.id);
+          return (
+            <div
+              key={badge.id}
+              className={`relative rounded-2xl border p-4 text-center transition-all duration-300 ${
+                isUnlocked
+                  ? "border-amber-500/30 bg-gradient-to-br from-amber-500/10 to-orange-500/5 shadow-lg shadow-amber-500/10"
+                  : "border-white/[0.06] bg-white/[0.02] opacity-50"
+              }`}
+            >
+              {/* Glow for unlocked */}
+              {isUnlocked && (
+                <div className="absolute inset-0 rounded-2xl bg-amber-400/5 animate-pulse pointer-events-none" />
+              )}
+
+              <div className={`text-4xl mb-2 relative ${isUnlocked ? "" : "grayscale"}`}>
+                {badge.emoji}
+                {!isUnlocked && (
+                  <span className="absolute -bottom-1 -right-1 text-base">🔒</span>
+                )}
+              </div>
+              <div className={`text-xs font-bold mb-1 ${isUnlocked ? "text-amber-300" : "text-slate-500"}`}>
+                {badge.name}
+              </div>
+              <div className="text-[10px] text-slate-500 leading-tight">
+                {isUnlocked ? badge.description : badge.unlockHint}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /*  Main page                                                           */
 /* ------------------------------------------------------------------ */
 
 export default function SchoolPage() {
+  const [completedModules, setCompletedModules] = useState<Set<string>>(new Set());
+
+  // Load completed modules from localStorage on mount
+  useEffect(() => {
+    const completed = new Set<string>();
+    CURRICULUM.forEach((mod) => {
+      if (localStorage.getItem(`u2algo_quiz_${mod.module}`) === "1") {
+        completed.add(mod.module);
+      }
+    });
+    setCompletedModules(completed);
+  }, []);
+
+  const handleModuleComplete = (moduleTitle: string) => {
+    setCompletedModules((prev) => new Set(prev).add(moduleTitle));
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       <Navbar />
@@ -970,10 +1122,28 @@ export default function SchoolPage() {
       <section className="max-w-5xl mx-auto px-6 py-12">
         <div className="space-y-4">
           {CURRICULUM.map((mod, i) => (
-            <ModuleCard key={mod.module} mod={mod} index={i} />
+            <ModuleCard
+              key={mod.module}
+              mod={mod}
+              index={i}
+              onComplete={() => handleModuleComplete(mod.module)}
+            />
           ))}
         </div>
       </section>
+
+      {/* Achievement Badges */}
+      <AchievementBadges completedModules={completedModules} />
+
+      {/* Dr. Wave AI Tutor */}
+      <DrWaveChat
+        pageContext="Trading School — SMC, Elliott Wave, Risk Management"
+        quickQuestions={[
+          "Explain Order Blocks in simple terms",
+          "What is Elliott Wave 3 and why is it important?",
+          "How do I calculate proper position size?",
+        ]}
+      />
 
       {/* Certificate CTA */}
       <section className="max-w-5xl mx-auto px-6 pb-16">

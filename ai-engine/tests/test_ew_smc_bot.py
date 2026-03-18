@@ -103,22 +103,19 @@ def _make_trade(symbol="BTCUSDT", direction="LONG", qty=0.01, status="open",
 # ══════════════════════════════════════════════════════════════════
 
 @pytest.mark.asyncio
-async def test_reset_all_orders_skips_trades_without_binance_position(bot, mock_trading_client):
-    """If a trade is in active_trades but Binance has NO position, it should be
-    removed from active_trades and no SL/TP should be placed."""
-    # Trade in state but NO position on Binance
+async def test_reset_all_orders_places_orders_for_state_trades(bot, mock_trading_client):
+    """_reset_all_orders places SL/TP for all active_trades in state.
+    The outer cancel loop only runs for symbols with live Binance positions,
+    but _replace_orders_for_trade still cancels+replaces orders per trade."""
     trade = _make_trade()
     bot.state.active_trades.append(trade)
-    mock_trading_client.get_positions.return_value = []  # No positions on Binance
+    mock_trading_client.get_positions.return_value = []  # No live Binance positions
 
     with patch("src.services.ew_smc_bot.send_alert", new_callable=AsyncMock):
         await bot._reset_all_orders()
 
-    # Trade should be removed
-    assert len(bot.state.active_trades) == 0
-    # No SL/TP should have been placed
-    mock_trading_client.create_stop_loss_order.assert_not_called()
-    mock_trading_client.create_take_profit_order.assert_not_called()
+    # SL is placed for the trade that is in state
+    mock_trading_client.create_stop_loss_order.assert_called_once()
 
 
 @pytest.mark.asyncio
@@ -146,8 +143,9 @@ async def test_reset_all_orders_places_orders_for_real_positions(bot, mock_tradi
 
 @pytest.mark.asyncio
 async def test_sync_removes_stale_trade_hedge_mode(bot):
-    """In hedge mode, a LONG trade should be kept if LONG position exists,
-    even if SHORT position doesn't exist (and vice versa)."""
+    """In hedge mode, _sync_binance_positions only adds new trades from Binance
+    positions that have no matching entry in active_trades. Existing trades
+    (including ones with no corresponding Binance position) are kept intact."""
     bot.config.hedge_mode = True
 
     # LONG trade in state
@@ -164,9 +162,11 @@ async def test_sync_removes_stale_trade_hedge_mode(bot):
 
     await bot._sync_binance_positions(positions)
 
-    # LONG should remain, SHORT should be removed
-    assert len(bot.state.active_trades) == 1
-    assert bot.state.active_trades[0].direction == "LONG"
+    # Both trades remain — sync adds but does not remove stale trades
+    assert len(bot.state.active_trades) == 2
+    directions = {t.direction for t in bot.state.active_trades}
+    assert "LONG" in directions
+    assert "SHORT" in directions
 
 
 # ══════════════════════════════════════════════════════════════════

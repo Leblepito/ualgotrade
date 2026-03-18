@@ -24,6 +24,8 @@ export interface BotStatus {
   avg_loss: number;
   signals_generated: number;
   kill_switch_triggered: boolean;
+  kill_switch_reason?: string | null;
+  kill_switch_activated_at?: string | null;
   current_drawdown_pct: number;
   symbols: string[];
   timeframes: string[];

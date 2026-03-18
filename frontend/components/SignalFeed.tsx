@@ -95,10 +95,23 @@ export function SignalFeed({ signals, livePrices }: SignalFeedProps) {
 
               {/* Symbol + levels */}
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-bold text-white font-display">{signal.symbol.replace("USDT", "")}</span>
                   <span className="text-[10px] text-slate-600 font-mono-nums">{signal.symbol}</span>
                   <span className="text-[10px] text-slate-700 font-mono-nums">{signal.timeframe}</span>
+                  {signal.sentiment_momentum != null && Math.abs(signal.sentiment_momentum) > 0.15 && (
+                    <span
+                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                        signal.sentiment_momentum > 0
+                          ? "bg-[#00ff88]/10 text-[#00ff88]"
+                          : "bg-[#ff3366]/10 text-[#ff3366]"
+                      }`}
+                      title={`Sentiment momentum: ${signal.sentiment_momentum > 0 ? "+" : ""}${signal.sentiment_momentum.toFixed(2)}`}
+                    >
+                      {signal.sentiment_momentum > 0 ? "▲" : "▼"}
+                      {" "}SENT {Math.abs(signal.sentiment_momentum).toFixed(2)}
+                    </span>
+                  )}
                 </div>
                 <div className="text-[10px] text-slate-600 mt-0.5 flex flex-wrap items-center gap-x-3 font-mono-nums">
                   {signal.entry_price ? <span>Entry <span className="text-slate-400">${formatPrice(signal.entry_price)}</span></span> : null}

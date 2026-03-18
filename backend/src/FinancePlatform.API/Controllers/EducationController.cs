@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
@@ -19,6 +20,11 @@ namespace FinancePlatform.API.Controllers
     [Route("api/education")]
     public class EducationController : ControllerBase
     {
+        private static readonly string[] ValidAgeGroups = { "kids", "teens", "adults" };
+        private static readonly Regex ValidSlug = new Regex(
+            @"^[a-z0-9][a-z0-9\-]{0,99}$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
         private readonly NpgsqlDataSource _db;
 
         public EducationController(NpgsqlDataSource db)
@@ -121,6 +127,8 @@ namespace FinancePlatform.API.Controllers
         [HttpGet("modules")]
         public async Task<IActionResult> GetModules([FromQuery] string ageGroup = null, [FromQuery] string category = null, CancellationToken ct = default)
         {
+            if (!string.IsNullOrEmpty(ageGroup) && !Array.Exists(ValidAgeGroups, x => x == ageGroup))
+                return BadRequest(new { error = "Invalid ageGroup. Must be kids, teens, or adults." });
             await using var conn = await _db.OpenConnectionAsync(ct);
             await using var cmd = conn.CreateCommand();
 
@@ -173,6 +181,8 @@ namespace FinancePlatform.API.Controllers
         [HttpGet("modules/{slug}")]
         public async Task<IActionResult> GetModuleBySlug(string slug, CancellationToken ct)
         {
+            if (string.IsNullOrEmpty(slug) || !ValidSlug.IsMatch(slug))
+                return BadRequest(new { error = "Invalid slug format." });
             await using var conn = await _db.OpenConnectionAsync(ct);
 
             // Get module
@@ -292,6 +302,8 @@ namespace FinancePlatform.API.Controllers
         [Authorize]
         public async Task<IActionResult> GetModuleProgress(string moduleSlug, CancellationToken ct)
         {
+            if (string.IsNullOrEmpty(moduleSlug) || !ValidSlug.IsMatch(moduleSlug))
+                return BadRequest(new { error = "Invalid moduleSlug format." });
             var userId = AuthService.GetUserId(User);
             await using var conn = await _db.OpenConnectionAsync(ct);
             await using var cmd = conn.CreateCommand();
@@ -374,6 +386,8 @@ namespace FinancePlatform.API.Controllers
         [HttpGet("leaderboard")]
         public async Task<IActionResult> GetLeaderboard([FromQuery] string ageGroup = null, [FromQuery][Range(1, 100)] int limit = 20, CancellationToken ct = default)
         {
+            if (!string.IsNullOrEmpty(ageGroup) && !Array.Exists(ValidAgeGroups, x => x == ageGroup))
+                return BadRequest(new { error = "Invalid ageGroup. Must be kids, teens, or adults." });
             await using var conn = await _db.OpenConnectionAsync(ct);
             await using var cmd = conn.CreateCommand();
 

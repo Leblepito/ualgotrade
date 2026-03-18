@@ -177,6 +177,8 @@ class BotState:
     last_scan_time: float = 0.0
     max_portfolio: float = 10000.0
     kill_switch_triggered: bool = False
+    kill_switch_reason: str | None = None
+    kill_switch_activated_at: str | None = None
     signals_generated: int = 0
     # Daily/monthly tracking
     current_day: str = ""        # YYYY-MM-DD for daily reset

@@ -12,6 +12,12 @@ import { useUser } from "@/hooks/useUser";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { apiBaseUrl } from "@/lib/publicEnv";
 
+interface CompareEntry {
+  label: string;
+  formState: BacktestFormState;
+  result?: BacktestResult;
+}
+
 export default function BacktestClient() {
   const [formState, setFormState] = useState<BacktestFormState>(DEFAULT_FORM_STATE);
   const [result, setResult] = useState<BacktestResult | null>(null);
@@ -19,6 +25,9 @@ export default function BacktestClient() {
   const [error, setError] = useState<string | null>(null);
   const [strategies, setStrategies] = useState<IndicatorInfo[]>([]);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareQueue, setCompareQueue] = useState<CompareEntry[]>([]);
+  const [compareRunning, setCompareRunning] = useState(false);
   const { user } = useUser();
 
   const maxBacktestsPerDay = user?.maxBacktestsPerDay || 0;
@@ -45,20 +54,116 @@ export default function BacktestClient() {
     }
   }, [canRunBacktest, formState]);
 
+  const handleAddToCompare = useCallback(() => {
+    if (!canRunBacktest) { setUpgradeOpen(true); return; }
+    if (compareQueue.length >= 3) return;
+    const label = `${formState.strategy?.indicatorType ?? "Strategy"} ${compareQueue.length + 1}`;
+    setCompareQueue((prev) => [...prev, { label, formState: { ...formState } }]);
+  }, [canRunBacktest, compareQueue.length, formState]);
+
+  const handleRunAll = useCallback(async () => {
+    if (!canRunBacktest) { setUpgradeOpen(true); return; }
+    setCompareRunning(true);
+    setError(null);
+    const updated = await Promise.all(
+      compareQueue.map(async (entry) => {
+        try {
+          const request = formStateToRequest(entry.formState);
+          const data = await postAuthed<BacktestResult>("/api/Backtest/run", request);
+          return { ...entry, result: data };
+        } catch {
+          return entry;
+        }
+      })
+    );
+    setCompareQueue(updated);
+    setCompareRunning(false);
+  }, [canRunBacktest, compareQueue]);
+
   return (
     <div className="flex flex-col min-h-screen bg-[var(--u2-surface-base)] bot-grid-bg">
       <Navbar />
 
       <main className="flex-grow px-2 py-4 sm:px-4 md:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
-          <div className="mb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--u2-text-primary)] mb-2 font-display">
-              Backtest Engine
-            </h1>
-            <p className="text-[var(--u2-text-secondary)] text-sm sm:text-base">
-              Test your trading strategies with historical data. Configure parameters and analyze performance.
-            </p>
+          <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-[var(--u2-text-primary)] mb-2 font-display">
+                Backtest Engine
+              </h1>
+              <p className="text-[var(--u2-text-secondary)] text-sm sm:text-base">
+                Test your trading strategies with historical data. Configure parameters and analyze performance.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => { setCompareMode((v) => !v); setCompareQueue([]); }}
+                className={`px-3 py-1.5 rounded text-xs font-bold font-display border transition-all ${
+                  compareMode
+                    ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
+                    : "hover:opacity-80"
+                }`}
+                style={!compareMode ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" } : undefined}
+              >
+                {compareMode ? "Exit Compare" : "Compare Mode"}
+              </button>
+            </div>
           </div>
+
+          {/* Compare Mode Banner */}
+          {compareMode && (
+            <div className="mb-5 rounded-lg border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] p-4">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="flex-1">
+                  <p className="text-xs font-bold text-[#00f0ff] font-display mb-1">
+                    Compare Mode — Queue up to 3 strategies
+                  </p>
+                  <p className="text-[10px] text-slate-500">
+                    Configure a strategy, click &quot;Add to Queue&quot;, then change settings and add another. When ready, click &quot;Run All&quot;.
+                  </p>
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {compareQueue.map((entry, i) => (
+                      <div key={i} className="flex items-center gap-1.5 px-2 py-1 rounded bg-[#00f0ff]/10 border border-[#00f0ff]/20">
+                        <span className="text-[10px] text-[#00f0ff] font-mono-nums font-bold">{entry.label}</span>
+                        {entry.result && <span className="text-[9px] text-[#00ff88]">done</span>}
+                        <button
+                          type="button"
+                          onClick={() => setCompareQueue((prev) => prev.filter((_, j) => j !== i))}
+                          className="text-slate-600 hover:text-[#ff3366] text-xs leading-none"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                    {compareQueue.length === 0 && (
+                      <span className="text-[10px] text-slate-600">Queue is empty</span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleAddToCompare}
+                    disabled={compareQueue.length >= 3}
+                    className="px-3 py-1.5 rounded text-xs font-bold font-display border border-[#00f0ff]/30 text-[#00f0ff] hover:bg-[#00f0ff]/10 disabled:opacity-40 transition-all"
+                  >
+                    Add to Queue ({compareQueue.length}/3)
+                  </button>
+                  {compareQueue.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={handleRunAll}
+                      disabled={compareRunning}
+                      className="px-3 py-1.5 rounded text-xs font-bold font-display bg-[#00f0ff] text-black hover:bg-[#00d4e0] disabled:opacity-50 transition-all"
+                    >
+                      {compareRunning ? "Running..." : "Run All"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
             <div className="lg:col-span-4 xl:col-span-3">
@@ -114,6 +219,8 @@ export default function BacktestClient() {
                   <p className="mt-4 text-[var(--u2-text-secondary)] font-display">Running backtest...</p>
                   <p className="mt-1 text-[var(--u2-text-muted)] text-sm">This may take a few moments</p>
                 </div>
+              ) : compareMode && compareQueue.some((e) => e.result) ? (
+                <CompareTable entries={compareQueue} />
               ) : result ? (
                 <BacktestResults result={result} />
               ) : (
@@ -140,6 +247,78 @@ export default function BacktestClient() {
         description="Backtests are a Pro/Premium feature. Upgrade to access daily backtest runs and keep your research workflow fast."
         onClose={() => setUpgradeOpen(false)}
       />
+    </div>
+  );
+}
+
+/* ── Compare Table ─────────────────────────────────────────────────── */
+
+function fmt(n: number | undefined, decimals = 2, suffix = ""): string {
+  if (n == null) return "--";
+  return n.toFixed(decimals) + suffix;
+}
+
+function CompareTable({ entries }: { entries: CompareEntry[] }) {
+  const withResults = entries.filter((e) => e.result);
+  if (!withResults.length) return null;
+
+  const metrics: { key: keyof BacktestResult; label: string; format: (v: number) => string; higher?: boolean }[] = [
+    { key: "totalPnLPercent", label: "Total Return", format: (v) => `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`, higher: true },
+    { key: "winRate", label: "Win Rate", format: (v) => `${(v * 100).toFixed(1)}%`, higher: true },
+    { key: "sharpeRatio", label: "Sharpe Ratio", format: (v) => v.toFixed(2), higher: true },
+    { key: "profitFactor", label: "Profit Factor", format: (v) => v.toFixed(2), higher: true },
+    { key: "maxDrawdownPercent", label: "Max Drawdown", format: (v) => `${v.toFixed(2)}%`, higher: false },
+    { key: "totalTrades", label: "Total Trades", format: (v) => String(Math.round(v)) },
+  ];
+
+  return (
+    <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] overflow-hidden">
+      <div className="px-4 py-3 border-b border-[var(--u2-border-subtle)]">
+        <h3 className="text-sm font-bold font-display text-[var(--u2-text-primary)]">Strategy Comparison</h3>
+        <p className="text-[10px] text-[var(--u2-text-muted)] mt-0.5">{withResults.length} strategies compared</p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-[var(--u2-border-subtle)]">
+              <th className="text-left px-4 py-2.5 text-xs text-[var(--u2-text-muted)] font-medium font-display">Metric</th>
+              {withResults.map((entry, i) => (
+                <th key={i} className="text-right px-4 py-2.5 text-xs text-[#00f0ff] font-medium font-display">
+                  {entry.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {metrics.map((metric) => {
+              const values = withResults.map((e) => e.result![metric.key] as number);
+              const best = metric.higher != null
+                ? (metric.higher ? Math.max(...values) : Math.min(...values))
+                : null;
+
+              return (
+                <tr key={metric.key} className="border-b border-[var(--u2-border-subtle)] last:border-0 hover:bg-[#00f0ff]/[0.01]">
+                  <td className="px-4 py-2 text-[var(--u2-text-muted)] text-xs font-display font-medium">{metric.label}</td>
+                  {withResults.map((entry, i) => {
+                    const v = entry.result![metric.key] as number;
+                    const isBest = best != null && v === best;
+                    const isReturn = metric.key === "totalPnLPercent";
+                    const isDD = metric.key === "maxDrawdownPercent";
+                    return (
+                      <td key={i} className={`px-4 py-2 text-right font-mono-nums text-xs font-bold ${
+                        isBest ? "text-[#00ff88]" : isReturn ? (v >= 0 ? "text-[#00ff88]" : "text-[#ff3366]") : isDD ? "text-[#ff3366]" : "text-[var(--u2-text-primary)]"
+                      }`}>
+                        {metric.format(v)}
+                        {isBest && <span className="ml-1 text-[8px]">★</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

@@ -18,7 +18,7 @@ from src.services.bot.state import (
 )
 from src.services.bot.orchestrator import (
     BotOrchestrator, EWSMCBot, start_bot, stop_bot, bot_status, bot_trades,
-    bot_config, update_bot_config, bot_close_all, _bot_instance, get_bot,
+    bot_config, update_bot_config, bot_close_all, bot_instance, get_bot,
 )
 
 __all__ = [
@@ -27,5 +27,5 @@ __all__ = [
     "ActiveTrade", "TradeEntry", "PendingOrder",
     "start_bot", "stop_bot", "bot_status", "bot_trades",
     "bot_config", "update_bot_config", "bot_close_all",
-    "_bot_instance", "get_bot",
+    "bot_instance", "get_bot",
 ]

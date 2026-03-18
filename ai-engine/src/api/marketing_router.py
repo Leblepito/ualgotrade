@@ -192,6 +192,63 @@ async def generate_social_thread(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+class SocialCycleRequest(BaseModel):
+    topic: str
+    article_content: str = ""
+    locale: str = "en"
+    platforms: list[str] | None = None
+
+
+@router.post("/run-social-cycle")
+async def run_social_cycle(
+    request: SocialCycleRequest,
+    background_tasks: BackgroundTasks,
+) -> dict[str, Any]:
+    """Trigger social media content generation for a single topic.
+
+    Generates platform-specific posts for X, Facebook, Instagram, and TradingView
+    without running the full content pipeline. Useful for quick social posts about
+    market events or platform updates.
+    """
+    logger.info(f"Starting social-only cycle for topic: '{request.topic}'")
+    background_tasks.add_task(
+        marketing_orchestrator.run_social_media_only,
+        topic=request.topic,
+        article_content=request.article_content,
+        locale=request.locale,
+        platforms=request.platforms,
+    )
+    return {
+        "status": "started",
+        "message": f"Social media cycle started for topic: '{request.topic}'",
+        "platforms": request.platforms or ["twitter", "facebook", "instagram", "tradingview"],
+    }
+
+
+@router.get("/analytics-report")
+async def get_analytics_report() -> dict[str, Any]:
+    """Return the latest saved analytics/cycle report, or generate a fresh SEO audit summary."""
+    import json
+    from pathlib import Path
+
+    reports_dir = Path("docs/marketing/reports")
+    if not reports_dir.exists():
+        return {"status": "no_reports", "message": "No marketing reports generated yet. Run /marketing/run-weekly-cycle first."}
+
+    report_files = sorted(reports_dir.glob("*.json"), reverse=True)
+    if not report_files:
+        return {"status": "no_reports", "message": "No marketing reports found."}
+
+    latest = report_files[0]
+    try:
+        with open(latest, encoding="utf-8") as f:
+            data = json.load(f)
+        return {"status": "ok", "report_file": latest.name, "data": data}
+    except Exception as e:
+        logger.error(f"Failed to read report {latest}: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/health")
 async def marketing_health() -> dict[str, str]:
     """Health check for the marketing swarm."""

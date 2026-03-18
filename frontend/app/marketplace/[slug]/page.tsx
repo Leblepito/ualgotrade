@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { StarRating } from "@/components/marketplace/StarRating";
 import { ReviewForm } from "@/components/marketplace/ReviewForm";
+import { PurchaseModal } from "@/components/marketplace/PurchaseModal";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -43,6 +44,7 @@ interface ItemDetail {
   ratingCount: number;
   downloadCount: number;
   isOwned: boolean;
+  coinPrice: number | null;
   creatorDisplayName?: string;
   reviews?: Review[];
 }
@@ -83,6 +85,7 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
   const [notFound, setNotFound] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [purchasing, setPurchasing] = useState(false);
+  const [showPurchaseModal, setShowPurchaseModal] = useState(false);
 
   useEffect(() => {
     if (toast) {
@@ -115,25 +118,29 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
   const handlePurchase = async () => {
     if (!isLoggedIn) { setToast("Please sign in to purchase."); return; }
     if (!item) return;
-    setPurchasing(true);
-    try {
-      if (item.isFree) {
-        setToast("Item activated!");
-      } else {
-        const res = await fetch(`${API_BASE}/api/stripe/checkout`, {
+    if (item.isFree) {
+      setPurchasing(true);
+      try {
+        const res = await fetch(`${API_BASE}/api/marketplace/purchase`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ itemSlug: item.slug, itemType: item.category }),
+          body: JSON.stringify({ indicatorSlug: item.slug, paymentRef: "free" }),
         });
-        if (!res.ok) throw new Error("Checkout failed");
-        const data = await res.json();
-        if (data.url) window.location.href = data.url;
+        if (!res.ok) {
+          const d = await res.json().catch(() => null);
+          throw new Error(d?.error || "Activation failed");
+        }
+        setToast("Item activated!");
+        const refreshRes = await fetch(`${API_BASE}/api/marketplace/indicators/${slug}`, { credentials: "include" });
+        if (refreshRes.ok) setItem(await refreshRes.json());
+      } catch (err) {
+        setToast(err instanceof Error ? err.message : "Activation failed");
+      } finally {
+        setPurchasing(false);
       }
-    } catch (err) {
-      setToast(err instanceof Error ? err.message : "Purchase failed");
-    } finally {
-      setPurchasing(false);
+    } else {
+      setShowPurchaseModal(true);
     }
   };
 
@@ -346,6 +353,23 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
           </div>
         </div>
       </main>
+
+      {item && showPurchaseModal && (
+        <PurchaseModal
+          isOpen={showPurchaseModal}
+          onClose={() => setShowPurchaseModal(false)}
+          itemSlug={item.slug}
+          itemName={item.name}
+          priceUsd={item.priceUsd}
+          coinPrice={item.coinPrice ?? item.priceUsd * 100}
+          category={item.category}
+          onSuccess={async () => {
+            setToast("Purchase complete!");
+            const refreshRes = await fetch(`${API_BASE}/api/marketplace/indicators/${slug}`, { credentials: "include" });
+            if (refreshRes.ok) setItem(await refreshRes.json());
+          }}
+        />
+      )}
 
       {toast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] px-5 py-3 text-sm shadow-xl" style={{ color: "var(--u2-text-primary)" }}>

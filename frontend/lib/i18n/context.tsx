@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { LOCALES, DEFAULT_LOCALE, isRTL, type Locale } from "./locales";
-import { translations, t as translateFn, type TranslationKey } from "./translations";
+import { t as translateFn, type TranslationKey } from "./translations";
 import { apiBaseUrl } from "@/lib/publicEnv";
 
 /* ------------------------------------------------------------------ */
@@ -60,7 +60,6 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     setLocaleState(l);
     document.documentElement.lang = l;
     document.documentElement.dir = isRTL(l) ? "rtl" : "ltr";
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
 
