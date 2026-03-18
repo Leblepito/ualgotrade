@@ -252,6 +252,63 @@ Proje kokunde `office/` dizini. Frontend'ten bagimsiz, kendi package.json'u var.
 }
 ```
 
+## Multi-Level Agent Hierarchy
+
+```
+Supervisor (Level 0)
+  |
+  +-- trading-core (Team Agent, Level 1) --- paralel calisir
+  |     +-- bot-debugger (Sub-agent, Level 2)
+  |     +-- signal-analyzer (Sub-agent, Level 2)
+  |     +-- backtest-runner (Sub-agent, Level 2)
+  |
+  +-- platform-infra (Team Agent, Level 1) --- paralel calisir
+  |     +-- auth-auditor (Sub-agent, Level 2)
+  |     +-- payment-validator (Sub-agent, Level 2)
+  |
+  +-- frontend-ui (Team Agent, Level 1) --- paralel calisir
+  +-- education-games (Team Agent, Level 1) --- paralel calisir
+  +-- marketing-seo (Team Agent, Level 1) --- paralel calisir
+```
+
+### Team Agent Sub-agent Yaratma Kurallari
+- Team agent kendi domain'i icinde sub-agent yaratabilir (onay gerekmez)
+- Sub-agent baska domain'e dokunacaksa supervisor onay ister
+- Sub-agent'lar gecici (temporary) — gorev bitince silinir
+- Team agent max 3 sub-agent paralel calistirir (kaynak limiti)
+- Sub-agent'lar da blueprint kurallarina uyar (parent'in blueprint'i miras alinir)
+
+### Paralel Calisma Modeli
+- Tum team agent'lar birbirinden bagimsiz paralel calisir
+- Ayni dosyaya 2 agent ayni anda dokunamaz (file lock mekanizmasi)
+- Conflict durumunda supervisor hakem olur
+- Her agent'in ciktisi (changed files) kuyruga alinir, supervisor sirasyla commit eder
+
+## AI Engine Paralel Agent Sistemi
+
+Web sitesinde calisan Python AI agent'lari (ai-engine/src/agents/) birbirleriyle paralel calisir:
+
+```
+Orchestrator (Python)
+  |
+  +-- AlphaScout ----+
+  +-- TechnicalAnalyst +---> paralel analiz ---> sinyal sentezi
+  +-- RiskSentinel ---+
+  +-- MarketingAgent (bagimsiz)
+```
+
+### Paralel Sinyal Uretimi
+- AlphaScout, TechnicalAnalyst, RiskSentinel ayni anda farkli acidan analiz yapar
+- Her agent kendi sinyalini uretir
+- Orchestrator sinyalleri sentezler (consensus): 2/3 ayni yonde ise sinyal guclenir
+- Sonuc: tek bir unified sinyal (direction + confidence + entry/target/stop)
+
+### AI Agent Iletisim Protokolu
+- Agent'lar message bus uzerinden haberlesir (mevcut MessageBus sinifi)
+- Her agent async calisir (asyncio.gather ile paralel)
+- Timeout: agent 30s icinde cevap vermezse skip edilir
+- Sinyal kalitesi: her agent kendi confidence'ini belirtir, orchestrator agirlikli ortalama alir
+
 ## Baslangic Davranisi
 
 1. `claude` komutu ile proje acilir

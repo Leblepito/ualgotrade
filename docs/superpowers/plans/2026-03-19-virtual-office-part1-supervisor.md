@@ -1547,6 +1547,380 @@ git commit -m "feat(office): integrate blueprints into orchestrator for agent cr
 
 ---
 
+## Chunk 4: Sub-agent Support + Parallel Execution
+
+### Task 13: Sub-agent Manager
+
+**Files:**
+- Create: `office/supervisor/subagent-manager.ts`
+
+Team agent'larin kendi sub-agent'larini yaratmasini yonetir.
+
+- [ ] **Step 1: Write sub-agent manager**
+
+```typescript
+import type { Agent } from "./types.js";
+import { OfficeState } from "./state.js";
+import { getBlueprint, generateAgentPrompt } from "./blueprints.js";
+import type { OfficeWSServer } from "./ws-server.js";
+
+const MAX_SUBAGENTS_PER_TEAM = 3;
+
+export class SubagentManager {
+  // Track which team agent owns which sub-agents
+  private ownership = new Map<string, Set<string>>(); // teamAgentId -> Set<subAgentId>
+
+  constructor(
+    private state: OfficeState,
+    private wsServer: OfficeWSServer,
+  ) {}
+
+  canCreateSubagent(teamAgentId: string): { allowed: boolean; reason?: string } {
+    const teamAgent = this.state.getAgent(teamAgentId);
+    if (!teamAgent) return { allowed: false, reason: "Team agent not found" };
+    if (teamAgent.type === "temporary") return { allowed: false, reason: "Temporary agents cannot create sub-agents" };
+
+    const existing = this.ownership.get(teamAgentId) ?? new Set();
+    const activeCount = [...existing].filter((id) => {
+      const a = this.state.getAgent(id);
+      return a && a.status !== "sleeping";
+    }).length;
+
+    if (activeCount >= MAX_SUBAGENTS_PER_TEAM) {
+      return { allowed: false, reason: `Max ${MAX_SUBAGENTS_PER_TEAM} active sub-agents reached` };
+    }
+
+    return { allowed: true };
+  }
+
+  createSubagent(teamAgentId: string, name: string, task: string, domain?: string[]): Agent | null {
+    const check = this.canCreateSubagent(teamAgentId);
+    if (!check.allowed) {
+      this.wsServer.broadcast({
+        type: "log",
+        agentId: teamAgentId,
+        message: `Cannot create sub-agent: ${check.reason}`,
+        level: "warn",
+      });
+      return null;
+    }
+
+    const teamAgent = this.state.getAgent(teamAgentId);
+    if (!teamAgent) return null;
+
+    // Sub-agent inherits parent's domain if not specified
+    const subDomain = domain ?? teamAgent.domain;
+
+    // Create temporary sub-agent
+    const subAgent = this.state.createAgent(name, "temporary", subDomain);
+    this.state.updateAgent(subAgent.id, { status: "working", currentTask: task });
+    this.state.incrementTaskCount(subAgent.id);
+
+    // Assign to parent's room
+    if (teamAgent.roomId) {
+      this.state.assignAgentToRoom(subAgent.id, teamAgent.roomId);
+    }
+
+    // Track ownership
+    if (!this.ownership.has(teamAgentId)) {
+      this.ownership.set(teamAgentId, new Set());
+    }
+    this.ownership.get(teamAgentId)!.add(subAgent.id);
+
+    this.wsServer.broadcast({
+      type: "log",
+      agentId: teamAgentId,
+      message: `Created sub-agent "${name}" for task: ${task}`,
+      level: "info",
+    });
+
+    return subAgent;
+  }
+
+  // Generate prompt for sub-agent (inherits parent blueprint + specific task)
+  getSubagentPrompt(teamAgentId: string, task: string): string {
+    const teamAgent = this.state.getAgent(teamAgentId);
+    if (!teamAgent) return task;
+
+    const blueprint = getBlueprint(teamAgent.name);
+    return `${generateAgentPrompt(blueprint, task)}
+
+## Sub-agent Rules
+- You are a sub-agent of "${teamAgent.name}" team agent
+- You can ONLY modify files within domain: ${teamAgent.domain.join(", ")}
+- Report results back to your parent agent
+- You will be destroyed after task completion`;
+  }
+
+  completeSubagent(subAgentId: string): void {
+    // Remove from ownership tracking
+    for (const [teamId, subs] of this.ownership) {
+      if (subs.has(subAgentId)) {
+        subs.delete(subAgentId);
+        break;
+      }
+    }
+    // Temporary sub-agents get removed
+    this.state.removeAgent(subAgentId);
+  }
+
+  getSubagentsOf(teamAgentId: string): Agent[] {
+    const ids = this.ownership.get(teamAgentId) ?? new Set();
+    return [...ids].map((id) => this.state.getAgent(id)).filter(Boolean) as Agent[];
+  }
+}
+```
+
+- [ ] **Step 2: Commit**
+
+```bash
+git add office/supervisor/subagent-manager.ts
+git commit -m "feat(office): add SubagentManager for team agents to create parallel sub-agents"
+```
+
+---
+
+### Task 14: File Lock Manager (Prevent Conflicts)
+
+**Files:**
+- Create: `office/supervisor/file-lock.ts`
+
+Paralel calisirken ayni dosyaya 2 agent dokunmasini engeller.
+
+- [ ] **Step 1: Write file lock manager**
+
+```typescript
+export class FileLockManager {
+  // file path -> agent id that holds the lock
+  private locks = new Map<string, { agentId: string; agentName: string; since: number }>();
+
+  acquire(filePath: string, agentId: string, agentName: string): { acquired: boolean; heldBy?: string } {
+    const normalized = filePath.replace(/\\/g, "/");
+    const existing = this.locks.get(normalized);
+
+    if (existing && existing.agentId !== agentId) {
+      return { acquired: false, heldBy: existing.agentName };
+    }
+
+    this.locks.set(normalized, { agentId, agentName, since: Date.now() });
+    return { acquired: true };
+  }
+
+  release(filePath: string, agentId: string): boolean {
+    const normalized = filePath.replace(/\\/g, "/");
+    const existing = this.locks.get(normalized);
+
+    if (existing && existing.agentId === agentId) {
+      this.locks.delete(normalized);
+      return true;
+    }
+    return false;
+  }
+
+  releaseAll(agentId: string): string[] {
+    const released: string[] = [];
+    for (const [path, lock] of this.locks) {
+      if (lock.agentId === agentId) {
+        this.locks.delete(path);
+        released.push(path);
+      }
+    }
+    return released;
+  }
+
+  getLockedFiles(): Array<{ path: string; agentId: string; agentName: string; since: number }> {
+    return [...this.locks.entries()].map(([path, lock]) => ({ path, ...lock }));
+  }
+
+  isLocked(filePath: string): boolean {
+    return this.locks.has(filePath.replace(/\\/g, "/"));
+  }
+
+  // Clean stale locks (older than 30 minutes)
+  cleanStale(): number {
+    const threshold = Date.now() - 30 * 60 * 1000;
+    let cleaned = 0;
+    for (const [path, lock] of this.locks) {
+      if (lock.since < threshold) {
+        this.locks.delete(path);
+        cleaned++;
+      }
+    }
+    return cleaned;
+  }
+}
+```
+
+- [ ] **Step 2: Commit**
+
+```bash
+git add office/supervisor/file-lock.ts
+git commit -m "feat(office): add FileLockManager to prevent parallel agent conflicts"
+```
+
+---
+
+### Task 15: Parallel Execution Coordinator
+
+**Files:**
+- Create: `office/supervisor/parallel.ts`
+
+Team agent'larin paralel calismasini koordine eder.
+
+- [ ] **Step 1: Write parallel coordinator**
+
+```typescript
+import type { Agent } from "./types.js";
+import type { OfficeState } from "./state.js";
+import type { Orchestrator } from "./orchestrator.js";
+import type { OfficeWSServer } from "./ws-server.js";
+import { FileLockManager } from "./file-lock.js";
+
+export interface ParallelTask {
+  agentName: string;
+  task: string;
+  domain: string[];
+}
+
+export interface ParallelResult {
+  agentName: string;
+  status: "success" | "error";
+  changedFiles: string[];
+  error?: string;
+  duration: number;
+}
+
+export class ParallelCoordinator {
+  private fileLocks = new FileLockManager();
+  private runningTasks = new Map<string, { agentId: string; startedAt: number }>();
+
+  constructor(
+    private state: OfficeState,
+    private orchestrator: Orchestrator,
+    private wsServer: OfficeWSServer,
+  ) {
+    // Clean stale locks every 5 minutes
+    setInterval(() => this.fileLocks.cleanStale(), 5 * 60 * 1000);
+  }
+
+  // Dispatch multiple tasks to different team agents in parallel
+  dispatchParallel(tasks: ParallelTask[]): void {
+    this.wsServer.broadcast({
+      type: "log",
+      agentId: "supervisor",
+      message: `Dispatching ${tasks.length} parallel tasks: ${tasks.map((t) => t.agentName).join(", ")}`,
+      level: "info",
+    });
+
+    for (const task of tasks) {
+      const agent = this.orchestrator.requestAgent(task.agentName, task.task);
+      this.runningTasks.set(agent.id, { agentId: agent.id, startedAt: Date.now() });
+
+      this.wsServer.broadcast({
+        type: "agent-update",
+        agentId: agent.id,
+        status: "working",
+        task: task.task,
+        progress: 0,
+      });
+    }
+  }
+
+  // Called when a team agent wants to lock files before editing
+  requestFileLock(agentId: string, files: string[]): { granted: string[]; denied: Array<{ file: string; heldBy: string }> } {
+    const agent = this.state.getAgent(agentId);
+    if (!agent) return { granted: [], denied: [] };
+
+    const granted: string[] = [];
+    const denied: Array<{ file: string; heldBy: string }> = [];
+
+    for (const file of files) {
+      const result = this.fileLocks.acquire(file, agentId, agent.name);
+      if (result.acquired) {
+        granted.push(file);
+      } else {
+        denied.push({ file, heldBy: result.heldBy ?? "unknown" });
+      }
+    }
+
+    if (denied.length > 0) {
+      this.wsServer.broadcast({
+        type: "log",
+        agentId,
+        message: `File lock denied: ${denied.map((d) => `${d.file} (held by ${d.heldBy})`).join(", ")}`,
+        level: "warn",
+      });
+    }
+
+    return { granted, denied };
+  }
+
+  // Called when agent finishes a task
+  completeTask(agentId: string, changedFiles: string[]): void {
+    this.fileLocks.releaseAll(agentId);
+    this.runningTasks.delete(agentId);
+    this.orchestrator.completeTask(agentId);
+
+    this.wsServer.broadcast({
+      type: "agent-update",
+      agentId,
+      status: "idle",
+    });
+  }
+
+  getRunningCount(): number {
+    return this.runningTasks.size;
+  }
+
+  getLockedFiles() {
+    return this.fileLocks.getLockedFiles();
+  }
+}
+```
+
+- [ ] **Step 2: Commit**
+
+```bash
+git add office/supervisor/parallel.ts
+git commit -m "feat(office): add ParallelCoordinator with file locking and multi-agent dispatch"
+```
+
+---
+
+### Task 16: Update Entry Point with All New Components
+
+**Files:**
+- Modify: `office/supervisor/index.ts`
+
+- [ ] **Step 1: Update index.ts to wire everything together**
+
+Add imports and initialization for SubagentManager, Auditor, ParallelCoordinator:
+
+```typescript
+// Add to imports
+import { Auditor } from "./auditor.js";
+import { SubagentManager } from "./subagent-manager.js";
+import { ParallelCoordinator } from "./parallel.js";
+
+// Add after wsServer creation:
+  const auditor = new Auditor(state, wsServer);
+  const subagentManager = new SubagentManager(state, wsServer);
+  const parallel = new ParallelCoordinator(state, orchestrator, wsServer);
+
+  console.log("   Auditor: ready");
+  console.log("   Sub-agent Manager: ready (max 3 per team)");
+  console.log("   Parallel Coordinator: ready (file locking enabled)");
+```
+
+- [ ] **Step 2: Commit**
+
+```bash
+git add office/supervisor/index.ts
+git commit -m "feat(office): wire auditor, subagent manager, and parallel coordinator into supervisor"
+```
+
+---
+
 ## Success Criteria
 
 - [ ] `office/` directory with clean TypeScript project
@@ -1556,6 +1930,11 @@ git commit -m "feat(office): integrate blueprints into orchestrator for agent cr
 - [ ] `generateAgentPrompt()` produces complete agent creation prompt with skills protocol
 - [ ] `Auditor` can review agent work against blueprint rules
 - [ ] Auditor checks domain scope (agent didn't touch files outside its domain)
+- [ ] Team agents can create up to 3 sub-agents in parallel
+- [ ] Sub-agents inherit parent blueprint rules
+- [ ] FileLockManager prevents two agents editing same file
+- [ ] ParallelCoordinator dispatches multiple tasks simultaneously
+- [ ] Stale file locks auto-cleaned after 30 minutes
 - [ ] WebSocket server accepts connections on :3334
 - [ ] File watcher detects changes in frontend/
 - [ ] State persists to .office-state.json
