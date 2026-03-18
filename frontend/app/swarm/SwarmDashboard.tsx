@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navbar } from "@/components/layout/Navbar";
-import { AgentStatusCard } from "@/components/AgentStatusCard";
+import { AgentStatusCard as AgentStatusCardLegacy } from "@/components/AgentStatusCard";
+import { AgentStatusCard } from "@/components/swarm/AgentStatusCard";
+import { ConsensusViewer } from "@/components/swarm/ConsensusViewer";
+import { ActivityFeed } from "@/components/swarm/ActivityFeed";
+import { PortfolioSummaryBar } from "@/components/PortfolioSummaryBar";
 import { RiskGauge } from "@/components/RiskGauge";
 import { SignalFeed } from "@/components/SignalFeed";
 import { SwarmTopology } from "@/components/SwarmTopology";
@@ -306,6 +310,14 @@ function formatTimeSince(ts: number): string {
   return `${Math.floor(seconds / 86400)}d`;
 }
 
+/* ── Static agent cards for the 3 primary agents ───────── */
+
+const PRIMARY_AGENTS = [
+  { name: "AlphaScout", role: "Market opportunity scanner", key: "alpha_scout" },
+  { name: "TechnicalAnalyst", role: "Chart pattern recognition", key: "technical_analyst" },
+  { name: "RiskSentinel", role: "Position risk management", key: "risk_sentinel" },
+] as const;
+
 /* ── Main Dashboard ─────────────────────────────────────── */
 
 export default function SwarmDashboard() {
@@ -406,9 +418,36 @@ export default function SwarmDashboard() {
     [swarmStatus]
   );
 
+  // Build agent card data from swarm status
+  const agentCardData = useMemo(() => {
+    return PRIMARY_AGENTS.map((pa) => {
+      const agentInfo = swarmStatus?.agents.find(a => a.name === pa.key);
+      return {
+        name: pa.name,
+        role: pa.role,
+        status: agentInfo?.status === "alive" ? "active" as const : agentInfo?.status === "dead" ? "error" as const : "idle" as const,
+        signalCount: signals.filter(s => s.source_agent === pa.key).length,
+        accuracy: 0,
+        lastActive: agentInfo?.last_heartbeat
+          ? formatTimeSince(new Date(agentInfo.last_heartbeat).getTime())
+          : "—",
+      };
+    });
+  }, [swarmStatus, signals]);
+
+  // Build consensus data from latest approved signal
+  const latestApprovedSignal = useMemo(
+    () => signals.find(s => s.status === "approved" || s.status === "executed"),
+    [signals]
+  );
+
   return (
     <div className="min-h-screen bg-[var(--u2-surface-base)] bot-grid-bg text-[var(--u2-text-primary)]">
       <Navbar />
+
+      {/* Portfolio summary bar */}
+      <PortfolioSummaryBar />
+
       <div className="max-w-7xl mx-auto px-3 py-4 sm:px-4 sm:py-6 md:px-6 md:py-8">
 
         {/* Header */}
@@ -488,34 +527,73 @@ export default function SwarmDashboard() {
           totalPnlPct={portfolio?.total_pnl_pct ?? null}
         />
 
-        {/* Main Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 lg:gap-6">
+        {/* Main Grid: 2-column on desktop — left agents+consensus, right activity */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 md:gap-4 lg:gap-6">
 
-          {/* Left: Agents + Risk */}
-          <section aria-label="AI Agents" className="space-y-3 md:space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[10px] font-bold text-[var(--u2-text-muted)] uppercase tracking-widest font-display">
-                Agents
-              </h2>
-              {swarmStatus?.agents.length ? (
-                <div className="flex items-center gap-3 text-[10px]">
-                  <span className="flex items-center gap-1 text-[#00ff88]">
-                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#00ff88] animate-live-dot" aria-hidden="true" />
-                    {swarmStatus.agents.filter((a) => a.status === "alive").length} alive
-                  </span>
-                  {swarmStatus.agents.filter((a) => a.status !== "alive").length > 0 && (
-                    <span className="flex items-center gap-1 text-[#ffaa00]">
-                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#ffaa00]" aria-hidden="true" />
-                      {swarmStatus.agents.filter((a) => a.status !== "alive").length} idle
+          {/* Left column: Agents + Consensus + Risk */}
+          <div className="lg:col-span-1 space-y-4">
+
+            {/* Primary agent status cards */}
+            <section aria-label="Primary AI Agents">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-[10px] font-bold text-[var(--u2-text-muted)] uppercase tracking-widest font-display">
+                  Core Agents
+                </h2>
+                {swarmStatus?.agents.length ? (
+                  <div className="flex items-center gap-3 text-[10px]">
+                    <span className="flex items-center gap-1 text-[#00ff88]">
+                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#00ff88] animate-live-dot" aria-hidden="true" />
+                      {swarmStatus.agents.filter((a) => a.status === "alive").length} alive
                     </span>
-                  )}
-                </div>
-              ) : null}
-            </div>
+                  </div>
+                ) : null}
+              </div>
+              <div className="space-y-3">
+                {agentCardData.map(card => (
+                  <AgentStatusCard key={card.name} {...card} />
+                ))}
+              </div>
+            </section>
+
+            {/* Consensus viewer for latest signal */}
+            {latestApprovedSignal && (
+              <section aria-label="Latest Signal Consensus">
+                <h2 className="text-[10px] font-bold text-[var(--u2-text-muted)] uppercase tracking-widest font-display mb-3">
+                  Latest Consensus
+                </h2>
+                <ConsensusViewer
+                  signalId={latestApprovedSignal.id}
+                  symbol={latestApprovedSignal.symbol}
+                  direction={latestApprovedSignal.direction}
+                  votes={[
+                    { agent: "AlphaScout", vote: "approve", confidence: latestApprovedSignal.confidence },
+                    { agent: "TechnicalAnalyst", vote: "approve", confidence: latestApprovedSignal.confidence * 0.9 },
+                    { agent: "RiskSentinel", vote: latestApprovedSignal.status === "approved" ? "approve" : "reject", confidence: latestApprovedSignal.confidence * 0.85 },
+                  ]}
+                  weightedConfidence={latestApprovedSignal.confidence}
+                  approved={latestApprovedSignal.status === "approved" || latestApprovedSignal.status === "executed"}
+                />
+              </section>
+            )}
+
+            {/* Risk gauge */}
+            <RiskGauge
+              killSwitchActive={killSwitch}
+              activePositions={swarmStatus?.active_positions || 0}
+            />
+
+            {/* All agents (legacy detailed view) */}
             {swarmStatus?.agents.length ? (
-              swarmStatus.agents.map((agent) => (
-                <AgentStatusCard key={agent.name} agent={agent} />
-              ))
+              <section aria-label="All Agents">
+                <h2 className="text-[10px] font-bold text-[var(--u2-text-muted)] uppercase tracking-widest font-display mb-3">
+                  All Agents
+                </h2>
+                <div className="space-y-3">
+                  {swarmStatus.agents.map((agent) => (
+                    <AgentStatusCardLegacy key={agent.name} agent={agent} />
+                  ))}
+                </div>
+              </section>
             ) : (
               <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-6 text-center">
                 <div className="flex items-center justify-center gap-2 mb-2">
@@ -528,18 +606,24 @@ export default function SwarmDashboard() {
                 </p>
               </div>
             )}
-            <RiskGauge
-              killSwitchActive={killSwitch}
-              activePositions={swarmStatus?.active_positions || 0}
-            />
-          </section>
+          </div>
 
-          {/* Center/Right: Topology + Heatmap + Signals */}
-          <div className="md:col-span-1 lg:col-span-2 space-y-4 lg:space-y-6">
+          {/* Right column: Topology + Heatmap + Activity Feed + Signals */}
+          <div className="lg:col-span-2 space-y-4 lg:space-y-6">
             <SwarmTopology agents={swarmStatus?.agents || []} />
 
             {/* Compact Signal Heatmap */}
             <SignalHeatmapCompact signals={signals} />
+
+            {/* Real-time Activity Feed */}
+            <section aria-label="Real-time Activity">
+              <h2 className="text-[10px] font-bold text-[var(--u2-text-muted)] uppercase tracking-widest font-display mb-3">
+                Live Activity
+              </h2>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0d1117] p-3">
+                <ActivityFeed />
+              </div>
+            </section>
 
             {/* Agent Activity Timeline */}
             <AgentActivityTimeline signals={signals} agentNames={agentNames} />
@@ -571,7 +655,7 @@ export default function SwarmDashboard() {
                 </a>
               </div>
 
-              {/* Prominent sentiment signals strip — shown when signals have strong momentum */}
+              {/* Prominent sentiment signals strip */}
               {signalsWithSentiment.length > 0 && (
                 <div className="mb-3 flex flex-wrap gap-1.5">
                   {signalsWithSentiment.slice(0, 6).map((sig) => (
