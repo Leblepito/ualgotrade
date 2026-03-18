@@ -452,7 +452,10 @@ async def test_quantity_mismatch_cancel_and_replace():
 
     await svc.run_cycle()
 
-    client.cancel_order.assert_called_once_with("BTCUSDT", "SL001")
+    # SL cancelled for quantity mismatch (may also be cancelled as excess after oid update)
+    assert any(
+        c.args == ("BTCUSDT", "SL001") for c in client.cancel_order.call_args_list
+    )
     client.create_stop_loss_order.assert_called_once_with("BTCUSDT", "SELL", 0.1, 63000.0)
     db.log_reconciliation.assert_any_call(
         seal_id=1,
@@ -493,16 +496,13 @@ async def test_reconcile_single_missing_seal_is_noop():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_cycle_error_published_to_bus():
-    """If get_active_seals raises, error is published and does not crash start()."""
+async def test_cycle_error_propagates():
+    """If get_active_seals raises in run_cycle, error propagates (start() catches it)."""
     svc, db, client, seal_service, bus = _make_service()
     db.get_active_seals = AsyncMock(side_effect=RuntimeError("DB down"))
 
-    await svc.run_cycle()
-
-    bus.publish.assert_any_call(
-        "reconciliation.cycle_complete", {"checked": 0, "fixes": 0}
-    )
+    with pytest.raises(RuntimeError, match="DB down"):
+        await svc.run_cycle()
 
 
 # ---------------------------------------------------------------------------
