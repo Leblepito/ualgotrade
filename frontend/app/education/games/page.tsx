@@ -1055,7 +1055,7 @@ function DifficultyStars({ level }: { level: 1 | 2 | 3 }) {
 
 export default function GamesPage() {
   const { user } = useUser();
-  const plan: PlanCode = (user?.plan as PlanCode) || "free";
+  const plan: PlanCode = (user?.planCode as PlanCode) || "free";
 
   const [xp, setXp] = useState(0);
   const [mounted, setMounted] = useState(false);
