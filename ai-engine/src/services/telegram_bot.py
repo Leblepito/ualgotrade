@@ -776,6 +776,97 @@ async def _cmd_uptime(chat_id: str) -> None:
         await _send(chat_id, f"❌ Error: <code>{exc}</code>")
 
 
+# ── Message bus alert handlers ────────────────────────────────────────────
+
+async def _on_order_sealed(event) -> None:
+    """Alert when orders are sealed after consensus."""
+    if not settings.telegram_chat_id:
+        return
+    data = event.payload if hasattr(event, "payload") else (event if isinstance(event, dict) else {})
+    symbol = data.get("symbol", "?")
+    sl = data.get("sl", 0)
+    tp1 = data.get("tp1", 0)
+    tp2 = data.get("tp2", 0)
+    text = (
+        f"🔒 <b>Position Sealed</b>\n"
+        f"Symbol: {symbol}\n"
+        f"SL: ${sl:,.2f} | TP1: ${tp1:,.2f} | TP2: ${tp2:,.2f}\n"
+        f"Sealed by: consensus"
+    )
+    try:
+        await _send(settings.telegram_chat_id, text)
+    except Exception as e:
+        logger.warning("Telegram seal alert failed: %s", e)
+
+
+async def _on_signal_approved(event) -> None:
+    """Alert when a signal is approved by consensus."""
+    if not settings.telegram_chat_id:
+        return
+    data = event.payload if hasattr(event, "payload") else (event if isinstance(event, dict) else {})
+    symbol = data.get("symbol", "?")
+    direction = data.get("direction", "?")
+    confidence = data.get("confidence", 0)
+    text = (
+        f"✅ <b>Signal Approved</b>\n"
+        f"Symbol: {symbol} {direction}\n"
+        f"Confidence: {confidence:.0%}"
+    )
+    try:
+        await _send(settings.telegram_chat_id, text)
+    except Exception as e:
+        logger.warning("Telegram signal alert failed: %s", e)
+
+
+_reconciliation_buffer: list = []
+_reconciliation_flush_task = None
+
+
+async def _on_reconciliation_fix(event) -> None:
+    """Buffer reconciliation fixes and flush as batch after 5 seconds."""
+    global _reconciliation_flush_task
+    _reconciliation_buffer.append(event)
+    if _reconciliation_flush_task is None:
+        _reconciliation_flush_task = asyncio.create_task(_flush_reconciliation_buffer())
+
+
+async def _flush_reconciliation_buffer() -> None:
+    """Send batched reconciliation fixes after 5-second window."""
+    global _reconciliation_flush_task
+    await asyncio.sleep(5)
+    if not settings.telegram_chat_id or not _reconciliation_buffer:
+        _reconciliation_buffer.clear()
+        _reconciliation_flush_task = None
+        return
+    count = len(_reconciliation_buffer)
+    text = f"⚠️ <b>Reconciliation</b>\n{count} fix(es) applied in last cycle"
+    try:
+        await _send(settings.telegram_chat_id, text)
+    except Exception as e:
+        logger.warning("Telegram reconciliation alert failed: %s", e)
+    _reconciliation_buffer.clear()
+    _reconciliation_flush_task = None
+
+
+async def _on_agents_failed(event) -> None:
+    """Alert when all agents fail for a symbol."""
+    if not settings.telegram_chat_id:
+        return
+    data = event.payload if hasattr(event, "payload") else (event if isinstance(event, dict) else {})
+    symbol = data.get("symbol", "?")
+    failed = data.get("failed_agents", [])
+    text = (
+        f"🚨 <b>Agent Failure</b>\n"
+        f"Symbol: {symbol}\n"
+        f"Failed: {', '.join(failed) if failed else 'unknown'}\n"
+        f"Check AI Engine logs"
+    )
+    try:
+        await _send(settings.telegram_chat_id, text)
+    except Exception as e:
+        logger.warning("Telegram agent failure alert failed: %s", e)
+
+
 # ── Dispatch ──────────────────────────────────────────────────────────────
 
 _COMMAND_HANDLERS = {
@@ -853,7 +944,7 @@ async def _polling_loop() -> None:
 
 # ── Public API ────────────────────────────────────────────────────────────
 
-async def start_telegram_bot() -> None:
+async def start_telegram_bot(message_bus=None) -> None:
     """Start the background polling task. Call from FastAPI lifespan."""
     global _polling_task, _stop_flag
 
@@ -868,6 +959,14 @@ async def start_telegram_bot() -> None:
     _stop_flag = False
     _polling_task = asyncio.create_task(_polling_loop(), name="telegram_bot_polling")
     logger.info("Telegram bot started (chat_id=%s)", settings.telegram_chat_id or "any")
+
+    # Register alert handlers on the message bus
+    if message_bus:
+        message_bus.subscribe("order.sealed", _on_order_sealed)
+        message_bus.subscribe("reconciliation.fix_applied", _on_reconciliation_fix)
+        message_bus.subscribe("signal.all_agents_failed", _on_agents_failed)
+        message_bus.subscribe("signal.approved", _on_signal_approved)
+        logger.info("Telegram alert handlers registered on message bus")
 
 
 async def stop_telegram_bot() -> None:

@@ -129,8 +129,9 @@ async def lifespan(app: FastAPI):
     # Start interactive Telegram bot (long-polling, background task)
     if settings.telegram_bot_token:
         try:
+            from src.core.message_bus import message_bus
             from src.services.telegram_bot import start_telegram_bot
-            await start_telegram_bot()
+            await start_telegram_bot(message_bus=message_bus)
         except Exception as e:
             logger.warning("Telegram bot start failed (non-fatal): %s", e)
 
