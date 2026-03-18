@@ -70,3 +70,6 @@ uAlgoTra-4-bot.xlsx
 # school/package-lock.json
 # Bot env files
 bots/**/.env
+
+# Virtual Office state
+.office-state.json
