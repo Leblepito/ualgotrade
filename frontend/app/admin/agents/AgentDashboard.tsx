@@ -40,7 +40,7 @@ interface Agent {
 }
 
 /* ═══════════════════════════════════════════════════════════
-   MOCK DATA — replace with real WebSocket feeds
+   AGENT COLORS — maps agent names to UI theming
    ═══════════════════════════════════════════════════════════ */
 
 const AGENT_COLORS: Record<string, { color: string; colorMuted: string; glowColor: string; icon: string; nameTr: string }> = {
@@ -516,7 +516,7 @@ export function AgentDashboard() {
       setLoading(false);
     };
     fetchSwarm();
-    const iv = setInterval(fetchSwarm, 10_000);
+    const iv = setInterval(fetchSwarm, 15_000);
     return () => clearInterval(iv);
   }, []);
 
@@ -627,7 +627,7 @@ export function AgentDashboard() {
           {loading ? (
             <p className="text-xs text-white/30 py-8 text-center">Yükleniyor...</p>
           ) : agents.length === 0 ? (
-            <p className="text-xs text-white/30 py-8 text-center">Supervisor bağlantısı yok — ws://localhost:3334</p>
+            <p className="text-xs text-white/30 py-8 text-center">Supervisor bağlantısı bekleniyor... Ofis servisi aktif değil.</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {agents.map((agent, i) => (
@@ -674,7 +674,7 @@ export function AgentDashboard() {
         {selectedAgent && (
           <div className="mt-4 rounded-2xl border border-white/[0.06] px-4 py-3" style={{ background: "rgba(15,23,42,0.3)" }}>
             <div className="text-xs text-slate-500 text-center">
-              Agent communication available via Office Supervisor (ws://localhost:3334)
+              Agent iletişimi Office Supervisor üzerinden sağlanır.
             </div>
           </div>
         )}
