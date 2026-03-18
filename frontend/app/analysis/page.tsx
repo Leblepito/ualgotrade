@@ -12,6 +12,7 @@ import { Footer } from "@/components/Footer";
 import type { TradingSignal } from "@/types/swarm";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/Tabs";
 import { Switch } from "@/components/ui/switch";
+import { FinancialChart, type EnabledIndicators } from "@/components/FinancialChart";
 
 /* ── Shared symbol list (synced with BotDashboard + Signals) ── */
 const AVAILABLE_SYMBOLS = [
@@ -72,7 +73,7 @@ export default function AnalysisPage() {
   const [scanResults, setScanResults] = useState<ScanSetup[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
   const [botStatus, setBotStatus] = useState<BotStatus | null>(null);
-  const [tab, setTab] = useState<"scan" | "signals" | "positions">("scan");
+  const [tab, setTab] = useState<"scan" | "signals" | "positions" | "chart">("scan");
 
   // SMC overlay toggles
   const [showOrderBlocks, setShowOrderBlocks] = useState(true);
@@ -125,6 +126,11 @@ export default function AnalysisPage() {
   }, [activePositions, selectedSymbol]);
 
   const ticker = tickers[selectedSymbol];
+
+  const chartIndicators: EnabledIndicators = useMemo(() => ({
+    "market-structure": showOrderBlocks || showBreakerBlocks,
+    "support-resistance": true,
+  }), [showOrderBlocks, showBreakerBlocks]);
 
   return (
     <div className="flex flex-col min-h-screen bot-grid-bg" style={{ backgroundColor: "var(--u2-surface-base)" }}>
@@ -228,6 +234,7 @@ export default function AnalysisPage() {
           <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="mb-5">
             <TabsList variant="line" className="mb-5">
               <TabsTrigger value="scan">EW+SMC Scan</TabsTrigger>
+              <TabsTrigger value="chart">Chart</TabsTrigger>
               <TabsTrigger value="signals">Signals ({(wsSignals || []).length})</TabsTrigger>
               <TabsTrigger value="positions">Positions ({activePositions.length})</TabsTrigger>
             </TabsList>
@@ -369,6 +376,36 @@ export default function AnalysisPage() {
                   </p>
                 </div>
               )}
+            </div>
+          </TabsContent>
+
+          {/* ── Tab: Chart ── */}
+          <TabsContent value="chart">
+            <div>
+              {/* SMC Overlay Controls */}
+              <div className="flex flex-wrap items-center gap-4 mb-4 rounded-lg border px-4 py-2.5" style={{ borderColor: 'var(--u2-border-subtle)', background: 'var(--u2-surface-raised)' }}>
+                <span className="text-[10px] font-bold uppercase tracking-widest font-display" style={{ color: 'var(--u2-text-muted)' }}>SMC Overlays</span>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <Switch checked={showOrderBlocks} onCheckedChange={setShowOrderBlocks} size="sm" />
+                  <span className="text-xs font-medium" style={{ color: showOrderBlocks ? 'var(--u2-text-primary)' : 'var(--u2-text-muted)' }}>Order Blocks</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <Switch checked={showFVG} onCheckedChange={setShowFVG} size="sm" />
+                  <span className="text-xs font-medium" style={{ color: showFVG ? 'var(--u2-text-primary)' : 'var(--u2-text-muted)' }}>FVG</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <Switch checked={showBreakerBlocks} onCheckedChange={setShowBreakerBlocks} size="sm" />
+                  <span className="text-xs font-medium" style={{ color: showBreakerBlocks ? 'var(--u2-text-primary)' : 'var(--u2-text-muted)' }}>Breaker Blocks</span>
+                </label>
+              </div>
+
+              <div className="rounded-lg border overflow-hidden" style={{ borderColor: 'var(--u2-border-subtle)', height: '500px' }}>
+                <FinancialChart
+                  symbol={selectedSymbol}
+                  interval={selectedTf}
+                  enabledIndicators={chartIndicators}
+                />
+              </div>
             </div>
           </TabsContent>
 
