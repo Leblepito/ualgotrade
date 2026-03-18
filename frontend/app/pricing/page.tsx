@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/componen
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Separator } from "@/components/ui/separator";
+import { PLANS } from "@/lib/plan-config";
 
 type Plan = {
   code: "free" | "pro" | "premium";
@@ -26,7 +27,7 @@ type Plan = {
 const plans: Plan[] = [
   {
     code: "free",
-    name: "Free",
+    name: PLANS.free.name,
     price: "$0",
     period: "",
     subtitle: "Get started with the basics",
@@ -38,8 +39,8 @@ const plans: Plan[] = [
   },
   {
     code: "pro",
-    name: "Pro",
-    price: "$39.99",
+    name: PLANS.pro.name,
+    price: `$${PLANS.pro.price}`,
     period: "/mo",
     subtitle: "For serious retail traders",
     bullets: [
@@ -51,8 +52,8 @@ const plans: Plan[] = [
   },
   {
     code: "premium",
-    name: "Premium",
-    price: "$59.99",
+    name: PLANS.premium.name,
+    price: `$${PLANS.premium.price}`,
     period: "/mo",
     subtitle: "Higher limits for power users",
     bullets: [

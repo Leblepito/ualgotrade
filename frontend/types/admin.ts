@@ -34,6 +34,12 @@ export interface SystemStats {
     pro: number;
     premium: number;
   };
+  revenue?: {
+    mrr: number;
+    proPaid: number;
+    premiumPaid: number;
+    note: string;
+  };
 }
 
 export interface AdminSubscription {

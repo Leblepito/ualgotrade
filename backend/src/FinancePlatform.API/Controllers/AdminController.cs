@@ -266,11 +266,16 @@ public sealed class AdminController : ControllerBase
                 (SELECT COUNT(*) FROM app_user WHERE is_banned = true) AS banned_users,
                 (SELECT COUNT(*) FROM app_user u LEFT JOIN subscription s ON s.user_id = u.id AND s.status = 'active' WHERE COALESCE(s.plan_code, 'free') = 'free' AND u.status != 'deleted') AS free_count,
                 (SELECT COUNT(*) FROM subscription WHERE status = 'active' AND plan_code = 'pro') AS pro_count,
-                (SELECT COUNT(*) FROM subscription WHERE status = 'active' AND plan_code = 'premium') AS premium_count";
+                (SELECT COUNT(*) FROM subscription WHERE status = 'active' AND plan_code = 'premium') AS premium_count,
+                (SELECT COUNT(*) FROM subscription WHERE status = 'active' AND plan_code = 'pro' AND provider != 'admin_grant') AS pro_paid,
+                (SELECT COUNT(*) FROM subscription WHERE status = 'active' AND plan_code = 'premium' AND provider != 'admin_grant') AS premium_paid";
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         if (!await reader.ReadAsync(ct))
             return Ok(new { });
+
+        var proPaid = reader.GetInt64(7);
+        var premiumPaid = reader.GetInt64(8);
 
         return Ok(new
         {
@@ -283,6 +288,13 @@ public sealed class AdminController : ControllerBase
                 free = reader.GetInt64(4),
                 pro = reader.GetInt64(5),
                 premium = reader.GetInt64(6),
+            },
+            revenue = new
+            {
+                mrr = (proPaid * 39.99m) + (premiumPaid * 59.99m),
+                proPaid,
+                premiumPaid,
+                note = "Approximate — excludes admin_grant. Stripe is source of truth."
             }
         });
     }

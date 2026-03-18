@@ -152,6 +152,7 @@ export default function AdminDashboardPage() {
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activity, setActivity] = useState<any[]>([]);
 
   useEffect(() => {
     fetch(`${API_BASE}/api/admin/stats`, { credentials: "include" })
@@ -162,6 +163,21 @@ export default function AdminDashboardPage() {
       .then((data) => setStats(data))
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    const fetchActivity = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/audit-log?size=20`, { credentials: "include" });
+        if (res.ok) {
+          const data = await res.json();
+          setActivity(Array.isArray(data) ? data : data.entries ?? []);
+        }
+      } catch { /* silent */ }
+    };
+    fetchActivity();
+    const iv = setInterval(fetchActivity, 30_000);
+    return () => clearInterval(iv);
   }, []);
 
   const totalPlanUsers = stats
@@ -236,6 +252,19 @@ export default function AdminDashboardPage() {
         ) : null}
       </div>
 
+      {/* MRR Revenue Card */}
+      {stats?.revenue && (
+        <div className="grid grid-cols-1 gap-4 mb-8">
+          <StatCard
+            label="Monthly Revenue (MRR)"
+            value={`$${stats.revenue.mrr.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            sub={`${stats.revenue.proPaid} Pro + ${stats.revenue.premiumPaid} Premium (excl. admin grants)`}
+            accent="#ffaa00"
+            icon={<svg className="w-4 h-4 text-[#ffaa00]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>}
+          />
+        </div>
+      )}
+
       {/* Plan Breakdown + Quick Links row */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 mb-8">
         {/* Plan breakdown — 2 cols */}
@@ -298,19 +327,29 @@ export default function AdminDashboardPage() {
             Recent Activity
           </h2>
           <div className="space-y-2">
-            {[
-              { icon: "◆", color: "#00ff88", msg: "Platform running normally", time: "Now" },
-              { icon: "▶", color: "#00f0ff", msg: "Daily stats aggregated", time: "5m ago" },
-              { icon: "◆", color: "#ffaa00", msg: "Payment webhook processed", time: "12m ago" },
-              { icon: "▶", color: "#a855f7", msg: "New user signup", time: "18m ago" },
-              { icon: "◆", color: "#00f0ff", msg: "2FA verification completed", time: "1h ago" },
-            ].map((entry, i) => (
-              <div key={i} className="flex items-start gap-3 py-2" style={i > 0 ? { borderTop: "1px solid var(--u2-border-subtle)" } : undefined}>
-                <span className="text-[10px] font-mono mt-0.5 w-3 shrink-0" style={{ color: entry.color }}>{entry.icon}</span>
-                <span className="text-xs flex-1" style={{ color: "var(--u2-text-secondary)" }}>{entry.msg}</span>
-                <span className="text-[10px] font-mono shrink-0" style={{ color: "var(--u2-text-muted)" }}>{entry.time}</span>
-              </div>
-            ))}
+            {activity.length === 0 ? (
+              <p className="text-xs text-center py-4" style={{ color: "var(--u2-text-muted)" }}>No recent activity</p>
+            ) : activity.map((entry: any, i: number) => {
+              const actionColor = entry.action?.includes("login") ? "#00f0ff"
+                : entry.action?.includes("payment") || entry.action?.includes("subscription") ? "#ffaa00"
+                : entry.action?.includes("ban") || entry.action?.includes("error") ? "#ff3366"
+                : entry.action?.includes("register") || entry.action?.includes("signup") ? "#a855f7"
+                : "#00ff88";
+              const icon = entry.action?.includes("login") ? "▶"
+                : entry.action?.includes("complete") || entry.action?.includes("success") ? "✓"
+                : "◆";
+              const msg = entry.description ?? entry.action ?? "System event";
+              const time = entry.createdAt
+                ? new Date(entry.createdAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })
+                : "";
+              return (
+                <div key={entry.id ?? i} className="flex items-start gap-3 py-2" style={i > 0 ? { borderTop: "1px solid var(--u2-border-subtle)" } : undefined}>
+                  <span className="text-[10px] font-mono mt-0.5 w-3 shrink-0" style={{ color: actionColor }}>{icon}</span>
+                  <span className="text-xs flex-1 truncate" style={{ color: "var(--u2-text-secondary)" }}>{msg}</span>
+                  <span className="text-[10px] font-mono shrink-0" style={{ color: "var(--u2-text-muted)" }}>{time}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
