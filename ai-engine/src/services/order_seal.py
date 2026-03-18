@@ -56,7 +56,7 @@ class OrderSealService:
             sl_quantity=actual_sl_qty, tp1_quantity=actual_tp1_qty,
             tp2_quantity=actual_tp2_qty,
         )
-        seal = await self._db.insert_seal(seal)
+        seal = await self._db.insert_seal(seal) or seal
         await self._bus.publish("order.sealed", {
             "trade_id": trade_id, "symbol": symbol,
             "sl": stop_loss, "tp1": tp1, "tp2": tp2,
