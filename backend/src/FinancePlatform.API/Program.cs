@@ -274,7 +274,7 @@ builder.Services.AddRateLimiter(options =>
 
     options.AddFixedWindowLimiter("auth", opt =>
     {
-        opt.PermitLimit = 5;
+        opt.PermitLimit = 20;  // was 5 — raised to handle auto-refresh retries
         opt.Window = TimeSpan.FromMinutes(1);
     });
 
