@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
   } catch (e) {
     console.error(`[api/swarm] GET ${AI_ENGINE_URL}${path} failed:`, e);
     return NextResponse.json(
-      { error: "AI Engine unreachable", target: `${AI_ENGINE_URL}${path}`, details: String(e) },
+      { error: "AI Engine unreachable" },
       { status: 503 },
     );
   }
@@ -107,6 +107,18 @@ export async function POST(request: NextRequest) {
       break;
     case "orchestrate":
       path = "/orchestrate/run";
+      break;
+    case "marketing-weekly-cycle":
+      path = "/marketing/run-weekly-cycle";
+      break;
+    case "marketing-social-cycle":
+      path = "/marketing/run-social-cycle";
+      break;
+    case "marketing-seo-audit":
+      path = "/marketing/seo-audit";
+      break;
+    case "marketing-meta-tags":
+      path = "/marketing/generate-all-meta-tags";
       break;
     default:
       path = `/signals/${action}`;
@@ -135,7 +147,7 @@ export async function POST(request: NextRequest) {
   } catch (e) {
     console.error(`[api/swarm] POST ${AI_ENGINE_URL}${path} failed:`, e);
     return NextResponse.json(
-      { error: "AI Engine unreachable", target: `${AI_ENGINE_URL}${path}`, details: String(e) },
+      { error: "AI Engine unreachable" },
       { status: 503 },
     );
   }
