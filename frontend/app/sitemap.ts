@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { getSiteUrl, LOCALE_META } from "@/lib/site";
+import { getBlogPosts } from "@/lib/blog";
 
 const LOCALES = ["en", "tr", "th", "ar", "ru", "zh"] as const;
 
@@ -9,16 +10,18 @@ const PAGES = [
   { path: "/indicators", changeFrequency: "daily" as const, priority: 1 },
   { path: "/backtest", changeFrequency: "daily" as const, priority: 0.9 },
   { path: "/pricing", changeFrequency: "weekly" as const, priority: 0.9 },
+  { path: "/blog", changeFrequency: "daily" as const, priority: 0.8 },
   { path: "/privacy-policy", changeFrequency: "yearly" as const, priority: 0.3 },
   { path: "/terms-of-service", changeFrequency: "yearly" as const, priority: 0.3 },
 ];
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl();
   const now = new Date();
 
   const entries: MetadataRoute.Sitemap = [];
 
+  // Static pages
   for (const page of PAGES) {
     const alternates: Record<string, string> = {};
     for (const locale of LOCALES) {
@@ -33,6 +36,28 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: page.priority,
       alternates: { languages: alternates },
     });
+  }
+
+  // Dynamic blog posts
+  try {
+    const posts = await getBlogPosts("en");
+    for (const post of posts) {
+      const alternates: Record<string, string> = {};
+      for (const locale of LOCALES) {
+        alternates[locale] = `${siteUrl}/blog/${post.slug}?lang=${locale}`;
+      }
+      alternates["x-default"] = `${siteUrl}/blog/${post.slug}`;
+
+      entries.push({
+        url: `${siteUrl}/blog/${post.slug}`,
+        lastModified: post.date ? new Date(post.date) : now,
+        changeFrequency: "monthly",
+        priority: 0.7,
+        alternates: { languages: alternates },
+      });
+    }
+  } catch {
+    // Blog content not yet generated — skip
   }
 
   return entries;

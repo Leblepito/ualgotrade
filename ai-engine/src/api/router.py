@@ -22,3 +22,6 @@ api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
 
 from src.api.endpoints import execution
 api_router.include_router(execution.router, prefix="/execution", tags=["execution"])
+
+from src.api.marketing_router import router as marketing_router
+api_router.include_router(marketing_router, tags=["marketing"])
