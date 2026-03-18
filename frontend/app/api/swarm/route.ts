@@ -52,6 +52,14 @@ export async function GET(request: NextRequest) {
     case "bot-status":
       path = "/setups/bot/status";
       break;
+    case "consensus": {
+      const signalId = request.nextUrl.searchParams.get("signal_id");
+      if (!signalId) {
+        return NextResponse.json({ error: "signal_id required" }, { status: 400 });
+      }
+      path = `/orchestrator/consensus/${signalId}`;
+      break;
+    }
     case "signals":
     default:
       path = `/signals/recent?limit=${limit}`;
