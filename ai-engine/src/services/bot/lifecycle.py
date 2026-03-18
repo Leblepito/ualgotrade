@@ -160,7 +160,8 @@ class LifecycleMixin:
         self.state.is_running = False
         for task in (self._task,
                      getattr(self, "_sltp_task", None),
-                     getattr(self, "_hedge_task", None)):
+                     getattr(self, "_hedge_task", None),
+                     getattr(self, "_reconciliation_task", None)):
             if task:
                 task.cancel()
                 try:

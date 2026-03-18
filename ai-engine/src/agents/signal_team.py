@@ -61,6 +61,9 @@ class SignalTeamCoordinator:
 
             trade = await self.execution.execute(signal)
             if trade and getattr(trade, 'status', None) == "open":
+                total_qty = float(getattr(trade, 'quantity', 0) or 0)
+                tp1_qty = float(getattr(trade, 'tp1_quantity', total_qty * 0.6) or total_qty * 0.6)
+                tp2_qty = float(getattr(trade, 'tp2_quantity', total_qty * 0.4) or total_qty * 0.4)
                 await self.seal_service.seal(
                     trade_id=trade.trade_id,
                     symbol=symbol,
@@ -68,13 +71,13 @@ class SignalTeamCoordinator:
                     entry_price=trade.entry_price,
                     stop_loss=signal.stop_loss,
                     tp1=signal.take_profit,
-                    tp2=getattr(signal, 'tp2', signal.take_profit),
-                    sl_order_id=trade.sl_order_id,
-                    tp1_order_id=trade.tp1_order_id,
-                    tp2_order_id=trade.tp2_order_id,
-                    actual_sl_qty=trade.actual_sl_quantity,
-                    actual_tp1_qty=trade.actual_tp1_quantity,
-                    actual_tp2_qty=trade.actual_tp2_quantity,
+                    tp2=getattr(signal, 'tp2', None) or signal.take_profit,
+                    sl_order_id=str(getattr(trade, 'sl_order_id', '')),
+                    tp1_order_id=str(getattr(trade, 'tp1_order_id', '')),
+                    tp2_order_id=str(getattr(trade, 'tp2_order_id', '')),
+                    actual_sl_qty=total_qty,
+                    actual_tp1_qty=tp1_qty,
+                    actual_tp2_qty=tp2_qty,
                 )
 
         return consensus_result
@@ -89,11 +92,12 @@ class SignalTeamCoordinator:
 
         if len(successful) < 2:
             logger.error(f"ALL_AGENTS_FAILED: {symbol} — {3 - len(successful)} failures")
-            asyncio.ensure_future(self._bus.publish("signal.all_agents_failed", {
+            task = asyncio.create_task(self._bus.publish("signal.all_agents_failed", {
                 "symbol": symbol,
                 "failed_agents": [n for n, r in [("technical", tech), ("alpha", alpha), ("risk", risk)]
                                   if isinstance(r, Exception)],
             }))
+            task.add_done_callback(lambda t: logger.warning("bus publish failed: %s", t.exception()) if t.exception() else None)
             return None
 
         # If risk failed, use cautious fallback
@@ -122,5 +126,6 @@ class SignalTeamCoordinator:
             entry_price=tech.get("entry_price", 0.0),
             stop_loss=tech.get("stop_loss", 0.0),
             take_profit=tech.get("take_profit", 0.0),
+            tp2=tech.get("tp2", tech.get("take_profit", 0.0)),
             risk_reward=tech.get("risk_reward", 0.0),
         )

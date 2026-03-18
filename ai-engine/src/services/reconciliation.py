@@ -148,7 +148,7 @@ class ReconciliationService:
     def _matches_position_side(self, order, seal_position_side: str) -> bool:
         if seal_position_side == "BOTH":
             return True
-        return getattr(order, 'positionSide', 'BOTH') == seal_position_side
+        return getattr(order, 'positionSide', '') == seal_position_side
 
     async def _place_order(self, seal: OrderSeal, purpose: str, price: float, qty: float) -> str:
         # Derive side from position_side

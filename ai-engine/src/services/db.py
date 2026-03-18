@@ -398,7 +398,7 @@ class DatabasePool:
 
         -- Order seal — one immutable seal per trade position
         CREATE TABLE IF NOT EXISTS order_seal (
-            id            SERIAL PRIMARY KEY,
+            id            BIGSERIAL PRIMARY KEY,
             trade_id      VARCHAR(100) UNIQUE NOT NULL,
             symbol        VARCHAR(20) NOT NULL,
             position_side VARCHAR(10) NOT NULL DEFAULT 'BOTH',
@@ -426,7 +426,7 @@ class DatabasePool:
         -- Reconciliation audit log
         CREATE TABLE IF NOT EXISTS reconciliation_log (
             id         BIGSERIAL PRIMARY KEY,
-            seal_id    INT NOT NULL REFERENCES order_seal(id) ON DELETE CASCADE,
+            seal_id    BIGINT NOT NULL REFERENCES order_seal(id),
             action     VARCHAR(100) NOT NULL,
             details    JSONB NOT NULL DEFAULT '{}',
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -668,22 +668,26 @@ class DatabasePool:
         rows = await self.fetch("SELECT * FROM order_seal WHERE is_active=TRUE")
         return [self._row_to_seal(r) for r in rows]
 
-    async def insert_seal(self, seal) -> None:
-        """Persist a new OrderSeal to the database."""
+    async def insert_seal(self, seal):
+        """Persist a new OrderSeal to the database, returning the seal with its generated id."""
         if self._should_use_memory:
-            return
-        await self.execute(
+            return seal
+        row = await self.fetchrow(
             """INSERT INTO order_seal
                (trade_id, symbol, position_side, sealed_by,
                 entry_price, stop_loss, take_profit_1, take_profit_2,
                 sl_order_id, tp1_order_id, tp2_order_id,
                 sl_quantity, tp1_quantity, tp2_quantity)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)""",
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+               RETURNING id""",
             seal.trade_id, seal.symbol, seal.position_side, seal.sealed_by,
             seal.entry_price, seal.stop_loss, seal.take_profit_1, seal.take_profit_2,
             seal.sl_order_id, seal.tp1_order_id, seal.tp2_order_id,
             seal.sl_quantity, seal.tp1_quantity, seal.tp2_quantity,
         )
+        if row:
+            seal.id = row["id"]
+        return seal
 
     async def update_seal(self, seal) -> None:
         """Update mutable fields on an existing seal (order IDs, fill flags, active state)."""
@@ -692,10 +696,12 @@ class DatabasePool:
         await self.execute(
             """UPDATE order_seal SET
                sl_order_id=$2, tp1_order_id=$3, tp2_order_id=$4,
-               sl_quantity=$5, tp1_filled=$6, tp2_filled=$7, is_active=$8
+               sl_quantity=$5, tp1_quantity=$6, tp2_quantity=$7,
+               tp1_filled=$8, tp2_filled=$9, is_active=$10
             WHERE id=$1""",
             seal.id, seal.sl_order_id, seal.tp1_order_id, seal.tp2_order_id,
-            seal.sl_quantity, seal.tp1_filled, seal.tp2_filled, seal.is_active,
+            seal.sl_quantity, seal.tp1_quantity, seal.tp2_quantity,
+            seal.tp1_filled, seal.tp2_filled, seal.is_active,
         )
 
     async def deactivate_seal(self, trade_id: str) -> None:

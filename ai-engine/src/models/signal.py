@@ -36,6 +36,7 @@ class Signal(BaseModel):
     entry_price: float | None = None
     stop_loss: float | None = None
     take_profit: float | None = None
+    tp2: float | None = None
     risk_reward: float | None = None
     timeframe: str = "1h"
     strategy_id: str = "default"
