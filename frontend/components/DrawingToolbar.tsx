@@ -8,6 +8,8 @@ interface DrawingToolbarProps {
     activeTool: DrawingTool;
     onToolChange: (tool: DrawingTool) => void;
     onClearAll: () => void;
+    onUndo?: () => void;
+    canUndo?: boolean;
     drawingCount: number;
 }
 
@@ -64,7 +66,7 @@ const TOOLS: { id: DrawingTool; label: string; icon: React.ReactNode }[] = [
     },
 ];
 
-export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onToolChange, onClearAll, drawingCount }) => {
+export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onToolChange, onClearAll, onUndo, canUndo, drawingCount }) => {
     const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
         const ids = TOOLS.map((t) => t.id);
         const idx = ids.indexOf(activeTool);
@@ -100,21 +102,37 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onTo
                     </button>
                 ))}
 
-                {drawingCount > 0 && (
+                {(drawingCount > 0 || canUndo) && (
                     <>
                         <div className="w-px h-5 bg-white/[0.06] mx-1 flex-shrink-0" />
-                        <button
-                            onClick={onClearAll}
-                            title="Tümünü Sil"
-                            className="flex-shrink-0 p-1.5 sm:p-2 rounded-lg text-[#ff3366]/60 hover:text-[#ff3366] hover:bg-[#ff3366]/10 transition-all duration-200"
-                        >
-                            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                                <path d="M3 6h18" />
-                                <path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" />
-                                <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
-                            </svg>
-                        </button>
-                        <span className="text-[10px] text-slate-600 font-mono px-1 flex-shrink-0">{drawingCount}</span>
+                        {onUndo && canUndo && (
+                            <button
+                                onClick={onUndo}
+                                title="Geri Al"
+                                className="flex-shrink-0 p-1.5 sm:p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.04] transition-all duration-200"
+                            >
+                                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                                    <path d="M3 7v6h6" />
+                                    <path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13" />
+                                </svg>
+                            </button>
+                        )}
+                        {drawingCount > 0 && (
+                            <>
+                                <button
+                                    onClick={onClearAll}
+                                    title="Tumunu Sil"
+                                    className="flex-shrink-0 p-1.5 sm:p-2 rounded-lg text-[#ff3366]/60 hover:text-[#ff3366] hover:bg-[#ff3366]/10 transition-all duration-200"
+                                >
+                                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                                        <path d="M3 6h18" />
+                                        <path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" />
+                                        <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
+                                    </svg>
+                                </button>
+                                <span className="text-[10px] text-slate-600 font-mono px-1 flex-shrink-0">{drawingCount}</span>
+                            </>
+                        )}
                     </>
                 )}
             </div>
