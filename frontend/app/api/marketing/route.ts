@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const action = searchParams.get("action") || "";
 
-  const allowedActions = ["run-weekly-cycle", "run-social-cycle", "seo-audit", "generate-all-meta-tags"];
+  const allowedActions = ["run-weekly-cycle", "run-social-cycle", "seo-audit", "generate-all-meta-tags", "generate-plan"];
   if (!allowedActions.includes(action)) {
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   }

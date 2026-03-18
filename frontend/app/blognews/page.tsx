@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Script from "next/script";
 import { Twitter, Instagram, Facebook, ArrowRight, ChevronDown } from "lucide-react";
 import { SITE_NAME } from "@/lib/site";
 import { Navbar } from "@/components/layout/Navbar";
@@ -453,6 +454,11 @@ export default function BlogNewsPage() {
           >
             {/* Twitter/X embed widget */}
             <div className="p-6">
+              <Script
+                src="https://platform.twitter.com/widgets.js"
+                strategy="lazyOnload"
+                async
+              />
               <a
                 className="twitter-timeline"
                 data-theme="dark"

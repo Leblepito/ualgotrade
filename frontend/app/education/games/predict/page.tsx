@@ -25,7 +25,7 @@ const DURATIONS = [
 const AMOUNTS = [100, 500, 1000, 5000];
 
 export default function PredictPage() {
-  const { user, isLoading: authLoading, isLoggedIn } = useUser();
+  const { isLoading: authLoading, isLoggedIn } = useUser();
   const { data: wallet, refresh: refreshBalance } = useCoinBalance();
   const [activePreds, setActivePreds] = useState<Prediction[]>([]);
   const [historyPreds, setHistoryPreds] = useState<Prediction[]>([]);

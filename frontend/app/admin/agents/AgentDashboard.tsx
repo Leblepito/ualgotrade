@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { cn } from "@/lib/cn";
-import { Navbar } from "@/components/layout/Navbar";
 
 /* ═══════════════════════════════════════════════════════════
    TYPES
@@ -766,7 +765,6 @@ export function AgentDashboard() {
 
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <Navbar />
       {/* ── Keyframe Animations ── */}
       <style>{`
         @keyframes thinking-bounce {

@@ -262,7 +262,10 @@ export async function validate2FA(tempToken: string, code: string) {
     credentials: "include",
     body: JSON.stringify({ tempToken, code }),
   });
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) {
+    const errData = await res.json().catch(() => null);
+    throw new Error(errData?.error || "Invalid 2FA code");
+  }
   const data = await res.json();
   setAccessToken("__httponly__");
   window.dispatchEvent(new Event("auth-change"));
@@ -276,7 +279,10 @@ export async function validateBackupCode(tempToken: string, code: string) {
     credentials: "include",
     body: JSON.stringify({ tempToken, code }),
   });
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) {
+    const errData = await res.json().catch(() => null);
+    throw new Error(errData?.error || "Invalid backup code");
+  }
   const data = await res.json();
   setAccessToken("__httponly__");
   window.dispatchEvent(new Event("auth-change"));

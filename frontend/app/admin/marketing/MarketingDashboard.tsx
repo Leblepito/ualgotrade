@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Navbar } from "@/components/layout/Navbar";
 import {
     RefreshCw,
     Globe,
@@ -117,7 +116,6 @@ export default function MarketingDashboard() {
 
     return (
         <div className="min-h-screen" style={{ background: 'var(--u2-bg-base)' }}>
-            <Navbar />
             <div className="max-w-5xl mx-auto px-4 py-10 sm:px-6 lg:px-8">
                 {/* Header */}
                 <div className="mb-8">

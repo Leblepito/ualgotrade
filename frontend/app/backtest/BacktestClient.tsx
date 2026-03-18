@@ -57,7 +57,7 @@ export default function BacktestClient() {
   const handleAddToCompare = useCallback(() => {
     if (!canRunBacktest) { setUpgradeOpen(true); return; }
     if (compareQueue.length >= 3) return;
-    const label = `${formState.strategy?.indicatorType ?? "Strategy"} ${compareQueue.length + 1}`;
+    const label = `${formState.indicatorType ?? "Strategy"} ${compareQueue.length + 1}`;
     setCompareQueue((prev) => [...prev, { label, formState: { ...formState } }]);
   }, [canRunBacktest, compareQueue.length, formState]);
 

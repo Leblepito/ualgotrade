@@ -121,8 +121,27 @@ namespace FinancePlatform.API.Controllers
             var featuresJson = reader.IsDBNull(12) ? "[]" : reader.GetString(12);
             var features = JsonSerializer.Deserialize<List<string>>(featuresJson) ?? new List<string>();
 
-            // Get reviews
+            // Capture all fields before closing the reader
+            var itemId        = reader.GetGuid(0);
+            var itemSlug      = reader.GetString(1);
+            var itemName      = reader.GetString(2);
+            var itemDesc      = reader.IsDBNull(3) ? null : reader.GetString(3);
+            var itemCategory  = reader.GetString(4);
+            var itemProvider  = reader.GetString(5);
+            var itemPriceUsd  = reader.GetDecimal(6);
+            var itemIsFree    = reader.GetBoolean(7);
+            var itemIsSub     = reader.GetBoolean(8);
+            var itemMinPlan   = reader.GetString(9);
+            var itemIcon      = reader.GetString(10);
+            var itemPreview   = reader.IsDBNull(11) ? null : reader.GetString(11);
+            var itemRatingAvg = reader.GetDecimal(13);
+            var itemRatingCnt = reader.GetInt32(14);
+            var itemDlCount   = reader.GetInt32(15);
+            var itemIsOwned   = reader.GetBoolean(16);
+
             await reader.CloseAsync();
+
+            // Get reviews
             await using var reviewCmd = conn.CreateCommand();
             reviewCmd.CommandText = @"
                 SELECT ir.rating, ir.review_text, ir.created_at
@@ -146,23 +165,23 @@ namespace FinancePlatform.API.Controllers
 
             return Ok(new
             {
-                id = reader.GetGuid(0),
-                slug = reader.GetString(1),
-                name = reader.GetString(2),
-                description = reader.IsDBNull(3) ? null : reader.GetString(3),
-                category = reader.GetString(4),
-                provider = reader.GetString(5),
-                priceUsd = reader.GetDecimal(6),
-                isFree = reader.GetBoolean(7),
-                isSubscription = reader.GetBoolean(8),
-                minPlan = reader.GetString(9),
-                iconEmoji = reader.GetString(10),
-                previewImage = reader.IsDBNull(11) ? null : reader.GetString(11),
+                id = itemId,
+                slug = itemSlug,
+                name = itemName,
+                description = itemDesc,
+                category = itemCategory,
+                provider = itemProvider,
+                priceUsd = itemPriceUsd,
+                isFree = itemIsFree,
+                isSubscription = itemIsSub,
+                minPlan = itemMinPlan,
+                iconEmoji = itemIcon,
+                previewImage = itemPreview,
                 features,
-                ratingAvg = reader.GetDecimal(13),
-                ratingCount = reader.GetInt32(14),
-                downloadCount = reader.GetInt32(15),
-                isOwned = reader.GetBoolean(16),
+                ratingAvg = itemRatingAvg,
+                ratingCount = itemRatingCnt,
+                downloadCount = itemDlCount,
+                isOwned = itemIsOwned,
                 reviews,
             });
         }

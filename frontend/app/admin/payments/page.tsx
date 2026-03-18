@@ -39,9 +39,10 @@ export default function AdminPaymentsPage() {
     try {
       const res = await fetch(`${API_BASE}/api/admin/subscriptions?${params}`, { credentials: "include" });
       if (!res.ok) throw new Error();
-      const data: AdminSubscription[] = await res.json();
-      setSubs(data);
-      setHasMore(data.length === 50);
+      const data: { subscriptions: AdminSubscription[]; page: number; size: number } = await res.json();
+      const list = data.subscriptions ?? [];
+      setSubs(list);
+      setHasMore(list.length === 50);
     } catch {
       setSubs([]);
     } finally {

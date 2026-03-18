@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getAccessToken, postAuthed } from "@/lib/auth";
+import { getAccessToken, patchJson } from "@/lib/auth";
 import { useUser } from "@/hooks/useUser";
 import { useI18n } from "@/lib/i18n/context";
 import { apiBaseUrl } from "@/lib/publicEnv";
@@ -106,7 +106,7 @@ export default function SettingsPage() {
     setSaving(true);
     setSaveMsg(null);
     try {
-      await postAuthed("/api/account/display-name", { displayName: displayName.trim() });
+      await patchJson("/api/account/display-name", { displayName: displayName.trim() });
       setSaveMsg(t("settings_saved"));
       setTimeout(() => setSaveMsg(null), 3000);
     } catch {

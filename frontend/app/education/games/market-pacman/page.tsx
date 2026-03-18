@@ -141,7 +141,7 @@ export default function MarketPacManPage() {
     ];
 
     st.frightMode = 0;
-    setMessage("HAZIR!");
+    setMessage("READY!");
     setGameState("playing");
     setTimeout(() => setMessage(""), 2000);
   }, []);
@@ -217,7 +217,7 @@ export default function MarketPacManPage() {
           addXP(XP_TABLE.pacman_order_block);
           setSessionXp((x) => x + XP_TABLE.pacman_order_block);
           st.frightMode = 600;
-          setMessage("BULL MARKET! AVLA BALINALARI!");
+          setMessage("BULL MARKET! HUNT THE WHALES!");
           setTimeout(() => setMessage(""), 2000);
         }
         if (st.dotsEaten === st.dotsTotal) {

@@ -62,10 +62,10 @@ export default function AuthClient() {
 
     try {
       if (mode === "signin") {
-        const result = await signIn(email.trim(), password);
-        if ("requires2FA" in result && result.requires2FA) {
+        const signInResult = await signIn(email.trim(), password);
+        if ("requires2FA" in signInResult && signInResult.requires2FA) {
           setNeeds2FA(true);
-          setTempToken(result.tempToken);
+          setTempToken(signInResult.tempToken);
           setLoading(false);
           return;
         }

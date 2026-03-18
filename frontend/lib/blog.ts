@@ -66,11 +66,56 @@ function parseFrontmatter(content: string): {
 }
 
 /**
+ * Escape HTML special characters to prevent XSS when inserting raw text into HTML.
+ */
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Validate that a URL uses only safe schemes (http/https).
+ * Returns the URL unchanged if safe, or "#" if unsafe (e.g. javascript:).
+ */
+function safeHref(url: string): string {
+  const trimmed = url.trim();
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("/") || trimmed.startsWith("#")) {
+    return trimmed;
+  }
+  return "#";
+}
+
+/**
  * Convert Markdown to basic HTML (without external dependencies).
  * For production, consider using remark/rehype or next-mdx-remote.
+ *
+ * Security: code blocks/inline-code content is HTML-escaped; link hrefs are
+ * validated against safe schemes to prevent javascript: XSS injection.
  */
 function markdownToHtml(markdown: string): string {
-  const html = markdown
+  // Step 1: extract fenced code blocks so their content is never processed
+  // as markdown and is always HTML-escaped.
+  const codeBlockPlaceholders: string[] = [];
+  let processed = markdown.replace(/```(\w*)\n?([\s\S]*?)```/g, (_match, _lang, code: string) => {
+    const idx = codeBlockPlaceholders.length;
+    codeBlockPlaceholders.push(`<pre><code>${escapeHtml(code)}</code></pre>`);
+    return `\x00CODEBLOCK_${idx}\x00`;
+  });
+
+  // Step 2: inline code — escape content
+  const inlineCodePlaceholders: string[] = [];
+  processed = processed.replace(/`([^`]+)`/g, (_match, code: string) => {
+    const idx = inlineCodePlaceholders.length;
+    inlineCodePlaceholders.push(`<code>${escapeHtml(code)}</code>`);
+    return `\x00INLINECODE_${idx}\x00`;
+  });
+
+  // Step 3: apply markdown transforms on safe text
+  const html = processed
     // Headers
     .replace(/^### (.+)$/gm, "<h3>$1</h3>")
     .replace(/^## (.+)$/gm, "<h2>$1</h2>")
@@ -79,23 +124,25 @@ function markdownToHtml(markdown: string): string {
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     // Italic
     .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    // Code blocks
-    .replace(/```[\s\S]*?```/g, (match) => {
-      const code = match.replace(/```\w*\n?/, "").replace(/```$/, "");
-      return `<pre><code>${code}</code></pre>`;
+    // Links — validate href scheme
+    .replace(/\[(.+?)\]\((.+?)\)/g, (_m, text: string, href: string) => {
+      return `<a href="${escapeHtml(safeHref(href))}" rel="noopener noreferrer">${text}</a>`;
     })
-    // Inline code
-    .replace(/`(.+?)`/g, "<code>$1</code>")
-    // Links
-    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2">$1</a>')
     // Unordered lists
     .replace(/^- (.+)$/gm, "<li>$1</li>")
-    // Paragraphs (double newlines)
-    .replace(/\n\n/g, "</p><p>")
-    // Wrap in paragraph tags
-    .replace(/^(?!<[h|l|p|u|o|b|c|p])/gm, "");
+    // Paragraphs (double newlines) — only between non-block-level lines
+    .replace(/\n\n/g, "</p><p>");
 
-  return `<p>${html}</p>`;
+  // Step 4: restore placeholders
+  let result = `<p>${html}</p>`;
+  inlineCodePlaceholders.forEach((val, i) => {
+    result = result.replace(`\x00INLINECODE_${i}\x00`, val);
+  });
+  codeBlockPlaceholders.forEach((val, i) => {
+    result = result.replace(`\x00CODEBLOCK_${i}\x00`, val);
+  });
+
+  return result;
 }
 
 /**

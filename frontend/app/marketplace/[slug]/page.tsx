@@ -150,7 +150,7 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ indicatorId: item.id, rating, comment }),
+      body: JSON.stringify({ indicatorSlug: item.slug, rating, reviewText: comment }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => null);

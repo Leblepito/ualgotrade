@@ -80,7 +80,7 @@ namespace FinancePlatform.API.Controllers
             {
                 id = newId,
                 ageGroup = "adults",
-                displayName = (string)null,
+                displayName = (string?)null,
                 avatarEmoji = "🦉",
                 xpTotal = 0,
                 level = 1,
@@ -96,9 +96,8 @@ namespace FinancePlatform.API.Controllers
         public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileRequest request, CancellationToken ct)
         {
             var userId = AuthService.GetUserId(User);
-            var validAgeGroups = new[] { "kids", "teens", "adults" };
 
-            if (request.AgeGroup != null && !Array.Exists(validAgeGroups, x => x == request.AgeGroup))
+            if (request.AgeGroup != null && !Array.Exists(ValidAgeGroups, x => x == request.AgeGroup))
                 return BadRequest(new { error = "Invalid age group. Must be kids, teens, or adults." });
 
             await using var conn = await _db.OpenConnectionAsync(ct);

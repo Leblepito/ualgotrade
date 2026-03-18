@@ -1,5 +1,4 @@
-import { mergeProps } from "@base-ui/react/merge-props"
-import { useRender } from "@base-ui/react/use-render"
+import type { HTMLAttributes } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/cn"
@@ -19,6 +18,19 @@ const badgeVariants = cva(
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
+        // Semantic aliases used in tests and across the project
+        success:
+          "bg-emerald-500/10 border-emerald-500/30 text-emerald-400",
+        danger:
+          "bg-destructive/10 border-destructive/30 text-destructive",
+        warning:
+          "bg-amber-500/10 border-amber-500/30 text-amber-400",
+        info:
+          "bg-blue-500/10 border-blue-500/30 text-blue-400",
+        neutral:
+          "bg-muted border-border text-muted-foreground",
+        accent:
+          "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]",
       },
     },
     defaultVariants: {
@@ -27,26 +39,30 @@ const badgeVariants = cva(
   }
 )
 
+export type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>["variant"]>
+
+type BadgeProps = HTMLAttributes<HTMLSpanElement> &
+  VariantProps<typeof badgeVariants> & {
+    /** Renders a small coloured dot indicator before children */
+    dot?: boolean
+  }
+
 function Badge({
   className,
   variant = "default",
-  render,
+  dot = false,
+  children,
   ...props
-}: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
-  return useRender({
-    defaultTagName: "span",
-    props: mergeProps<"span">(
-      {
-        className: cn(badgeVariants({ variant }), className),
-      },
-      props
-    ),
-    render,
-    state: {
-      slot: "badge",
-      variant,
-    },
-  })
+}: BadgeProps) {
+  return (
+    <span
+      className={cn(badgeVariants({ variant }), className)}
+      {...props}
+    >
+      {dot && <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />}
+      {children}
+    </span>
+  )
 }
 
 export { Badge, badgeVariants }
