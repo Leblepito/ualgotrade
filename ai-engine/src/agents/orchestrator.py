@@ -25,6 +25,7 @@ from collections import deque
 from datetime import datetime, timezone
 
 from src.agents.base_agent import BaseAgent
+from src.agents.signal_team import SignalTeamCoordinator
 from src.core.decision_engine import decision_engine
 from src.core.message_bus import message_bus, TOPIC_SIGNAL_APPROVED
 from src.core.pipeline import RoundPipeline
@@ -416,6 +417,13 @@ class PrimeOrchestrator(BaseAgent):
 
     async def _run_round_pipeline(self, symbol: str, timeframe: str) -> dict:
         """Execute round-based collaborative pipeline."""
+        if self._signal_team is not None:
+            candles = await self._get_candles(symbol, timeframe=timeframe)
+            return await self._signal_team.run_cycle(symbol, candles) or {
+                "status": "no_signal",
+                "reason": "SignalTeamCoordinator skipped (sealed or insufficient agents)",
+            }
+
         from src.agents.alpha_scout import alpha_scout
         from src.agents.risk_sentinel import risk_sentinel
         from src.agents.technical_analyst import technical_analyst

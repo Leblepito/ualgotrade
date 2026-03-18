@@ -52,7 +52,10 @@ from src.services.bot.position_manager import PositionManager
 from src.services.bot.executor import TradeExecutor
 from src.services.bot.reconciler import OrderReconciler
 from src.services.bot.scanner import SetupScanner
+from src.services.order_seal import OrderSealGuard, OrderSealService
+from src.services.reconciliation import ReconciliationService
 
+from src.core.message_bus import message_bus
 from src.services.bot.lifecycle import LifecycleMixin
 from src.services.bot.position_mgmt import PositionMgmtMixin
 from src.services.bot.hedge_coord import HedgeCoordMixin
@@ -111,6 +114,24 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
         self._position_manager = PositionManager(
             self._trading_client, self._order_placer, self.state, self.config,
         ) if self._trading_client else None
+
+        # Order Seal system
+        from src.services.db import db_pool
+        self._seal_guard = OrderSealGuard(db_pool)
+        self._seal_service = OrderSealService(db_pool, message_bus)
+        if self._order_placer is not None:
+            self._order_placer._seal_guard = self._seal_guard
+
+        # Reconciliation Service
+        self._reconciliation_service = ReconciliationService(
+            db=db_pool,
+            client=self._trading_client,
+            order_placer=self._order_placer,
+            seal_service=self._seal_service,
+            message_bus=message_bus,
+        )
+        if self._order_placer is not None:
+            self._order_placer._reconciliation = self._reconciliation_service
 
     # ── Exchange Order Helpers ──────────────────────────────────────────
 
@@ -1070,6 +1091,13 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                     )
                     trade.stop_loss = be_price
                     self.save_state()
+                    if hasattr(self, '_seal_service') and self._seal_service is not None:
+                        try:
+                            await self._seal_service.mark_tp_filled(
+                                trade.trade_id, tp_number=1, remaining_qty=remaining_qty
+                            )
+                        except Exception as _seal_err:
+                            logger.warning("[WS] seal mark_tp_filled(1) failed: %s", _seal_err)
                     await send_alert(
                         f"\U0001f3af <b>TP1 HIT {symbol}</b> — SL → breakeven\n"
                         f"New SL: <code>${be_price:,.4f}</code>"
@@ -1088,6 +1116,13 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                 self.state.closed_trades.append(trade)
                 self._update_portfolio(trade)
                 self.save_state()
+                if hasattr(self, '_seal_service') and self._seal_service is not None:
+                    try:
+                        await self._seal_service.mark_tp_filled(
+                            trade.trade_id, tp_number=2, remaining_qty=0.0
+                        )
+                    except Exception as _seal_err:
+                        logger.warning("[WS] seal mark_tp_filled(2) failed: %s", _seal_err)
                 if trade.sl_order_id and trade.sl_order_id > 0:
                     try:
                         await self._trading_client.cancel_order(symbol, trade.sl_order_id)

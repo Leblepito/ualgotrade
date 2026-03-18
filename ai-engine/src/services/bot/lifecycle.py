@@ -115,6 +115,8 @@ class LifecycleMixin:
         self._task = asyncio.create_task(self._scan_loop())
         self._sltp_task = asyncio.create_task(self._verify_sl_tp_loop())
         self._hedge_task = asyncio.create_task(self._hedge_loop())
+        if hasattr(self, '_reconciliation_service') and self._reconciliation_service is not None:
+            self._reconciliation_task = asyncio.create_task(self._reconciliation_service.start())
 
         if self.config.mode == BotMode.LIVE and self._trading_client:
             try:
