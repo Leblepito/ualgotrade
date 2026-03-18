@@ -63,3 +63,25 @@ test.describe("Admin Access Control", () => {
     });
   }
 });
+
+test.describe("Marketing Dashboard", () => {
+  test("marketing page shows enabled action buttons", async ({ page }) => {
+    await page.goto("/admin/marketing");
+    const buttons = page.locator("button");
+    const buttonTexts = await buttons.allTextContents();
+    const hasRunButton = buttonTexts.some(t => /run|generate/i.test(t));
+    expect(hasRunButton).toBeTruthy();
+  });
+
+  test("marketing page has region selector", async ({ page }) => {
+    await page.goto("/admin/marketing");
+    const regionSelector = page.locator("select").first();
+    await expect(regionSelector).toBeVisible();
+  });
+
+  test("marketing page does not show Phase 5 disabled state", async ({ page }) => {
+    await page.goto("/admin/marketing");
+    const content = await page.textContent("body");
+    expect(content).not.toContain("(Phase 5)");
+  });
+});
