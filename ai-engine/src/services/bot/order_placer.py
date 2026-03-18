@@ -38,9 +38,11 @@ def classify_orders(orders: list[dict]) -> tuple[list[dict], list[dict]]:
 class OrderPlacer:
     """Manages SL/TP order placement on Binance."""
 
-    def __init__(self, trading_client):
+    def __init__(self, trading_client, seal_guard=None, reconciliation=None):
         self._client = trading_client
         self._symbol_locks: dict[str, asyncio.Lock] = {}
+        self._seal_guard = seal_guard
+        self._reconciliation = reconciliation
 
     def get_symbol_lock(self, symbol: str) -> asyncio.Lock:
         """Get or create a per-symbol asyncio.Lock for order operations."""
@@ -138,6 +140,15 @@ class OrderPlacer:
 
         Atomic: cancel ALL first, verify clean slate, then place new orders.
         """
+        # Seal guard: sealed trades cannot have orders replaced
+        if self._seal_guard:
+            trade_id = getattr(trade, 'trade_id', None) or str(getattr(trade, 'id', ''))
+            if trade_id and not await self._seal_guard.can_modify_orders(trade_id):
+                logger.info(f"SEALED: {trade.symbol} — delegating to ReconciliationService")
+                if self._reconciliation:
+                    await self._reconciliation.reconcile_single(trade_id)
+                return
+
         async with self.get_symbol_lock(trade.symbol):
             min_notional = info.get("min_notional", 5.0)
 

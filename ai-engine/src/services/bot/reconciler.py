@@ -51,6 +51,7 @@ class OrderReconciler:
         self._funding_rates = funding_rates if funding_rates is not None else {}
         self._wallet_cache_ref = wallet_cache_ref or [None]
         self._wallet_last_fetch_ref = wallet_last_fetch_ref or [0.0]
+        self._seal_guard = None
 
     # ── Public entry point ─────────────────────────────────────────
 
@@ -188,6 +189,12 @@ class OrderReconciler:
                             )
                         except Exception:
                             pass
+
+                    if self._seal_guard:
+                        trade_id = getattr(trade, 'trade_id', None) or str(getattr(trade, 'id', ''))
+                        if trade_id and not await self._seal_guard.can_modify_orders(trade_id):
+                            logger.debug(f"SEALED: Skipping reconciliation for {trade_id}")
+                            continue  # ReconciliationService handles sealed trades
 
                     # Sync quantity
                     if abs(trade.quantity - pos_amt) / max(trade.quantity, 0.0001) > 0.01:
