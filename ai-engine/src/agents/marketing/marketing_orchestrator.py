@@ -1,4 +1,8 @@
-"""Marketing Orchestrator — Coordinates the Marketing Swarm agents for u2Algo."""
+"""Marketing Orchestrator — Coordinates the full Marketing Swarm for u2Algo.
+
+Workflow:
+  SEO Strategist → Content Creator → Localization Agent → Social Media Swarm → Analytics
+"""
 import asyncio
 import json
 import logging
@@ -11,25 +15,28 @@ from .analytics_agent import analytics_agent
 from .content_creator import content_creator
 from .localization_agent import localization_agent, SUPPORTED_LOCALES
 from .seo_strategist import seo_strategist
+from .social_media import social_orchestrator
 
 logger = logging.getLogger("agent.marketing_orchestrator")
 
 
 class MarketingOrchestrator:
-    """Coordinates the full marketing workflow: SEO strategy → content → localization → distribution.
+    """Coordinates the full marketing workflow:
+    SEO strategy → content writing → localization → social media → analytics.
 
-    This is the entry point for the Marketing Swarm. It orchestrates:
+    This is the single entry point for the Marketing Swarm. It orchestrates:
     1. SEO Strategist: Generates weekly content plan
     2. Content Creator: Writes articles based on briefs
     3. Localization Agent: Translates content to all supported languages
-    4. Analytics Agent: Analyzes performance and feeds back to strategy
+    4. Social Media Swarm: Produces platform-specific content for X, Facebook, Instagram, TradingView
+    5. Analytics Agent: Analyzes performance and feeds back to strategy
     """
 
     def __init__(self, output_dir: str = "frontend/content/blog"):
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.name = "marketing_orchestrator"
-        self.version = "1.0.0"
+        self.version = "2.0.0"
 
     async def run_weekly_content_cycle(
         self,
@@ -37,30 +44,32 @@ class MarketingOrchestrator:
         focus_topics: list[str] | None = None,
         target_locales: list[str] | None = None,
         primary_locale: str = "en",
+        include_social_media: bool = True,
+        social_platforms: list[str] | None = None,
     ) -> dict[str, Any]:
         """Run the full weekly content production cycle.
-
-        This method:
-        1. Generates a content plan (SEO Strategist)
-        2. Writes each article (Content Creator)
-        3. Translates to all target locales (Localization Agent)
-        4. Saves all content to the frontend/content/blog directory
-        5. Returns a summary report
 
         Args:
             num_articles: Number of articles to produce this week.
             focus_topics: Optional list of topics to focus on.
             target_locales: Languages to translate to. Defaults to all 6.
             primary_locale: Primary language for content creation.
+            include_social_media: Whether to run the Social Media Swarm.
+            social_platforms: Platforms to generate social content for.
+                              Defaults to all: ["twitter", "facebook", "instagram", "tradingview"]
 
         Returns:
             A summary dict with all produced content metadata.
         """
         start_time = datetime.now(timezone.utc)
-        logger.info(f"Starting weekly content cycle: {num_articles} articles, locales={target_locales or 'all'}")
+        logger.info(
+            f"Starting weekly content cycle: {num_articles} articles, "
+            f"locales={target_locales or 'all'}, "
+            f"social={'yes' if include_social_media else 'no'}"
+        )
 
-        # Step 1: Generate content plan
-        logger.info("Step 1/4: SEO Strategist generating content plan...")
+        # ── Step 1: Generate content plan ────────────────────────────────────
+        logger.info("Step 1/5: SEO Strategist generating content plan...")
         plan = await seo_strategist.generate_weekly_plan(
             num_articles=num_articles,
             focus_topics=focus_topics,
@@ -70,25 +79,25 @@ class MarketingOrchestrator:
         articles_produced = []
         all_localized_articles = {}
 
-        # Step 2: Write each article
+        # ── Step 2: Write each article ───────────────────────────────────────
         for i, brief in enumerate(plan.get("articles", []), 1):
-            logger.info(f"Step 2/4: Content Creator writing article {i}/{num_articles}: '{brief.get('title')}'")
+            logger.info(f"Step 2/5: Writing article {i}/{num_articles}: '{brief.get('title')}'")
             try:
                 article = await content_creator.write_article(brief, locale=primary_locale)
                 articles_produced.append(article)
-
-                # Save primary locale article
                 self._save_article(article)
-
             except Exception as e:
                 logger.error(f"Failed to write article '{brief.get('title')}': {e}")
                 continue
 
-        # Step 3: Localize all articles
+        # ── Step 3: Localize all articles ────────────────────────────────────
         if target_locales is None:
             target_locales = [loc for loc in SUPPORTED_LOCALES if loc != primary_locale]
 
-        logger.info(f"Step 3/4: Localization Agent translating {len(articles_produced)} articles to {len(target_locales)} locales...")
+        logger.info(
+            f"Step 3/5: Translating {len(articles_produced)} articles "
+            f"to {len(target_locales)} locales..."
+        )
         for article in articles_produced:
             slug = article.get("slug", "unknown")
             all_localized_articles[slug] = {primary_locale: article}
@@ -98,19 +107,40 @@ class MarketingOrchestrator:
                     translated = await localization_agent.translate_article(article, locale)
                     all_localized_articles[slug][locale] = translated
                     self._save_article(translated)
-                    logger.info(f"  ✓ Translated '{slug}' to {locale}")
+                    logger.info(f"  ✓ Translated '{slug}' → {locale}")
                 except Exception as e:
-                    logger.error(f"  ✗ Failed to translate '{slug}' to {locale}: {e}")
+                    logger.error(f"  ✗ Failed to translate '{slug}' → {locale}: {e}")
 
-        # Step 4: Generate analytics report
-        logger.info("Step 4/4: Analytics Agent generating performance report...")
+        # ── Step 4: Social Media Content ─────────────────────────────────────
+        social_report: dict[str, Any] = {}
+        if include_social_media and articles_produced:
+            logger.info("Step 4/5: Social Media Swarm generating platform content...")
+            try:
+                social_report = await social_orchestrator.run_weekly_social_cycle(
+                    articles=articles_produced,
+                    locale=primary_locale,
+                    platforms=social_platforms,
+                    include_market_analysis=True,
+                )
+                logger.info(
+                    f"  Social media: {social_report.get('total_posts', 0)} posts across "
+                    f"{len(social_report.get('platforms', {}))} platforms"
+                )
+            except Exception as e:
+                logger.error(f"Social media cycle failed: {e}")
+                social_report = {"error": str(e)}
+        else:
+            logger.info("Step 4/5: Skipping social media (disabled or no articles)")
+
+        # ── Step 5: Analytics ────────────────────────────────────────────────
+        logger.info("Step 5/5: Analytics Agent generating performance report...")
         try:
             analytics_report = await analytics_agent.analyze_content_performance(articles_produced)
         except Exception as e:
             logger.error(f"Analytics report failed: {e}")
             analytics_report = {"error": str(e)}
 
-        # Save cycle report
+        # ── Finalize ─────────────────────────────────────────────────────────
         end_time = datetime.now(timezone.utc)
         duration_seconds = (end_time - start_time).total_seconds()
 
@@ -127,27 +157,62 @@ class MarketingOrchestrator:
                     "title": a.get("title"),
                     "primary_keyword": a.get("primary_keyword"),
                     "word_count": a.get("word_count"),
-                    "locales_available": list(all_localized_articles.get(a.get("slug", ""), {}).keys()),
+                    "locales_available": list(
+                        all_localized_articles.get(a.get("slug", ""), {}).keys()
+                    ),
                 }
                 for a in articles_produced
             ],
+            "social_media": {
+                "enabled": include_social_media,
+                "total_posts": social_report.get("total_posts", 0),
+                "platforms": social_report.get("platforms", {}),
+                "saved_to": social_report.get("saved_to", []),
+            },
             "analytics_insights": analytics_report,
         }
 
         report_path = self._save_cycle_report(cycle_report)
-        logger.info(f"Weekly content cycle complete. Report: {report_path}")
-        logger.info(f"  Articles produced: {len(articles_produced)}/{num_articles}")
-        logger.info(f"  Total content pieces: {cycle_report['total_content_pieces']}")
-        logger.info(f"  Duration: {duration_seconds:.1f}s")
+        logger.info(
+            f"Weekly cycle complete | "
+            f"articles={len(articles_produced)}/{num_articles} | "
+            f"social_posts={social_report.get('total_posts', 0)} | "
+            f"duration={duration_seconds:.1f}s"
+        )
 
         return cycle_report
 
-    async def run_seo_audit(self) -> dict[str, Any]:
-        """Run a full SEO audit of the u2Algo website.
+    async def run_social_media_only(
+        self,
+        topic: str,
+        article_content: str = "",
+        locale: str = "en",
+        platforms: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Run social media content generation for a single topic without writing a full article.
+
+        Useful for quick social posts about market events or platform updates.
+
+        Args:
+            topic: The topic/title for social media content
+            article_content: Optional article content to base social posts on
+            locale: Language for content
+            platforms: Platforms to generate for (default: all)
 
         Returns:
-            SEO audit report.
+            Social media bundle report
         """
+        logger.info(f"Running social-only cycle for: '{topic}'")
+        articles = [{"title": topic, "content": article_content, "primary_keyword": topic}]
+        return await social_orchestrator.run_weekly_social_cycle(
+            articles=articles,
+            locale=locale,
+            platforms=platforms,
+            include_market_analysis=True,
+        )
+
+    async def run_seo_audit(self) -> dict[str, Any]:
+        """Run a full SEO audit of the u2Algo website."""
         logger.info("Running SEO audit for u2algo.com...")
         report = await analytics_agent.generate_seo_audit_report()
         analytics_agent.save_report(report, "seo-audit")
@@ -157,14 +222,7 @@ class MarketingOrchestrator:
         self,
         pages: list[dict[str, str]] | None = None,
     ) -> dict[str, dict[str, Any]]:
-        """Generate optimized meta tags for all key pages in all locales.
-
-        Args:
-            pages: List of dicts with 'path' and 'description'. Defaults to key pages.
-
-        Returns:
-            Nested dict: {page_path: {locale: meta_tags}}
-        """
+        """Generate optimized meta tags for all key pages in all locales."""
         if pages is None:
             pages = [
                 {"path": "/", "description": "AI-powered algorithmic crypto trading platform with 5-agent swarm intelligence"},
@@ -172,7 +230,7 @@ class MarketingOrchestrator:
                 {"path": "/backtest", "description": "Backtest crypto trading strategies with historical data, win rates, and equity curves"},
                 {"path": "/pricing", "description": "u2Algo pricing plans: Free and Pro tiers for algorithmic crypto trading"},
                 {"path": "/education", "description": "Crypto trading education for all ages: Kids, Teen, Adult with 50+ lessons and games"},
-                {"path": "/signals", "description": "AI-generated crypto trading signals with confluence scores and risk management"},
+                {"path": "/blog", "description": "Crypto trading insights, Elliott Wave analysis, and SMC tutorials from u2Algo AI"},
             ]
 
         results = {}
@@ -181,7 +239,6 @@ class MarketingOrchestrator:
             results[path] = {}
             logger.info(f"Generating meta tags for {path}...")
 
-            # Generate English meta tags first
             try:
                 en_meta = await seo_strategist.generate_meta_tags(
                     page_path=path,
@@ -190,13 +247,12 @@ class MarketingOrchestrator:
                 )
                 results[path]["en"] = en_meta
 
-                # Translate to other locales
                 for locale in ["tr", "th", "ar", "ru", "zh"]:
                     try:
                         localized_meta = await localization_agent.translate_meta_tags(en_meta, locale)
                         results[path][locale] = localized_meta
                     except Exception as e:
-                        logger.error(f"Failed to localize meta tags for {path} to {locale}: {e}")
+                        logger.error(f"Failed to localize meta tags for {path} → {locale}: {e}")
 
             except Exception as e:
                 logger.error(f"Failed to generate meta tags for {path}: {e}")
@@ -204,14 +260,7 @@ class MarketingOrchestrator:
         return results
 
     def _save_article(self, article: dict[str, Any]) -> Path:
-        """Save an article to the content directory.
-
-        Args:
-            article: Article dict with 'slug', 'locale', and 'content'.
-
-        Returns:
-            Path to the saved file.
-        """
+        """Save an article to the content directory."""
         slug = article.get("slug", "untitled")
         locale = article.get("locale", "en")
         locale_dir = self.output_dir / locale
