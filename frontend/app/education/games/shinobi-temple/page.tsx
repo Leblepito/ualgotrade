@@ -1245,40 +1245,58 @@ export default function ShinobiTemplePage() {
         {/* ===================== SCROLL REVEAL ===================== */}
         {gameState === "scroll_reveal" && scrollData && (
           <div className="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center z-50 p-6 text-center animate-[fadeIn_0.8s_ease-out]">
-            <div className="max-w-xl w-full bg-[#1e1b4b] border-4 border-[#c084fc] p-10 rounded-sm shadow-[0_0_100px_rgba(192,132,252,0.4)] relative">
-              {/* Scroll borders */}
-              <div className="absolute top-0 left-0 w-full h-4 bg-gradient-to-r from-amber-600 via-yellow-400 to-amber-600" />
-              <div className="absolute bottom-0 left-0 w-full h-4 bg-gradient-to-r from-amber-600 via-yellow-400 to-amber-600" />
-              <div className="absolute top-0 left-0 w-4 h-full bg-gradient-to-b from-amber-700 via-yellow-500 to-amber-700" />
-              <div className="absolute top-0 right-0 w-4 h-full bg-gradient-to-b from-amber-700 via-yellow-500 to-amber-700" />
+            <div className="max-w-lg w-full bg-[#0d0e1a] border border-violet-500/30 p-0 rounded-2xl shadow-[0_0_80px_rgba(139,92,246,0.3)] relative overflow-hidden">
+              {/* Scroll accent bars */}
+              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-600 via-yellow-300 to-amber-600" />
+              <div className="absolute bottom-0 left-0 w-full h-1 bg-gradient-to-r from-amber-600 via-yellow-300 to-amber-600" />
+              {/* Corner glows */}
+              <div className="absolute top-0 left-0 w-32 h-32 bg-violet-500/5 rounded-full blur-2xl pointer-events-none" />
+              <div className="absolute bottom-0 right-0 w-32 h-32 bg-amber-500/5 rounded-full blur-2xl pointer-events-none" />
 
-              <div className="text-7xl mb-4">{"\u{1F4DC}"}</div>
-              <div className="inline-block px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-xs font-bold mb-4">
-                {scrollData.concept}
+              <div className="p-8 relative z-10">
+                {/* Icon */}
+                <div className="flex justify-center mb-4">
+                  <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-3xl">
+                    {"\u{1F4DC}"}
+                  </div>
+                </div>
+
+                {/* Concept badge */}
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-bold mb-3">
+                  <span>{"\u{1F4A1}"}</span>
+                  {scrollData.concept}
+                </div>
+
+                <h2 className="text-2xl font-black text-amber-300 mb-4 tracking-wide">
+                  {scrollData.title}
+                </h2>
+                <div className="border-t border-b border-violet-900/40 py-5 mb-5">
+                  <p className="text-sm text-slate-300 leading-relaxed italic">
+                    &ldquo;{scrollData.text}&rdquo;
+                  </p>
+                </div>
+
+                {/* XP summary */}
+                <div className="grid grid-cols-2 gap-3 mb-6">
+                  <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">
+                    <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-0.5">Session XP</p>
+                    <p className="text-xl font-bold text-amber-300">+{sessionXp}</p>
+                  </div>
+                  <div className="bg-slate-800/40 border border-slate-700/40 rounded-xl p-3">
+                    <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-0.5">Total</p>
+                    <p className="text-xl font-bold text-slate-200">{totalXp.toLocaleString()} XP</p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={nextLevel}
+                  className="w-full px-8 py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black font-black text-base rounded-xl transition-all active:scale-95 shadow-lg shadow-amber-500/20"
+                >
+                  {currentLevelIdx + 1 < LEVELS.length
+                    ? `DESCEND TO FLOOR ${currentLevelIdx + 2} \u2B07\uFE0F`
+                    : "MASTERY PROVEN \u26E9\uFE0F"}
+                </button>
               </div>
-              <h2 className="text-3xl font-black text-[#ffaa00] mb-4 font-serif tracking-wide">
-                {scrollData.title}
-              </h2>
-              <p className="text-lg text-slate-300 leading-relaxed mb-6 font-serif italic border-t border-b border-indigo-900/50 py-6">
-                &ldquo;{scrollData.text}&rdquo;
-              </p>
-
-              {/* XP summary */}
-              <div className="bg-[#161b22]/50 rounded-xl p-3 mb-6">
-                <p className="text-sm text-[#ffaa00] font-bold">Session XP: +{sessionXp}</p>
-                <p className="text-xs text-slate-400">
-                  Total: {totalXp.toLocaleString()} XP &bull; Lv.{lvlInfo.level} {lvlInfo.title}
-                </p>
-              </div>
-
-              <button
-                onClick={nextLevel}
-                className="px-10 py-4 bg-amber-500 hover:bg-[#ffaa00] text-black font-black text-xl rounded-xl transition-transform active:scale-95 shadow-lg"
-              >
-                {currentLevelIdx + 1 < LEVELS.length
-                  ? `DESCEND TO FLOOR ${currentLevelIdx + 2} \u2B07\uFE0F`
-                  : "MASTERY PROVEN \u26E9\uFE0F"}
-              </button>
             </div>
           </div>
         )}
@@ -1286,51 +1304,77 @@ export default function ShinobiTemplePage() {
         {/* ===================== GAME COMPLETE ===================== */}
         {gameState === "game_complete" && (
           <div className="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center z-50 p-6 text-center animate-[fadeIn_0.8s_ease-out]">
-            <div className="max-w-lg w-full bg-[#0d1117] border border-amber-500/50 p-10 rounded-3xl shadow-[0_0_80px_rgba(251,191,36,0.3)]">
-              <div className="text-8xl mb-4">{"\u{1F3C6}"}</div>
-              <h2 className="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-500 mb-4">
-                TEMPLE MASTERED!
-              </h2>
-              <p className="text-slate-300 mb-6">
-                You have conquered all 5 floors of the Fibonacci Temple and mastered the ancient
-                trading arts.
-              </p>
+            <div className="max-w-lg w-full bg-[#0d1117] border border-amber-500/30 rounded-3xl shadow-[0_0_100px_rgba(251,191,36,0.25)] overflow-hidden relative">
+              {/* Top accent */}
+              <div className="h-1 w-full bg-gradient-to-r from-amber-500 via-yellow-300 to-orange-500" />
+              {/* Background glow */}
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(251,191,36,0.06)_0%,transparent_60%)] pointer-events-none" />
 
-              <div className="bg-[#161b22]/50 rounded-xl p-4 mb-6 grid grid-cols-3 gap-4">
-                <div>
-                  <p className="text-xs text-slate-600">Session XP</p>
-                  <p className="text-2xl font-bold text-[#ffaa00]">+{sessionXp}</p>
+              <div className="p-8 relative z-10">
+                {/* Trophy icon */}
+                <div className="flex justify-center mb-4">
+                  <div className="w-20 h-20 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-4xl shadow-lg shadow-amber-500/10">
+                    {"\u{1F3C6}"}
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs text-slate-600">Total XP</p>
-                  <p className="text-2xl font-bold text-[#00f0ff]">{totalXp.toLocaleString()}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-600">Level</p>
-                  <p className="text-2xl font-bold text-white">
-                    Lv.{lvlInfo.level}
-                  </p>
-                </div>
-              </div>
 
-              <div className="flex gap-4">
-                <button
-                  onClick={() => {
-                    setCurrentLevelIdx(0);
-                    initLevel(0);
-                    setSessionXp(0);
-                    setGameState("playing");
-                  }}
-                  className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold text-white transition-colors"
-                >
-                  Play Again
-                </button>
-                <Link
-                  href="/education/games"
-                  className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl font-bold text-white text-center transition-colors"
-                >
-                  Back to Games
-                </Link>
+                <h2 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 mb-3">
+                  TEMPLE MASTERED!
+                </h2>
+                <p className="text-sm text-slate-400 mb-6 max-w-xs mx-auto">
+                  You conquered all 5 floors of the Fibonacci Temple and mastered the ancient trading arts.
+                </p>
+
+                {/* Stats grid */}
+                <div className="grid grid-cols-3 gap-3 mb-6">
+                  <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">
+                    <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-1">Session XP</p>
+                    <p className="text-2xl font-bold text-amber-300">+{sessionXp}</p>
+                  </div>
+                  <div className="bg-cyan-500/10 border border-cyan-500/20 rounded-xl p-3">
+                    <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-1">Total XP</p>
+                    <p className="text-2xl font-bold text-cyan-300">{totalXp.toLocaleString()}</p>
+                  </div>
+                  <div className="bg-slate-800/60 border border-slate-700/40 rounded-xl p-3">
+                    <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-1">Level</p>
+                    <p className="text-2xl font-bold text-white">Lv.{lvlInfo.level}</p>
+                  </div>
+                </div>
+
+                {/* Concept mastery list */}
+                <div className="text-left bg-[#161b22]/40 border border-slate-800 rounded-xl p-4 mb-6">
+                  <p className="text-xs text-slate-500 uppercase tracking-widest mb-3">Concepts Mastered</p>
+                  <div className="space-y-1.5">
+                    {["Fibonacci Retracement", "Elliott Wave Theory", "Support & Resistance", "Order Blocks & Liquidity", "Golden Ratio Integration"].map((c, i) => (
+                      <div key={c} className="flex items-center gap-2">
+                        <div className="w-4 h-4 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center">
+                          <span className="text-[9px] text-emerald-400">✓</span>
+                        </div>
+                        <span className="text-xs text-slate-300">Lv.{i+1} — {c}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => {
+                      setCurrentLevelIdx(0);
+                      initLevel(0);
+                      setSessionXp(0);
+                      setGameState("playing");
+                    }}
+                    className="flex-1 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 rounded-xl font-bold text-white transition-colors text-sm"
+                  >
+                    Play Again
+                  </button>
+                  <Link
+                    href="/education/games"
+                    className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl font-bold text-white text-center transition-colors text-sm"
+                  >
+                    Back to Games
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
