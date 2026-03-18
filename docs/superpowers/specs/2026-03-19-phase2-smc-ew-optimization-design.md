@@ -79,6 +79,35 @@ Add `zones` array to each setup response:
 - Modify `/scan` endpoint in `setups.py` to include zones in response
 - No new endpoints needed — enriches existing data
 
+### C1 FIX: Field name mapping in `_extract_zone_coordinates()`
+FVG detector returns `top`/`bottom`, not `high`/`low`. Explicitly map:
+```python
+"high": fvg.get("top", fvg.get("high", 0)),
+"low":  fvg.get("bottom", fvg.get("low", 0)),
+```
+
+### C2 FIX: FVG zones need `candle_date`
+FVG detector returns `index` (candle index) but no timestamp. `_extract_zone_coordinates()` receives the candle list and maps `index` to timestamp:
+```python
+def _extract_zone_coordinates(self, ob_result, fvg_result, breaker_result, candles):
+    zones = []
+    for fvg in fvg_result.get("bullish_fvgs", []) + fvg_result.get("bearish_fvgs", []):
+        idx = fvg.get("index", 0)
+        candle_date = candles[idx].get("open_time", "") if idx < len(candles) else ""
+        zones.append({
+            "type": "fvg",
+            "subtype": "bullish" if fvg in fvg_result.get("bullish_fvgs", []) else "bearish",
+            "high": fvg.get("top", fvg.get("high", 0)),
+            "low": fvg.get("bottom", fvg.get("low", 0)),
+            "candle_date": candle_date,
+        })
+    # ... similar for OB and Breaker
+    return zones
+```
+
+### W3 FIX: Extract raw zone lists before they're discarded
+`_extract_zone_coordinates()` must be called inside `_run_indicators()` where raw lists (`bullish_obs`, `bearish_fvgs`, etc.) are still available — NOT after `analyze()` which only returns counts.
+
 ---
 
 ## 2. FVG Overlay Drawing
@@ -110,12 +139,15 @@ for (const fvg of smcData.fairValueGaps || []) {
 }
 ```
 
-### Data Source
-Two options (both should work):
-1. From `/api/Indicators/market-structure/{symbol}` — add `fairValueGaps` to response
-2. From `/scan` endpoint zones — when scan result has FVG zones, draw them
+### Data Source (C3 FIX)
+**Option 1 is NOT viable** — backend's `MarketStructureResponse` and `IndicatorOverlays.ts` `OverlayIndicatorData` lack `fairValueGaps` field. Adding it requires backend .NET changes (protected).
 
-Use option 1 (backend indicator endpoint) for the indicators page, and option 2 (scan zones) for the analysis page overlay.
+**Use Option 2 only:** FVG data comes from `/scan` endpoint zones array. On the indicators page, trigger a scan when SMC overlay is enabled and render FVG zones from scan response. On the analysis page, zones come from the existing scan result.
+
+Frontend changes:
+- Add `fairValueGaps` field to a new `ScanZone` type (NOT to `MarketStructureResponse`)
+- FVG drawing reads from scan zones, not from indicator endpoint
+- `IndicatorOverlays.ts` receives zones via new optional `scanZones` param in `OverlayIndicatorData`
 
 ---
 
@@ -233,8 +265,21 @@ The `_extract_zone_coordinates()` method formats OB/FVG/Breaker data into the `z
 - `frontend/components/SetupScannerPanel.tsx` — reusable setup scanner component (used on indicators + analysis)
 
 ### Protected
-- `backend/**` — existing indicator endpoints already return correct data
+- `backend/**` — no .NET changes (FVG data sourced from scan, not indicator endpoint)
 - `ai-engine/src/services/**` — seal/reconciliation untouched
+
+---
+
+## 8. Review Issues Resolution Log
+
+| ID | Fix |
+|----|-----|
+| C1 | Explicit top→high, bottom→low mapping in _extract_zone_coordinates |
+| C2 | Pass candle list to _extract_zone_coordinates, map index→candle_date |
+| C3 | FVG data from /scan zones only, not backend indicator endpoint; new scanZones param |
+| W1 | Update ScanSetup type to include zones and wave_points |
+| W2 | Stringify preset values; validate param names against /strategies response |
+| W3 | Call _extract_zone_coordinates inside _run_indicators before raw lists discarded |
 
 ---
 
