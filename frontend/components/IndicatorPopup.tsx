@@ -15,6 +15,9 @@ const INDICATORS: IndicatorDefinition[] = [
   { id: "market-structure", name: "Order Block / Breaker Block", kind: "pattern" },
   { id: "elliott-wave", name: "Elliott Wave", kind: "pattern" },
   { id: "funding-rate", name: "Aggregated Funding Rate", kind: "sub-panel" },
+  { id: "moving-average", name: "Moving Average", kind: "overlay" },
+  { id: "bollinger-bands", name: "Bollinger Bands", kind: "overlay" },
+  { id: "rsi", name: "RSI", kind: "oscillator" },
 ];
 
 function ParameterInput({
@@ -72,6 +75,23 @@ function ParameterInput({
           onBlur={handleBlur}
           className="flex-1 w-16 rounded border border-white/[0.06] bg-black/50 px-2 py-1 text-xs text-slate-200 outline-none focus:border-[#00f0ff]/40"
         />
+      </div>
+    );
+  }
+
+  if (param.type === "select" && param.options) {
+    return (
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-slate-400 min-w-[80px]">{param.label}</span>
+        <select
+          value={value as string}
+          onChange={(e) => onChange(e.target.value)}
+          className="flex-1 rounded border border-white/[0.06] bg-black/50 px-2 py-1 text-xs text-slate-200 outline-none focus:border-[#00f0ff]/40"
+        >
+          {param.options.map((opt) => (
+            <option key={opt.value} value={opt.value}>{opt.label}</option>
+          ))}
+        </select>
       </div>
     );
   }

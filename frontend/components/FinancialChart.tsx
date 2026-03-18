@@ -2,6 +2,8 @@
 
 import {
   CandlestickSeries,
+  HistogramSeries,
+  LineSeries,
   ColorType,
   createChart,
   type IChartApi,
@@ -15,6 +17,11 @@ import type { DrawingTool } from "@/components/DrawingToolbar";
 import { type Drawing, type DrawingState, renderDrawings, generateDrawingId, nextDrawingColor, createDrawingState } from "@/lib/drawings";
 import { fetcher } from "@/lib/fetcher";
 import type { TradeSetupData } from "@/components/FundingMsbSetupPanel";
+import { mapVolumeData } from "@/components/indicators/volume";
+import { computeSMA, computeEMA } from "@/components/indicators/moving-average";
+import { computeRSI } from "@/components/indicators/rsi";
+import { computeBollingerBands } from "@/components/indicators/bollinger";
+import { useKlineWebSocket, type KlineUpdate } from "@/components/chart/useWebSocket";
 
 export type IndicatorId = string;
 export type EnabledIndicators = Record<IndicatorId, boolean>;
@@ -102,6 +109,7 @@ type CandleDto = {
   high: number;
   low: number;
   close: number;
+  volume?: number;
 };
 
 function parseApiDateToUnixSeconds(dateString: string): number | null {
@@ -163,11 +171,15 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const lastCandleTimeRef = useRef<Time | null>(null);
+  const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const indicatorSeriesRef = useRef<ISeriesApi<any>[]>([]);
 
   const [ohlcData, setOhlcData] = useState<OHLCData>(null);
   const [chartError, setChartError] = useState<string | null>(null);
+  const [wsConnected, setWsConnected] = useState(false);
 
-  const allCandlesRef = useRef<Array<{ time: Time; open: number; high: number; low: number; close: number }>>([]);
+  const allCandlesRef = useRef<Array<{ time: Time; open: number; high: number; low: number; close: number; volume?: number }>>([]);
   const isLoadingHistoryRef = useRef(false);
   const earliestTimestampRef = useRef<number | null>(null);
   const hasMoreHistoryRef = useRef(true);
@@ -269,6 +281,122 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     }
 
     await Promise.allSettled(tasks);
+  }, []);
+
+  const updateFrontendIndicators = useCallback(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+
+    // Remove old indicator series
+    for (const s of indicatorSeriesRef.current) {
+      try { chart.removeSeries(s); } catch { /* already removed */ }
+    }
+    indicatorSeriesRef.current = [];
+
+    const candles = allCandlesRef.current;
+    if (candles.length < 2) return;
+
+    const closes = candles.map((c) => c.close);
+    const times = candles.map((c) => c.time);
+    const currentEnabled = enabledIndicatorsRef.current;
+    const currentParams = indicatorParamsRef.current;
+
+    // Volume data
+    const volumeSeries = volumeSeriesRef.current;
+    if (volumeSeries) {
+      const volData = mapVolumeData(candles as unknown as { time: number; open: number; close: number; volume?: number }[]);
+      volumeSeries.setData(volData.map((v) => ({ time: v.time as unknown as Time, value: v.value, color: v.color })));
+    }
+
+    // Moving Average
+    if (currentEnabled["moving-average"]) {
+      const maParams = currentParams["moving-average"] ?? {};
+      const period = (maParams.period as number) ?? 20;
+      const maType = (maParams.maType as string) ?? "SMA";
+      const maData = maType === "EMA" ? computeEMA(closes, period) : computeSMA(closes, period);
+      const maSeries = chart.addSeries(LineSeries, {
+        color: "#f59e0b",
+        lineWidth: 2,
+        priceScaleId: "right",
+        lastValueVisible: false,
+        priceLineVisible: false,
+      });
+      const maSeriesData = maData
+        .map((v, i) => (v !== null ? { time: times[i], value: v } : null))
+        .filter(Boolean) as { time: Time; value: number }[];
+      maSeries.setData(maSeriesData);
+      indicatorSeriesRef.current.push(maSeries);
+    }
+
+    // Bollinger Bands
+    if (currentEnabled["bollinger-bands"]) {
+      const bbParams = currentParams["bollinger-bands"] ?? {};
+      const period = (bbParams.period as number) ?? 20;
+      const stdDev = (bbParams.stdDev as number) ?? 2;
+      const bb = computeBollingerBands(closes, period, stdDev);
+
+      const upperSeries = chart.addSeries(LineSeries, {
+        color: "rgba(239,68,68,0.6)",
+        lineWidth: 1,
+        priceScaleId: "right",
+        lastValueVisible: false,
+        priceLineVisible: false,
+      });
+      const middleSeries = chart.addSeries(LineSeries, {
+        color: "rgba(255,255,255,0.4)",
+        lineWidth: 1,
+        priceScaleId: "right",
+        lastValueVisible: false,
+        priceLineVisible: false,
+      });
+      const lowerSeries = chart.addSeries(LineSeries, {
+        color: "rgba(34,197,94,0.6)",
+        lineWidth: 1,
+        priceScaleId: "right",
+        lastValueVisible: false,
+        priceLineVisible: false,
+      });
+
+      const mkData = (arr: (number | null)[]) =>
+        arr
+          .map((v, i) => (v !== null ? { time: times[i], value: v } : null))
+          .filter(Boolean) as { time: Time; value: number }[];
+
+      upperSeries.setData(mkData(bb.upper));
+      middleSeries.setData(mkData(bb.middle));
+      lowerSeries.setData(mkData(bb.lower));
+      indicatorSeriesRef.current.push(upperSeries, middleSeries, lowerSeries);
+    }
+
+    // RSI
+    if (currentEnabled["rsi"]) {
+      const rsiParams = currentParams["rsi"] ?? {};
+      const period = (rsiParams.period as number) ?? 14;
+      const rsiData = computeRSI(closes, period);
+
+      const rsiSeries = chart.addSeries(LineSeries, {
+        color: "#8b5cf6",
+        lineWidth: 2,
+        priceScaleId: "rsi",
+        lastValueVisible: false,
+        priceLineVisible: false,
+      });
+      chart.priceScale("rsi").applyOptions({
+        scaleMargins: { top: 0.8, bottom: 0 },
+        autoScale: true,
+      });
+
+      const rsiSeriesData = rsiData
+        .map((v, i) => (v !== null ? { time: times[i], value: v } : null))
+        .filter(Boolean) as { time: Time; value: number }[];
+      rsiSeries.setData(rsiSeriesData);
+
+      // Add overbought/oversold reference lines
+      rsiSeries.createPriceLine({ price: 70, color: "rgba(239,68,68,0.4)", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "" });
+      rsiSeries.createPriceLine({ price: 30, color: "rgba(34,197,94,0.4)", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "" });
+
+      indicatorSeriesRef.current.push(rsiSeries);
+    }
   }, []);
 
   const toOhlcData = (candle: { open: number; high: number; low: number; close: number } | null): OHLCData => {
@@ -786,6 +914,15 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
 
     candleSeriesRef.current = candleSeries;
 
+    const volumeSeries = chart.addSeries(HistogramSeries, {
+      priceScaleId: "volume",
+      priceFormat: { type: "volume" },
+    });
+    chart.priceScale("volume").applyOptions({
+      scaleMargins: { top: 0.8, bottom: 0 },
+    });
+    volumeSeriesRef.current = volumeSeries;
+
     const handleResize = () => {
       if (disposed || !chartHostRef.current) return;
       const width = chartHostRef.current.clientWidth;
@@ -861,6 +998,8 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       }
       chartRef.current = null;
       candleSeriesRef.current = null;
+      volumeSeriesRef.current = null;
+      indicatorSeriesRef.current = [];
     };
   }, [scheduleDraw]);
 
@@ -904,6 +1043,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
         high: c.high,
         low: c.low,
         close: c.close,
+        volume: c.volume ?? 0,
       }));
 
     const fetchIndicators = async (limit = 500, clearFirst = true) => {
@@ -1001,6 +1141,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
         chart.timeScale().fitContent();
 
         scheduleDraw();
+        updateFrontendIndicators();
 
         const indicatorLimit = Math.max(800, allCandlesRef.current.length);
         fetchIndicators(indicatorLimit, true)
@@ -1105,7 +1246,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       if (pricePollId) clearInterval(pricePollId);
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(onVisibleLogicalRangeChange);
     };
-  }, [symbol, interval, scheduleDraw, fetchIndicatorsShared]);
+  }, [symbol, interval, scheduleDraw, fetchIndicatorsShared, updateFrontendIndicators]);
 
   useEffect(() => {
     const chart = chartRef.current;
@@ -1129,6 +1270,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       await fetchIndicatorsShared(abortController.signal, indicatorLimit, true, () => cancelled);
 
       if (!cancelled) {
+        updateFrontendIndicators();
         scheduleDraw();
       }
     }, 100);
@@ -1140,7 +1282,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
         clearTimeout(indicatorFetchTimeoutRef.current);
       }
     };
-  }, [enabledIndicators, indicatorParams, symbol, interval, scheduleDraw, fetchIndicatorsShared]);
+  }, [enabledIndicators, indicatorParams, symbol, interval, scheduleDraw, fetchIndicatorsShared, updateFrontendIndicators]);
 
   const formatPrice = (value: number) => {
     if (!Number.isFinite(value)) return "0";
@@ -1148,6 +1290,62 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     if (value >= 1) return value.toFixed(4);
     return value.toFixed(6);
   };
+
+  // WebSocket live updates
+  const handleKlineUpdate = useCallback((kline: KlineUpdate) => {
+    const candleSeries = candleSeriesRef.current;
+    const volumeSeries = volumeSeriesRef.current;
+    if (!candleSeries) return;
+
+    const update = {
+      time: kline.time as unknown as Time,
+      open: kline.open,
+      high: kline.high,
+      low: kline.low,
+      close: kline.close,
+    };
+    candleSeries.update(update);
+
+    if (volumeSeries) {
+      const upColor = "rgba(34, 197, 94, 0.5)";
+      const downColor = "rgba(239, 68, 68, 0.5)";
+      volumeSeries.update({
+        time: kline.time as unknown as Time,
+        value: kline.volume,
+        color: kline.close >= kline.open ? upColor : downColor,
+      });
+    }
+
+    // Update current candle ref
+    currentCandleRef.current = { ...update };
+    if (!isHoveringRef.current) {
+      setOhlcData(toOhlcData(update));
+    }
+
+    // If candle closed, update allCandlesRef and re-render indicators
+    if (kline.isClosed) {
+      const t = kline.time;
+      const idx = allCandlesRef.current.findIndex((c) => (c.time as unknown as number) === t);
+      const candleData = { ...update, volume: kline.volume };
+      if (idx >= 0) {
+        allCandlesRef.current[idx] = candleData;
+      } else {
+        allCandlesRef.current.push(candleData);
+        candleTimesRef.current.push(t);
+      }
+      lastCandleTimeRef.current = t as unknown as Time;
+      updateFrontendIndicators();
+    }
+
+    scheduleDraw();
+  }, [scheduleDraw, updateFrontendIndicators]);
+
+  const { connected: wsIsConnected } = useKlineWebSocket(symbol, interval, handleKlineUpdate);
+
+  // Track WS connection state
+  useEffect(() => {
+    setWsConnected(wsIsConnected);
+  }, [wsIsConnected]);
 
   const handleDrawingMouseDown = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const tool = activeToolRef.current;
@@ -1253,6 +1451,18 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
         onMouseLeave={handleDrawingMouseUp}
         onContextMenu={(e) => e.preventDefault()}
       ></canvas>
+
+      {/* WS Connection Badge */}
+      <div className="absolute top-1 right-1 sm:top-2 sm:right-14 z-20 pointer-events-none">
+        <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${
+          wsConnected
+            ? "bg-[#00ff88]/10 text-[#00ff88] border border-[#00ff88]/20"
+            : "bg-slate-800/50 text-slate-500 border border-slate-700/30"
+        }`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${wsConnected ? "bg-[#00ff88] animate-pulse" : "bg-slate-600"}`} />
+          {wsConnected ? "WS" : "REST"}
+        </div>
+      </div>
 
       {ohlcData && (
         <div

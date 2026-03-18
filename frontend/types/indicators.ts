@@ -62,6 +62,32 @@ export const INDICATOR_CONFIGS: Record<string, IndicatorConfig> = {
       { key: "smaPeriod", label: "SMA Period", type: "number", default: 10, min: 1, max: 50, step: 1, description: "Simple moving average period" },
     ],
   },
+  "moving-average": {
+    id: "moving-average",
+    name: "Moving Average",
+    category: "Overlay",
+    parameters: [
+      { key: "period", label: "Period", type: "number", default: 20, min: 2, max: 500, step: 1, description: "MA period" },
+      { key: "maType", label: "Type", type: "select", default: "SMA", options: [{ value: "SMA", label: "SMA" }, { value: "EMA", label: "EMA" }], description: "Moving average type" },
+    ],
+  },
+  "bollinger-bands": {
+    id: "bollinger-bands",
+    name: "Bollinger Bands",
+    category: "Overlay",
+    parameters: [
+      { key: "period", label: "Period", type: "number", default: 20, min: 5, max: 200, step: 1, description: "BB period" },
+      { key: "stdDev", label: "Std Dev", type: "number", default: 2, min: 0.5, max: 5, step: 0.5, description: "Standard deviation multiplier" },
+    ],
+  },
+  "rsi": {
+    id: "rsi",
+    name: "RSI",
+    category: "Sub-Panel",
+    parameters: [
+      { key: "period", label: "Period", type: "number", default: 14, min: 2, max: 100, step: 1, description: "RSI period" },
+    ],
+  },
 };
 
 export function getDefaultParameters(): IndicatorParameters {
