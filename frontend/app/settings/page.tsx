@@ -242,21 +242,46 @@ export default function SettingsPage() {
                   <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
                     <h2 className="text-sm font-semibold font-display uppercase tracking-wider" style={{ color: "var(--u2-text-primary)" }}>{t("settings_subscription")}</h2>
                   </div>
-                  <div className="p-6">
+                  <div className="p-6 space-y-4">
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-sm font-medium" style={{ color: "var(--u2-text-muted)" }}>{t("settings_current_plan")}</p>
-                        <p className="text-xs text-slate-600 mt-0.5">{t("settings_plan_desc")}</p>
+                        <p className="text-xs mt-0.5" style={{ color: "var(--u2-text-muted)" }}>{t("settings_plan_desc")}</p>
                       </div>
                       <PlanBadge plan={me.planCode} />
                     </div>
-                    {me.planCode === "free" && (
-                      <Link href="/pricing" className="mt-4 inline-block">
-                        <Button variant="default" size="default">
-                          {t("settings_upgrade")}
-                        </Button>
-                      </Link>
-                    )}
+
+                    {/* Usage stats */}
+                    <div className="grid grid-cols-3 gap-3">
+                      {[
+                        { label: "Bots", used: 1, total: me.planCode === "free" ? 1 : me.planCode === "pro" ? 3 : "∞" },
+                        { label: "Backtests/day", used: 0, total: me.planCode === "free" ? 5 : me.planCode === "pro" ? 50 : "∞" },
+                        { label: "Alerts", used: 0, total: me.planCode === "free" ? 3 : me.planCode === "pro" ? 20 : "∞" },
+                      ].map((stat) => (
+                        <div key={stat.label} className="rounded-lg p-3 text-center" style={{ background: "var(--u2-surface-overlay)", border: "1px solid var(--u2-border-subtle)" }}>
+                          <div className="text-base font-bold font-mono" style={{ color: "var(--u2-text-primary)" }}>
+                            {stat.used}<span className="text-xs font-normal" style={{ color: "var(--u2-text-muted)" }}>/{stat.total}</span>
+                          </div>
+                          <div className="text-[10px] mt-0.5" style={{ color: "var(--u2-text-muted)" }}>{stat.label}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex gap-2">
+                      {me.planCode === "free" ? (
+                        <Link href="/pricing">
+                          <Button variant="default" size="default">
+                            {t("settings_upgrade")}
+                          </Button>
+                        </Link>
+                      ) : (
+                        <Link href="/pricing">
+                          <Button variant="outline" size="default">
+                            Plan Değiştir
+                          </Button>
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 </div>
               </section>
