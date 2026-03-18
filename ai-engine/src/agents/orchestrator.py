@@ -55,6 +55,12 @@ class PrimeOrchestrator(BaseAgent):
         self._signals_approved: int = 0
         self._signals_rejected: int = 0
         self._task_log: deque[dict] = deque(maxlen=50)
+        self._signal_team = None  # Optional[SignalTeamCoordinator]
+
+    def set_signal_team(self, coordinator) -> None:
+        """Wire a SignalTeamCoordinator for parallel agent execution with seal guard."""
+        self._signal_team = coordinator
+        logger.info("[orchestrator] SignalTeamCoordinator wired")
 
     async def analyze(self, symbol: str, **kwargs) -> dict:
         """Lightweight entry point for BaseAgent compatibility.
@@ -82,6 +88,40 @@ class PrimeOrchestrator(BaseAgent):
             f"[{self.name}] cycle #{self._cycles_run}: {symbol} "
             f"(strategy={strategy_id}, tf={timeframe})"
         )
+
+        # Delegate to SignalTeamCoordinator when wired (parallel agents + seal guard)
+        if self._signal_team is not None:
+            candles = await self._get_candles(symbol, timeframe=timeframe)
+            result = await self._signal_team.run_cycle(symbol, candles)
+            if result is None:
+                return {
+                    "symbol": symbol,
+                    "action": "skip",
+                    "reason": "SignalTeamCoordinator skipped (sealed or insufficient agents)",
+                    "cycle": self._cycles_run,
+                    "timestamp": cycle_start.isoformat(),
+                }
+            approved = getattr(result, "approved", False)
+            confidence = getattr(result, "weighted_confidence", 0.0)
+            if approved:
+                self._signals_approved += 1
+            else:
+                self._signals_rejected += 1
+            self._task_log.append({
+                "cycle": self._cycles_run,
+                "symbol": symbol,
+                "action": "execute" if approved else "reject",
+                "confidence": confidence,
+                "timestamp": cycle_start.isoformat(),
+            })
+            return {
+                "symbol": symbol,
+                "action": "execute" if approved else "reject",
+                "confidence": confidence,
+                "cycle": self._cycles_run,
+                "timestamp": cycle_start.isoformat(),
+                "via": "signal_team",
+            }
 
         # Feature flag: round pipeline mode
         config = await SwarmConfig.load_from_db()
