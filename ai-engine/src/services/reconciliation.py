@@ -152,10 +152,13 @@ class ReconciliationService:
 
     async def _place_order(self, seal: OrderSeal, purpose: str, price: float, qty: float) -> str:
         # Derive side from position_side
-        if seal.position_side == "SHORT":
+        if seal.position_side == "LONG" or seal.position_side == "BOTH":
+            side = "SELL"
+        elif seal.position_side == "SHORT":
             side = "BUY"
         else:
-            side = "SELL"
+            logger.error(f"Ambiguous position_side '{seal.position_side}' for {seal.symbol}")
+            raise ValueError(f"Cannot determine order side for position_side={seal.position_side}")
 
         if purpose == "STOP_LOSS":
             result = await self._client.create_stop_loss_order(

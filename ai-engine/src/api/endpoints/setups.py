@@ -791,13 +791,15 @@ async def get_sealed_orders(symbol: str = Query(..., pattern=r"^[A-Z0-9]{2,20}$"
     result = []
     for seal in seals:
         trade_row = None
+        trade_row = None
         try:
             trade_row = await db_pool.fetchrow(
-                "SELECT setup_type, confidence, entry_time, position_size_usdt, quantity FROM active_trades WHERE trade_id=$1",
+                "SELECT setup_type, confidence, entry_time, position_size_usdt, quantity "
+                "FROM active_trades WHERE trade_id=$1",
                 seal.trade_id
             )
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("active_trades lookup failed for %s: %s", seal.trade_id, e)
 
         setup_type = trade_row["setup_type"] if trade_row else "unknown"
         result.append({
@@ -819,7 +821,7 @@ async def get_sealed_orders(symbol: str = Query(..., pattern=r"^[A-Z0-9]{2,20}$"
             "bot_name": SETUP_TO_BOT.get(setup_type, setup_type),
             "confidence": float(trade_row["confidence"]) if trade_row and trade_row.get("confidence") else 0.0,
             "entry_time": trade_row["entry_time"] if trade_row else None,
-            "position_size_usdt": float(trade_row["position_size_usdt"]) if trade_row and trade_row.get("position_size_usdt") else seal.entry_price * seal.sl_quantity,
+            "position_size_usdt": float(trade_row["position_size_usdt"]) if trade_row and trade_row.get("position_size_usdt") else seal.entry_price * float(getattr(seal, 'tp1_quantity', 0) + getattr(seal, 'tp2_quantity', 0) or seal.sl_quantity),
             "quantity": seal.sl_quantity,
         })
 
