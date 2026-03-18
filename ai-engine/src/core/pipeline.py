@@ -83,5 +83,5 @@ class RoundPipeline:
                     "INSERT INTO ualgo_round_audit (signal_id, round_number, agent_name, output_result) VALUES ($1, $2, $3, $4)",
                     signal_id, round_number, name, json.dumps(asdict(analysis))
                 )
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning(f"Audit insert failed: {e}")

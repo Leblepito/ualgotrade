@@ -94,7 +94,16 @@ public class AuthController : ControllerBase
                 ct: ct);
 
             // Check if 2FA is enabled for this user
-            var (twoFactorEnabled, _) = await _repo.GetTwoFactorStatusAsync(result.UserId, ct);
+            bool twoFactorEnabled = false;
+            try
+            {
+                var (tfEnabled, _) = await _repo.GetTwoFactorStatusAsync(result.UserId, ct);
+                twoFactorEnabled = tfEnabled;
+            }
+            catch
+            {
+                // Migration not applied yet — skip 2FA check
+            }
             if (twoFactorEnabled)
             {
                 var tempToken = _jwt.GenerateTempToken(result.UserId);

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { postJson } from "@/lib/auth";
+import { QRCodeSVG } from "qrcode.react";
 
 export default function TwoFactorSetup() {
   const [step, setStep] = useState<"idle" | "qr" | "verify" | "done">("idle");
@@ -52,8 +53,8 @@ export default function TwoFactorSetup() {
       <div className="flex flex-col gap-4 max-w-sm">
         <h3 className="text-lg font-semibold">QR Kodu Tarayın</h3>
         <p className="text-sm text-gray-500">Google Authenticator veya Authy ile tarayın:</p>
-        <div className="p-4 bg-white rounded-lg border text-center">
-          <img src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrUri)}`} alt="QR Code" className="mx-auto" />
+        <div className="p-4 bg-white rounded-lg border text-center flex justify-center">
+          <QRCodeSVG value={qrUri} size={200} bgColor="transparent" fgColor="#ffffff" />
         </div>
         <p className="text-xs text-gray-400 break-all">Manuel giriş: {secret}</p>
         <input

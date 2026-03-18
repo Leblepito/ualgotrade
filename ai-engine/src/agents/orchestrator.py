@@ -380,6 +380,10 @@ class PrimeOrchestrator(BaseAgent):
         from src.agents.risk_sentinel import risk_sentinel
         from src.agents.technical_analyst import technical_analyst
 
+        # Check kill switch before pipeline
+        if hasattr(risk_sentinel, 'kill_switch_active') and getattr(risk_sentinel, 'kill_switch_active', False):
+            return {"status": "blocked", "reason": "kill_switch_active"}
+
         pipeline = RoundPipeline({
             "technical_analyst": technical_analyst,
             "alpha_scout": alpha_scout,

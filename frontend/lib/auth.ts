@@ -187,7 +187,7 @@ export async function signUp(email: string, password: string, displayName?: stri
   return result;
 }
 
-export async function signIn(email: string, password: string): Promise<AuthResult> {
+export async function signIn(email: string, password: string) {
   const base = apiBaseUrl();
   const res = await fetch(`${base}/api/auth/signin`, {
     method: "POST",
@@ -202,9 +202,16 @@ export async function signIn(email: string, password: string): Promise<AuthResul
     throw new Error(message);
   }
 
-  const result = (await res.json()) as AuthResult;
+  const data = await res.json();
+
+  // Check if 2FA is required
+  if (data.requires2FA) {
+    return { requires2FA: true, tempToken: data.tempToken } as any;
+  }
+
   setAccessToken("__httponly__");
-  return result;
+  window.dispatchEvent(new Event("auth-change"));
+  return data as AuthResult;
 }
 
 export async function refreshAccessToken(): Promise<AuthResult> {
@@ -254,7 +261,10 @@ export async function validate2FA(tempToken: string, code: string) {
     body: JSON.stringify({ tempToken, code }),
   });
   if (!res.ok) throw new Error(await res.text());
-  return res.json();
+  const data = await res.json();
+  setAccessToken("__httponly__");
+  window.dispatchEvent(new Event("auth-change"));
+  return data;
 }
 
 export async function validateBackupCode(tempToken: string, code: string) {
@@ -265,5 +275,8 @@ export async function validateBackupCode(tempToken: string, code: string) {
     body: JSON.stringify({ tempToken, code }),
   });
   if (!res.ok) throw new Error(await res.text());
-  return res.json();
+  const data = await res.json();
+  setAccessToken("__httponly__");
+  window.dispatchEvent(new Event("auth-change"));
+  return data;
 }

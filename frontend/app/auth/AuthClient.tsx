@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { signIn, signUp } from "@/lib/auth";
+import { signIn, signUp, validate2FA, validateBackupCode } from "@/lib/auth";
+import TwoFactorInput from "@/components/TwoFactorInput";
 import { useI18n } from "@/lib/i18n/context";
 import { LOCALES, LOCALE_FLAGS, LOCALE_NAMES, type Locale } from "@/lib/i18n/locales";
 import { Input } from "@/components/ui/Input";
@@ -24,6 +25,9 @@ export default function AuthClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState({ name: false, email: false, password: false });
+  const [needs2FA, setNeeds2FA] = useState(false);
+  const [tempToken, setTempToken] = useState("");
+  const [twoFAError, setTwoFAError] = useState("");
 
   const emailOk = EMAIL_RE.test(email.trim());
   const pwLenOk = password.length >= 12 && password.length <= 128;
@@ -58,7 +62,13 @@ export default function AuthClient() {
 
     try {
       if (mode === "signin") {
-        await signIn(email.trim(), password);
+        const result = await signIn(email.trim(), password);
+        if (result.requires2FA) {
+          setNeeds2FA(true);
+          setTempToken(result.tempToken);
+          setLoading(false);
+          return;
+        }
       } else {
         await signUp(email.trim(), password, name.trim(), selectedLang);
         setLocale(selectedLang);
@@ -156,6 +166,32 @@ export default function AuthClient() {
             </div>
           </Link>
 
+          {needs2FA && (
+            <TwoFactorInput
+              onSubmit={async (code) => {
+                setTwoFAError("");
+                try {
+                  await validate2FA(tempToken, code);
+                  router.push("/indicators");
+                } catch (err) {
+                  setTwoFAError(err instanceof Error ? err.message : "Invalid code");
+                }
+              }}
+              onBackupCode={async () => {
+                const code = prompt("Enter backup code:");
+                if (!code) return;
+                try {
+                  await validateBackupCode(tempToken, code);
+                  router.push("/indicators");
+                } catch (err) {
+                  setTwoFAError(err instanceof Error ? err.message : "Invalid backup code");
+                }
+              }}
+              error={twoFAError}
+            />
+          )}
+
+          {!needs2FA && (<>
           {/* Sign In / Sign Up toggle */}
           <div className="flex gap-1 p-1 bg-[var(--u2-surface-raised)] rounded-lg mb-8 border border-[var(--u2-border-subtle)]">
             <button
@@ -291,6 +327,7 @@ export default function AuthClient() {
               {t("auth_privacy_link")}
             </a>
           </p>
+          </>)}
         </div>
       </div>
     </div>
