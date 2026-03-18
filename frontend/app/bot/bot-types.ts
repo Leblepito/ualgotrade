@@ -473,3 +473,26 @@ export function pnlColor(n: number): string {
 export function pnlBg(n: number): string {
   return n >= 0 ? "bg-[#00ff88]/10" : "bg-[#ff3366]/10";
 }
+
+export interface SealedOrderData {
+  trade_id: string;
+  symbol: string;
+  position_side: "LONG" | "SHORT" | "BOTH";
+  entry_price: number;
+  stop_loss: number;
+  take_profit_1: number;
+  take_profit_2: number;
+  sl_quantity: number;
+  tp1_quantity: number;
+  tp2_quantity: number;
+  tp1_filled: boolean;
+  tp2_filled: boolean;
+  sealed_at: string | null;
+  sealed_by: string;
+  setup_type: string;
+  bot_name: string;
+  confidence: number;
+  entry_time: number | null;
+  position_size_usdt: number;
+  quantity: number;
+}
