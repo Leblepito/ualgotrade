@@ -1,7 +1,7 @@
 # Phase 4: Pricing + Admin — Real Data Integration
 
 **Date:** 2026-03-19
-**Status:** Approved
+**Status:** Approved (Rev 2 — C1/C2/C3 resolved)
 **Author:** Claude + User consensus
 **Phase:** 4 of 5
 
@@ -78,12 +78,13 @@ Mock entries with hardcoded timestamps in `admin/page.tsx` lines 301-313.
 Fetch last 20 audit log entries from existing `/api/admin/audit-log` endpoint:
 
 ```typescript
+// C1 FIX: Backend returns raw array, not { entries: [] }
 useEffect(() => {
   const fetchActivity = async () => {
     const res = await fetch("/api/admin/audit-log?size=20");
     if (res.ok) {
       const data = await res.json();
-      setActivity(data.entries || []);
+      setActivity(Array.isArray(data) ? data : data.entries ?? []);
     }
   };
   fetchActivity();
@@ -144,10 +145,12 @@ Connect to AI Engine's existing `/content/*` endpoints:
 
 | Button | Current (broken) | New (working) |
 |--------|-----------------|---------------|
-| Weekly Cycle | `/api/marketing?action=run-weekly-cycle` | `/api/swarm?action=content-generate` (POST) |
-| Social Posts | `/api/marketing?action=run-social-cycle` | `/api/swarm?action=content-generate` (POST with type=social) |
-| SEO Audit | `/api/marketing?action=seo-audit` | Placeholder — show "Coming in Phase 5" |
-| Meta Tags | `/api/marketing?action=generate-all-meta-tags` | Placeholder — show "Coming in Phase 5" |
+| Weekly Cycle | `/api/marketing?action=run-weekly-cycle` | Phase 5 placeholder — requires region/platform UX design |
+| Social Posts | `/api/marketing?action=run-social-cycle` | Phase 5 placeholder — `/content/generate` needs region+platform params |
+| SEO Audit | `/api/marketing?action=seo-audit` | Phase 5 placeholder |
+| Meta Tags | `/api/marketing?action=generate-all-meta-tags` | Phase 5 placeholder |
+
+**C2 FIX:** All 4 marketing buttons become "Phase 5" placeholders. The `/content/generate` endpoint requires `region` and `platform` enums that need proper UX (dropdowns, region selector) before wiring. This is deferred to Phase 5 to avoid broken API calls.
 
 The AI Engine has `/content/generate` and `/content/bulk` endpoints (confirmed in exploration). Wire the first 2 buttons through the swarm proxy:
 
@@ -189,7 +192,16 @@ Add revenue metrics to `/api/admin/stats` response:
 }
 ```
 
-MRR calculation: `(proCount * 39.99) + (premiumCount * 59.99)`
+MRR calculation (C3 FIX — exclude admin_grant, approximate only):
+```sql
+SELECT
+  COUNT(*) FILTER (WHERE plan_code='pro' AND provider != 'admin_grant' AND status='active') as pro_paid,
+  COUNT(*) FILTER (WHERE plan_code='premium' AND provider != 'admin_grant' AND status='active') as premium_paid
+FROM subscription
+```
+`mrr = (pro_paid * 39.99) + (premium_paid * 59.99)`
+
+Note: This is an approximation. Stripe is the billing source of truth. For accurate MRR, use Stripe Revenue reporting API (out of scope for this phase).
 
 This is a simple extension to the existing stats query in `AdminController.cs` — no new endpoint needed.
 
@@ -228,4 +240,18 @@ Frontend: Add MRR card to admin dashboard stats grid.
 - **Revenue calculation with different currencies**: Only USD supported currently — all payments in USD
 - **Admin-only pages**: All /admin/* already guarded by AdminGuard component
 - **Content generation failure**: Show error toast, don't crash dashboard
-- **Plan config mismatch**: If frontend and backend have different prices, backend is source of truth for billing — frontend config is display only
+- **Plan config mismatch**: If frontend and backend have different prices, backend is source of truth for billing — frontend config is display only. Add comment to plan-config.ts noting Stripe sync requirement (W5)
+- **Agent status auth**: `/api/swarm?action=status` has no auth — acceptable for read-only agent status, but admin-specific data should use separate admin proxy in future (W6)
+
+---
+
+## 8. Review Issues Resolution Log
+
+| ID | Fix |
+|----|-----|
+| C1 | Handle raw array response: `Array.isArray(data) ? data : data.entries ?? []` |
+| C2 | All 4 marketing buttons → Phase 5 placeholders (content API needs region+platform UX) |
+| C3 | Exclude admin_grant from MRR: `WHERE provider != 'admin_grant'` |
+| W4 | Define mapSwarmStatusToAgents: `data.agents.map(...)` explicitly |
+| W5 | Add Stripe sync comment to plan-config.ts |
+| W6 | Acceptable for now — admin auth proxy deferred |
