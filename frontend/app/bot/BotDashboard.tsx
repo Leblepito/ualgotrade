@@ -82,7 +82,7 @@ function DashboardSkeleton() {
 
 export default function BotDashboard() {
   const { user, isLoading: userLoading, isLoggedIn, isAdmin } = useUser();
-  const { navigateToChart } = useTradingContext();
+  const { navigateToChart, isDemo } = useTradingContext();
 
   // Swarm Context
   const { signals: wsSignals, rawSignals, wsStatus, killSwitch: wsKillSwitch, delayMs, isRealtime, planCode } = useSwarmContext();
@@ -117,6 +117,43 @@ export default function BotDashboard() {
   const [tab, setTab] = useState<TabKey>("overview");
   const [engineHealth, setEngineHealth] = useState<EngineHealth>(getEngineHealth());
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
+
+  // Demo/Live mode switch
+  const [liveModeConfirmOpen, setLiveModeConfirmOpen] = useState(false);
+  const [modeSwitching, setModeSwitching] = useState(false);
+
+  const handleModeSwitch = async (testnet: boolean) => {
+    if (!testnet) {
+      setLiveModeConfirmOpen(true);
+      return;
+    }
+    setModeSwitching(true);
+    try {
+      await fetch("/api/bot?action=config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ binance_testnet: true }),
+      });
+      await refresh();
+    } catch { /* ignore */ } finally {
+      setModeSwitching(false);
+    }
+  };
+
+  const confirmLiveMode = async () => {
+    setLiveModeConfirmOpen(false);
+    setModeSwitching(true);
+    try {
+      await fetch("/api/bot?action=config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ binance_testnet: false }),
+      });
+      await refresh();
+    } catch { /* ignore */ } finally {
+      setModeSwitching(false);
+    }
+  };
 
   // Close position
   const [closingSymbol, setClosingSymbol] = useState<string | null>(null);
@@ -522,15 +559,65 @@ export default function BotDashboard() {
             )}
 
             {tab === "settings" && (
-              <BotConfigPanel
-                status={status}
-                isRunning={isRunning}
-                balance={balance}
-                wallet={wallet}
-                onRefresh={refresh}
-              />
+              <div className="space-y-5">
+                {/* Trading Mode + Telegram */}
+                <div className="rounded-lg border border-white/10 p-4 bg-[#0d1117] space-y-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-white mb-2">Trading Mode</h3>
+                    <div className="flex gap-2">
+                      <button
+                        disabled={modeSwitching}
+                        className={`px-3 py-1.5 rounded text-xs ${isDemo ? "bg-amber-500/20 text-amber-400 border border-amber-500/30" : "bg-white/5 text-slate-400"}`}
+                        onClick={() => handleModeSwitch(true)}
+                      >
+                        DEMO (Testnet)
+                      </button>
+                      <button
+                        disabled={modeSwitching}
+                        className={`px-3 py-1.5 rounded text-xs ${isDemo === false ? "bg-red-500/20 text-red-400 border border-red-500/30" : "bg-white/5 text-slate-400"}`}
+                        onClick={() => handleModeSwitch(false)}
+                      >
+                        LIVE
+                      </button>
+                    </div>
+                  </div>
+                  <div className="text-xs text-slate-400">
+                    Telegram:{" "}
+                    {status?.telegram_connected
+                      ? <span className="text-[#00ff88]">Connected</span>
+                      : <span className="text-slate-500">Not configured</span>
+                    }
+                  </div>
+                </div>
+
+                <BotConfigPanel
+                  status={status}
+                  isRunning={isRunning}
+                  balance={balance}
+                  wallet={wallet}
+                  onRefresh={refresh}
+                />
+              </div>
             )}
           </>
+        )}
+
+        {/* Live Mode Confirmation Modal */}
+        {liveModeConfirmOpen && (
+          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center" onClick={() => setLiveModeConfirmOpen(false)}>
+            <div className="bg-[#0d1117] border border-[#ff3366]/30 rounded-xl p-6 max-w-sm mx-4" onClick={(e) => e.stopPropagation()}>
+              <h3 className="text-sm font-bold text-[#ff3366] mb-3">Switch to LIVE Mode?</h3>
+              <p className="text-xs text-slate-400 mb-4">
+                This will use real Binance API keys and place real orders. Ensure your keys are configured for live trading.
+              </p>
+              <div className="flex gap-2">
+                <button onClick={() => setLiveModeConfirmOpen(false)} className="flex-1 py-2 rounded-lg text-xs bg-white/[0.04] text-slate-400 hover:bg-white/[0.08]">Cancel</button>
+                <button onClick={confirmLiveMode} className="flex-1 py-2 rounded-lg text-xs font-bold bg-[#ff3366]/20 text-[#ff3366] hover:bg-[#ff3366]/30">
+                  Switch to LIVE
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Close Confirmation Modal */}

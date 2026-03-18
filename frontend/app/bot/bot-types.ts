@@ -36,6 +36,7 @@ export interface BotStatus {
   is_testnet?: boolean;
   has_api_keys?: boolean;
   wallet_error?: string | null;
+  telegram_connected?: boolean;
   config?: BotConfig;
   wallet?: {
     balances: { asset: string; free: number; locked: number; total: number }[];
@@ -215,6 +216,7 @@ export interface BotConfig {
   hedge_sl_pct: number;
   hedge_tp_pct: number;
   hedge_cooldown_seconds: number;
+  binance_testnet?: boolean;
 }
 
 export type TabKey = "overview" | "positions" | "trades" | "signals" | "scan" | "settings";

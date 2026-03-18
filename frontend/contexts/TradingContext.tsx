@@ -16,6 +16,7 @@ interface TradingContextValue {
   scanTimeframe: string;
   setScanTimeframe: (tf: string) => void;
   isTimeframeSynced: boolean;
+  isDemo: boolean | undefined;
 }
 
 const TradingContext = createContext<TradingContextValue | null>(null);
@@ -67,6 +68,7 @@ export function TradingProvider({ children }: { children: ReactNode }) {
   }, [botStatus]);
 
   const isTimeframeSynced = scanTimeframe === selectedTimeframe;
+  const isDemo = botStatus?.config?.binance_testnet;
 
   const navigateToChart = useCallback((symbol: string, timeframe?: string) => {
     setSelectedSymbol(symbol);
@@ -77,9 +79,9 @@ export function TradingProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({
     selectedSymbol, selectedTimeframe, setSelectedSymbol, setSelectedTimeframe,
     botStatus, activePositions, sealedOrders, navigateToChart,
-    scanTimeframe, setScanTimeframe, isTimeframeSynced,
+    scanTimeframe, setScanTimeframe, isTimeframeSynced, isDemo,
   }), [selectedSymbol, selectedTimeframe, botStatus, activePositions, sealedOrders,
-       navigateToChart, scanTimeframe, isTimeframeSynced]);
+       navigateToChart, scanTimeframe, isTimeframeSynced, isDemo]);
 
   return <TradingContext.Provider value={value}>{children}</TradingContext.Provider>;
 }

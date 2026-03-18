@@ -543,6 +543,7 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             "setup_breakdown": self._get_setup_breakdown(),
             "is_testnet": settings.binance_testnet if self.config.mode == BotMode.LIVE else False,
             "has_api_keys": bool(settings.binance_trade_api_key),
+            "telegram_connected": bool(settings.telegram_bot_token and settings.telegram_chat_id),
             "config": self.get_config(),
             "wallet": self._wallet_cache,
             "wallet_error": getattr(self, "_wallet_error", None),

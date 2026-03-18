@@ -11,6 +11,7 @@ import { TradingProvider } from "@/contexts/TradingContext";
 import { SignalNotificationTray } from "@/components/SignalNotificationTray";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { NotificationBanner } from "@/components/NotificationBanner";
+import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { JetBrains_Mono, Outfit } from "next/font/google";
 import { cn } from "@/lib/utils";
 import MobileNav from "@/components/layout/MobileNav";
@@ -205,6 +206,7 @@ export default function RootLayout({
         <I18nProvider>
           <SwarmProvider>
             <TradingProvider>
+              <DemoModeBanner />
               <main id="main-content">
                 {children}
               </main>
