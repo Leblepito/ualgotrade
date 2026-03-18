@@ -62,3 +62,35 @@ class ConsensusResult(BaseModel):
     abstain_count: int
     weighted_confidence: float
     votes: list[ConsensusVote] = []
+
+
+class OrderSeal(BaseModel):
+    """Immutable seal record — prices and quantities cannot change after creation."""
+    id: int | None = None
+    trade_id: str
+    symbol: str
+    position_side: str = "BOTH"
+    sealed_at: datetime | None = None
+    sealed_by: str = "consensus"
+    entry_price: float
+    stop_loss: float
+    take_profit_1: float
+    take_profit_2: float
+    sl_order_id: str | None = None
+    tp1_order_id: str | None = None
+    tp2_order_id: str | None = None
+    sl_quantity: float = 0.0
+    tp1_quantity: float = 0.0
+    tp2_quantity: float = 0.0
+    tp1_filled: bool = False
+    tp2_filled: bool = False
+    is_active: bool = True
+
+
+class ReconciliationLogEntry(BaseModel):
+    """Audit trail entry for reconciliation actions."""
+    id: int | None = None
+    seal_id: int
+    action: str
+    details: dict = {}
+    created_at: datetime | None = None
