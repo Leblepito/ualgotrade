@@ -1,7 +1,7 @@
 # Phase 3: Binance Demo Account + Telegram Bot Integration
 
 **Date:** 2026-03-19
-**Status:** Approved
+**Status:** Approved (Rev 2 — C1/C2/C3 resolved)
 **Author:** Claude + User consensus
 **Phase:** 3 of 5
 
@@ -45,11 +45,25 @@ Toggle sends `POST /api/bot?action=config`:
 
 AI Engine's `config.py` already has `binance_testnet: bool = True` — the bot restart applies the new setting.
 
-### Safety Gate
+### Safety Gate (C2 FIX: server-side admin check)
 Switching to LIVE requires:
-1. Admin role check
-2. Confirmation modal: "You are switching to LIVE trading with real funds. Are you sure?"
-3. Verify `BINANCE_TRADE_API_KEY` and `BINANCE_TRADE_API_SECRET` are set (AI Engine validates on restart)
+1. **Frontend**: Admin role check + confirmation modal
+2. **Server-side (CRITICAL)**: `setups.py` config endpoint must verify admin role before applying `binance_testnet=false`. Add guard:
+```python
+# In /bot/config PATCH handler:
+if "binance_testnet" in new_config and new_config["binance_testnet"] is False:
+    # Require admin — reject if not admin
+    if not is_admin_request(request):
+        return JSONResponse({"error": "Admin required for LIVE mode"}, status_code=403)
+```
+3. AI Engine validates `BINANCE_TRADE_API_KEY` and `BINANCE_TRADE_API_SECRET` are set on restart
+
+### W3 FIX: isDemo fallback
+`isDemo` should be `undefined` (banner hidden) when bot is stopped, not default to `true`:
+```typescript
+const isDemo = botStatus?.config?.binance_testnet; // undefined when no status
+// Banner only shows when isDemo === true, hidden when undefined
+```
 
 ---
 
@@ -126,8 +140,56 @@ Entry: $42,500 | SL: $41,800 | TP1: $43,200
 R:R: 2.15
 ```
 
-### Implementation
-Add `_on_order_sealed()`, `_on_reconciliation_fix()`, `_on_agents_failed()`, `_on_signal_approved()` methods to the `TelegramBot` class. Each formats the event data and calls `self.send_message()`.
+### Implementation (C1 FIX: no class — use module-level functions)
+
+`telegram_bot.py` is function-based, NOT a class. Alert handlers are module-level async functions calling the existing `_send(chat_id, text)` helper:
+
+```python
+async def _on_order_sealed(event):
+    if not settings.telegram_chat_id:
+        return
+    data = event.payload if hasattr(event, 'payload') else event
+    text = f"🔒 <b>Position Sealed</b>\n..."
+    await _send(settings.telegram_chat_id, text)
+```
+
+Subscriptions registered in `start_telegram_bot()` (C3 FIX):
+```python
+def start_telegram_bot(message_bus=None):
+    # ... existing polling task creation ...
+    # Register alert handlers if message_bus available
+    if message_bus:
+        message_bus.subscribe("order.sealed", _on_order_sealed)
+        message_bus.subscribe("reconciliation.fix_applied", _on_reconciliation_fix)
+        message_bus.subscribe("signal.all_agents_failed", _on_agents_failed)
+        message_bus.subscribe("signal.approved", _on_signal_approved)
+```
+
+W1 FIX: Add topic constants to message_bus.py:
+```python
+TOPIC_ORDER_SEALED = "order.sealed"
+TOPIC_RECONCILIATION_FIX = "reconciliation.fix_applied"
+TOPIC_AGENTS_FAILED = "signal.all_agents_failed"
+```
+
+W2 FIX: Reconciliation burst batching — use 5-second accumulation buffer:
+```python
+_reconciliation_buffer = []
+_reconciliation_flush_task = None
+
+async def _on_reconciliation_fix(event):
+    _reconciliation_buffer.append(event)
+    if not _reconciliation_flush_task:
+        _reconciliation_flush_task = asyncio.create_task(_flush_reconciliation_buffer())
+
+async def _flush_reconciliation_buffer():
+    await asyncio.sleep(5)  # 5-second accumulation window
+    count = len(_reconciliation_buffer)
+    text = f"⚠️ Reconciliation: {count} fix(es) applied"
+    await _send(settings.telegram_chat_id, text)
+    _reconciliation_buffer.clear()
+    _reconciliation_flush_task = None
+```
 
 ---
 
