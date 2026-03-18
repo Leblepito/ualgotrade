@@ -25,7 +25,7 @@ module.exports = {
     retain: 5
   }, {
     name: "u2algo-3d-office",
-    script: path.join(officeDir, "3d", "node_modules", ".bin", process.platform === "win32" ? "vite.cmd" : "vite"),
+    script: path.join(officeDir, "3d", "node_modules", "vite", "bin", "vite.js"),
     args: "--port 3333",
     cwd: path.join(officeDir, "3d"),
     watch: false,
