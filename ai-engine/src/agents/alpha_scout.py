@@ -100,6 +100,15 @@ class AlphaScoutAgent(BaseAgent):
         """
         include_macro: bool = kwargs.get("include_macro", True)
 
+        # Run sentiment and regime sub-tasks in parallel as sub-agents
+        sentiment_result, regime_result = await asyncio.gather(
+            self._run_sentiment(symbol, include_macro),
+            self._run_regime(symbol),
+        )
+        return await self._synthesize(symbol, sentiment_result, regime_result)
+
+    async def _run_sentiment(self, symbol: str, include_macro: bool = True) -> dict:
+        """Sub-task: RSS fetching, article scoring, and macro overlay."""
         # Fetch articles — with fallback to backup feeds on repeated failure
         articles = await self._fetch_articles(symbol)
         if not articles and self._consecutive_failures >= 2:
@@ -108,16 +117,8 @@ class AlphaScoutAgent(BaseAgent):
         if not articles:
             self._consecutive_failures += 1
             return {
-                "agent": self.name,
-                "symbol": symbol,
-                "sentiment_score": 0.0,
-                "confidence": 0.2,
-                "direction": "NEUTRAL",
-                "article_count": 0,
-                "macro_overlay": None,
-                "market_regime": "UNKNOWN",
-                "summary": f"No articles found for {symbol} (consecutive failures: {self._consecutive_failures})",
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "no_articles": True,
+                "consecutive_failures": self._consecutive_failures,
             }
 
         self._consecutive_failures = 0
@@ -135,6 +136,41 @@ class AlphaScoutAgent(BaseAgent):
             if macro_score < -0.3:
                 # Risk-off macro: drag signal toward negative
                 corrected_score = corrected_score * 0.6 + macro_score * 0.4
+
+        return {
+            "no_articles": False,
+            "articles": articles,
+            "avg_score": avg_score,
+            "corrected_score": corrected_score,
+            "macro_overlay": macro_overlay,
+        }
+
+    async def _run_regime(self, symbol: str) -> dict:
+        """Sub-task: Market regime classification (placeholder for future expansion)."""
+        # Regime classification currently derives from the corrected_score in _synthesize.
+        # This sub-task is reserved for independent regime signals (e.g. fear/greed index).
+        return {}
+
+    async def _synthesize(self, symbol: str, sentiment_result: dict, regime_result: dict) -> dict:
+        """Merge sentiment and regime sub-task results into final analysis output."""
+        if sentiment_result.get("no_articles"):
+            return {
+                "agent": self.name,
+                "symbol": symbol,
+                "sentiment_score": 0.0,
+                "confidence": 0.2,
+                "direction": "NEUTRAL",
+                "article_count": 0,
+                "macro_overlay": None,
+                "market_regime": "UNKNOWN",
+                "summary": f"No articles found for {symbol} (consecutive failures: {sentiment_result['consecutive_failures']})",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+
+        articles = sentiment_result["articles"]
+        avg_score = sentiment_result["avg_score"]
+        corrected_score = sentiment_result["corrected_score"]
+        macro_overlay = sentiment_result["macro_overlay"]
 
         # Confidence: article volume + signal strength
         volume_boost = min(len(articles) / 10, 0.3)  # More articles → more confidence

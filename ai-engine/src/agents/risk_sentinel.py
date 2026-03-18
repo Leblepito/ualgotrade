@@ -18,6 +18,7 @@ Risk scoring: 0.0 (safe) → 1.0 (critical danger)
 Vote: 'approve' when risk_score < 0.5, 'reject' when risk_score >= 0.5
 """
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 
@@ -79,6 +80,22 @@ class RiskSentinelAgent(BaseAgent):
         self._daily_trade_reset_date = ""
         self._daily_trade_reset_date: str = ""
 
+    async def _portfolio_risk_calculator(self, symbol: str, proposed: dict | None) -> dict:
+        """Sub-task: gather portfolio state, volatility, and concentration in parallel."""
+        if proposed:
+            portfolio, volatility, concentration = await asyncio.gather(
+                self._get_portfolio_state(),
+                self._check_volatility(symbol),
+                self._check_concentration(symbol),
+            )
+        else:
+            portfolio, volatility = await asyncio.gather(
+                self._get_portfolio_state(),
+                self._check_volatility(symbol),
+            )
+            concentration = None
+        return {"portfolio": portfolio, "volatility": volatility, "concentration": concentration}
+
     async def analyze(self, symbol: str, **kwargs) -> dict:
         """Evaluate risk for a proposed signal or current portfolio state.
 
@@ -92,9 +109,10 @@ class RiskSentinelAgent(BaseAgent):
         """
         proposed: dict | None = kwargs.get("proposed_signal")
 
-        portfolio = await self._get_portfolio_state()
-        volatility = await self._check_volatility(symbol)
-        concentration = await self._check_concentration(symbol) if proposed else None
+        risk_data = await self._portfolio_risk_calculator(symbol, proposed)
+        portfolio = risk_data["portfolio"]
+        volatility = risk_data["volatility"]
+        concentration = risk_data["concentration"]
 
         risk_flags: list[str] = []
         risk_score: float = 0.0
