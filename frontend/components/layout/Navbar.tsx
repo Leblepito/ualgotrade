@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { getAccessToken, setAccessToken, signOut as authSignOut, getMe } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n/context";
 import { LOCALES, LOCALE_FLAGS, LOCALE_NAMES, type Locale } from "@/lib/i18n/locales";
@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/co
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/Button";
-import { Menu, X, LogOut, Settings, User } from "lucide-react";
+import { Menu, X, LogOut, Settings, User, Bell, ShieldCheck } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /*  Language Switcher Dropdown                                          */
@@ -153,6 +153,7 @@ function MobileLangPicker({ onClose }: { onClose: () => void }) {
 
 export const Navbar = () => {
     const router = useRouter();
+    const pathname = usePathname();
     const { t } = useI18n();
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [user, setUser] = useState<{ displayName: string | null; email: string | null; isAdmin: boolean } | null>(null);
@@ -206,6 +207,10 @@ export const Navbar = () => {
     const linkBase = "px-3 py-2 text-sm font-bold rounded-lg transition-all font-display";
     const linkDefault = `${linkBase} nav-link-default`;
 
+    // Helper: is a given href the active route?
+    const isActive = (href: string) =>
+        href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+
     return (
         <nav aria-label="Main navigation" className="w-full relative z-50 border-b backdrop-blur-xl" style={{ borderColor: 'var(--u2-border-default)', background: 'var(--u2-nav-bg)' }}>
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -234,101 +239,142 @@ export const Navbar = () => {
                         </div>
                     </Link>
 
-                    <div className="hidden sm:flex items-center gap-1">
-                        <Link href="/indicators" className={linkDefault}>
-                            {t("nav_indicators")}
+                    <div className="hidden sm:flex items-center gap-0.5">
+                        {/* Standard nav links with active indicator */}
+                        {[
+                            { href: "/indicators", label: t("nav_indicators") },
+                            { href: "/backtest", label: t("nav_backtest") },
+                            { href: "/education", label: t("nav_education") },
+                            { href: "/signals", label: t("nav_signals") },
+                            { href: "/pricing", label: t("nav_pricing") },
+                        ].map(({ href, label }) => (
+                            <Link
+                                key={href}
+                                href={href}
+                                className={`relative px-3 py-2 text-sm font-bold rounded-lg transition-all font-display ${
+                                    isActive(href)
+                                        ? "text-[var(--u2-text-primary)] bg-[var(--u2-surface-overlay)]"
+                                        : "nav-link-default"
+                                }`}
+                            >
+                                {label}
+                                {isActive(href) && (
+                                    <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-[#00f0ff]" />
+                                )}
+                            </Link>
+                        ))}
+
+                        {/* Colored accent links */}
+                        <Link
+                            href="/marketplace"
+                            className={`relative px-3 py-2 text-sm font-bold rounded-lg transition-all font-display ${isActive("/marketplace") ? "text-purple-300 bg-purple-500/10" : "text-purple-400 hover:text-white hover:bg-purple-500/10"}`}
+                        >
+                            {t("nav_store")}
+                            {isActive("/marketplace") && (
+                                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-purple-400" />
+                            )}
                         </Link>
-                        <Link href="/backtest" className={linkDefault}>
-                            {t("nav_backtest")}
+                        <Link
+                            href="/analysis"
+                            className={`relative px-3 py-2 text-sm font-bold rounded-lg transition-all font-display ${isActive("/analysis") ? "text-[#ffaa00] bg-[#ffaa00]/10" : "text-[#ffaa00] hover:text-white hover:bg-[#ffaa00]/10"}`}
+                        >
+                            {t("nav_analysis")}
                         </Link>
-                        <Link href="/education" className={linkDefault}>
-                            {t("nav_education")}
-                        </Link>
+
+                        {/* Admin-only links */}
                         {user?.isAdmin && (
                             <Link
                                 href="/swarm"
-                                className={`${linkBase} text-[#00f0ff] hover:text-white hover:bg-[#00f0ff]/10`}
+                                className={`relative px-3 py-2 text-sm font-bold rounded-lg transition-all font-display ${isActive("/swarm") ? "text-[#00f0ff] bg-[#00f0ff]/10" : "text-[#00f0ff] hover:text-white hover:bg-[#00f0ff]/10"}`}
                             >
                                 {t("nav_ai_swarm")}
                             </Link>
                         )}
-                        <Link
-                            href="/marketplace"
-                            className={`${linkBase} text-purple-400 hover:text-white hover:bg-purple-500/10`}
-                        >
-                            {t("nav_store")}
-                        </Link>
-                        <Link
-                            href="/analysis"
-                            className={`${linkBase} text-[#ffaa00] hover:text-white hover:bg-[#ffaa00]/10`}
-                        >
-                            {t("nav_analysis")}
-                        </Link>
-                        <Link href="/signals" className={linkDefault}>
-                            {t("nav_signals")}
-                        </Link>
                         {user?.isAdmin && (
                             <Link
                                 href="/bot"
-                                className={`${linkBase} text-[#00ff88] hover:text-white hover:bg-[#00ff88]/10`}
+                                className={`relative px-3 py-2 text-sm font-bold rounded-lg transition-all font-display ${isActive("/bot") ? "text-[#00ff88] bg-[#00ff88]/10" : "text-[#00ff88] hover:text-white hover:bg-[#00ff88]/10"}`}
                             >
-                                Trading Bot
+                                Bot
                             </Link>
                         )}
                         {user?.isAdmin && (
                             <Link
-                                href="/admin/marketing"
-                                className={`${linkBase} text-pink-400 hover:text-white hover:bg-pink-500/10`}
+                                href="/admin"
+                                className={`relative px-3 py-2 text-sm font-bold rounded-lg transition-all font-display ${isActive("/admin") ? "text-[#ff3366] bg-[#ff3366]/10" : "text-[#ff3366] hover:text-white hover:bg-[#ff3366]/10"}`}
                             >
-                                Marketing
+                                Admin
                             </Link>
                         )}
-                        <Link href="/pricing" className={linkDefault}>
-                            {t("nav_pricing")}
-                        </Link>
 
-                        <div className="h-8 w-[1px] mx-1" style={{ background: 'var(--u2-border-default)' }}></div>
+                        <div className="h-8 w-px mx-1" style={{ background: 'var(--u2-border-default)' }} />
 
                         <ThemeToggle />
                         <LanguageSwitcher />
 
-                        <div className="h-8 w-[1px] mx-1" style={{ background: 'var(--u2-border-default)' }}></div>
+                        <div className="h-8 w-px mx-1" style={{ background: 'var(--u2-border-default)' }} />
 
                         {user ? (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger className="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all outline-none" style={{ background: 'var(--u2-surface-overlay)', borderColor: 'var(--u2-border-default)' }}>
-                                    <Avatar size="sm" className="bg-gradient-to-br from-[#00f0ff] to-blue-500">
-                                        <AvatarFallback className="bg-gradient-to-br from-[#00f0ff] to-blue-500 text-[10px] font-bold text-black">
-                                            {(displayLabel[0] || "?").toUpperCase()}
-                                        </AvatarFallback>
-                                    </Avatar>
-                                    <span className="text-sm font-medium max-w-[120px] truncate" style={{ color: 'var(--u2-text-muted)' }}>
-                                        {displayLabel}
-                                    </span>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" sideOffset={8}>
-                                    <DropdownMenuItem onClick={() => router.push("/settings")}>
-                                        <Settings className="mr-2 h-4 w-4" />
-                                        Settings
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem
-                                        variant="destructive"
-                                        disabled={signingOut}
-                                        onClick={handleSignOut}
-                                    >
-                                        <LogOut className="mr-2 h-4 w-4" />
-                                        {signingOut ? "..." : t("nav_sign_out")}
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
+                            <>
+                                {/* Notification bell */}
+                                <button
+                                    type="button"
+                                    className="relative flex items-center justify-center w-9 h-9 rounded-lg border transition-colors hover:bg-[var(--u2-surface-overlay)]"
+                                    style={{ borderColor: 'var(--u2-border-default)', color: 'var(--u2-text-muted)' }}
+                                    title="Notifications"
+                                >
+                                    <Bell className="w-4 h-4" />
+                                </button>
+
+                                {/* Avatar dropdown */}
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border transition-all outline-none hover:bg-[var(--u2-surface-overlay)]" style={{ background: 'var(--u2-surface-raised)', borderColor: 'var(--u2-border-default)' }}>
+                                        <Avatar size="sm" className="bg-gradient-to-br from-[#00f0ff] to-blue-500">
+                                            <AvatarFallback className="bg-gradient-to-br from-[#00f0ff] to-blue-500 text-[10px] font-bold text-black">
+                                                {(displayLabel[0] || "?").toUpperCase()}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                        <span className="text-sm font-medium max-w-[100px] truncate" style={{ color: 'var(--u2-text-secondary)' }}>
+                                            {displayLabel}
+                                        </span>
+                                        <svg className="w-3 h-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} style={{ color: 'var(--u2-text-muted)' }}>
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" sideOffset={8}>
+                                        <div className="px-3 py-2 border-b" style={{ borderColor: 'var(--u2-border-subtle)' }}>
+                                            <p className="text-xs font-semibold" style={{ color: 'var(--u2-text-primary)' }}>{displayLabel}</p>
+                                            {user.email && <p className="text-[10px] mt-0.5" style={{ color: 'var(--u2-text-muted)' }}>{user.email}</p>}
+                                        </div>
+                                        <DropdownMenuItem onClick={() => router.push("/settings")}>
+                                            <Settings className="mr-2 h-4 w-4" />
+                                            Settings
+                                        </DropdownMenuItem>
+                                        {user.isAdmin && (
+                                            <DropdownMenuItem onClick={() => router.push("/admin")}>
+                                                <ShieldCheck className="mr-2 h-4 w-4" />
+                                                Admin Panel
+                                            </DropdownMenuItem>
+                                        )}
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem
+                                            variant="destructive"
+                                            disabled={signingOut}
+                                            onClick={handleSignOut}
+                                        >
+                                            <LogOut className="mr-2 h-4 w-4" />
+                                            {signingOut ? "Signing out…" : t("nav_sign_out")}
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </>
                         ) : (
                             <Link
                                 href="/auth"
-                                className="flex items-center gap-2 px-4 py-2 text-sm font-medium hover:text-[#00f0ff] transition-colors group"
-                                style={{ color: 'var(--u2-text-muted)' }}
+                                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold hover:text-[#00f0ff] transition-colors group rounded-lg border hover:border-[#00f0ff]/30 hover:bg-[#00f0ff]/5"
+                                style={{ color: 'var(--u2-text-muted)', borderColor: 'var(--u2-border-default)' }}
                             >
-                                <User className="w-5 h-5 group-hover:text-[#00f0ff] transition-colors" style={{ color: 'var(--u2-text-muted)' }} />
+                                <User className="w-4 h-4 group-hover:text-[#00f0ff] transition-colors" />
                                 <span>{t("nav_sign_in")}</span>
                             </Link>
                         )}

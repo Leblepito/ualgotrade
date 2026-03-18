@@ -1,65 +1,140 @@
 "use client";
 
 import { useState } from "react";
-import { Twitter, Facebook, Link2, Check } from "lucide-react";
+import { Twitter, Facebook, Link2, Check, Share2, Linkedin } from "lucide-react";
 
 interface ShareButtonsProps {
-    title: string;
-    url?: string;
+  title: string;
+  url?: string;
+  compact?: boolean;
 }
 
-export function ShareButtons({ title, url }: ShareButtonsProps) {
-    const [copied, setCopied] = useState(false);
+interface ShareItem {
+  label: string;
+  icon: React.ReactNode;
+  getHref: (url: string, title: string) => string | null;
+  hoverClass: string;
+  isButton?: boolean;
+}
 
-    const shareUrl = url || (typeof window !== "undefined" ? window.location.href : "");
-    const encodedUrl = encodeURIComponent(shareUrl);
-    const encodedTitle = encodeURIComponent(title);
+export function ShareButtons({ title, url, compact = false }: ShareButtonsProps) {
+  const [copied, setCopied] = useState(false);
 
-    const handleCopy = async () => {
-        try {
-            await navigator.clipboard.writeText(shareUrl);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-        } catch {
-            // fallback: select text
-        }
-    };
+  const shareUrl = url || (typeof window !== "undefined" ? window.location.href : "");
+  const encodedUrl = encodeURIComponent(shareUrl);
+  const encodedTitle = encodeURIComponent(title);
 
-    return (
-        <div className="flex items-center gap-2">
-            <span className="text-xs font-medium mr-1" style={{ color: 'var(--u2-text-muted)' }}>Share:</span>
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // Fallback for older browsers
+      const el = document.createElement("textarea");
+      el.value = shareUrl;
+      el.style.position = "fixed";
+      el.style.opacity = "0";
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand("copy");
+      document.body.removeChild(el);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    }
+  };
 
-            <a
-                href={`https://x.com/intent/tweet?text=${encodedTitle}&url=${encodedUrl}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Share on X (Twitter)"
-                className="flex items-center justify-center w-8 h-8 rounded-lg border transition-all duration-200 hover:border-[#00f0ff]/50 hover:bg-[#00f0ff]/10 hover:text-[#00f0ff]"
-                style={{ borderColor: 'var(--u2-border-default)', color: 'var(--u2-text-muted)' }}
-            >
-                <Twitter className="w-3.5 h-3.5" />
-            </a>
+  const handleNativeShare = async () => {
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({ title, url: shareUrl });
+      } catch {
+        // User cancelled or unsupported
+      }
+    }
+  };
 
-            <a
-                href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Share on Facebook"
-                className="flex items-center justify-center w-8 h-8 rounded-lg border transition-all duration-200 hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-400"
-                style={{ borderColor: 'var(--u2-border-default)', color: 'var(--u2-text-muted)' }}
-            >
-                <Facebook className="w-3.5 h-3.5" />
-            </a>
+  const shareItems: ShareItem[] = [
+    {
+      label: "Share on X",
+      icon: <Twitter className="w-3.5 h-3.5" />,
+      getHref: (u, t) => `https://x.com/intent/tweet?text=${encodeURIComponent(t)}&url=${encodeURIComponent(u)}`,
+      hoverClass: "hover:border-sky-400/40 hover:bg-sky-400/10 hover:text-sky-400",
+    },
+    {
+      label: "Share on LinkedIn",
+      icon: <Linkedin className="w-3.5 h-3.5" />,
+      getHref: (u) => `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(u)}`,
+      hoverClass: "hover:border-blue-500/40 hover:bg-blue-500/10 hover:text-blue-400",
+    },
+    {
+      label: "Share on Facebook",
+      icon: <Facebook className="w-3.5 h-3.5" />,
+      getHref: (u) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(u)}`,
+      hoverClass: "hover:border-indigo-500/40 hover:bg-indigo-500/10 hover:text-indigo-400",
+    },
+  ];
 
-            <button
-                type="button"
-                onClick={handleCopy}
-                aria-label="Copy link"
-                className="flex items-center justify-center w-8 h-8 rounded-lg border transition-all duration-200 hover:border-[#00ff88]/50 hover:bg-[#00ff88]/10 hover:text-[#00ff88]"
-                style={{ borderColor: 'var(--u2-border-default)', color: copied ? '#00ff88' : 'var(--u2-text-muted)' }}
-            >
-                {copied ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
-            </button>
-        </div>
-    );
+  const btnClass = (hover: string) =>
+    `flex items-center justify-center w-8 h-8 rounded-lg border border-white/[0.08] text-white/35 transition-all duration-200 ${hover}`;
+
+  return (
+    <div className="flex items-center gap-2 flex-wrap">
+      <span className="text-xs font-medium text-white/25 select-none">Share:</span>
+
+      {shareItems.map((item) => {
+        const href = item.getHref(shareUrl, title);
+        return (
+          <a
+            key={item.label}
+            href={href ?? "#"}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={item.label}
+            className={btnClass(item.hoverClass)}
+            onClick={!href ? (e) => e.preventDefault() : undefined}
+          >
+            {item.icon}
+          </a>
+        );
+      })}
+
+      {/* Copy link */}
+      <button
+        type="button"
+        onClick={handleCopy}
+        aria-label={copied ? "Link copied!" : "Copy link"}
+        title={copied ? "Copied!" : "Copy link"}
+        className={`flex items-center gap-1.5 px-2.5 h-8 rounded-lg border transition-all duration-200 text-xs font-medium ${
+          copied
+            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+            : "border-white/[0.08] text-white/35 hover:border-emerald-500/30 hover:bg-emerald-500/10 hover:text-emerald-400"
+        }`}
+      >
+        {copied ? (
+          <>
+            <Check className="w-3.5 h-3.5" />
+            <span>Copied!</span>
+          </>
+        ) : (
+          <>
+            <Link2 className="w-3.5 h-3.5" />
+            <span>Copy</span>
+          </>
+        )}
+      </button>
+
+      {/* Native share (mobile) */}
+      {typeof navigator !== "undefined" && "share" in navigator && (
+        <button
+          type="button"
+          onClick={handleNativeShare}
+          aria-label="Share via system"
+          className={btnClass("hover:border-violet-500/40 hover:bg-violet-500/10 hover:text-violet-400")}
+        >
+          <Share2 className="w-3.5 h-3.5" />
+        </button>
+      )}
+    </div>
+  );
 }

@@ -23,7 +23,8 @@ const AVAILABLE_SYMBOLS = [
   "CRV", "DYDX", "1INCH", "COMP", "SNX", "SUSHI", "YFI", "BAL", "ZRX", "ALGO",
 ];
 
-const TIMEFRAMES = ["15m", "1h", "4h"];
+const TIMEFRAMES = ["15m", "1h", "4h", "1d"];
+const CHART_TIMEFRAMES = ["15m", "1h", "4h", "1d"] as const;
 
 interface ScanSetup {
   setup_type: string;
@@ -69,11 +70,14 @@ export default function AnalysisPage() {
 
   const [selectedSymbol, setSelectedSymbol] = useState("BTCUSDT");
   const [selectedTf, setSelectedTf] = useState("1h");
+  const [multiTfMode, setMultiTfMode] = useState(false);
+  const [multiTfResults, setMultiTfResults] = useState<Record<string, { setups: ScanSetup[]; error: string | null; loading: boolean }>>({});
   const [scanning, setScanning] = useState(false);
   const [scanResults, setScanResults] = useState<ScanSetup[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
   const [botStatus, setBotStatus] = useState<BotStatus | null>(null);
   const [tab, setTab] = useState<"scan" | "signals" | "positions" | "chart">("scan");
+  const [chartTf, setChartTf] = useState<typeof CHART_TIMEFRAMES[number]>("1h");
 
   // SMC overlay toggles
   const [showOrderBlocks, setShowOrderBlocks] = useState(true);
@@ -93,24 +97,54 @@ export default function AnalysisPage() {
   }, []);
 
   const handleScan = useCallback(async () => {
-    setScanning(true);
-    setScanResults([]);
-    setScanError(null);
-    try {
-      const res = await fetch(`/api/bot?action=scan&symbol=${selectedSymbol}&timeframe=${selectedTf}`);
-      const data = await res.json();
-      if (data.setups && data.setups.length > 0) {
-        setScanResults(data.setups);
-      } else {
-        setScanError(`No setups found for ${selectedSymbol} ${selectedTf}`);
+    if (multiTfMode) {
+      // Multi-timeframe: scan all timeframes in parallel
+      setScanning(true);
+      const initial: Record<string, { setups: ScanSetup[]; error: string | null; loading: boolean }> = {};
+      for (const tf of TIMEFRAMES) {
+        initial[tf] = { setups: [], error: null, loading: true };
       }
-    } catch (err) {
-      console.error("Scan failed:", err);
-      setScanError("Scan failed — check if bot is running");
-    } finally {
+      setMultiTfResults(initial);
+
+      await Promise.all(TIMEFRAMES.map(async (tf) => {
+        try {
+          const res = await fetch(`/api/bot?action=scan&symbol=${selectedSymbol}&timeframe=${tf}`);
+          const data = await res.json();
+          setMultiTfResults((prev) => ({
+            ...prev,
+            [tf]: {
+              setups: data.setups || [],
+              error: (!data.setups || data.setups.length === 0) ? `No setups for ${tf}` : null,
+              loading: false,
+            },
+          }));
+        } catch {
+          setMultiTfResults((prev) => ({
+            ...prev,
+            [tf]: { setups: [], error: "Scan failed", loading: false },
+          }));
+        }
+      }));
       setScanning(false);
+    } else {
+      setScanning(true);
+      setScanResults([]);
+      setScanError(null);
+      try {
+        const res = await fetch(`/api/bot?action=scan&symbol=${selectedSymbol}&timeframe=${selectedTf}`);
+        const data = await res.json();
+        if (data.setups && data.setups.length > 0) {
+          setScanResults(data.setups);
+        } else {
+          setScanError(`No setups found for ${selectedSymbol} ${selectedTf}`);
+        }
+      } catch {
+        setScanError("Scan failed — check if bot is running");
+      } finally {
+        setScanning(false);
+      }
     }
-  }, [selectedSymbol, selectedTf]);
+  }, [selectedSymbol, selectedTf, multiTfMode]);
 
   const symbolSignals = useMemo(() => {
     return (wsSignals || []).filter(
@@ -243,20 +277,43 @@ export default function AnalysisPage() {
           {/* ── Tab: Scan ── */}
           <TabsContent value="scan">
             <div>
-              <div className="flex flex-wrap items-center gap-3 mb-5">
-                <Tabs value={selectedTf} onValueChange={setSelectedTf}>
-                  <TabsList variant="line">
-                    {TIMEFRAMES.map((tf) => (
-                      <TabsTrigger key={tf} value={tf}>{tf}</TabsTrigger>
-                    ))}
-                  </TabsList>
-                </Tabs>
+              <div className="flex flex-wrap items-center gap-3 mb-4">
+                {/* Multi-TF toggle */}
+                <button
+                  type="button"
+                  onClick={() => setMultiTfMode((v) => !v)}
+                  className={`px-3 py-1.5 rounded text-[10px] font-bold font-display border transition-all ${
+                    multiTfMode
+                      ? "bg-purple-500/20 border-purple-500/40 text-purple-400"
+                      : "hover:opacity-80"
+                  }`}
+                  style={!multiTfMode ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" } : undefined}
+                  title="Scan all timeframes simultaneously"
+                >
+                  {multiTfMode ? "Multi-TF ON" : "Multi-TF"}
+                </button>
+
+                {!multiTfMode && (
+                  <Tabs value={selectedTf} onValueChange={setSelectedTf}>
+                    <TabsList variant="line">
+                      {TIMEFRAMES.map((tf) => (
+                        <TabsTrigger key={tf} value={tf}>{tf}</TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
+                )}
+                {multiTfMode && (
+                  <span className="text-[10px] text-purple-400 font-display font-bold">
+                    All TF: {TIMEFRAMES.join(", ")}
+                  </span>
+                )}
                 <button
                   onClick={handleScan}
                   disabled={scanning}
-                  className="px-5 py-1.5 rounded-lg bg-[#00f0ff] hover:bg-[#00d4e0] text-black text-xs font-bold font-display transition-all disabled:bg-slate-800 disabled:text-[var(--u2-text-muted)]"
+                  className="px-5 py-1.5 rounded-lg bg-[#00f0ff] hover:bg-[#00d4e0] text-black text-xs font-bold font-display transition-all disabled:bg-slate-800 disabled:text-[var(--u2-text-muted)] flex items-center gap-1.5"
                 >
-                  {scanning ? "Scanning..." : `Scan ${selectedSymbol.replace("USDT", "")} ${selectedTf}`}
+                  {scanning && <span className="h-3 w-3 border-2 border-black/30 border-t-transparent rounded-full animate-spin" />}
+                  {scanning ? "Scanning..." : multiTfMode ? `Scan All TF — ${selectedSymbol.replace("USDT", "")}` : `Scan ${selectedSymbol.replace("USDT", "")} ${selectedTf}`}
                 </button>
                 {ticker && (
                   <div className="text-[10px] text-[var(--u2-text-muted)] ml-auto font-mono-nums">
@@ -285,14 +342,79 @@ export default function AnalysisPage() {
                 </label>
               </div>
 
-              {scanError && (
+              {/* Multi-TF Results Grid */}
+              {multiTfMode && Object.keys(multiTfResults).length > 0 && (
+                <div className="mb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {TIMEFRAMES.map((tf) => {
+                    const tfData = multiTfResults[tf];
+                    if (!tfData) return null;
+                    const topSetup = tfData.setups[0];
+                    const isLoading = tfData.loading;
+                    return (
+                      <div
+                        key={tf}
+                        className={`rounded-lg border p-3 transition-all cursor-pointer ${
+                          !isLoading && topSetup
+                            ? topSetup.direction === "LONG"
+                              ? "border-[#00ff88]/20 bg-[#00ff88]/[0.03] hover:border-[#00ff88]/40"
+                              : "border-[#ff3366]/20 bg-[#ff3366]/[0.03] hover:border-[#ff3366]/40"
+                            : "hover:border-[#00f0ff]/20"
+                        }`}
+                        style={!topSetup && !isLoading ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)" } : undefined}
+                        onClick={() => { if (!isLoading) { setSelectedTf(tf); setMultiTfMode(false); } }}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs font-bold font-display text-[#00f0ff]">{tf}</span>
+                          {isLoading ? (
+                            <span className="h-3.5 w-3.5 rounded-full border-2 border-[#00f0ff]/40 border-t-[#00f0ff] animate-spin" />
+                          ) : topSetup ? (
+                            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-sm ${
+                              topSetup.direction === "LONG" ? "bg-[#00ff88]/10 text-[#00ff88]" : "bg-[#ff3366]/10 text-[#ff3366]"
+                            }`}>{topSetup.direction}</span>
+                          ) : (
+                            <span className="text-[9px] text-slate-600">—</span>
+                          )}
+                        </div>
+                        {isLoading ? (
+                          <div className="space-y-1.5">
+                            <div className="h-2 rounded bg-white/[0.04] animate-pulse" />
+                            <div className="h-2 w-3/4 rounded bg-white/[0.04] animate-pulse" />
+                          </div>
+                        ) : topSetup ? (
+                          <>
+                            <p className="text-[10px] font-mono-nums" style={{ color: "var(--u2-text-muted)" }}>
+                              Conf: <span className="text-[#00f0ff] font-bold">{(topSetup.confidence * 100).toFixed(0)}%</span>
+                              <span className="mx-1.5 text-slate-700">·</span>
+                              R:R: <span className="text-[#ffaa00] font-bold">{topSetup.risk_reward?.toFixed(1) ?? "—"}x</span>
+                            </p>
+                            <p className="text-[10px] font-mono-nums mt-1" style={{ color: "var(--u2-text-muted)" }}>
+                              {topSetup.setup_type.replace(/_/g, " ")}
+                            </p>
+                            {tfData.setups.length > 1 && (
+                              <p className="text-[9px] mt-1" style={{ color: "var(--u2-text-muted)" }}>
+                                +{tfData.setups.length - 1} more setup{tfData.setups.length > 2 ? "s" : ""}
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <p className="text-[10px]" style={{ color: "var(--u2-text-muted)" }}>
+                            {tfData.error || "No setups"}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {!multiTfMode && scanError && (
                 <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-8 text-center">
                   <p className="text-xs text-[var(--u2-text-muted)]">{scanError}</p>
                   <p className="text-[10px] text-[var(--u2-text-muted)] mt-2">Try different timeframe or symbol</p>
                 </div>
               )}
 
-              {scanResults.length > 0 && (
+              {!multiTfMode && scanResults.length > 0 && (
                 <div className="space-y-3">
                   {scanResults.map((setup, i) => {
                     const isLong = setup.direction === "LONG";
@@ -368,13 +490,22 @@ export default function AnalysisPage() {
                 </div>
               )}
 
-              {!scanning && scanResults.length === 0 && !scanError && (
+              {!scanning && scanResults.length === 0 && !scanError && Object.keys(multiTfResults).length === 0 && (
                 <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-12 text-center">
-                  <div className="text-4xl mb-4">🔍</div>
+                  <div className="w-16 h-16 mx-auto mb-4 rounded-xl border border-[var(--u2-border-subtle)] flex items-center justify-center text-3xl">
+                    🔍
+                  </div>
                   <h3 className="text-sm font-bold text-[var(--u2-text-primary)] mb-2 font-display">Run EW+SMC Analysis</h3>
-                  <p className="text-[10px] text-[var(--u2-text-muted)] max-w-md mx-auto">
-                    Select a coin and timeframe, then click Scan to find Elliott Wave + Smart Money setups.
+                  <p className="text-[10px] text-[var(--u2-text-muted)] max-w-md mx-auto mb-4">
+                    {multiTfMode
+                      ? `Click "Scan All TF" to analyze ${selectedSymbol.replace("USDT", "")} across all timeframes simultaneously.`
+                      : `Select a coin and timeframe, then click Scan to find Elliott Wave + Smart Money setups.`}
                   </p>
+                  <div className="flex items-center justify-center gap-3 text-[10px]">
+                    <span className="px-2 py-1 rounded bg-[#00ff88]/10 text-[#00ff88] border border-[#00ff88]/20 font-bold">EW Wave 3/5</span>
+                    <span className="px-2 py-1 rounded bg-purple-500/10 text-purple-400 border border-purple-500/20 font-bold">Order Blocks</span>
+                    <span className="px-2 py-1 rounded bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20 font-bold">FVG</span>
+                  </div>
                 </div>
               )}
             </div>
@@ -383,12 +514,33 @@ export default function AnalysisPage() {
           {/* ── Tab: Chart ── */}
           <TabsContent value="chart">
             <div>
-              {/* SMC Overlay Controls */}
-              <div className="flex flex-wrap items-center gap-4 mb-4 rounded-lg border px-4 py-2.5" style={{ borderColor: 'var(--u2-border-subtle)', background: 'var(--u2-surface-raised)' }}>
-                <span className="text-[10px] font-bold uppercase tracking-widest font-display" style={{ color: 'var(--u2-text-muted)' }}>SMC Overlays</span>
+              {/* Chart controls: timeframe + SMC overlays on one bar */}
+              <div className="flex flex-wrap items-center gap-3 mb-3 rounded-lg border px-4 py-2.5" style={{ borderColor: 'var(--u2-border-subtle)', background: 'var(--u2-surface-raised)' }}>
+                {/* Timeframe selector */}
+                <div className="flex items-center gap-1.5 mr-2">
+                  {CHART_TIMEFRAMES.map((tf) => (
+                    <button
+                      key={tf}
+                      type="button"
+                      onClick={() => setChartTf(tf)}
+                      className={`px-2.5 py-1 rounded text-[10px] font-bold font-mono-nums border transition-all ${
+                        chartTf === tf
+                          ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
+                          : "hover:opacity-80"
+                      }`}
+                      style={chartTf !== tf ? { borderColor: "var(--u2-border-subtle)", background: "transparent", color: "var(--u2-text-muted)" } : undefined}
+                    >
+                      {tf}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="w-px h-4 bg-white/[0.06]" />
+
+                <span className="text-[10px] font-bold uppercase tracking-widest font-display" style={{ color: 'var(--u2-text-muted)' }}>SMC</span>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <Switch checked={showOrderBlocks} onCheckedChange={setShowOrderBlocks} size="sm" />
-                  <span className="text-xs font-medium" style={{ color: showOrderBlocks ? 'var(--u2-text-primary)' : 'var(--u2-text-muted)' }}>Order Blocks</span>
+                  <span className="text-xs font-medium" style={{ color: showOrderBlocks ? 'var(--u2-text-primary)' : 'var(--u2-text-muted)' }}>OB</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <Switch checked={showFVG} onCheckedChange={setShowFVG} size="sm" />
@@ -396,14 +548,25 @@ export default function AnalysisPage() {
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <Switch checked={showBreakerBlocks} onCheckedChange={setShowBreakerBlocks} size="sm" />
-                  <span className="text-xs font-medium" style={{ color: showBreakerBlocks ? 'var(--u2-text-primary)' : 'var(--u2-text-muted)' }}>Breaker Blocks</span>
+                  <span className="text-xs font-medium" style={{ color: showBreakerBlocks ? 'var(--u2-text-primary)' : 'var(--u2-text-muted)' }}>BB</span>
                 </label>
+
+                {/* Current price badge */}
+                {ticker && (
+                  <div className="ml-auto flex items-center gap-2 text-[10px] font-mono-nums">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#00ff88] animate-live-dot" />
+                    <span className="text-[#00f0ff] font-bold">${ticker.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+                    <span className={ticker.priceChangePct24h >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}>
+                      {ticker.priceChangePct24h >= 0 ? "+" : ""}{ticker.priceChangePct24h.toFixed(2)}%
+                    </span>
+                  </div>
+                )}
               </div>
 
-              <div className="rounded-lg border overflow-hidden" style={{ borderColor: 'var(--u2-border-subtle)', height: '500px' }}>
+              <div className="rounded-lg border overflow-hidden" style={{ borderColor: 'var(--u2-border-subtle)', height: '560px' }}>
                 <FinancialChart
                   symbol={selectedSymbol}
-                  interval={selectedTf}
+                  interval={chartTf}
                   enabledIndicators={chartIndicators}
                 />
               </div>

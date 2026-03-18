@@ -11,15 +11,69 @@ import WSStatusIndicator from "@/components/WSStatusIndicator";
 import type { TradingSignal } from "@/types/swarm";
 
 import type {
-  BotStatus, Trade, BinanceBalance, WalletData, PositionOrders, BotConfig, TabKey,
+  BotStatus, Trade, BinanceBalance, WalletData, PositionOrders, BotConfig, TabKey, EngineHealth,
 } from "./bot-types";
 import {
-  fetchBotStatus, fetchTrades, fetchBalance, fetchWallet, fetchOpenOrders, fmtUsd, pnlColor,
+  fetchBotStatus, fetchTrades, fetchBalance, fetchWallet, fetchOpenOrders, fmtUsd, pnlColor, getEngineHealth,
 } from "./bot-types";
 import BotStatusPanel, { KpiCard, KillSwitchBanner } from "./BotStatusPanel";
 import BotWalletPanel from "./BotWalletPanel";
 import BotTradeControls from "./BotTradeControls";
 import BotConfigPanel from "./BotConfigPanel";
+
+/* ================================================================== */
+/*  Skeleton loaders                                                     */
+/* ================================================================== */
+
+function Skeleton({ className }: { className?: string }) {
+  return (
+    <div className={`animate-pulse rounded bg-white/[0.04] ${className ?? ""}`} />
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-4 mt-4">
+      {/* Hero wallet skeleton */}
+      <div className="rounded-xl border border-white/[0.06] bg-[#0d1117] p-5 sm:p-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="space-y-2">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-8 w-32" />
+              <Skeleton className="h-2 w-16" />
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 pt-4 border-t border-white/[0.04]">
+          <Skeleton className="h-1.5 w-full" />
+        </div>
+      </div>
+      {/* KPI strip skeleton */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+        {[...Array(8)].map((_, i) => (
+          <div key={i} className="bg-[#0d1117] border border-white/[0.06] rounded-lg p-3 space-y-2">
+            <Skeleton className="h-2 w-16" />
+            <Skeleton className="h-5 w-20" />
+          </div>
+        ))}
+      </div>
+      {/* Panel skeleton */}
+      <div className="bg-[#0d1117] border border-white/[0.06] rounded-xl p-5 space-y-3">
+        <Skeleton className="h-4 w-40" />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="bg-white/[0.02] rounded-lg p-4 space-y-2">
+              <Skeleton className="h-2 w-16" />
+              <Skeleton className="h-6 w-24" />
+            </div>
+          ))}
+        </div>
+        <Skeleton className="h-32 w-full mt-2" />
+      </div>
+    </div>
+  );
+}
 
 /* ================================================================== */
 /*  Main Dashboard (compose only)                                       */
@@ -59,6 +113,8 @@ export default function BotDashboard() {
   const [openOrders, setOpenOrders] = useState<PositionOrders[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabKey>("overview");
+  const [engineHealth, setEngineHealth] = useState<EngineHealth>(getEngineHealth());
+  const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
 
   // Close position
   const [closingSymbol, setClosingSymbol] = useState<string | null>(null);
@@ -83,6 +139,8 @@ export default function BotDashboard() {
     setWallet(w);
     setOpenOrders(oo);
     setLoading(false);
+    setEngineHealth(getEngineHealth());
+    setLastRefresh(new Date());
   }, []);
 
   useEffect(() => {
@@ -253,10 +311,40 @@ export default function BotDashboard() {
         <LiveTickerBar tickers={tickers} status={binanceStatus} symbols={activeSymbols} />
         <FundingRateBanner />
 
-        {loading ? (
-          <div className="flex items-center justify-center h-64">
-            <div className="h-8 w-8 border-2 border-[#00f0ff] border-t-transparent rounded-full animate-spin" />
+        {/* ── Engine Offline Banner ──────────────────── */}
+        {engineHealth.status === "offline" && (
+          <div className="mt-4 mb-3 rounded-lg border border-[#ff3366]/30 bg-[#ff3366]/[0.06] px-4 py-3 flex items-start gap-3 animate-stagger-in">
+            <span className="mt-0.5 shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-[#ff3366]/20">
+              <span className="h-2 w-2 rounded-full bg-[#ff3366]" />
+            </span>
+            <div className="flex-1">
+              <p className="text-sm font-bold text-[#ff3366] font-display mb-0.5">AI Engine Offline</p>
+              <p className="text-xs text-slate-400">
+                The trading engine is not responding. Showing last known data.{" "}
+                {engineHealth.lastSuccessful && (
+                  <span className="text-slate-500">Last connected: {engineHealth.lastSuccessful.toLocaleTimeString()}</span>
+                )}
+              </p>
+            </div>
+            <button
+              onClick={refresh}
+              className="shrink-0 px-3 py-1.5 text-xs font-bold font-display border border-[#ff3366]/30 text-[#ff3366] rounded hover:bg-[#ff3366]/10 transition-colors"
+            >
+              Retry
+            </button>
           </div>
+        )}
+        {engineHealth.status === "degraded" && (
+          <div className="mt-4 mb-3 rounded-lg border border-[#ffaa00]/20 bg-[#ffaa00]/[0.04] px-4 py-3 flex items-center gap-3 animate-stagger-in">
+            <span className="h-2 w-2 rounded-full bg-[#ffaa00] animate-pulse shrink-0" />
+            <p className="text-xs text-[#ffaa00] font-medium">
+              AI Engine responding slowly — some data may be stale
+            </p>
+          </div>
+        )}
+
+        {loading ? (
+          <DashboardSkeleton />
         ) : (
           <>
             {/* ── Kill Switch Banner ───────────────────────── */}
@@ -465,11 +553,21 @@ export default function BotDashboard() {
         {/* ── Status Bar ──────────────────────────────────── */}
         <div className="mt-6 flex items-center justify-between text-[9px] text-slate-700 border-t border-white/[0.04] pt-3 font-mono-nums">
           <div className="flex items-center gap-4">
+            <span className="flex items-center gap-1.5">
+              <span className={`h-1 w-1 rounded-full ${
+                engineHealth.status === "online" ? "bg-[#00ff88]" :
+                engineHealth.status === "degraded" ? "bg-[#ffaa00] animate-pulse" :
+                engineHealth.status === "offline" ? "bg-[#ff3366]" : "bg-slate-600"
+              }`} />
+              Engine: {engineHealth.status}
+            </span>
             <span>WS: {wsStatus}</span>
             <span>Binance: {binanceStatus}</span>
             <span>Bot: {isRunning ? "running" : "stopped"}</span>
           </div>
-          <span>Auto-refresh: 10s</span>
+          <span>
+            {lastRefresh ? `Updated ${lastRefresh.toLocaleTimeString()}` : "Auto-refresh: 10s"}
+          </span>
         </div>
       </div>
     </div>

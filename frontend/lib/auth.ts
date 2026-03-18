@@ -21,6 +21,7 @@ export type MeResult = {
   planCode: string;
   maxIndicators: number;
   maxBacktestsPerDay: number;
+  isEmailVerified?: boolean;
 };
 
 const BASE = apiBaseUrl();

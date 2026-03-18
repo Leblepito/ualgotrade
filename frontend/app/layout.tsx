@@ -158,9 +158,23 @@ export default function RootLayout({
     "@type": "Organization",
     name: SITE_NAME,
     url: siteUrl.origin,
-    logo: `${siteUrl.origin}/brand/logo-mark.svg`,
+    logo: {
+      "@type": "ImageObject",
+      url: `${siteUrl.origin}/brand/logo-mark.svg`,
+      width: 512,
+      height: 512,
+    },
     description: SITE_DESCRIPTION,
-    sameAs: [],
+    sameAs: [
+      process.env.NEXT_PUBLIC_SOCIAL_TWITTER || "https://x.com/u2algo",
+      process.env.NEXT_PUBLIC_SOCIAL_INSTAGRAM || "https://instagram.com/u2algo",
+      process.env.NEXT_PUBLIC_SOCIAL_FACEBOOK || "https://facebook.com/u2algo",
+    ],
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      availableLanguage: ["English", "Turkish", "Thai", "Arabic", "Russian", "Chinese"],
+    },
   };
 
   return (

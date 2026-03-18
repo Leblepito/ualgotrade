@@ -220,22 +220,108 @@ export interface BotConfig {
 export type TabKey = "overview" | "positions" | "trades" | "signals" | "scan" | "settings";
 
 /* ================================================================== */
+/*  Engine health                                                        */
+/* ================================================================== */
+
+export type EngineStatus = "online" | "offline" | "degraded" | "unknown";
+
+export interface EngineHealth {
+  status: EngineStatus;
+  lastChecked: Date;
+  lastSuccessful: Date | null;
+  consecutiveFailures: number;
+}
+
+let _engineHealth: EngineHealth = {
+  status: "unknown",
+  lastChecked: new Date(),
+  lastSuccessful: null,
+  consecutiveFailures: 0,
+};
+
+export function getEngineHealth(): EngineHealth {
+  return { ..._engineHealth };
+}
+
+function _recordSuccess() {
+  _engineHealth = {
+    status: "online",
+    lastChecked: new Date(),
+    lastSuccessful: new Date(),
+    consecutiveFailures: 0,
+  };
+}
+
+function _recordFailure() {
+  const prev = _engineHealth;
+  const failures = prev.consecutiveFailures + 1;
+  _engineHealth = {
+    status: failures >= 3 ? "offline" : "degraded",
+    lastChecked: new Date(),
+    lastSuccessful: prev.lastSuccessful,
+    consecutiveFailures: failures,
+  };
+}
+
+/* ================================================================== */
+/*  Retry + exponential backoff fetch                                   */
+/* ================================================================== */
+
+interface RetryOptions {
+  maxAttempts?: number;
+  baseDelayMs?: number;
+  signal?: AbortSignal;
+}
+
+async function fetchWithRetry(
+  url: string,
+  options?: RequestInit & RetryOptions,
+): Promise<Response> {
+  const { maxAttempts = 2, baseDelayMs = 300, signal, ...fetchOpts } = options ?? {};
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    try {
+      const res = await fetch(url, { ...fetchOpts, signal });
+      if (res.ok) {
+        _recordSuccess();
+        return res;
+      }
+      // 4xx are not retried — only network/5xx
+      if (res.status < 500) return res;
+      lastError = new Error(`HTTP ${res.status}`);
+    } catch (err) {
+      lastError = err;
+      if (signal?.aborted) throw err;
+    }
+    if (attempt < maxAttempts - 1) {
+      const delay = baseDelayMs * 2 ** attempt;
+      await new Promise((r) => setTimeout(r, delay));
+    }
+  }
+  _recordFailure();
+  throw lastError;
+}
+
+/* ================================================================== */
 /*  API helpers                                                         */
 /* ================================================================== */
 
 export async function fetchBotStatus(): Promise<BotStatus | null> {
   try {
-    const res = await fetch("/api/bot?action=status");
+    const res = await fetchWithRetry("/api/bot?action=status");
     if (!res.ok) return null;
     return await res.json();
   } catch {
+    _recordFailure();
     return null;
   }
 }
 
 export async function fetchTrades(): Promise<Trade[]> {
   try {
-    const res = await fetch("/api/bot?action=trades");
+    const res = await fetchWithRetry("/api/bot?action=trades");
     if (!res.ok) return [];
     const data = await res.json();
     return data.trades || [];
@@ -246,7 +332,7 @@ export async function fetchTrades(): Promise<Trade[]> {
 
 export async function fetchBalance(): Promise<BinanceBalance | null> {
   try {
-    const res = await fetch("/api/bot?action=balance");
+    const res = await fetchWithRetry("/api/bot?action=balance");
     if (!res.ok) return null;
     return await res.json();
   } catch {
@@ -256,7 +342,7 @@ export async function fetchBalance(): Promise<BinanceBalance | null> {
 
 export async function fetchWallet(): Promise<WalletData | null> {
   try {
-    const res = await fetch("/api/bot?action=wallet");
+    const res = await fetchWithRetry("/api/bot?action=wallet");
     if (!res.ok) return null;
     return await res.json();
   } catch {
@@ -266,7 +352,7 @@ export async function fetchWallet(): Promise<WalletData | null> {
 
 export async function fetchOpenOrders(): Promise<PositionOrders[]> {
   try {
-    const res = await fetch("/api/bot?action=open-orders");
+    const res = await fetchWithRetry("/api/bot?action=open-orders");
     if (!res.ok) return [];
     const data = await res.json();
     return data.orders || [];
@@ -313,7 +399,7 @@ export async function scanSetups(
   for (const chunk of chunks) {
     const batch = await Promise.allSettled(
       chunk.map(async ({ symbol, timeframe }) => {
-        const res = await fetch(`/api/bot?action=scan&symbol=${symbol}&timeframe=${timeframe}`);
+        const res = await fetchWithRetry(`/api/bot?action=scan&symbol=${symbol}&timeframe=${timeframe}`);
         if (!res.ok) return null;
         return await res.json() as ScanResult;
       }),
@@ -327,7 +413,7 @@ export async function scanSetups(
 
 export async function fetchConfig(): Promise<BotConfig | null> {
   try {
-    const res = await fetch("/api/bot?action=config");
+    const res = await fetchWithRetry("/api/bot?action=config");
     if (!res.ok) return null;
     return await res.json();
   } catch {

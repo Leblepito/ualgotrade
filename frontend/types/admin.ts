@@ -8,6 +8,7 @@ export interface AdminUser {
   bannedAt: string | null;
   bannedReason: string | null;
   isEmailVerified: boolean;
+  twoFactorEnabled?: boolean;
   createdAt: string;
   lastLoginAt: string | null;
 }

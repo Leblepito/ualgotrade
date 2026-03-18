@@ -35,10 +35,23 @@ function toggleItem(arr: string[], item: string): string[] {
 
 const FILTERS = ["all", "approved", "rejected", "pending", "executed"] as const;
 type FilterKey = (typeof FILTERS)[number];
+type SortKey = "time" | "confidence" | "coin";
+type StrengthFilter = "all" | "high" | "medium" | "low";
+
+const STRENGTH_LABELS: Record<StrengthFilter, string> = {
+  all: "All Strength",
+  high: "High (>75%)",
+  medium: "Medium (50-75%)",
+  low: "Low (<50%)",
+};
 
 export default function SignalsPage() {
   const { signals: wsSignals, rawSignals, wsStatus, delayMs, isRealtime, planCode } = useSwarmContext();
   const [filter, setFilter] = useState<FilterKey>("all");
+  const [sortBy, setSortBy] = useState<SortKey>("time");
+  const [strengthFilter, setStrengthFilter] = useState<StrengthFilter>("all");
+  const [coinFilter, setCoinFilter] = useState<string>("");
+  const [directionFilter, setDirectionFilter] = useState<"all" | "LONG" | "SHORT">("all");
   const [restSignals, setRestSignals] = useState<TradingSignal[]>([]);
   const [scanning, setScanning] = useState(false);
   const [scanResult, setScanResult] = useState<string | null>(null);
@@ -130,7 +143,41 @@ export default function SignalsPage() {
 
   const [heatmapOpen, setHeatmapOpen] = useState(true);
 
-  const filteredSignals = filter === "all" ? signals : signals.filter((s) => s.status === filter);
+  const filteredAndSortedSignals = useMemo(() => {
+    let result = filter === "all" ? signals : signals.filter((s) => s.status === filter);
+
+    // Direction filter
+    if (directionFilter !== "all") {
+      result = result.filter((s) => s.direction === directionFilter);
+    }
+
+    // Coin filter (case-insensitive prefix match)
+    if (coinFilter.trim()) {
+      const q = coinFilter.trim().toUpperCase();
+      result = result.filter((s) => s.symbol.replace("USDT", "").startsWith(q));
+    }
+
+    // Strength filter
+    if (strengthFilter !== "all") {
+      result = result.filter((s) => {
+        const conf = s.confidence * 100;
+        if (strengthFilter === "high") return conf >= 75;
+        if (strengthFilter === "medium") return conf >= 50 && conf < 75;
+        return conf < 50;
+      });
+    }
+
+    // Sort
+    result = [...result].sort((a, b) => {
+      if (sortBy === "confidence") return b.confidence - a.confidence;
+      if (sortBy === "coin") return a.symbol.localeCompare(b.symbol);
+      // default: time (most recent first)
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+
+    return result;
+  }, [signals, filter, directionFilter, coinFilter, strengthFilter, sortBy]);
+
   const counts: Record<string, number> = {
     all: signals.length,
     approved: signals.filter((s) => s.status === "approved").length,
@@ -138,6 +185,13 @@ export default function SignalsPage() {
     pending: signals.filter((s) => s.status === "pending").length,
     executed: signals.filter((s) => s.status === "executed").length,
   };
+
+  // Summary stats for top bar
+  const bullishCount = signals.filter((s) => s.direction === "LONG" && s.status !== "rejected" && s.status !== "expired").length;
+  const bearishCount = signals.filter((s) => s.direction === "SHORT" && s.status !== "rejected" && s.status !== "expired").length;
+  const avgConf = signals.length > 0
+    ? Math.round(signals.reduce((acc, s) => acc + s.confidence * 100, 0) / signals.length)
+    : 0;
 
   // Heatmap: strongest approved/pending signal per symbol, sorted by confidence desc
   const heatmapData = useMemo(() => {
@@ -384,28 +438,127 @@ export default function SignalsPage() {
           </div>
         )}
 
-        {/* ── Filter Tabs ── */}
-        <div className="flex flex-wrap gap-1.5 mb-4 animate-stagger-in" style={{ animationDelay: "0.2s" }}>
-          {FILTERS.map((f) => (
-            <button key={f} type="button" onClick={() => setFilter(f)}
-              className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded border transition-all flex items-center gap-1.5 font-display ${
-                filter === f
-                  ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
-                  : "hover:opacity-80"
-              }`}
-              style={filter !== f ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" } : undefined}
-            >
-              {f}
-              {counts[f] > 0 && (
-                <span className={`text-[9px] px-1.5 py-0.5 rounded-sm font-mono-nums ${
-                  filter === f ? "bg-[#00f0ff]/20 text-[#00f0ff]" : ""
+        {/* ── Summary Stats Bar ── */}
+        {signals.length > 0 && (
+          <div className="mb-4 grid grid-cols-3 sm:grid-cols-5 gap-2 animate-stagger-in" style={{ animationDelay: "0.18s" }}>
+            <div className="rounded-lg px-3 py-2 text-center" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
+              <p className="text-[9px] uppercase tracking-widest font-display" style={{ color: "var(--u2-text-muted)" }}>Total</p>
+              <p className="text-sm font-bold font-mono-nums text-white">{signals.length}</p>
+            </div>
+            <div className="rounded-lg px-3 py-2 text-center border border-[#00ff88]/20 bg-[#00ff88]/[0.03]">
+              <p className="text-[9px] uppercase tracking-widest font-display text-[#00ff88]/70">Bullish</p>
+              <p className="text-sm font-bold font-mono-nums text-[#00ff88]">{bullishCount}</p>
+            </div>
+            <div className="rounded-lg px-3 py-2 text-center border border-[#ff3366]/20 bg-[#ff3366]/[0.03]">
+              <p className="text-[9px] uppercase tracking-widest font-display text-[#ff3366]/70">Bearish</p>
+              <p className="text-sm font-bold font-mono-nums text-[#ff3366]">{bearishCount}</p>
+            </div>
+            <div className="rounded-lg px-3 py-2 text-center" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
+              <p className="text-[9px] uppercase tracking-widest font-display" style={{ color: "var(--u2-text-muted)" }}>Avg Conf</p>
+              <p className="text-sm font-bold font-mono-nums text-[#00f0ff]">{avgConf}%</p>
+            </div>
+            <div className="rounded-lg px-3 py-2 text-center hidden sm:block" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
+              <p className="text-[9px] uppercase tracking-widest font-display" style={{ color: "var(--u2-text-muted)" }}>Executed</p>
+              <p className="text-sm font-bold font-mono-nums text-[#ffaa00]">{counts.executed}</p>
+            </div>
+          </div>
+        )}
+
+        {/* ── Filter + Sort Bar ── */}
+        <div className="mb-4 space-y-2.5 animate-stagger-in" style={{ animationDelay: "0.2s" }}>
+          {/* Status filter tabs */}
+          <div className="flex flex-wrap gap-1.5">
+            {FILTERS.map((f) => (
+              <button key={f} type="button" onClick={() => setFilter(f)}
+                className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded border transition-all flex items-center gap-1.5 font-display ${
+                  filter === f
+                    ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
+                    : "hover:opacity-80"
                 }`}
-                style={filter !== f ? { background: "var(--u2-surface-overlay)", color: "var(--u2-text-muted)" } : undefined}>
-                  {counts[f]}
-                </span>
+                style={filter !== f ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" } : undefined}
+              >
+                {f}
+                {counts[f] > 0 && (
+                  <span className={`text-[9px] px-1.5 py-0.5 rounded-sm font-mono-nums ${
+                    filter === f ? "bg-[#00f0ff]/20 text-[#00f0ff]" : ""
+                  }`}
+                  style={filter !== f ? { background: "var(--u2-surface-overlay)", color: "var(--u2-text-muted)" } : undefined}>
+                    {counts[f]}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* Second row: direction, strength, sort, coin search */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Direction filter */}
+            {(["all", "LONG", "SHORT"] as const).map((d) => (
+              <button key={d} type="button" onClick={() => setDirectionFilter(d)}
+                className={`px-2.5 py-1 text-[10px] font-bold rounded border transition-all font-display flex items-center gap-1 ${
+                  directionFilter === d
+                    ? d === "LONG" ? "bg-[#00ff88]/10 border-[#00ff88]/30 text-[#00ff88]"
+                      : d === "SHORT" ? "bg-[#ff3366]/10 border-[#ff3366]/30 text-[#ff3366]"
+                      : "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
+                    : "hover:opacity-80"
+                }`}
+                style={directionFilter !== d ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" } : undefined}
+              >
+                {d === "LONG" ? "Bull" : d === "SHORT" ? "Bear" : "Both"}
+              </button>
+            ))}
+
+            <div className="w-px h-4 bg-white/[0.06] mx-0.5" />
+
+            {/* Strength filter */}
+            <select
+              value={strengthFilter}
+              onChange={(e) => setStrengthFilter(e.target.value as StrengthFilter)}
+              className="text-[10px] font-display font-bold rounded border px-2.5 py-1 focus:outline-none focus:border-[#00f0ff]/30 transition-colors"
+              style={{ borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" }}
+            >
+              {(Object.keys(STRENGTH_LABELS) as StrengthFilter[]).map((k) => (
+                <option key={k} value={k}>{STRENGTH_LABELS[k]}</option>
+              ))}
+            </select>
+
+            <div className="w-px h-4 bg-white/[0.06] mx-0.5" />
+
+            {/* Sort */}
+            <span className="text-[10px] font-display" style={{ color: "var(--u2-text-muted)" }}>Sort:</span>
+            {(["time", "confidence", "coin"] as SortKey[]).map((s) => (
+              <button key={s} type="button" onClick={() => setSortBy(s)}
+                className={`px-2.5 py-1 text-[10px] font-bold rounded border transition-all font-display capitalize ${
+                  sortBy === s ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]" : "hover:opacity-80"
+                }`}
+                style={sortBy !== s ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" } : undefined}
+              >
+                {s}
+              </button>
+            ))}
+
+            {/* Coin search */}
+            <div className="ml-auto relative">
+              <input
+                type="text"
+                placeholder="Filter coin..."
+                value={coinFilter}
+                onChange={(e) => setCoinFilter(e.target.value)}
+                maxLength={8}
+                className="text-[10px] font-mono-nums rounded border px-3 py-1.5 w-28 focus:outline-none focus:border-[#00f0ff]/30 transition-colors"
+                style={{ borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-primary)" }}
+              />
+              {coinFilter && (
+                <button
+                  type="button"
+                  onClick={() => setCoinFilter("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-600 hover:text-white text-xs"
+                >
+                  ×
+                </button>
               )}
-            </button>
-          ))}
+            </div>
+          </div>
         </div>
 
         {/* ── Data Source Indicator ── */}
@@ -415,6 +568,9 @@ export default function SignalsPage() {
             <span className="text-[10px] text-[#00ff88] font-bold font-display uppercase tracking-wider">
               Live — signals update automatically
             </span>
+            <span className="ml-auto text-[9px] font-mono-nums" style={{ color: "var(--u2-text-muted)" }}>
+              {filteredAndSortedSignals.length} of {signals.length} shown
+            </span>
           </div>
         ) : restSignals.length > 0 ? (
           <div className="mb-4 flex items-center gap-2 rounded-lg border border-[#ffaa00]/20 bg-[#ffaa00]/[0.03] px-3 py-2">
@@ -422,11 +578,33 @@ export default function SignalsPage() {
             <span className="text-[10px] text-[#ffaa00] font-bold font-display uppercase tracking-wider">
               Polling — updates every 15s
             </span>
+            <span className="ml-auto text-[9px] font-mono-nums" style={{ color: "var(--u2-text-muted)" }}>
+              {filteredAndSortedSignals.length} of {signals.length} shown
+            </span>
           </div>
         ) : null}
 
-        {/* ── Signal Feed ── */}
-        <SignalFeed signals={filteredSignals} livePrices={tickers} />
+        {/* ── Signal Feed or Empty State ── */}
+        {filteredAndSortedSignals.length === 0 && signals.length > 0 ? (
+          <div className="rounded-lg border py-12 text-center animate-stagger-in" style={{ borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
+            <div className="text-3xl mb-3">🔍</div>
+            <p className="text-sm font-bold font-display mb-1" style={{ color: "var(--u2-text-secondary)" }}>
+              No signals match your filters
+            </p>
+            <p className="text-[10px] mb-4" style={{ color: "var(--u2-text-muted)" }}>
+              Try removing filters or changing the status tab
+            </p>
+            <button
+              type="button"
+              onClick={() => { setFilter("all"); setDirectionFilter("all"); setStrengthFilter("all"); setCoinFilter(""); }}
+              className="px-4 py-1.5 rounded-lg text-xs font-bold font-display border border-[#00f0ff]/30 text-[#00f0ff] hover:bg-[#00f0ff]/10 transition-all"
+            >
+              Clear all filters
+            </button>
+          </div>
+        ) : (
+          <SignalFeed signals={filteredAndSortedSignals} livePrices={tickers} />
+        )}
 
         {/* ── Upgrade CTA ── */}
         {!isRealtime && signals.length > 0 && (

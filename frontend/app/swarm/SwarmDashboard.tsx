@@ -414,15 +414,26 @@ export default function SwarmDashboard() {
         {/* Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-5 sm:mb-6">
           <div>
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold font-display">AI Agent Swarm</h1>
-            <p className="text-xs sm:text-sm text-[var(--u2-text-secondary)] mt-1 flex flex-wrap items-center gap-2 sm:gap-3">
-              Real-time multi-agent trading intelligence
+            <div className="flex items-center gap-3 mb-1">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-bold font-display">AI Agent Swarm</h1>
+              {/* Live / delayed badge */}
+              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold font-display ${
+                isRealtime
+                  ? "bg-[#00ff88]/10 text-[#00ff88] border border-[#00ff88]/20"
+                  : "bg-[#ffaa00]/10 text-[#ffaa00] border border-[#ffaa00]/20"
+              }`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${isRealtime ? "bg-[#00ff88] animate-live-dot" : "bg-[#ffaa00]"}`} />
+                {isRealtime ? "LIVE" : "DELAYED"}
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm text-[var(--u2-text-secondary)] flex flex-wrap items-center gap-2 sm:gap-3">
+              Multi-agent trading intelligence — {swarmStatus?.agents.filter(a => a.status === "alive").length ?? 0} of {swarmStatus?.agents.length ?? 0} agents active
               {!isRealtime && (
-                <span className="text-[#ffaa00] text-xs bg-[#ffaa00]/10 px-2 py-0.5 rounded-full font-mono-nums">
+                <span className="text-[#ffaa00] text-xs font-mono-nums">
                   {delayMs >= 3600000 ? "1h delayed" : `${Math.round(delayMs / 60000)}m delayed`}
                   {" · "}
                   <a href="/pricing" className="underline hover:text-[#ffaa00]">
-                    Upgrade for real-time
+                    Upgrade
                   </a>
                 </span>
               )}
@@ -431,8 +442,8 @@ export default function SwarmDashboard() {
           <div className="flex items-center gap-2 sm:gap-3">
             <WSStatusIndicator status={wsStatus} />
             {dataSource === "rest" && swarmStatus && (
-              <span className="text-[10px] text-[#ffaa00] bg-[#ffaa00]/10 px-2 py-0.5 rounded-full font-mono-nums">
-                REST polling
+              <span className="text-[10px] text-[#ffaa00] bg-[#ffaa00]/10 px-2 py-0.5 rounded-full font-mono-nums border border-[#ffaa00]/20">
+                REST
               </span>
             )}
             <button
@@ -440,9 +451,19 @@ export default function SwarmDashboard() {
               onClick={handleScan}
               disabled={scanning || (!swarmStatus)}
               aria-label="Trigger manual market scan"
-              className="px-3 py-1.5 sm:px-4 sm:py-2 bg-[#00f0ff] hover:bg-[#00f0ff]/80 disabled:bg-slate-800 text-black text-xs sm:text-sm font-bold font-display rounded-lg transition-colors"
+              className="group px-3 py-1.5 sm:px-4 sm:py-2 bg-[#00f0ff] hover:bg-[#00f0ff]/80 disabled:bg-slate-800 disabled:text-slate-500 text-black text-xs sm:text-sm font-bold font-display rounded-lg transition-all flex items-center gap-1.5"
             >
-              {scanning ? "Scanning..." : "Scan Now"}
+              {scanning ? (
+                <>
+                  <span className="w-3 h-3 rounded-full border border-black/30 border-t-black/80 animate-spin" />
+                  Scanning...
+                </>
+              ) : (
+                <>
+                  <span className="text-base leading-none">&#9654;</span>
+                  Scan Now
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -472,22 +493,39 @@ export default function SwarmDashboard() {
 
           {/* Left: Agents + Risk */}
           <section aria-label="AI Agents" className="space-y-3 md:space-y-4">
-            <h2 className="text-[10px] font-bold text-[var(--u2-text-muted)] uppercase tracking-widest font-display">
-              Agents
+            <div className="flex items-center justify-between">
+              <h2 className="text-[10px] font-bold text-[var(--u2-text-muted)] uppercase tracking-widest font-display">
+                Agents
+              </h2>
               {swarmStatus?.agents.length ? (
-                <span className="ml-2 text-[10px] text-[#00ff88] normal-case font-normal">
-                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#00ff88] animate-live-dot mr-1" aria-hidden="true" />
-                  {swarmStatus.agents.filter((a) => a.status === "alive").length} alive
-                </span>
+                <div className="flex items-center gap-3 text-[10px]">
+                  <span className="flex items-center gap-1 text-[#00ff88]">
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#00ff88] animate-live-dot" aria-hidden="true" />
+                    {swarmStatus.agents.filter((a) => a.status === "alive").length} alive
+                  </span>
+                  {swarmStatus.agents.filter((a) => a.status !== "alive").length > 0 && (
+                    <span className="flex items-center gap-1 text-[#ffaa00]">
+                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#ffaa00]" aria-hidden="true" />
+                      {swarmStatus.agents.filter((a) => a.status !== "alive").length} idle
+                    </span>
+                  )}
+                </div>
               ) : null}
-            </h2>
+            </div>
             {swarmStatus?.agents.length ? (
               swarmStatus.agents.map((agent) => (
                 <AgentStatusCard key={agent.name} agent={agent} />
               ))
             ) : (
-              <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-4 text-center text-[var(--u2-text-muted)] text-xs">
-                {wsStatus === "connecting" ? "Connecting to swarm..." : "Loading agents..."}
+              <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-6 text-center">
+                <div className="flex items-center justify-center gap-2 mb-2">
+                  <span className="w-2 h-2 rounded-full bg-[#00f0ff]/40 animate-live-dot" />
+                  <span className="w-2 h-2 rounded-full bg-[#6366f1]/40 animate-live-dot" style={{ animationDelay: "0.3s" }} />
+                  <span className="w-2 h-2 rounded-full bg-[#7c3aed]/40 animate-live-dot" style={{ animationDelay: "0.6s" }} />
+                </div>
+                <p className="text-[var(--u2-text-muted)] text-xs">
+                  {wsStatus === "connecting" ? "Connecting to swarm..." : "Loading agents..."}
+                </p>
               </div>
             )}
             <RiskGauge

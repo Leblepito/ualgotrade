@@ -242,23 +242,43 @@ export default function SettingsPage() {
             {t("nav_indicators")}
           </Link>
 
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-lg bg-gradient-to-br from-[#00f0ff] to-blue-500 flex items-center justify-center text-2xl font-bold shadow-lg" style={{ color: "#fff" }}>
-              {(displayLabel[0] || "?").toUpperCase()}
+          <div className="flex items-center gap-5">
+            {/* Avatar with upload hint */}
+            <div className="relative group">
+              <div className="w-18 h-18 w-[72px] h-[72px] rounded-2xl bg-gradient-to-br from-[#00f0ff]/80 to-blue-500 flex items-center justify-center text-2xl font-bold shadow-lg border-2 border-[#00f0ff]/20" style={{ color: "#fff" }}>
+                {(displayLabel[0] || "?").toUpperCase()}
+              </div>
+              <div className="absolute inset-0 rounded-2xl bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer" title="Change avatar (coming soon)">
+                <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z" />
+                </svg>
+              </div>
             </div>
             <div>
               <h1 className="text-2xl font-bold font-display" style={{ color: "var(--u2-text-primary)" }}>{t("settings_title")}</h1>
-              <div className="flex items-center gap-3 mt-1">
+              <div className="flex items-center gap-3 mt-1.5">
                 <span className="text-sm" style={{ color: "var(--u2-text-muted)" }}>{me.email}</span>
                 <PlanBadge plan={me.planCode} />
+                {me.isEmailVerified && (
+                  <span className="flex items-center gap-1 text-[10px] font-semibold text-[#00ff88]">
+                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                    </svg>
+                    Verified
+                  </span>
+                )}
               </div>
             </div>
           </div>
         </div>
 
-        {/* Success / error message */}
+        {/* Floating toast */}
         {saveMsg && (
-          <div className="mb-6 rounded-lg border border-[#00ff88]/20 bg-[#00ff88]/10 px-4 py-3 text-sm text-[#00ff88]">
+          <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-xl border px-5 py-3 text-sm shadow-2xl border-[#00ff88]/20 bg-[#00ff88]/10 text-[#00ff88]">
+            <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
             {saveMsg}
           </div>
         )}
@@ -281,32 +301,52 @@ export default function SettingsPage() {
                   <div className="px-6 py-4" style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
                     <h2 className="text-sm font-semibold font-display uppercase tracking-wider" style={{ color: "var(--u2-text-primary)" }}>{t("settings_profile")}</h2>
                   </div>
-                  <div className="p-6 space-y-4">
+                  <div className="p-6 space-y-5">
                     <div>
-                      <div className="flex gap-3 items-end">
-                        <div className="flex-1">
-                          <Input
-                            value={displayName}
-                            onChange={(e) => setDisplayName(e.target.value)}
-                            placeholder={me.email || "Your name"}
-                          />
-                        </div>
+                      <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--u2-text-muted)" }}>
+                        Display Name
+                      </label>
+                      <div className="flex gap-3">
+                        <Input
+                          value={displayName}
+                          onChange={(e) => setDisplayName(e.target.value)}
+                          placeholder={me.email || "Your display name"}
+                          className="flex-1"
+                        />
                         <Button
                           variant="default"
                           size="default"
                           onClick={saveDisplayName}
                           disabled={saving || !displayName.trim()}
                         >
-                          {t("settings_save")}
+                          {saving ? (
+                            <span className="flex items-center gap-1.5">
+                              <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                              Saving…
+                            </span>
+                          ) : t("settings_save")}
                         </Button>
                       </div>
+                      <p className="text-xs mt-1.5" style={{ color: "var(--u2-text-muted)" }}>
+                        Shown across the platform and in the navigation bar.
+                      </p>
                     </div>
 
                     <div>
                       <label className="block text-sm font-medium mb-1.5" style={{ color: "var(--u2-text-muted)" }}>{t("settings_email")}</label>
-                      <p className="px-4 py-2.5 rounded-lg text-sm" style={{ background: "var(--u2-surface-overlay)", border: "1px solid var(--u2-border-subtle)", color: "var(--u2-text-muted)" }}>
-                        {me.email}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="flex-1 px-4 py-2.5 rounded-lg text-sm" style={{ background: "var(--u2-surface-overlay)", border: "1px solid var(--u2-border-subtle)", color: "var(--u2-text-muted)" }}>
+                          {me.email}
+                        </p>
+                        {me.isEmailVerified && (
+                          <span className="flex items-center gap-1 text-[11px] font-semibold text-[#00ff88] whitespace-nowrap">
+                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                            Verified
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -442,45 +482,103 @@ export default function SettingsPage() {
                 </div>
                 <div className="p-6 space-y-4">
                   {pwMsg && (
-                    <div className={`rounded-lg px-4 py-3 text-sm ${pwMsg.ok ? "border-[#00ff88]/20 bg-[#00ff88]/10 text-[#00ff88]" : "border-[#ff3366]/20 bg-[#ff3366]/10 text-[#ff3366]"}`}
-                      style={{ border: `1px solid ${pwMsg.ok ? "rgba(0,255,136,0.2)" : "rgba(255,51,102,0.2)"}` }}>
+                    <div
+                      className={`flex items-start gap-2.5 rounded-lg px-4 py-3 text-sm ${pwMsg.ok ? "text-[#00ff88]" : "text-[#ff3366]"}`}
+                      style={{ border: `1px solid ${pwMsg.ok ? "rgba(0,255,136,0.2)" : "rgba(255,51,102,0.2)"}`, background: pwMsg.ok ? "rgba(0,255,136,0.05)" : "rgba(255,51,102,0.05)" }}
+                    >
+                      <svg className="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        {pwMsg.ok
+                          ? <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                          : <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                        }
+                      </svg>
                       {pwMsg.text}
                     </div>
                   )}
                   <div className="space-y-3">
-                    <input
-                      type="password"
-                      placeholder="Current password"
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      className="w-full rounded-lg px-4 py-2.5 text-sm outline-none"
-                      style={{ background: "var(--u2-surface-overlay)", border: "1px solid var(--u2-border-subtle)", color: "var(--u2-text-primary)" }}
-                    />
-                    <input
-                      type="password"
-                      placeholder="New password (min 8 characters)"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      className="w-full rounded-lg px-4 py-2.5 text-sm outline-none"
-                      style={{ background: "var(--u2-surface-overlay)", border: "1px solid var(--u2-border-subtle)", color: "var(--u2-text-primary)" }}
-                    />
-                    <input
-                      type="password"
-                      placeholder="Confirm new password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && handleChangePassword()}
-                      className="w-full rounded-lg px-4 py-2.5 text-sm outline-none"
-                      style={{ background: "var(--u2-surface-overlay)", border: "1px solid var(--u2-border-subtle)", color: "var(--u2-text-primary)" }}
-                    />
+                    <div>
+                      <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--u2-text-muted)" }}>Current Password</label>
+                      <input
+                        type="password"
+                        placeholder="••••••••"
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        className="w-full rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#00f0ff]/30 transition-shadow"
+                        style={{ background: "var(--u2-surface-overlay)", border: "1px solid var(--u2-border-subtle)", color: "var(--u2-text-primary)" }}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--u2-text-muted)" }}>New Password</label>
+                      <input
+                        type="password"
+                        placeholder="Min 8 characters"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        className="w-full rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#00f0ff]/30 transition-shadow"
+                        style={{ background: "var(--u2-surface-overlay)", border: "1px solid var(--u2-border-subtle)", color: "var(--u2-text-primary)" }}
+                      />
+                      {/* Password strength bar */}
+                      {newPassword.length > 0 && (
+                        <div className="mt-2">
+                          <div className="flex gap-1 mb-1">
+                            {[1, 2, 3, 4].map((level) => {
+                              const strength = [
+                                newPassword.length >= 8,
+                                /[A-Z]/.test(newPassword) && /[a-z]/.test(newPassword),
+                                /\d/.test(newPassword),
+                                /[^A-Za-z0-9]/.test(newPassword),
+                              ].filter(Boolean).length;
+                              const colors = ["#ff3366", "#ffaa00", "#00f0ff", "#00ff88"];
+                              return (
+                                <div
+                                  key={level}
+                                  className="h-1 flex-1 rounded-full transition-colors duration-300"
+                                  style={{ background: level <= strength ? colors[strength - 1] : "var(--u2-surface-overlay)" }}
+                                />
+                              );
+                            })}
+                          </div>
+                          <p className="text-[10px]" style={{ color: "var(--u2-text-muted)" }}>
+                            {(() => {
+                              const s = [newPassword.length >= 8, /[A-Z]/.test(newPassword) && /[a-z]/.test(newPassword), /\d/.test(newPassword), /[^A-Za-z0-9]/.test(newPassword)].filter(Boolean).length;
+                              return ["", "Weak", "Fair", "Good", "Strong"][s];
+                            })()}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--u2-text-muted)" }}>Confirm New Password</label>
+                      <input
+                        type="password"
+                        placeholder="Re-enter new password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && handleChangePassword()}
+                        className="w-full rounded-lg px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#00f0ff]/30 transition-shadow"
+                        style={{
+                          background: "var(--u2-surface-overlay)",
+                          border: `1px solid ${confirmPassword && confirmPassword !== newPassword ? "rgba(255,51,102,0.4)" : "var(--u2-border-subtle)"}`,
+                          color: "var(--u2-text-primary)",
+                        }}
+                      />
+                      {confirmPassword && confirmPassword !== newPassword && (
+                        <p className="text-xs mt-1 text-[#ff3366]">Passwords do not match</p>
+                      )}
+                    </div>
                   </div>
                   <Button
                     variant="default"
                     size="default"
                     onClick={handleChangePassword}
-                    disabled={pwSaving || !currentPassword || !newPassword || !confirmPassword}
+                    disabled={pwSaving || !currentPassword || !newPassword || !confirmPassword || newPassword !== confirmPassword}
                   >
-                    {pwSaving ? "Changing..." : "Change Password"}
+                    {pwSaving ? (
+                      <span className="flex items-center gap-1.5">
+                        <div className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                        Changing…
+                      </span>
+                    ) : "Change Password"}
                   </Button>
                 </div>
               </div>

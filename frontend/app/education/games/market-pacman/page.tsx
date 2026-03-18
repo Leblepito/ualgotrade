@@ -411,58 +411,86 @@ export default function MarketPacManPage() {
           {/* LEFT PANEL: Info & Score */}
           <div className="w-full md:w-64 flex flex-col gap-4">
             <div className="bg-[#0d1117] border border-slate-800 p-6 rounded-3xl shadow-2xl backdrop-blur-sm relative overflow-hidden">
-              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 to-cyan-500" />
-              <h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-300 mb-1">
-                Market Pac-Man
-              </h1>
-              <p className="text-xs text-slate-400 font-bold tracking-widest uppercase mb-6">Liquidity Hunt</p>
+              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 via-cyan-500 to-emerald-500" />
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-2xl">🟡</span>
+                <h1 className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-300">
+                  Market Pac-Man
+                </h1>
+              </div>
+              <p className="text-xs text-slate-500 font-bold tracking-widest uppercase mb-5">Liquidity Hunt</p>
 
-              <div className="flex justify-between items-center bg-slate-950 p-4 rounded-2xl mb-4 border border-slate-800/50">
-                <div>
-                  <p className="text-xs text-slate-600 uppercase font-bold">Score</p>
-                  <p className="text-3xl font-black text-[#00ff88]">{score}</p>
+              {/* Score block */}
+              <div className="bg-slate-950 rounded-2xl p-4 mb-4 border border-slate-800/50 space-y-3">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <p className="text-[10px] text-slate-600 uppercase font-bold mb-0.5">Score</p>
+                    <p className="text-3xl font-black text-[#00ff88] tabular-nums">{score}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] text-slate-600 uppercase font-bold mb-0.5">Session XP</p>
+                    <p className="text-xl font-black text-amber-400 tabular-nums">+{sessionXp}</p>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-xs text-slate-600 uppercase font-bold">XP</p>
-                  <p className="text-lg font-black text-[#ffaa00]">+{sessionXp}</p>
+                {highScore > 0 && (
+                  <div className="flex items-center gap-1.5 pt-2 border-t border-slate-800/50">
+                    <span className="text-xs">🏆</span>
+                    <span className="text-xs text-slate-500">Best:</span>
+                    <span className="text-xs text-cyan-400 font-bold tabular-nums">{highScore}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Lives with animation */}
+              <div className="mb-2">
+                <p className="text-[10px] text-slate-600 uppercase font-bold mb-2">Lives</p>
+                <div className="flex gap-2">
+                  {[...Array(3)].map((_, i) => (
+                    <div key={i} className={`transition-all duration-300 ${i < lives ? "opacity-100 scale-100" : "opacity-15 scale-75 grayscale"}`}>
+                      <span className="text-2xl">{"\u{1F49B}"}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
-              {highScore > 0 && (
-                <p className="text-xs text-slate-600 mb-2">
-                  {"\u{1F3C6}"} Best: <span className="text-[#00f0ff] font-bold">{highScore}</span>
-                </p>
+
+              {/* Dots progress */}
+              {gameState === "playing" && (
+                <div className="mt-3 pt-3 border-t border-slate-800/50">
+                  <div className="flex justify-between text-[10px] text-slate-600 mb-1">
+                    <span>Pips collected</span>
+                    <span className="text-emerald-400 font-bold tabular-nums">
+                      {engine.current.dotsEaten}/{engine.current.dotsTotal}
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 transition-all"
+                      style={{ width: `${engine.current.dotsTotal > 0 ? (engine.current.dotsEaten / engine.current.dotsTotal) * 100 : 0}%` }}
+                    />
+                  </div>
+                </div>
               )}
-              <div className="flex gap-2 mb-2">
-                <p className="text-xs text-slate-600 uppercase font-bold w-full">Lives</p>
-              </div>
-              <div className="flex gap-2">
-                {[...Array(3)].map((_, i) => (
-                  <span key={i} className={`text-2xl transition-all ${i < lives ? "opacity-100 scale-100" : "opacity-20 scale-75 grayscale"}`}>
-                    {"\u{1F49B}"}
-                  </span>
-                ))}
-              </div>
             </div>
 
             {/* Glossary Panel */}
-            <div className="hidden md:block bg-[#0d1117] border border-slate-800 p-5 rounded-3xl shadow-xl text-sm">
-              <h3 className="font-bold text-slate-300 mb-4 border-b border-slate-800 pb-2">Game Glossary</h3>
-              <ul className="space-y-4">
+            <div className="hidden md:block bg-[#0d1117] border border-slate-800 p-5 rounded-3xl shadow-xl">
+              <h3 className="font-bold text-slate-300 mb-4 border-b border-slate-800 pb-2 text-sm">Game Glossary</h3>
+              <ul className="space-y-3">
                 <li className="flex items-start gap-3">
-                  <span className="text-xl">{"\u{1F40B}"}</span>
-                  <div><span className="font-bold text-[#ff3366]">Market Maker:</span> Whales hunting you.</div>
+                  <span className="text-xl shrink-0">{"\u{1F40B}"}</span>
+                  <div className="text-xs text-slate-400"><span className="font-bold text-rose-400">Whale:</span> Market makers hunting your pips.</div>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="text-xl">{"\u{1F9B6}"}</span>
-                  <div><span className="font-bold text-indigo-400">Order Block:</span> Institutional buying. Triggers bull mode.</div>
+                  <span className="text-xl shrink-0">{"\u{1F9B6}"}</span>
+                  <div className="text-xs text-slate-400"><span className="font-bold text-indigo-400">Order Block:</span> Triggers Bull Market mode.</div>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="text-xl">{"\u{1F43B}"}</span>
-                  <div><span className="font-bold text-[#ffaa00]">Bear Mode:</span> After OB pickup, whales become scared bears.</div>
+                  <span className="text-xl shrink-0">{"\u{1F43B}"}</span>
+                  <div className="text-xs text-slate-400"><span className="font-bold text-amber-400">Bear Mode:</span> Whales flee after OB pickup.</div>
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="w-5 h-5 mt-1 bg-violet-900 border border-violet-500 rounded block" />
-                  <div><span className="font-bold text-violet-400">FVG Tunnel:</span> Fair value gap teleporter.</div>
+                  <div className="w-4 h-4 mt-0.5 bg-violet-900/60 border border-violet-500 rounded shrink-0" />
+                  <div className="text-xs text-slate-400"><span className="font-bold text-violet-400">FVG:</span> Teleporter across the board.</div>
                 </li>
               </ul>
             </div>

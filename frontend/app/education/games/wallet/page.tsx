@@ -139,47 +139,64 @@ export default function WalletPage() {
         ) : (
           <div className="space-y-6">
             {/* Wallet Header */}
-            <section className="bg-[#0d1117] border border-white/[0.06] rounded-2xl p-5 sm:p-7">
-              <p className="text-xs uppercase tracking-[0.2em] text-yellow-400/80 mb-2">
-                u2Coin Wallet
-              </p>
-              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-                <div>
-                  <p className="text-4xl sm:text-5xl font-bold text-white tabular-nums">
-                    {(wallet?.balance ?? 0).toLocaleString()}
+            <section className="bg-gradient-to-br from-[#0d1117] to-yellow-950/10 border border-yellow-500/15 rounded-2xl p-5 sm:p-7 relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-yellow-500/5 rounded-full blur-3xl pointer-events-none" />
+              <div className="relative">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="text-2xl">💰</span>
+                  <p className="text-xs uppercase tracking-[0.2em] text-yellow-400/80 font-bold">
+                    u2Coin Wallet
                   </p>
-                  <p className="text-sm text-slate-400 mt-1">u2Coin Balance</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleClaimBonus}
-                  disabled={claiming}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-yellow-500 to-orange-500 px-5 py-3 text-sm font-bold text-slate-950 hover:from-yellow-400 hover:to-orange-400 transition-colors disabled:opacity-50"
-                >
-                  {claiming ? "Claiming..." : "Claim Daily Bonus (+500)"}
-                </button>
+                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
+                  <div>
+                    <div className="flex items-baseline gap-2">
+                      <p className="text-5xl sm:text-6xl font-black text-white tabular-nums">
+                        {(wallet?.balance ?? 0).toLocaleString()}
+                      </p>
+                      <span className="text-lg text-yellow-400 font-bold">u2C</span>
+                    </div>
+                    <p className="text-sm text-slate-500 mt-1">Available Balance</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleClaimBonus}
+                    disabled={claiming}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-yellow-500 to-orange-500 px-6 py-3.5 text-sm font-extrabold text-slate-950 hover:from-yellow-400 hover:to-orange-400 transition-all disabled:opacity-50 hover:scale-[1.02] active:scale-95 shadow-lg shadow-yellow-500/20"
+                  >
+                    <span className="text-base">🎁</span>
+                    {claiming ? "Claiming..." : "Claim Daily Bonus (+500)"}
+                  </button>
+                </div>
+                {bonusMsg && (
+                  <div className={`mt-3 inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium ${bonusError ? "bg-rose-500/10 border border-rose-500/20 text-rose-300" : "bg-emerald-500/10 border border-emerald-500/20 text-emerald-300"}`}>
+                    <span>{bonusError ? "⚠️" : "✅"}</span>
+                    {bonusMsg}
+                  </div>
+                )}
               </div>
-              {bonusMsg && (
-                <p
-                  className={`mt-3 text-sm ${bonusError ? "text-rose-300" : "text-emerald-300"}`}
-                >
-                  {bonusMsg}
-                </p>
-              )}
             </section>
 
-            {/* Stats */}
+            {/* Stats row */}
             <div className="grid grid-cols-2 gap-4">
-              <div className="bg-[#161b22]/40 border border-white/[0.06] rounded-2xl p-4">
-                <p className="text-xs text-slate-400 mb-1">Total Earned</p>
-                <p className="text-xl font-bold text-emerald-300 tabular-nums">
+              <div className="bg-gradient-to-br from-emerald-950/40 to-[#161b22]/40 border border-emerald-500/15 rounded-2xl p-5">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-base">📈</span>
+                  <p className="text-xs text-slate-400 font-medium">Total Earned</p>
+                </div>
+                <p className="text-2xl font-bold text-emerald-300 tabular-nums">
                   {(wallet?.totalEarned ?? 0).toLocaleString()}
+                  <span className="text-sm text-emerald-500 ml-1">u2C</span>
                 </p>
               </div>
-              <div className="bg-[#161b22]/40 border border-white/[0.06] rounded-2xl p-4">
-                <p className="text-xs text-slate-400 mb-1">Total Spent</p>
-                <p className="text-xl font-bold text-rose-300 tabular-nums">
+              <div className="bg-gradient-to-br from-rose-950/40 to-[#161b22]/40 border border-rose-500/15 rounded-2xl p-5">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-base">📉</span>
+                  <p className="text-xs text-slate-400 font-medium">Total Spent</p>
+                </div>
+                <p className="text-2xl font-bold text-rose-300 tabular-nums">
                   {(wallet?.totalSpent ?? 0).toLocaleString()}
+                  <span className="text-sm text-rose-500 ml-1">u2C</span>
                 </p>
               </div>
             </div>

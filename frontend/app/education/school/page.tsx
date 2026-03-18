@@ -815,23 +815,89 @@ function ModuleQuiz({ quiz, onPass }: { quiz: typeof CURRICULUM[0]["quiz"]; onPa
 /*  Lesson viewer                                                       */
 /* ------------------------------------------------------------------ */
 
-function LessonView({ lesson, onBack }: { lesson: typeof CURRICULUM[0]["lessons"][0]; onBack: () => void }) {
+function LessonView({ lesson, onBack, lessonNumber, total, onPrev, onNext }: {
+  lesson: typeof CURRICULUM[0]["lessons"][0];
+  onBack: () => void;
+  lessonNumber: number;
+  total: number;
+  onPrev?: () => void;
+  onNext?: () => void;
+}) {
   return (
-    <div className="bg-[#161b22]/40 border border-white/[0.06] rounded-2xl p-6 mt-4">
-      <div className="flex items-center justify-between mb-4">
-        <h4 className="font-bold text-white">{lesson.title}</h4>
-        <button onClick={onBack} className="text-xs text-slate-400 hover:text-white border border-white/[0.06] rounded-lg px-3 py-1 transition-colors">
-          ← Back
+    <div className="bg-[#161b22]/60 border border-white/[0.06] rounded-2xl mt-4 overflow-hidden">
+      {/* Lesson header */}
+      <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06] bg-gradient-to-r from-slate-900/60 to-transparent">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            onClick={onBack}
+            className="w-7 h-7 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-slate-400 hover:text-white transition-all flex items-center justify-center shrink-0"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <div className="min-w-0">
+            <div className="text-[10px] text-slate-500 font-medium">Lesson {lessonNumber}/{total}</div>
+            <h4 className="font-bold text-white text-sm truncate">{lesson.title}</h4>
+          </div>
+        </div>
+        <span className="text-xs text-slate-500 shrink-0 ml-2">⏱ {lesson.duration}</span>
+      </div>
+
+      {/* Content */}
+      <div className="p-6">
+        <div className="space-y-4">
+          {lesson.content.split("\n\n").map((para, i) => {
+            // Render bold text **...**
+            const parts = para.split(/(\*\*[^*]+\*\*)/g);
+            return (
+              <p key={i} className="text-slate-300 text-sm leading-relaxed whitespace-pre-line">
+                {parts.map((part, j) =>
+                  part.startsWith("**") && part.endsWith("**")
+                    ? <strong key={j} className="font-bold text-slate-100">{part.slice(2, -2)}</strong>
+                    : <span key={j}>{part}</span>
+                )}
+              </p>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Prev / Next navigation */}
+      <div className="flex items-center justify-between px-5 py-4 border-t border-white/[0.06]">
+        <button
+          onClick={onPrev}
+          disabled={!onPrev}
+          className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        >
+          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
+          Previous
+        </button>
+        <div className="flex gap-1">
+          {Array.from({ length: total }, (_, i) => (
+            <div
+              key={i}
+              className={`rounded-full transition-all ${
+                i === lessonNumber - 1
+                  ? "w-4 h-1.5 bg-cyan-400"
+                  : "w-1.5 h-1.5 bg-slate-700"
+              }`}
+            />
+          ))}
+        </div>
+        <button
+          onClick={onNext}
+          disabled={!onNext}
+          className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        >
+          Next
+          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
         </button>
       </div>
-      <div className="prose prose-invert prose-sm max-w-none">
-        {lesson.content.split("\n\n").map((para, i) => (
-          <p key={i} className="text-slate-300 text-sm leading-relaxed mb-4 whitespace-pre-line">
-            {para}
-          </p>
-        ))}
-      </div>
-      <p className="text-xs text-slate-600 mt-4">🕐 {lesson.duration} read</p>
     </div>
   );
 }
@@ -849,40 +915,74 @@ function ModuleCard({ mod, index, onComplete }: { mod: typeof CURRICULUM[0]; ind
     return localStorage.getItem(`u2algo_quiz_${mod.module}`) === "1";
   });
 
+  const handlePrevLesson = activeLesson !== null && activeLesson > 0
+    ? () => setActiveLesson(activeLesson - 1)
+    : undefined;
+  const handleNextLesson = activeLesson !== null && activeLesson < mod.lessons.length - 1
+    ? () => setActiveLesson(activeLesson + 1)
+    : undefined;
+
   return (
-    <div className={`rounded-2xl border overflow-hidden transition-all ${mod.border} bg-[#0d1117]/60`}>
+    <div className={`rounded-2xl border overflow-hidden transition-all duration-300 ${mod.border} bg-[#0d1117]/60 ${open ? "shadow-lg" : ""}`}>
       {/* Module header — always visible */}
       <button
         type="button"
         onClick={() => { setOpen((v) => !v); setActiveLesson(null); setShowQuiz(false); }}
-        className="w-full flex items-center gap-4 p-5 text-left hover:bg-white/3 transition-colors"
+        className="w-full flex items-center gap-4 p-5 text-left hover:bg-white/[0.02] transition-colors group"
       >
-        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${mod.color} border ${mod.border} flex items-center justify-center text-xl shrink-0`}>
+        <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${mod.color} border ${mod.border} flex items-center justify-center text-2xl shrink-0 shadow-lg group-hover:scale-105 transition-transform`}>
           {mod.icon}
         </div>
         <div className="flex-1 min-w-0">
-          <p className={`text-xs font-bold uppercase tracking-wider ${mod.accent}`}>{mod.module}</p>
-          <h3 className="text-base font-bold text-white leading-tight mt-0.5">{mod.title}</h3>
-          <div className="flex items-center gap-3 mt-1">
-            <span className="text-xs text-slate-600">🕐 {mod.duration}</span>
-            <span className="text-xs text-slate-600">⚡ +{mod.xp} XP</span>
-            <span className="text-xs text-slate-600">{mod.lessons.length} lessons</span>
-            {completed && <span className="text-xs text-[#00ff88] font-semibold">✅ Complete</span>}
+          <div className="flex items-center gap-2 mb-0.5">
+            <p className={`text-xs font-bold uppercase tracking-wider ${mod.accent}`}>{mod.module}</p>
+            {completed && (
+              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full px-2 py-0.5">
+                Complete
+              </span>
+            )}
+          </div>
+          <h3 className="text-base font-bold text-white leading-tight">{mod.title}</h3>
+          <div className="flex items-center gap-3 mt-1.5 flex-wrap">
+            <span className="flex items-center gap-1 text-xs text-slate-600">
+              <span>⏱</span> {mod.duration}
+            </span>
+            <span className="flex items-center gap-1 text-xs text-slate-600">
+              <span>⚡</span> +{mod.xp} XP
+            </span>
+            <span className="flex items-center gap-1 text-xs text-slate-600">
+              <span>📖</span> {mod.lessons.length} lessons
+            </span>
           </div>
         </div>
-        <svg
-          className={`w-5 h-5 text-slate-400 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
-          fill="none" viewBox="0 0 24 24" stroke="currentColor"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
+
+        {/* Completion indicator */}
+        {completed ? (
+          <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-sm shrink-0">
+            ✅
+          </div>
+        ) : (
+          <svg
+            className={`w-5 h-5 text-slate-500 shrink-0 transition-transform duration-300 ${open ? "rotate-180" : ""}`}
+            fill="none" viewBox="0 0 24 24" stroke="currentColor"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        )}
       </button>
 
       {/* Expanded content */}
       {open && (
         <div className="border-t border-white/[0.06] p-5">
           {activeLesson !== null ? (
-            <LessonView lesson={mod.lessons[activeLesson]} onBack={() => setActiveLesson(null)} />
+            <LessonView
+              lesson={mod.lessons[activeLesson]}
+              onBack={() => setActiveLesson(null)}
+              lessonNumber={activeLesson + 1}
+              total={mod.lessons.length}
+              onPrev={handlePrevLesson}
+              onNext={handleNextLesson}
+            />
           ) : showQuiz ? (
             <ModuleQuiz quiz={mod.quiz} onPass={() => {
               setCompleted(true);
@@ -892,32 +992,38 @@ function ModuleCard({ mod, index, onComplete }: { mod: typeof CURRICULUM[0]; ind
             }} />
           ) : (
             <div className="space-y-2">
+              {/* Lesson list */}
               {mod.lessons.map((lesson, li) => (
                 <button
                   key={li}
                   onClick={() => setActiveLesson(li)}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-white/3 border border-white/[0.06] hover:bg-white/8 hover:border-white/[0.06] transition-all text-left"
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-white/[0.02] border border-white/[0.06] hover:bg-white/[0.05] hover:border-white/[0.12] transition-all text-left group"
                 >
-                  <div className={`w-6 h-6 rounded-full border ${mod.border} flex items-center justify-center text-xs font-bold ${mod.accent} shrink-0`}>
+                  <div className={`w-7 h-7 rounded-full border ${mod.border} flex items-center justify-center text-xs font-bold ${mod.accent} shrink-0 group-hover:scale-110 transition-transform`}>
                     {li + 1}
                   </div>
-                  <span className="flex-1 text-sm text-slate-300">{lesson.title}</span>
-                  <span className="text-xs text-slate-600">{lesson.duration}</span>
-                  <svg className="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
+                  <div className="flex-1 min-w-0">
+                    <span className="text-sm text-slate-200 font-medium">{lesson.title}</span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs text-slate-600">{lesson.duration}</span>
+                    <svg className="w-4 h-4 text-slate-600 group-hover:text-slate-300 group-hover:translate-x-0.5 transition-all" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </div>
                 </button>
               ))}
 
+              {/* Quiz button */}
               <button
                 onClick={() => setShowQuiz(true)}
-                className={`w-full mt-3 py-3 rounded-xl border font-semibold text-sm transition-all ${
+                className={`w-full mt-3 py-3 rounded-xl font-semibold text-sm transition-all hover:scale-[1.01] active:scale-95 ${
                   completed
-                    ? "border-emerald-500/30 bg-[#00ff88]/10 text-[#00ff88]"
-                    : `border ${mod.border} bg-gradient-to-br ${mod.color} ${mod.accent} hover:opacity-90`
+                    ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    : `border ${mod.border} bg-gradient-to-br ${mod.color} ${mod.accent} hover:opacity-90 shadow-lg`
                 }`}
               >
-                {completed ? "✅ Module Completed" : "Take Module Quiz →"}
+                {completed ? "✅ Module Complete — Retake Quiz" : "Take Module Quiz →"}
               </button>
             </div>
           )}

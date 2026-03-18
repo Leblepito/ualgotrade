@@ -7,14 +7,30 @@ import { Navbar } from "@/components/layout/Navbar";
 import { SocialFollowCTA } from "@/components/marketing/SocialFollowCTA";
 
 export const metadata: Metadata = {
-  title: `u2Algo Nasıl Çalışır? | ${SITE_NAME}`,
+  title: `How u2Algo Works — AI Trading Platform | ${SITE_NAME}`,
   description:
-    "u2Algo'nun yapay zeka destekli çok ajanlı trading analiz sistemini keşfedin. AI sinyal üretimi, risk değerlendirmesi ve kripto ticaret otomasyonu hakkında bilgi edinin.",
+    "Discover how u2Algo's AI-powered multi-agent trading system works. Learn about AI signal generation, risk assessment, Elliott Wave analysis, SMC detection, and crypto trading automation.",
+  keywords: [
+    "u2algo how it works",
+    "AI trading signals",
+    "Elliott Wave AI",
+    "Smart Money Concepts",
+    "crypto trading automation",
+    "algorithmic trading platform",
+  ],
   openGraph: {
-    title: `u2Algo Nasıl Çalışır? | ${SITE_NAME}`,
+    title: `How u2Algo Works — AI Multi-Agent Trading | ${SITE_NAME}`,
     description:
-      "Yapay zeka destekli çok ajanlı trading analiz sistemi. AI sinyal üretimi, risk değerlendirmesi ve kripto ticaret otomasyonu.",
+      "AI-powered multi-agent trading analysis. Signal generation, risk assessment, and crypto trading automation — explained.",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `How u2Algo Works | ${SITE_NAME}`,
+    description: "5 AI agents scanning crypto markets 24/7. Elliott Wave, SMC, Order Blocks auto-detected.",
+  },
+  alternates: {
+    canonical: "/blognews",
   },
 };
 
@@ -429,20 +445,38 @@ export default function BlogNewsPage() {
               className="text-xs uppercase tracking-widest font-bold mb-2"
               style={{ color: "#00f0ff" }}
             >
-              Sosyal Medya
+              Social Media
             </p>
             <h2
               className="text-2xl font-bold"
               style={{ color: "var(--u2-text-primary)" }}
             >
-              X / Twitter Paylaşımları
+              Live Updates on X / Twitter
             </h2>
             <p
-              className="text-sm mt-2"
+              className="text-sm mt-2 max-w-xl"
               style={{ color: "var(--u2-text-secondary)" }}
             >
-              @u2algo hesabından güncel piyasa analizleri ve sinyal duyurularını takip edin.
+              Follow <strong style={{ color: "var(--u2-text-primary)" }}>@u2algo</strong> for daily market analysis, Elliott Wave setups, SMC breakdowns, and live signal alerts.
             </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            {[
+              { icon: "📊", label: "Daily chart analysis", desc: "Elliott Wave counts and SMC structure breakdowns every morning." },
+              { icon: "⚡", label: "Signal alerts", desc: "When our AI flags a high-conviction setup, it hits Twitter first." },
+              { icon: "🎓", label: "Trading education", desc: "Short-form lessons on Order Blocks, Fair Value Gaps, and more." },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-xl border p-4"
+                style={{ background: "var(--u2-surface-raised)", borderColor: "var(--u2-border-default)" }}
+              >
+                <div className="text-xl mb-2">{item.icon}</div>
+                <div className="text-sm font-semibold mb-1" style={{ color: "var(--u2-text-primary)" }}>{item.label}</div>
+                <div className="text-xs leading-relaxed" style={{ color: "var(--u2-text-secondary)" }}>{item.desc}</div>
+              </div>
+            ))}
           </div>
 
           <div
@@ -453,7 +487,7 @@ export default function BlogNewsPage() {
             }}
           >
             {/* Twitter/X embed widget */}
-            <div className="p-6">
+            <div className="p-6 min-h-[240px]">
               <Script
                 src="https://platform.twitter.com/widgets.js"
                 strategy="lazyOnload"
@@ -464,33 +498,58 @@ export default function BlogNewsPage() {
                 data-theme="dark"
                 data-tweet-limit="5"
                 data-chrome="noheader nofooter noborders transparent"
+                data-aria-polite="assertive"
                 href={SOCIAL_LINKS.twitter}
               >
-                Tweets by @u2algo
+                Loading latest tweets from @u2algo...
               </a>
             </div>
 
-            {/* Fallback / CTA if script not loaded */}
+            {/* CTA footer */}
             <div
-              className="px-6 pb-6 pt-2 border-t flex items-center justify-between gap-4"
+              className="px-6 pb-6 pt-4 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
               style={{ borderColor: "var(--u2-border-subtle)" }}
             >
-              <p className="text-xs" style={{ color: "var(--u2-text-muted)" }}>
-                Günlük analizler, sinyal özetleri ve piyasa yorumları için bizi takip edin.
-              </p>
-              <a
-                href={SOCIAL_LINKS.twitter}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold border shrink-0 transition-all duration-200 hover:border-[#00f0ff]/50 hover:bg-[#00f0ff]/10 hover:text-[#00f0ff]"
-                style={{
-                  borderColor: "var(--u2-border-default)",
-                  color: "var(--u2-text-secondary)",
-                }}
-              >
-                <Twitter className="w-3.5 h-3.5" />
-                @u2algo Takip Et
-              </a>
+              <div>
+                <p className="text-sm font-semibold mb-0.5" style={{ color: "var(--u2-text-primary)" }}>
+                  Never miss a signal
+                </p>
+                <p className="text-xs" style={{ color: "var(--u2-text-muted)" }}>
+                  Follow all three channels for comprehensive market coverage.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={SOCIAL_LINKS.twitter}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold border transition-all duration-200 hover:border-[#00f0ff]/50 hover:bg-[#00f0ff]/10 hover:text-[#00f0ff]"
+                  style={{ borderColor: "var(--u2-border-default)", color: "var(--u2-text-secondary)" }}
+                >
+                  <Twitter className="w-3.5 h-3.5" />
+                  X / Twitter
+                </a>
+                <a
+                  href={SOCIAL_LINKS.instagram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold border transition-all duration-200 hover:border-pink-500/50 hover:bg-pink-500/10 hover:text-pink-400"
+                  style={{ borderColor: "var(--u2-border-default)", color: "var(--u2-text-secondary)" }}
+                >
+                  <Instagram className="w-3.5 h-3.5" />
+                  Instagram
+                </a>
+                <a
+                  href={SOCIAL_LINKS.facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold border transition-all duration-200 hover:border-indigo-500/50 hover:bg-indigo-500/10 hover:text-indigo-400"
+                  style={{ borderColor: "var(--u2-border-default)", color: "var(--u2-text-secondary)" }}
+                >
+                  <Facebook className="w-3.5 h-3.5" />
+                  Facebook
+                </a>
+              </div>
             </div>
           </div>
         </section>

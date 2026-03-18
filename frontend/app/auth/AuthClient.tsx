@@ -193,21 +193,25 @@ export default function AuthClient() {
 
           {!needs2FA && (<>
           {/* Sign In / Sign Up toggle */}
-          <div className="flex gap-1 p-1 bg-[var(--u2-surface-raised)] rounded-lg mb-8 border border-[var(--u2-border-subtle)]">
+          <div className="flex gap-1 p-1 bg-[var(--u2-surface-raised)] rounded-xl mb-8 border border-[var(--u2-border-subtle)]">
             <button
               type="button"
-              onClick={() => setMode("signin")}
+              onClick={() => { setMode("signin"); setError(null); }}
               className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
-                mode === "signin" ? "bg-[var(--u2-surface-hover)] text-[var(--u2-text-primary)]" : "text-[var(--u2-text-secondary)] hover:text-[var(--u2-text-primary)]"
+                mode === "signin"
+                  ? "bg-[var(--u2-surface-hover)] text-[var(--u2-text-primary)] shadow-sm"
+                  : "text-[var(--u2-text-muted)] hover:text-[var(--u2-text-primary)]"
               }`}
             >
               {t("auth_sign_in")}
             </button>
             <button
               type="button"
-              onClick={() => setMode("signup")}
+              onClick={() => { setMode("signup"); setError(null); }}
               className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
-                mode === "signup" ? "bg-[var(--u2-surface-hover)] text-[var(--u2-text-primary)]" : "text-[var(--u2-text-secondary)] hover:text-[var(--u2-text-primary)]"
+                mode === "signup"
+                  ? "bg-[var(--u2-surface-hover)] text-[var(--u2-text-primary)] shadow-sm"
+                  : "text-[var(--u2-text-muted)] hover:text-[var(--u2-text-primary)]"
               }`}
             >
               {t("auth_create_account")}
@@ -222,8 +226,11 @@ export default function AuthClient() {
           </p>
 
           {error && (
-            <div className="mb-5 rounded-lg border border-[#ff3366]/20 bg-[#ff3366]/10 px-4 py-3 text-sm text-rose-300">
-              {error}
+            <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#ff3366]/25 bg-[#ff3366]/8 px-4 py-3.5 text-sm text-rose-300">
+              <svg className="w-4 h-4 flex-shrink-0 mt-0.5 text-[#ff3366]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+              </svg>
+              <span>{error}</span>
             </div>
           )}
 
@@ -311,9 +318,14 @@ export default function AuthClient() {
               type="submit"
               disabled={!canSubmit}
               size="lg"
-              className="w-full"
+              className="w-full transition-all hover:scale-[1.01] active:scale-[0.99]"
             >
-              {mode === "signin" ? t("auth_sign_in") : t("auth_create_account")}
+              {loading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                  {mode === "signin" ? "Signing in…" : "Creating account…"}
+                </span>
+              ) : mode === "signin" ? t("auth_sign_in") : t("auth_create_account")}
             </Button>
           </form>
 

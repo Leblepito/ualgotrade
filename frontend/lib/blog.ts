@@ -16,6 +16,7 @@ export interface BlogPost {
   tags?: string[];
   author?: string;
   keywords?: string[];
+  readingTime: number;
   htmlContent: string;
   rawContent: string;
 }
@@ -198,6 +199,9 @@ export async function getBlogPost(
   const rawContent = fs.readFileSync(resolvedPath, "utf-8");
   const { frontmatter, body } = parseFrontmatter(rawContent);
 
+  const wordCount = body.split(/\s+/).filter(Boolean).length;
+  const readingTime = Math.max(1, Math.ceil(wordCount / 200));
+
   return {
     slug,
     locale,
@@ -207,6 +211,7 @@ export async function getBlogPost(
     tags: (frontmatter.tags as string[]) || [],
     author: (frontmatter.author as string) || "u2Algo Team",
     keywords: (frontmatter.keywords as string[]) || [],
+    readingTime,
     htmlContent: markdownToHtml(body),
     rawContent,
   };

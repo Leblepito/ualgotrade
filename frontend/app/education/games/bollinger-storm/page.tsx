@@ -318,66 +318,77 @@ export default function BollingerStormPage() {
 
         {/* 1. LORE SCREEN */}
         {gameState === "lore" && (
-          <div className="max-w-2xl w-full bg-[#0d1117] border border-slate-700 p-8 rounded-3xl shadow-2xl relative overflow-hidden">
-            <div className="absolute -top-20 -right-20 w-64 h-64 bg-cyan-600 rounded-full mix-blend-multiply filter blur-3xl opacity-20" />
+          <div className="max-w-2xl w-full bg-[#0d1117] border border-cyan-500/20 p-8 rounded-3xl shadow-2xl relative overflow-hidden">
+            <div className="absolute -top-20 -right-20 w-64 h-64 bg-cyan-600 rounded-full mix-blend-multiply filter blur-3xl opacity-15" />
+            <div className="absolute bottom-0 left-0 w-48 h-48 bg-blue-600 rounded-full mix-blend-multiply filter blur-3xl opacity-10" />
 
-            <h1 className="text-4xl font-black mb-6 text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
-              Lumi&apos;s Storm Valley
-            </h1>
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-blue-500/20 border border-cyan-500/30 flex items-center justify-center text-2xl">
+                ⚡
+              </div>
+              <div>
+                <h1 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
+                  Lumi&apos;s Storm Valley
+                </h1>
+                <p className="text-xs text-slate-500">Bollinger Squeeze Trading Game</p>
+              </div>
+            </div>
 
-            <div className="space-y-6">
-              <div className="flex items-start gap-4 bg-[#161b22]/50 p-4 rounded-2xl border border-slate-700/50">
-                <div className="text-5xl">{GAME_LORE.character.icon}</div>
+            <div className="space-y-4">
+              <div className="flex items-start gap-4 bg-gradient-to-r from-cyan-950/50 to-transparent p-4 rounded-2xl border border-cyan-500/15">
+                <div className="text-4xl shrink-0">{GAME_LORE.character.icon}</div>
                 <div>
-                  <h3 className="text-xl font-bold text-cyan-300">
-                    {GAME_LORE.character.name} - {GAME_LORE.character.title}
+                  <h3 className="text-base font-bold text-cyan-300 mb-1">
+                    {GAME_LORE.character.name} — {GAME_LORE.character.title}
                   </h3>
-                  <p className="text-slate-400 mt-1">{GAME_LORE.character.desc}</p>
+                  <p className="text-slate-400 text-sm">{GAME_LORE.character.desc}</p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-4 bg-[#161b22]/50 p-4 rounded-2xl border border-slate-700/50">
-                <div className="text-5xl">{"\u{1F6E1}\uFE0F"}</div>
+              <div className="flex items-start gap-4 bg-gradient-to-r from-blue-950/50 to-transparent p-4 rounded-2xl border border-blue-500/15">
+                <div className="text-4xl shrink-0">{"\u{1F6E1}\uFE0F"}</div>
                 <div>
-                  <h3 className="text-xl font-bold text-blue-300">
+                  <h3 className="text-base font-bold text-blue-300 mb-1">
                     {GAME_LORE.indicator.metaphor}{" "}
-                    <span className="text-sm font-normal text-slate-600">({GAME_LORE.indicator.name})</span>
+                    <span className="text-xs font-normal text-slate-600">({GAME_LORE.indicator.name})</span>
                   </h3>
-                  <p className="text-slate-400 mt-1">{GAME_LORE.indicator.desc}</p>
+                  <p className="text-slate-400 text-sm">{GAME_LORE.indicator.desc}</p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-4 bg-[#161b22]/50 p-4 rounded-2xl border border-amber-500/30">
-                <div className="text-5xl">{"\u26A1"}</div>
+              <div className="flex items-start gap-4 bg-gradient-to-r from-amber-950/50 to-transparent p-4 rounded-2xl border border-amber-500/20">
+                <div className="text-4xl shrink-0">{"\u26A1"}</div>
                 <div>
-                  <h3 className="text-xl font-bold text-[#ffaa00]">
+                  <h3 className="text-base font-bold text-amber-400 mb-1">
                     {GAME_LORE.mechanic.metaphor}{" "}
-                    <span className="text-sm font-normal text-slate-600">({GAME_LORE.mechanic.name})</span>
+                    <span className="text-xs font-normal text-slate-600">({GAME_LORE.mechanic.name})</span>
                   </h3>
-                  <p className="text-slate-400 mt-1">{GAME_LORE.mechanic.desc}</p>
-                  <p className="text-sm font-bold text-amber-200 mt-2">
-                    MISSION: When the walls narrow, find the Giant&apos;s Footprint on screen and predict the storm&apos;s direction!
-                  </p>
+                  <p className="text-slate-400 text-sm mb-2">{GAME_LORE.mechanic.desc}</p>
+                  <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">
+                    <p className="text-xs font-bold text-amber-300">
+                      MISSION: When the walls narrow, find the Giant&apos;s Footprint and predict the storm&apos;s direction!
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Level Badge */}
-            <div className="mt-6 flex items-center gap-3 bg-[#ffaa00]/10 border border-[#ffaa00]/20 rounded-xl px-4 py-3">
-              <span className="text-2xl">{"\u26A1"}</span>
-              <div>
-                <p className="text-sm font-bold text-[#ffaa00]">
+            <div className="mt-5 flex items-center gap-3 bg-amber-500/5 border border-amber-500/15 rounded-xl px-4 py-3">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-lg">⚡</div>
+              <div className="flex-1">
+                <p className="text-sm font-bold text-amber-400">
                   Lv.{getLevelInfo(totalXp).level} — {getLevelInfo(totalXp).title}
                 </p>
-                <p className="text-xs text-slate-400">{totalXp.toLocaleString()} Total XP • +30 XP per correct guess</p>
+                <p className="text-xs text-slate-500">{totalXp.toLocaleString()} XP · +30 XP per correct guess</p>
               </div>
             </div>
 
             <button
               onClick={startGame}
-              className="mt-6 w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 rounded-xl font-black text-xl shadow-[0_0_20px_rgba(6,182,212,0.4)] transition transform hover:scale-[1.02] active:scale-95"
+              className="mt-5 w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 rounded-xl font-black text-xl shadow-[0_0_30px_rgba(6,182,212,0.3)] transition-all hover:scale-[1.02] active:scale-95"
             >
-              START SURFING
+              START SURFING ⚡
             </button>
           </div>
         )}

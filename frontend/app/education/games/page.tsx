@@ -87,14 +87,17 @@ function CandleQuiz({ onClose, plan }: { onClose: () => void; plan: PlanCode }) 
 
   return (
     <Modal onClose={onClose} title="🕯️ Candle Quiz" score={`${score}/${total}`} xp={xpGained}>
-      <div className="bg-[#161b22] rounded-2xl p-6 mb-5 text-center">
+      <div className="bg-[#161b22] rounded-2xl p-6 mb-5 text-center border border-white/[0.04]">
         <div className="text-7xl mb-3">{candle.emoji}</div>
         <div className="inline-block px-3 py-1 rounded-full text-xs font-bold mb-3" style={{ backgroundColor: candle.color + "30", color: candle.color }}>
           Pattern hint
         </div>
         <p className="text-slate-300 text-sm italic">&ldquo;{candle.hint}&rdquo;</p>
         {streak >= 3 && (
-          <p className="text-[#ffaa00] text-xs font-bold mt-2">🔥 {streak} streak!</p>
+          <div className="mt-2 inline-flex items-center gap-1 bg-orange-500/10 border border-orange-500/20 rounded-full px-3 py-1">
+            <span>🔥</span>
+            <span className="text-orange-400 text-xs font-bold">{streak} streak!</span>
+          </div>
         )}
       </div>
 
@@ -103,8 +106,8 @@ function CandleQuiz({ onClose, plan }: { onClose: () => void; plan: PlanCode }) 
       <div className="grid grid-cols-2 gap-2 mb-4">
         {options.map((opt) => {
           let cls = "border rounded-xl py-3 px-4 text-sm font-medium transition-all ";
-          if (!answered) cls += "border-white/[0.06] bg-white/[0.02] text-slate-200 hover:bg-white/[0.04] hover:border-violet-500/40 cursor-pointer";
-          else if (opt === candle.name) cls += "border-emerald-500 bg-emerald-500/20 text-emerald-300";
+          if (!answered) cls += "border-white/[0.06] bg-white/[0.02] text-slate-200 hover:bg-white/[0.06] hover:border-violet-500/40 cursor-pointer hover:scale-[1.02]";
+          else if (opt === candle.name) cls += "border-emerald-500 bg-emerald-500/20 text-emerald-300 scale-[1.02]";
           else if (opt === chosen) cls += "border-rose-500 bg-rose-500/20 text-rose-300";
           else cls += "border-white/[0.06] bg-white/[0.02] text-slate-600";
           return (
@@ -115,10 +118,10 @@ function CandleQuiz({ onClose, plan }: { onClose: () => void; plan: PlanCode }) 
 
       {answered && (
         <div className="text-center">
-          <p className={`text-sm font-bold mb-3 ${chosen === candle.name ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+          <div className={`rounded-xl p-3 mb-3 text-sm font-bold ${chosen === candle.name ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300" : "bg-rose-500/10 border border-rose-500/30 text-rose-300"}`}>
             {chosen === candle.name ? `✅ Correct! +${XP_TABLE.candle_quiz_correct} XP` : `❌ It was: ${candle.name}`}
-          </p>
-          <button onClick={next} className="bg-violet-500 hover:bg-violet-400 text-white text-sm font-bold px-8 py-2.5 rounded-xl transition-colors">
+          </div>
+          <button onClick={next} className="bg-violet-500 hover:bg-violet-400 text-white text-sm font-bold px-8 py-2.5 rounded-xl transition-all hover:scale-[1.02] active:scale-95">
             Next →
           </button>
         </div>
@@ -145,7 +148,6 @@ function generateChart(length = 30): Bar[] {
     bars.push({ open, high, low, close });
     price = close;
   }
-  // mark a signal bar at a random position between 10-25
   const signalIdx = 10 + Math.floor(Math.random() * 15);
   const signalType = Math.random() > 0.5 ? "long" : "short";
   bars[signalIdx].isSignal = true;
@@ -170,6 +172,16 @@ function MiniChart({ bars, onBarClick, revealed }: {
     const H = canvas.height;
     ctx.clearRect(0, 0, W, H);
 
+    // Background grid
+    ctx.strokeStyle = "rgba(255,255,255,0.04)";
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 5; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, (i / 5) * H);
+      ctx.lineTo(W, (i / 5) * H);
+      ctx.stroke();
+    }
+
     const prices = bars.flatMap((b) => [b.high, b.low]);
     const minP = Math.min(...prices);
     const maxP = Math.max(...prices);
@@ -187,7 +199,6 @@ function MiniChart({ bars, onBarClick, revealed }: {
         ? bar.signalType === "long" ? "#34d399" : "#f87171"
         : bullish ? "#34d399" : "#f87171";
 
-      // wick
       ctx.strokeStyle = color;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -195,19 +206,20 @@ function MiniChart({ bars, onBarClick, revealed }: {
       ctx.lineTo(x, toY(bar.low));
       ctx.stroke();
 
-      // body
       const bodyTop = toY(Math.max(bar.open, bar.close));
       const bodyBot = toY(Math.min(bar.open, bar.close));
       const bodyH = Math.max(2, bodyBot - bodyTop);
       ctx.fillStyle = color;
       ctx.fillRect(x - barW * 0.3, bodyTop, barW * 0.6, bodyH);
 
-      // signal marker
       if (bar.isSignal && revealed) {
         ctx.fillStyle = bar.signalType === "long" ? "#34d399" : "#f87171";
-        ctx.font = "14px sans-serif";
+        ctx.font = "bold 14px sans-serif";
         ctx.textAlign = "center";
+        ctx.shadowColor = bar.signalType === "long" ? "#34d399" : "#f87171";
+        ctx.shadowBlur = 8;
         ctx.fillText(bar.signalType === "long" ? "▲" : "▼", x, bar.signalType === "long" ? toY(bar.low) + 16 : toY(bar.high) - 6);
+        ctx.shadowBlur = 0;
       }
     });
   }, [bars, revealed]);
@@ -217,7 +229,7 @@ function MiniChart({ bars, onBarClick, revealed }: {
       ref={canvasRef}
       width={500}
       height={200}
-      className="w-full rounded-xl bg-[#161b22] cursor-crosshair"
+      className="w-full rounded-xl bg-[#161b22] cursor-crosshair border border-white/[0.04]"
       onClick={(e) => {
         const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
         const x = e.clientX - rect.left;
@@ -279,38 +291,63 @@ function EntrySniper({ onClose, plan }: { onClose: () => void; plan: PlanCode })
   const diff = clickedBar !== null ? Math.abs(clickedBar - signalIdx) : null;
   const grade = diff === null ? null : diff <= 1 ? "Perfect! +20 XP" : diff <= 3 ? "Close! +10 XP" : "Missed — 0 XP";
   const gradeColor = diff === null ? "" : diff <= 1 ? "text-[#00ff88]" : diff <= 3 ? "text-[#ffaa00]" : "text-[#ff3366]";
+  const timerColor = timeLeft <= 10 ? "text-rose-400" : timeLeft <= 20 ? "text-amber-400" : "text-cyan-400";
+  const timerPct = (timeLeft / 30) * 100;
 
   return (
     <Modal onClose={onClose} title="🎯 Entry Sniper" score={`${score} pts`} xp={xpGained}>
       <div className="mb-3 flex items-center justify-between text-sm">
         <span className="text-slate-400">Click where you&apos;d enter a trade</span>
-        <div className={`font-bold tabular-nums ${timeLeft <= 10 ? "text-[#ff3366]" : "text-[#00f0ff]"}`}>
-          ⏱ {timeLeft}s
+        <div className="flex items-center gap-2">
+          <div className="w-16 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all ${timeLeft <= 10 ? "bg-rose-500" : "bg-cyan-500"}`}
+              style={{ width: `${timerPct}%` }}
+            />
+          </div>
+          <div className={`font-bold tabular-nums min-w-[36px] text-right ${timerColor}`}>
+            {timeLeft}s
+          </div>
         </div>
       </div>
 
-      <MiniChart bars={bars} onBarClick={handleBarClick} revealed={revealed} />
-
-      {revealed && (
-        <div className="mt-4 text-center space-y-2">
-          <p className={`font-bold text-sm ${gradeColor}`}>{grade}</p>
-          <p className="text-xs text-slate-400">
-            Signal was at bar {signalIdx + 1} ({bars[signalIdx].signalType?.toUpperCase()})
-            {clickedBar !== null && ` — you clicked bar ${clickedBar + 1}`}
-          </p>
-          {remaining > 1 ? (
-            <button onClick={nextRound} className="bg-cyan-500 hover:bg-[#00f0ff] text-white text-sm font-bold px-8 py-2.5 rounded-xl transition-colors">
-              Next Round ({remaining - 1} left today) →
-            </button>
-          ) : (
-            <p className="text-[#ffaa00] text-xs font-semibold">Daily limit reached — upgrade for unlimited!</p>
-          )}
+      {remaining <= 0 ? (
+        <div className="text-center py-8">
+          <div className="text-4xl mb-3">⏰</div>
+          <p className="text-slate-300 font-semibold mb-2">Daily limit reached</p>
+          <p className="text-sm text-slate-500 mb-4">Come back tomorrow or upgrade for unlimited rounds.</p>
+          <button onClick={onClose} className="bg-violet-500 hover:bg-violet-400 text-white font-bold px-6 py-2 rounded-xl transition-colors text-sm">
+            Close
+          </button>
         </div>
-      )}
+      ) : (
+        <>
+          <MiniChart bars={bars} onBarClick={handleBarClick} revealed={revealed} />
 
-      <p className="text-xs text-slate-600 mt-3 text-center">
-        {plan === "free" ? `${remaining} rounds remaining today (Free plan)` : "Unlimited rounds"}
-      </p>
+          {revealed && (
+            <div className="mt-4 space-y-2">
+              <div className={`rounded-xl p-3 text-center font-bold text-sm ${
+                diff !== null && diff <= 1 ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300" :
+                diff !== null && diff <= 3 ? "bg-amber-500/10 border border-amber-500/30 text-amber-300" :
+                "bg-rose-500/10 border border-rose-500/30 text-rose-300"
+              }`}>
+                {grade}
+              </div>
+              <p className="text-xs text-slate-400 text-center">
+                Signal at bar {signalIdx + 1} ({bars[signalIdx].signalType?.toUpperCase()})
+                {clickedBar !== null && ` — you clicked bar ${clickedBar + 1}`}
+              </p>
+              {getRemainingRounds("entry_sniper", plan) > 0 ? (
+                <button onClick={nextRound} className="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2.5 rounded-xl transition-all hover:scale-[1.01] active:scale-95 text-sm">
+                  Next Chart ({getRemainingRounds("entry_sniper", plan)} left)
+                </button>
+              ) : (
+                <p className="text-center text-xs text-slate-500">Daily limit reached. Try again tomorrow!</p>
+              )}
+            </div>
+          )}
+        </>
+      )}
     </Modal>
   );
 }
@@ -319,28 +356,60 @@ function EntrySniper({ onClose, plan }: { onClose: () => void; plan: PlanCode })
 /*  GAME 3 — Order Block Hunt (pro+)                                   */
 /* ================================================================== */
 
-function OrderBlockHunt({ onClose, plan }: { onClose: () => void; plan: PlanCode }) {
-  const [bars] = useState<Bar[]>(() => generateChart(40));
-  const [drawStart, setDrawStart] = useState<number | null>(null);
-  const [drawEnd, setDrawEnd] = useState<number | null>(null);
-  const [drawing, setDrawing] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [score, setScore] = useState<number | null>(null);
-  const [xpGained, setXpGained] = useState(0);
+type OBBar = { open: number; high: number; low: number; close: number; index: number };
+
+function generateOBChart(): { bars: OBBar[]; obIndex: number; obType: "bullish" | "bearish" } {
+  const bars: OBBar[] = [];
+  let price = 100;
+  const obIndex = 5 + Math.floor(Math.random() * 10);
+  const obType: "bullish" | "bearish" = Math.random() > 0.5 ? "bullish" : "bearish";
+
+  for (let i = 0; i < 25; i++) {
+    let change: number;
+    if (i === obIndex) {
+      change = obType === "bullish" ? -3 : 3;
+    } else if (i > obIndex && i < obIndex + 3) {
+      change = obType === "bullish" ? 5 : -5;
+    } else {
+      change = (Math.random() - 0.5) * 2;
+    }
+    const open = price;
+    const close = price + change;
+    const high = Math.max(open, close) + Math.random() * 0.5;
+    const low = Math.min(open, close) - Math.random() * 0.5;
+    bars.push({ open, high, low, close, index: i });
+    price = close;
+  }
+  return { bars, obIndex, obType };
+}
+
+function OBChart({ bars, obIndex, obType, revealed, onBarClick }: {
+  bars: OBBar[];
+  obIndex: number;
+  obType: "bullish" | "bearish";
+  revealed: boolean;
+  onBarClick: (i: number) => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // The "real" OB is the 3 bars before the last big impulse move
-  const obStart = 15;
-  const obEnd = 18;
-
-  const drawCanvas = useCallback(() => {
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+
     const W = canvas.width;
     const H = canvas.height;
     ctx.clearRect(0, 0, W, H);
+
+    ctx.strokeStyle = "rgba(255,255,255,0.04)";
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 5; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, (i / 5) * H);
+      ctx.lineTo(W, (i / 5) * H);
+      ctx.stroke();
+    }
 
     const prices = bars.flatMap((b) => [b.high, b.low]);
     const minP = Math.min(...prices);
@@ -352,124 +421,110 @@ function OrderBlockHunt({ onClose, plan }: { onClose: () => void; plan: PlanCode
 
     bars.forEach((bar, i) => {
       const x = i * barW + barW / 2;
-      const bullish = bar.close >= bar.open;
-      const color = bullish ? "#34d399" : "#f87171";
+      const isOB = i === obIndex && revealed;
+
+      const color = isOB
+        ? obType === "bullish" ? "#34d399" : "#f87171"
+        : bar.close >= bar.open ? "#34d399" : "#f87171";
+
+      if (isOB) {
+        ctx.fillStyle = obType === "bullish" ? "rgba(52,211,153,0.15)" : "rgba(248,113,113,0.15)";
+        ctx.fillRect(x - barW * 0.5, toY(bar.high), barW, toY(bar.low) - toY(bar.high));
+        ctx.strokeStyle = obType === "bullish" ? "#34d399" : "#f87171";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 2]);
+        ctx.strokeRect(x - barW * 0.5, toY(bar.high), barW, toY(bar.low) - toY(bar.high));
+        ctx.setLineDash([]);
+      }
+
       ctx.strokeStyle = color;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x, toY(bar.high));
       ctx.lineTo(x, toY(bar.low));
       ctx.stroke();
+
       const bodyTop = toY(Math.max(bar.open, bar.close));
       const bodyBot = toY(Math.min(bar.open, bar.close));
+      const bodyH = Math.max(2, bodyBot - bodyTop);
       ctx.fillStyle = color;
-      ctx.fillRect(x - barW * 0.3, bodyTop, barW * 0.6, Math.max(2, bodyBot - bodyTop));
+      ctx.fillRect(x - barW * 0.3, bodyTop, barW * 0.6, bodyH);
     });
+  }, [bars, obIndex, obType, revealed]);
 
-    // Draw user selection
-    if (drawStart !== null && drawEnd !== null) {
-      const s = Math.min(drawStart, drawEnd);
-      const e = Math.max(drawStart, drawEnd);
-      ctx.fillStyle = "rgba(139, 92, 246, 0.2)";
-      ctx.strokeStyle = "rgba(139, 92, 246, 0.8)";
-      ctx.lineWidth = 2;
-      const rx = s * barW;
-      const rw = (e - s + 1) * barW;
-      ctx.fillRect(rx, pad, rw, H - pad * 2);
-      ctx.strokeRect(rx, pad, rw, H - pad * 2);
-    }
+  return (
+    <canvas
+      ref={canvasRef}
+      width={500}
+      height={200}
+      className="w-full rounded-xl bg-[#161b22] cursor-crosshair border border-white/[0.04]"
+      onClick={(e) => {
+        const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const idx = Math.floor((x / rect.width) * bars.length);
+        onBarClick(Math.max(0, Math.min(bars.length - 1, idx)));
+      }}
+    />
+  );
+}
 
-    // Show real OB when submitted
-    if (submitted) {
-      ctx.fillStyle = "rgba(52, 211, 153, 0.2)";
-      ctx.strokeStyle = "#34d399";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 3]);
-      const rx = obStart * barW;
-      const rw = (obEnd - obStart + 1) * barW;
-      ctx.fillRect(rx, pad, rw, H - pad * 2);
-      ctx.strokeRect(rx, pad, rw, H - pad * 2);
-      ctx.setLineDash([]);
-      ctx.fillStyle = "#34d399";
-      ctx.font = "11px sans-serif";
-      ctx.fillText("✓ OB", rx + 4, pad + 14);
-    }
-  }, [bars, drawStart, drawEnd, submitted]);
+function OrderBlockHunt({ onClose, plan }: { onClose: () => void; plan: PlanCode }) {
+  const [state, setState] = useState(() => generateOBChart());
+  const [clicked, setClicked] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [score, setScore] = useState(0);
+  const [rounds, setRounds] = useState(0);
+  const [xpGained, setXpGained] = useState(0);
 
-  useEffect(() => { drawCanvas(); }, [drawCanvas]);
-
-  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (submitted) return;
-    const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const barIdx = Math.floor((x / rect.width) * bars.length);
-    setDrawStart(barIdx);
-    setDrawEnd(barIdx);
-    setDrawing(true);
-  };
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!drawing) return;
-    const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const barIdx = Math.floor((x / rect.width) * bars.length);
-    setDrawEnd(barIdx);
-  };
-
-  const handleMouseUp = () => setDrawing(false);
-
-  const submit = () => {
-    if (drawStart === null || drawEnd === null) return;
-    const s = Math.min(drawStart, drawEnd);
-    const e = Math.max(drawStart, drawEnd);
-    // calculate overlap
-    const overlapStart = Math.max(s, obStart);
-    const overlapEnd = Math.min(e, obEnd);
-    const overlap = Math.max(0, overlapEnd - overlapStart + 1);
-    const totalOB = obEnd - obStart + 1;
-    const pct = Math.round((overlap / totalOB) * 100);
-    setScore(pct);
-    setSubmitted(true);
-    if (pct >= 70) {
+  const handleClick = (i: number) => {
+    if (revealed) return;
+    setClicked(i);
+    setRevealed(true);
+    setRounds((r) => r + 1);
+    const diff = Math.abs(i - state.obIndex);
+    if (diff <= 1) {
+      setScore((s) => s + 1);
       const xp = XP_TABLE.order_block_hunt_correct;
       addXP(xp);
-      setXpGained(xp);
+      setXpGained((x) => x + xp);
     }
     recordRound("order_block_hunt");
   };
 
+  const next = () => {
+    setState(generateOBChart());
+    setClicked(null);
+    setRevealed(false);
+  };
+
+  const diff = clicked !== null ? Math.abs(clicked - state.obIndex) : null;
+  const isCorrect = diff !== null && diff <= 1;
+
   return (
-    <Modal onClose={onClose} title="🧱 Order Block Hunt" score={score !== null ? `${score}% overlap` : "–"} xp={xpGained}>
-      <p className="text-sm text-slate-400 mb-3">
-        Drag to highlight where you think the <span className="text-violet-400 font-semibold">Order Block</span> is —
-        the last bearish candle(s) before the big impulse up.
-      </p>
+    <Modal onClose={onClose} title="🧱 Order Block Hunt" score={`${score}/${rounds}`} xp={xpGained}>
+      <div className="mb-3 p-3 bg-[#161b22] rounded-xl border border-white/[0.04] text-xs text-slate-400">
+        <span className="font-bold text-slate-300">Mission: </span>
+        Click the <span className={state.obType === "bullish" ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
+          {state.obType === "bullish" ? "Bullish" : "Bearish"}
+        </span> Order Block — the last opposite candle before the strong move.
+      </div>
 
-      <canvas
-        ref={canvasRef}
-        width={500}
-        height={220}
-        className="w-full rounded-xl bg-[#161b22] cursor-crosshair select-none"
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
-      />
+      <OBChart {...state} revealed={revealed} onBarClick={handleClick} />
 
-      {!submitted ? (
-        <button
-          onClick={submit}
-          disabled={drawStart === null}
-          className="w-full mt-4 py-3 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-bold text-sm transition-colors disabled:opacity-40"
-        >
-          Submit Selection
-        </button>
-      ) : (
-        <div className={`mt-4 p-4 rounded-xl text-center border ${score! >= 70 ? "border-emerald-500/30 bg-[#00ff88]/10" : "border-rose-500/30 bg-[#ff3366]/10"}`}>
-          <p className={`font-bold text-lg ${score! >= 70 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-            {score! >= 70 ? `✅ ${score}% overlap — +${XP_TABLE.order_block_hunt_correct} XP!` : `❌ ${score}% overlap — need 70%+`}
-          </p>
-          <p className="text-xs text-slate-400 mt-1">Green outline = actual Order Block zone</p>
+      {revealed && (
+        <div className="mt-4 space-y-2">
+          <div className={`rounded-xl p-3 text-center font-bold text-sm ${
+            isCorrect
+              ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300"
+              : "bg-rose-500/10 border border-rose-500/30 text-rose-300"
+          }`}>
+            {isCorrect
+              ? `✅ Correct! +${XP_TABLE.order_block_hunt_correct} XP — Found the Order Block!`
+              : `❌ Missed! The OB was at bar ${state.obIndex + 1}`}
+          </div>
+          <button onClick={next} className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl transition-all hover:scale-[1.01] active:scale-95 text-sm">
+            Next Hunt →
+          </button>
         </div>
       )}
     </Modal>
@@ -482,20 +537,20 @@ function OrderBlockHunt({ onClose, plan }: { onClose: () => void; plan: PlanCode
 
 const WAVE_QUESTIONS = [
   {
-    chart: "📈📈📉📈📈📉📈",
-    context: "Price made 5 moves: up, up, down, up, up, then started correcting. Where are we now?",
-    question: "What wave are we most likely in?",
-    options: ["Wave 3", "Wave 4", "Wave 5", "Wave A (correction)"],
-    correct: 3,
-    explanation: "After a 5-wave impulse completes, the 3-wave ABC correction begins. We're in Wave A.",
+    chart: "📈📉📈",
+    context: "Price made a strong move up (Wave 1), pulled back (Wave 2), then launched higher again.",
+    question: "The current strong move up is most likely:",
+    options: ["Wave 1", "Wave 3", "Wave 5", "Wave A"],
+    correct: 1,
+    explanation: "Wave 3 is the strongest, longest wave in an Elliott impulse. It can't be the shortest.",
   },
   {
-    chart: "📈📉📈📈📈",
-    context: "After a downtrend, price made a small move up (Wave 1), then retraced 61.8% (Wave 2). Now it's moving up strongly.",
-    question: "This powerful move is likely:",
-    options: ["Wave 1", "Wave 2", "Wave 3", "Wave 5"],
-    correct: 2,
-    explanation: "The strongest wave following Wave 2 retracement is Wave 3 — the most powerful impulse.",
+    chart: "📈📉📈📉📈",
+    context: "After 5 waves up, price started correcting in a 3-wave pattern (ABC).",
+    question: "The 3-wave correction is a:",
+    options: ["Impulse Wave", "Correction (ABC)", "Wave 4", "Wave 2"],
+    correct: 1,
+    explanation: "After a 5-wave impulse, the market corrects in 3 waves (A-B-C). This is Elliott Wave Rule #1.",
   },
   {
     chart: "📈📈📈📉📈",
@@ -555,11 +610,14 @@ function WaveCounter({ onClose, plan }: { onClose: () => void; plan: PlanCode })
       <Modal onClose={onClose} title="🌊 Wave Counter" score={`${score}/${WAVE_QUESTIONS.length}`} xp={xpGained}>
         <div className="text-center py-8">
           <div className="text-5xl mb-4">{score >= 4 ? "🏆" : score >= 3 ? "🎯" : "📚"}</div>
-          <p className="text-xl font-bold text-white mb-2">
+          <p className="text-xl font-bold text-white mb-1">
             {score}/{WAVE_QUESTIONS.length} correct
           </p>
-          <p className="text-slate-400 text-sm">+{xpGained} XP earned</p>
-          <button onClick={onClose} className="mt-6 bg-teal-500 hover:bg-teal-400 text-white font-bold px-8 py-2.5 rounded-xl transition-colors text-sm">
+          <p className="text-slate-400 text-sm mb-2">+{xpGained} XP earned</p>
+          <div className="w-full bg-white/[0.06] rounded-full h-2 mb-6 overflow-hidden">
+            <div className="h-full rounded-full bg-gradient-to-r from-teal-500 to-cyan-500 transition-all" style={{ width: `${(score / WAVE_QUESTIONS.length) * 100}%` }} />
+          </div>
+          <button onClick={onClose} className="bg-teal-500 hover:bg-teal-400 text-white font-bold px-8 py-2.5 rounded-xl transition-all hover:scale-[1.02] active:scale-95 text-sm">
             Finish
           </button>
         </div>
@@ -572,12 +630,12 @@ function WaveCounter({ onClose, plan }: { onClose: () => void; plan: PlanCode })
       <div className="mb-4">
         <div className="flex items-center gap-2 mb-3">
           <span className="text-xs font-bold text-teal-400 uppercase tracking-wider">Q{qIdx + 1}/{WAVE_QUESTIONS.length}</span>
-          <div className="flex-1 h-1 bg-slate-700 rounded-full overflow-hidden">
-            <div className="h-full bg-teal-400 transition-all" style={{ width: `${((qIdx + 1) / WAVE_QUESTIONS.length) * 100}%` }} />
+          <div className="flex-1 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+            <div className="h-full bg-gradient-to-r from-teal-500 to-cyan-500 transition-all" style={{ width: `${((qIdx + 1) / WAVE_QUESTIONS.length) * 100}%` }} />
           </div>
         </div>
 
-        <div className="bg-[#161b22] rounded-xl p-4 mb-4 text-center">
+        <div className="bg-[#161b22] rounded-xl p-4 mb-4 text-center border border-white/[0.04]">
           <div className="text-3xl mb-2">{q.chart}</div>
           <p className="text-slate-300 text-sm leading-relaxed">{q.context}</p>
         </div>
@@ -587,7 +645,7 @@ function WaveCounter({ onClose, plan }: { onClose: () => void; plan: PlanCode })
         <div className="space-y-2">
           {q.options.map((opt, i) => {
             let cls = "w-full text-left px-4 py-3 rounded-xl border text-sm font-medium transition-all ";
-            if (chosen === null) cls += "border-white/[0.06] bg-white/[0.02] text-slate-300 hover:bg-white/[0.04] hover:border-teal-500/40";
+            if (chosen === null) cls += "border-white/[0.06] bg-white/[0.02] text-slate-300 hover:bg-white/[0.06] hover:border-teal-500/40 hover:scale-[1.01]";
             else if (i === q.correct) cls += "border-emerald-500 bg-emerald-500/20 text-emerald-300";
             else if (i === chosen) cls += "border-rose-500 bg-rose-500/20 text-rose-300";
             else cls += "border-white/[0.06] bg-white/[0.02] text-slate-600";
@@ -600,14 +658,14 @@ function WaveCounter({ onClose, plan }: { onClose: () => void; plan: PlanCode })
         </div>
 
         {chosen !== null && (
-          <div className={`mt-4 p-3 rounded-xl text-sm ${chosen === q.correct ? "bg-[#00ff88]/10 border border-emerald-500/30 text-emerald-300" : "bg-[#ff3366]/10 border border-rose-500/30 text-rose-300"}`}>
+          <div className={`mt-4 p-3 rounded-xl text-sm ${chosen === q.correct ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300" : "bg-rose-500/10 border border-rose-500/30 text-rose-300"}`}>
             <p className="font-semibold mb-1">{chosen === q.correct ? "✅ Correct!" : "❌ Incorrect"}</p>
             <p className="text-xs opacity-80">{q.explanation}</p>
           </div>
         )}
 
         {chosen !== null && (
-          <button onClick={next} className="w-full mt-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-white font-bold text-sm transition-colors">
+          <button onClick={next} className="w-full mt-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-white font-bold text-sm transition-all hover:scale-[1.01] active:scale-95">
             {qIdx >= WAVE_QUESTIONS.length - 1 ? "See Results" : "Next Question →"}
           </button>
         )}
@@ -663,8 +721,8 @@ function RiskRoulette({ onClose, plan }: { onClose: () => void; plan: PlanCode }
 
   return (
     <Modal onClose={onClose} title="⚖️ Risk Roulette" score={`${score}/${rounds}`} xp={xpGained}>
-      <div className="bg-[#161b22] rounded-2xl p-5 mb-5">
-        <p className="text-xs text-[#ffaa00] font-bold uppercase tracking-wider mb-3">📊 Trade Scenario</p>
+      <div className="bg-[#161b22] rounded-2xl p-5 mb-5 border border-white/[0.04]">
+        <p className="text-xs text-amber-400 font-bold uppercase tracking-wider mb-3">Trade Scenario</p>
         <div className="grid grid-cols-2 gap-3 text-sm">
           {[
             ["Account Balance", `$${scenario.account.toLocaleString()}`],
@@ -674,16 +732,16 @@ function RiskRoulette({ onClose, plan }: { onClose: () => void; plan: PlanCode }
             ["Risk Amount", `$${scenario.riskAmount.toFixed(2)}`],
             ["Stop Distance", `$${scenario.stopDiff.toLocaleString()}`],
           ].map(([label, val]) => (
-            <div key={label} className="bg-slate-700/50 rounded-xl p-3">
-              <p className="text-xs text-slate-400">{label}</p>
+            <div key={label} className="bg-slate-900/60 border border-white/[0.04] rounded-xl p-3">
+              <p className="text-xs text-slate-500">{label}</p>
               <p className="font-bold text-white">{val}</p>
             </div>
           ))}
         </div>
       </div>
 
-      <p className="text-slate-200 text-sm font-semibold mb-3">
-        What is the correct <span className="text-[#ffaa00]">position size</span> (in units/coins)?
+      <p className="text-slate-200 text-sm font-semibold mb-1">
+        What is the correct <span className="text-amber-400">position size</span> (in units/coins)?
       </p>
       <p className="text-xs text-slate-600 mb-4">
         Formula: Position Size = Risk Amount ÷ Stop Distance
@@ -697,28 +755,27 @@ function RiskRoulette({ onClose, plan }: { onClose: () => void; plan: PlanCode }
           disabled={submitted}
           placeholder="e.g. 0.0250"
           step="0.0001"
-          className="flex-1 px-4 py-3 rounded-xl bg-[#161b22] border border-white/[0.06] text-white placeholder:text-slate-600 outline-none focus:border-amber-500/50 transition-all text-sm"
+          className="flex-1 rounded-xl bg-[#161b22] border border-white/[0.06] px-4 py-2.5 text-white text-sm placeholder:text-slate-600 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20"
         />
-        {!submitted ? (
-          <button onClick={submit} disabled={!input} className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-[#ffaa00] text-white font-bold text-sm transition-colors disabled:opacity-40">
-            Check
-          </button>
-        ) : (
-          <button onClick={next} className="px-6 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm transition-colors">
-            Next →
+        {!submitted && (
+          <button
+            onClick={submit}
+            disabled={!input}
+            className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl transition-all hover:scale-[1.02] active:scale-95 disabled:opacity-40 text-sm"
+          >
+            Submit
           </button>
         )}
       </div>
 
       {submitted && (
-        <div className={`p-4 rounded-xl border ${isCorrect ? "border-emerald-500/30 bg-[#00ff88]/10" : "border-rose-500/30 bg-[#ff3366]/10"}`}>
-          <p className={`font-bold text-sm ${isCorrect ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-            {isCorrect ? `✅ Correct! +${XP_TABLE.risk_roulette_correct} XP` : "❌ Incorrect"}
-          </p>
-          <p className="text-xs text-slate-400 mt-1">
-            Correct answer: <span className="font-bold text-white">{scenario.correctSize}</span>
-            {" "}= ${scenario.riskAmount} ÷ ${scenario.stopDiff}
-          </p>
+        <div className="space-y-2">
+          <div className={`p-3 rounded-xl text-sm font-bold text-center ${isCorrect ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300" : "bg-rose-500/10 border border-rose-500/30 text-rose-300"}`}>
+            {isCorrect ? `✅ Correct! +${XP_TABLE.risk_roulette_correct} XP` : `❌ Incorrect — Correct answer: ${scenario.correctSize}`}
+          </div>
+          <button onClick={next} className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl transition-all hover:scale-[1.01] active:scale-95 text-sm">
+            Next Scenario →
+          </button>
         </div>
       )}
     </Modal>
@@ -726,7 +783,7 @@ function RiskRoulette({ onClose, plan }: { onClose: () => void; plan: PlanCode }
 }
 
 /* ================================================================== */
-/*  Shared Modal wrapper                                                */
+/*  MODAL WRAPPER                                                       */
 /* ================================================================== */
 
 function Modal({ children, onClose, title, score, xp }: {
@@ -737,531 +794,496 @@ function Modal({ children, onClose, title, score, xp }: {
   xp: number;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-      <div className="bg-[#0d1117] border border-white/[0.06] rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+      <div className="w-full max-w-lg bg-[#0d1117] rounded-2xl border border-white/[0.08] shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.06] sticky top-0 bg-[#0d1117] z-10">
-          <div>
-            <h3 className="text-base font-bold text-white">{title}</h3>
-            <div className="flex items-center gap-3 mt-0.5">
-              <span className="text-xs text-slate-400">Score: <span className="text-[#00f0ff] font-bold">{score}</span></span>
-              {xp > 0 && <span className="text-xs text-[#ffaa00] font-bold">+{xp} XP</span>}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06] bg-gradient-to-r from-slate-900/60 to-transparent">
+          <div className="flex items-center gap-3">
+            <h2 className="font-bold text-white text-base">{title}</h2>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.06] text-slate-300 font-medium">
+                {score}
+              </span>
+              {xp > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 font-bold">
+                  +{xp} XP
+                </span>
+              )}
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-white/[0.02]">
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <button
+            onClick={onClose}
+            className="w-7 h-7 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-slate-400 hover:text-white transition-colors flex items-center justify-center"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
-        {/* Body */}
-        <div className="p-6">{children}</div>
+        <div className="p-5 max-h-[80vh] overflow-y-auto">{children}</div>
       </div>
     </div>
   );
 }
 
 /* ================================================================== */
-/*  Locked overlay                                                      */
+/*  GAME CATALOG                                                        */
 /* ================================================================== */
 
-function LockedOverlay({ requiredPlan }: { requiredPlan: string }) {
+type GameCategory = "all" | "quiz" | "simulation" | "arcade";
+
+interface GameDef {
+  id: string;
+  title: string;
+  description: string;
+  emoji: string;
+  plan: PlanCode;
+  category: GameCategory;
+  xpReward: string;
+  difficulty: 1 | 2 | 3;
+  tags: string[];
+  color: string;
+  border: string;
+  href?: string;
+  component?: "candle_quiz" | "entry_sniper" | "order_block_hunt" | "wave_counter" | "risk_roulette";
+}
+
+const GAMES: GameDef[] = [
+  {
+    id: "candle_quiz",
+    title: "Candle Quiz",
+    description: "Identify 15 candlestick patterns from hints. Build pattern recognition skills.",
+    emoji: "🕯️",
+    plan: "free",
+    category: "quiz",
+    xpReward: "10-35 XP",
+    difficulty: 1,
+    tags: ["Candlesticks", "Free", "Pattern"],
+    color: "from-violet-500/10 to-purple-500/5",
+    border: "border-violet-500/20",
+    component: "candle_quiz",
+  },
+  {
+    id: "entry_sniper",
+    title: "Entry Sniper",
+    description: "Click the exact entry point on a chart. Master precision entry timing.",
+    emoji: "🎯",
+    plan: "free",
+    category: "simulation",
+    xpReward: "10-20 XP",
+    difficulty: 2,
+    tags: ["Entry", "Free (5/day)", "Timing"],
+    color: "from-cyan-500/10 to-blue-500/5",
+    border: "border-cyan-500/20",
+    component: "entry_sniper",
+  },
+  {
+    id: "order_block_hunt",
+    title: "Order Block Hunt",
+    description: "Find the Order Block zone on real-looking charts. Identify institutional levels.",
+    emoji: "🧱",
+    plan: "pro",
+    category: "simulation",
+    xpReward: "30 XP",
+    difficulty: 2,
+    tags: ["SMC", "Pro", "Order Block"],
+    color: "from-indigo-500/10 to-blue-500/5",
+    border: "border-indigo-500/20",
+    component: "order_block_hunt",
+  },
+  {
+    id: "wave_counter",
+    title: "Wave Counter",
+    description: "Identify Elliott Wave positions. 5 scenario questions with explanations.",
+    emoji: "🌊",
+    plan: "pro",
+    category: "quiz",
+    xpReward: "15 XP",
+    difficulty: 3,
+    tags: ["Elliott Wave", "Pro", "Theory"],
+    color: "from-teal-500/10 to-emerald-500/5",
+    border: "border-teal-500/20",
+    component: "wave_counter",
+  },
+  {
+    id: "risk_roulette",
+    title: "Risk Roulette",
+    description: "Calculate position size given account balance, risk %, and stop loss.",
+    emoji: "⚖️",
+    plan: "premium",
+    category: "quiz",
+    xpReward: "25 XP",
+    difficulty: 3,
+    tags: ["Risk Mgmt", "Premium", "Math"],
+    color: "from-amber-500/10 to-orange-500/5",
+    border: "border-amber-500/20",
+    component: "risk_roulette",
+  },
+  {
+    id: "market_pacman",
+    title: "Market Pac-Man",
+    description: "Eat Order Block pips, hunt whales in fright mode. Learn liquidity concepts.",
+    emoji: "🟡",
+    plan: "free",
+    category: "arcade",
+    xpReward: "1-50 XP",
+    difficulty: 1,
+    tags: ["Arcade", "Liquidity", "Free"],
+    color: "from-yellow-500/10 to-amber-500/5",
+    border: "border-yellow-500/20",
+    href: "/education/games/market-pacman",
+  },
+  {
+    id: "bollinger_storm",
+    title: "Bollinger Storm",
+    description: "Surf the market river with Lumi. Predict squeeze breakout direction.",
+    emoji: "⚡",
+    plan: "free",
+    category: "arcade",
+    xpReward: "30 XP",
+    difficulty: 2,
+    tags: ["Bollinger", "Free", "Squeeze"],
+    color: "from-sky-500/10 to-cyan-500/5",
+    border: "border-sky-500/20",
+    href: "/education/games/bollinger-storm",
+  },
+  {
+    id: "block_master",
+    title: "Block Master",
+    description: "Watch animated price patterns and identify OB, BB, or MB blocks.",
+    emoji: "🧩",
+    plan: "free",
+    category: "simulation",
+    xpReward: "50 XP",
+    difficulty: 3,
+    tags: ["SMC", "Free", "Animation"],
+    color: "from-indigo-500/10 to-violet-500/5",
+    border: "border-indigo-500/20",
+    href: "/education/games/block-master",
+  },
+  {
+    id: "shinobi_temple",
+    title: "Shinobi Temple",
+    description: "Isometric co-op platformer. Place Fibonacci chakra blocks to cross FVG chasms.",
+    emoji: "🏯",
+    plan: "free",
+    category: "arcade",
+    xpReward: "5-100 XP",
+    difficulty: 2,
+    tags: ["Fibonacci", "Isometric", "Free"],
+    color: "from-rose-500/10 to-pink-500/5",
+    border: "border-rose-500/20",
+    href: "/education/games/shinobi-temple",
+  },
+  {
+    id: "predict",
+    title: "Market Predict",
+    description: "Bet u2Coin on BTC/ETH/SOL price direction. 1.85x payout if you're right.",
+    emoji: "🔮",
+    plan: "free",
+    category: "simulation",
+    xpReward: "u2Coin",
+    difficulty: 2,
+    tags: ["u2Coin", "Live Price", "Prediction"],
+    color: "from-purple-500/10 to-pink-500/5",
+    border: "border-purple-500/20",
+    href: "/education/games/predict",
+  },
+  {
+    id: "bot_bet",
+    title: "Bot Bet",
+    description: "Predict whether the AI trading bot's next trade will win or lose. 2x payout.",
+    emoji: "🤖",
+    plan: "free",
+    category: "simulation",
+    xpReward: "u2Coin",
+    difficulty: 1,
+    tags: ["u2Coin", "Bot", "2x"],
+    color: "from-emerald-500/10 to-teal-500/5",
+    border: "border-emerald-500/20",
+    href: "/education/games/bot-bet",
+  },
+  {
+    id: "wallet",
+    title: "u2Coin Wallet",
+    description: "Manage your u2Coin balance, claim daily bonus, buy coins, view transactions.",
+    emoji: "💰",
+    plan: "free",
+    category: "simulation",
+    xpReward: "+500 Daily",
+    difficulty: 1,
+    tags: ["Wallet", "Daily Bonus", "u2Coin"],
+    color: "from-yellow-500/10 to-amber-500/5",
+    border: "border-yellow-500/20",
+    href: "/education/games/wallet",
+  },
+];
+
+const CATEGORIES: { key: GameCategory | "all"; label: string; icon: string }[] = [
+  { key: "all", label: "All Games", icon: "🎮" },
+  { key: "quiz", label: "Quiz", icon: "❓" },
+  { key: "simulation", label: "Simulation", icon: "📊" },
+  { key: "arcade", label: "Arcade", icon: "🕹️" },
+];
+
+const PLAN_COLORS: Record<PlanCode, string> = {
+  free: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
+  pro: "text-blue-400 bg-blue-500/10 border-blue-500/20",
+  premium: "text-amber-400 bg-amber-500/10 border-amber-500/20",
+};
+
+function DifficultyStars({ level }: { level: 1 | 2 | 3 }) {
   return (
-    <div className="absolute inset-0 bg-black/70 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center gap-3 z-10">
-      <div className="text-3xl">🔒</div>
-      <p className="text-sm font-bold text-white">{requiredPlan} Plan Required</p>
-      <Link href="/pricing" className="text-xs px-4 py-2 rounded-xl bg-cyan-500 hover:bg-[#00f0ff] text-white font-semibold transition-colors">
-        Upgrade →
-      </Link>
+    <div className="flex items-center gap-0.5">
+      {[1, 2, 3].map((star) => (
+        <svg
+          key={star}
+          className={`w-3 h-3 ${star <= level ? "text-amber-400" : "text-slate-700"}`}
+          viewBox="0 0 20 20"
+          fill="currentColor"
+        >
+          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+        </svg>
+      ))}
     </div>
   );
 }
 
 /* ================================================================== */
-/*  Main page                                                           */
+/*  MAIN PAGE                                                           */
 /* ================================================================== */
 
-const GAME_META = [
-  {
-    id: "candle_quiz" as const,
-    emoji: "🕯️",
-    title: "Candle Quiz",
-    teaches: "Candlestick Pattern Recognition",
-    description: "15 candlestick patterns. Identify each correctly, build streak bonuses, and master the basics of price action reading.",
-    difficulty: "Beginner",
-    diffColor: "text-green-400 bg-green-500/10 border-green-500/30",
-    xpReward: 10,
-    duration: "~3 min",
-    requiredPlan: null,
-    playersNow: 19,
-  },
-  {
-    id: "entry_sniper" as const,
-    emoji: "🎯",
-    title: "Entry Sniper",
-    teaches: "Entry Timing & Precision",
-    description: "A live-looking chart scrolls past. Click the exact bar where you'd enter a long. Graded on precision. Free: 5 rounds/day.",
-    difficulty: "Intermediate",
-    diffColor: "text-[#ffaa00] bg-[#ffaa00]/10 border-amber-500/30",
-    xpReward: 20,
-    duration: "~5 min",
-    requiredPlan: null,
-    playersNow: 7,
-  },
-  {
-    id: "order_block_hunt" as const,
-    emoji: "🧱",
-    title: "Order Block Hunt",
-    teaches: "SMC Order Block Identification",
-    description: "Drag to highlight where you think the institutional order block is. Score based on % overlap with the real zone.",
-    difficulty: "Intermediate",
-    diffColor: "text-[#ffaa00] bg-[#ffaa00]/10 border-amber-500/30",
-    xpReward: 30,
-    duration: "~5 min",
-    requiredPlan: "Pro",
-    playersNow: 5,
-  },
-  {
-    id: "wave_counter" as const,
-    emoji: "🌊",
-    title: "Wave Counter",
-    teaches: "Elliott Wave Theory",
-    description: "5 Elliott Wave questions with chart context. Identify which wave we're in and predict the next move.",
-    difficulty: "Advanced",
-    diffColor: "text-red-400 bg-red-500/10 border-red-500/30",
-    xpReward: 15,
-    duration: "~8 min",
-    requiredPlan: "Pro",
-    playersNow: 4,
-  },
-  {
-    id: "risk_roulette" as const,
-    emoji: "⚖️",
-    title: "Risk Roulette",
-    teaches: "Position Sizing & Risk Management",
-    description: "Random trade scenario with account size, entry and stop-loss. Calculate the correct position size to pass.",
-    difficulty: "Advanced",
-    diffColor: "text-red-400 bg-red-500/10 border-red-500/30",
-    xpReward: 25,
-    duration: "~6 min",
-    requiredPlan: "Premium",
-    playersNow: 3,
-  },
-];
-
 export default function GamesPage() {
-  const [activeGame, setActiveGame] = useState<string | null>(null);
-  const { user: meUser } = useUser();
-  const plan = (meUser?.planCode as PlanCode) || "free";
+  const { user } = useUser();
+  const plan: PlanCode = (user?.plan as PlanCode) || "free";
+
   const [xp, setXp] = useState(0);
+  const [mounted, setMounted] = useState(false);
+  const [activeGame, setActiveGame] = useState<string | null>(null);
+  const [activeCategory, setActiveCategory] = useState<GameCategory | "all">("all");
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true);
     setXp(getXP());
   }, []);
 
-  const refreshXP = () => setXp(getXP());
+  const levelInfo = getLevelInfo(xp);
+  const levelPct = getLevelProgress(xp);
 
-  const lvl = getLevelInfo(xp);
-  const progress = getLevelProgress(xp);
+  const filteredGames = activeCategory === "all"
+    ? GAMES
+    : GAMES.filter((g) => g.category === activeCategory);
+
+  const openGame = (game: GameDef) => {
+    if (game.href) return; // External games navigate via Link
+    if (!canPlayGame(game.id as Parameters<typeof canPlayGame>[0], plan)) return;
+    setActiveGame(game.id);
+  };
+
+  const closeGame = () => {
+    setXp(getXP());
+    setActiveGame(null);
+  };
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       <Navbar />
 
-      {/* Game modals */}
-      {activeGame === "candle_quiz" && <CandleQuiz onClose={() => { setActiveGame(null); refreshXP(); }} plan={plan} />}
-      {activeGame === "entry_sniper" && <EntrySniper onClose={() => { setActiveGame(null); refreshXP(); }} plan={plan} />}
-      {activeGame === "order_block_hunt" && <OrderBlockHunt onClose={() => { setActiveGame(null); refreshXP(); }} plan={plan} />}
-      {activeGame === "wave_counter" && <WaveCounter onClose={() => { setActiveGame(null); refreshXP(); }} plan={plan} />}
-      {activeGame === "risk_roulette" && <RiskRoulette onClose={() => { setActiveGame(null); refreshXP(); }} plan={plan} />}
-
       {/* Header */}
       <section className="relative overflow-hidden border-b border-white/[0.06]">
-        <div className="absolute inset-0 bg-gradient-to-br from-violet-900/20 via-slate-950 to-purple-900/20 pointer-events-none" />
-        <div className="relative max-w-5xl mx-auto px-6 py-12">
-          <Link href="/education" className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white mb-6 transition-colors">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <div className="absolute inset-0 bg-gradient-to-br from-violet-900/20 via-slate-950 to-cyan-900/10 pointer-events-none" />
+        <div className="relative max-w-6xl mx-auto px-6 py-12">
+          <Link
+            href="/education"
+            className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white mb-5 transition-colors group"
+          >
+            <svg className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
             Education Hub
           </Link>
 
-          <div className="flex items-center gap-4 mb-4">
-            <span className="text-5xl">🎮</span>
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6">
             <div>
-              <h1 className="text-3xl sm:text-4xl font-extrabold">Trading Games</h1>
-              <p className="text-slate-400 mt-1">Practise risk-free. Earn XP. Level up your skills.</p>
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500/20 to-purple-500/20 border border-violet-500/30 flex items-center justify-center text-2xl">
+                  🎮
+                </div>
+                <div>
+                  <h1 className="text-3xl font-extrabold">Trading Games</h1>
+                  <p className="text-slate-400 text-sm">12 games — learn by playing</p>
+                </div>
+              </div>
+              <p className="text-slate-400 text-sm max-w-xl">
+                Every game teaches real trading concepts through interactive play. Earn XP, unlock levels, and master the markets.
+              </p>
             </div>
-          </div>
 
-          {/* XP Bar */}
-          <div className="mt-6 flex items-center gap-4 bg-white/[0.02] border border-white/[0.06] rounded-2xl px-5 py-4 max-w-sm">
-            <div className="text-2xl">⚡</div>
-            <div className="flex-1">
-              <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
-                <span className="font-semibold text-white">Level {lvl.level} — {lvl.title}</span>
-                <span>{xp.toLocaleString()} XP</span>
+            {/* XP Status */}
+            {mounted && (
+              <div className="shrink-0 bg-white/[0.02] border border-white/[0.06] rounded-2xl p-4 min-w-[180px]">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-base">{levelInfo.level === 1 ? "🌱" : levelInfo.level === 2 ? "📘" : levelInfo.level === 3 ? "⚡" : levelInfo.level === 4 ? "🔥" : "🏆"}</span>
+                  <span className="text-sm font-bold text-white">{levelInfo.title}</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden mb-1">
+                  <div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-violet-500" style={{ width: `${levelPct}%` }} />
+                </div>
+                <div className="text-[10px] text-slate-500">{xp.toLocaleString()} XP · Level {levelInfo.level}</div>
               </div>
-              <div className="h-2 bg-[#161b22] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-violet-500 to-cyan-400 rounded-full transition-all duration-500"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-            </div>
+            )}
           </div>
         </div>
       </section>
 
-      {/* Games grid */}
-      <section className="max-w-5xl mx-auto px-6 py-12">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {GAME_META.map((game) => {
-            const locked = !canPlayGame(game.id, plan);
-            const remaining = getRemainingRounds(game.id, plan);
-            const limitedFree = game.id === "entry_sniper" && plan === "free";
+      {/* Category Filter */}
+      <div className="max-w-6xl mx-auto px-6 pt-8 pb-4">
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1">
+          {CATEGORIES.map((cat) => (
+            <button
+              key={cat.key}
+              type="button"
+              onClick={() => setActiveCategory(cat.key)}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap shrink-0 border ${
+                activeCategory === cat.key
+                  ? "bg-violet-500/15 border-violet-500/30 text-violet-300 shadow-lg shadow-violet-500/10"
+                  : "bg-white/[0.02] border-white/[0.06] text-slate-400 hover:text-white hover:bg-white/[0.04]"
+              }`}
+            >
+              <span>{cat.icon}</span>
+              <span>{cat.label}</span>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
+                activeCategory === cat.key ? "bg-violet-500/20 text-violet-300" : "bg-white/[0.04] text-slate-500"
+              }`}>
+                {cat.key === "all" ? GAMES.length : GAMES.filter(g => g.category === cat.key).length}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
 
-            return (
-              <div
-                key={game.id}
-                className="relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-violet-500/40 transition-colors"
-              >
+      {/* Games Grid */}
+      <section className="max-w-6xl mx-auto px-6 pb-16">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {filteredGames.map((game) => {
+            const canPlay = canPlayGame(game.id as Parameters<typeof canPlayGame>[0], plan);
+            const locked = !canPlay;
+            const highScore = mounted && typeof window !== "undefined"
+              ? localStorage.getItem(`u2algo_${game.id}_highscore`)
+              : null;
+
+            const cardContent = (
+              <div className={`group relative flex flex-col rounded-2xl border bg-gradient-to-br ${game.color} ${game.border} p-5 transition-all duration-300 ${
+                locked
+                  ? "opacity-60 cursor-not-allowed"
+                  : "hover:scale-[1.02] hover:shadow-xl hover:border-opacity-60 cursor-pointer"
+              }`}>
+                {/* Lock overlay */}
                 {locked && (
-                  <LockedOverlay requiredPlan={game.requiredPlan || "Pro"} />
+                  <div className="absolute inset-0 rounded-2xl flex items-center justify-center bg-slate-950/50 backdrop-blur-[1px] z-10">
+                    <div className="text-center">
+                      <div className="text-2xl mb-1">🔒</div>
+                      <span className="text-xs font-bold text-slate-400 capitalize">{game.plan} required</span>
+                    </div>
+                  </div>
                 )}
 
+                {/* Card header */}
                 <div className="flex items-start justify-between mb-3">
-                  <span className="text-4xl">{game.emoji}</span>
-                  <div className="flex flex-col items-end gap-1">
-                    <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${game.diffColor}`}>
-                      {game.difficulty}
+                  <span className="text-3xl group-hover:scale-110 transition-transform duration-300">{game.emoji}</span>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border capitalize ${PLAN_COLORS[game.plan]}`}>
+                      {game.plan}
                     </span>
-                    {game.requiredPlan && (
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-[#ffaa00]/10 text-[#ffaa00] border border-amber-500/30 font-semibold">
-                        {game.requiredPlan}+
-                      </span>
-                    )}
+                    <DifficultyStars level={game.difficulty} />
                   </div>
                 </div>
 
-                <h3 className="text-base font-bold text-white mb-1">{game.title}</h3>
-                <p className="text-[10px] text-violet-400 font-semibold mb-2 uppercase tracking-wider">Teaches: {game.teaches}</p>
-                <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">{game.description}</p>
+                {/* Title & description */}
+                <h3 className="text-sm font-bold text-white mb-1">{game.title}</h3>
+                <p className="text-xs text-slate-400 leading-relaxed flex-1 mb-3">{game.description}</p>
 
-                <div className="flex items-center gap-2 mb-4 flex-wrap">
-                  <span className="text-[10px] text-slate-600">🕐 {game.duration}</span>
-                  <span className="text-[10px] text-slate-600">⚡ +{game.xpReward} XP</span>
-                  <span className="text-[10px] text-emerald-500 font-medium ml-auto">● {game.playersNow} playing</span>
+                {/* Tags */}
+                <div className="flex flex-wrap gap-1 mb-3">
+                  {game.tags.map((tag) => (
+                    <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.06] text-slate-400">
+                      {tag}
+                    </span>
+                  ))}
                 </div>
 
-                {limitedFree && (
-                  <p className="text-xs text-[#ffaa00] mb-2 text-center">
-                    {remaining > 0 ? `${remaining} rounds left today` : "Daily limit reached"}
-                  </p>
-                )}
-
-                <button
-                  onClick={() => !locked && setActiveGame(game.id)}
-                  disabled={locked || (limitedFree && remaining <= 0)}
-                  className={`w-full py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-                    locked
-                      ? "bg-[#161b22] text-slate-600 cursor-default"
-                      : limitedFree && remaining <= 0
-                      ? "bg-[#161b22] text-[#ffaa00] cursor-not-allowed"
-                      : "bg-violet-500 hover:bg-violet-400 text-white"
-                  }`}
-                >
-                  {locked ? `🔒 ${game.requiredPlan}+ Required` : limitedFree && remaining <= 0 ? "Daily Limit Reached" : "Play Now"}
-                </button>
+                {/* Footer: XP reward + high score */}
+                <div className="flex items-center justify-between border-t border-white/[0.06] pt-3">
+                  <div className="flex items-center gap-1 text-xs text-amber-400 font-semibold">
+                    <span>⚡</span>
+                    <span>{game.xpReward}</span>
+                  </div>
+                  {highScore && (
+                    <div className="text-[10px] text-slate-500 font-medium">
+                      Best: <span className="text-cyan-400">{highScore}</span>
+                    </div>
+                  )}
+                  {!locked && (
+                    <div className="flex items-center gap-1 text-xs text-slate-500 group-hover:text-white transition-colors">
+                      <span>Play</span>
+                      <svg className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </div>
+                  )}
+                </div>
               </div>
+            );
+
+            if (game.href) {
+              return locked ? (
+                <div key={game.id}>{cardContent}</div>
+              ) : (
+                <Link key={game.id} href={game.href}>{cardContent}</Link>
+              );
+            }
+
+            return (
+              <button
+                key={game.id}
+                type="button"
+                className="text-left w-full"
+                onClick={() => openGame(game)}
+                disabled={locked}
+              >
+                {cardContent}
+              </button>
             );
           })}
         </div>
+      </section>
 
-        {/* Arcade Games Section */}
-        <h2 className="text-xl font-bold text-white mt-12 mb-5 flex items-center gap-3">
-          <span className="text-3xl">🕹️</span>
-          Arcade Games
-          <span className="text-xs px-2 py-0.5 rounded-full bg-[#00f0ff]/10 text-[#00f0ff] border border-cyan-500/30 font-bold uppercase tracking-wider">
-            Free
-          </span>
-        </h2>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {/* Market Pac-Man */}
-          <Link
-            href="/education/games/market-pacman"
-            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-indigo-500/40 transition-all hover:shadow-[0_0_30px_rgba(99,102,241,0.1)]"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <span className="text-4xl">🤑</span>
-              <div className="flex flex-col items-end gap-1">
-                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-blue-400 bg-blue-500/10 border-blue-500/30">
-                  Arcade
-                </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-[#00ff88]/10 text-[#00ff88] border border-emerald-500/30 font-semibold">
-                  Free
-                </span>
-              </div>
-            </div>
-            <h3 className="text-base font-bold text-white mb-1">Market Pac-Man</h3>
-            <p className="text-[10px] text-indigo-400 font-semibold mb-2 uppercase tracking-wider">Teaches: Liquidity &amp; Order Blocks</p>
-            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">
-              Classic Pac-Man with a trading twist! Collect Pips, grab Order Blocks to trigger Bull Mode, and hunt the Whales before they liquidate you.
+      {/* Wallet CTA */}
+      <section className="max-w-6xl mx-auto px-6 pb-16">
+        <div className="rounded-2xl border border-yellow-500/20 bg-gradient-to-r from-yellow-500/5 to-amber-500/5 p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+          <div className="text-4xl">💰</div>
+          <div className="flex-1">
+            <h3 className="font-bold text-white mb-1">u2Coin — The Education Currency</h3>
+            <p className="text-sm text-slate-400">
+              Earn u2Coin by playing games and completing challenges. Use it in prediction markets and bot betting.
+              Claim your <span className="text-yellow-400 font-semibold">500 u2Coin daily bonus</span> every day.
             </p>
-            <div className="flex items-center gap-2 mb-4 flex-wrap">
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/[0.06]">Beginner</span>
-              <span className="text-[10px] text-slate-600">🕐 ~10 min</span>
-              <span className="text-[10px] text-emerald-500 font-medium ml-auto">● 14 playing</span>
-            </div>
-            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-indigo-500 group-hover:bg-indigo-400 text-white text-center transition-colors">
-              Play Now →
-            </div>
-          </Link>
-
-          {/* Lumi's Storm Valley (Bollinger Bands) */}
-          <Link
-            href="/education/games/bollinger-storm"
-            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-cyan-500/40 transition-all hover:shadow-[0_0_30px_rgba(6,182,212,0.1)]"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <span className="text-4xl">🌊</span>
-              <div className="flex flex-col items-end gap-1">
-                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-[#00f0ff] bg-[#00f0ff]/10 border-cyan-500/30">
-                  Simulation
-                </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-semibold">
-                  New
-                </span>
-              </div>
-            </div>
-            <h3 className="text-base font-bold text-white mb-1">Lumi&apos;s Storm Valley</h3>
-            <p className="text-[10px] text-cyan-400 font-semibold mb-2 uppercase tracking-wider">Teaches: Bollinger Bands &amp; Volatility</p>
-            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">
-              Surf the Bollinger Bands! Watch real-time price simulation, spot the squeeze pattern, and predict the breakout direction before the storm hits.
-            </p>
-            <div className="flex items-center gap-2 mb-4 flex-wrap">
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/[0.06]">Intermediate</span>
-              <span className="text-[10px] text-slate-600">🕐 ~5 min</span>
-              <span className="text-[10px] text-emerald-500 font-medium ml-auto">● 8 playing</span>
-            </div>
-            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cyan-500 group-hover:bg-[#00f0ff] text-white text-center transition-colors">
-              Play Now →
-            </div>
-          </Link>
-
-          {/* Lumi: Block Master (SMC) */}
-          <Link
-            href="/education/games/block-master"
-            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-purple-500/40 transition-all hover:shadow-[0_0_30px_rgba(168,85,247,0.1)]"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <span className="text-4xl">🧱</span>
-              <div className="flex flex-col items-end gap-1">
-                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-purple-400 bg-purple-500/10 border-purple-500/30">
-                  SMC
-                </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-[#00ff88]/10 text-[#00ff88] border border-emerald-500/30 font-semibold">
-                  Free
-                </span>
-              </div>
-            </div>
-            <h3 className="text-base font-bold text-white mb-1">Lumi: Block Master</h3>
-            <p className="text-[10px] text-purple-400 font-semibold mb-2 uppercase tracking-wider">Teaches: Order Blocks &amp; Breaker Blocks</p>
-            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">
-              Master Smart Money Concepts! Watch animated price action and identify Order Blocks, Breaker Blocks, and Mitigation Blocks at the retest point.
-            </p>
-            <div className="flex items-center gap-2 mb-4 flex-wrap">
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/[0.06]">Intermediate</span>
-              <span className="text-[10px] text-slate-600">🕐 ~8 min</span>
-              <span className="text-[10px] text-emerald-500 font-medium ml-auto">● 11 playing</span>
-            </div>
-            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-purple-500 group-hover:bg-purple-400 text-white text-center transition-colors">
-              Play Now →
-            </div>
-          </Link>
-          {/* Jigoku no Shinobi: Fibonacci Temple */}
-          <Link
-            href="/education/games/shinobi-temple"
-            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-orange-500/40 transition-all hover:shadow-[0_0_30px_rgba(249,115,22,0.1)] sm:col-span-2 lg:col-span-3"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <span className="text-4xl">{"\u26E9\uFE0F"}</span>
-              <div className="flex flex-col items-end gap-1">
-                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-orange-400 bg-orange-500/10 border-orange-500/30">
-                  Co-Op 3D
-                </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-semibold">
-                  New
-                </span>
-              </div>
-            </div>
-            <h3 className="text-lg font-bold text-white mb-1">Jigoku no Shinobi: Fibonacci Temple</h3>
-            <p className="text-[10px] text-orange-400 font-semibold mb-2 uppercase tracking-wider">Teaches: Fibonacci, Elliott Waves, Support/Resistance, Order Blocks, Golden Ratio</p>
-            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">
-              Isometric 3D co-op puzzle adventure! Two shinobi navigate 5 temple floors, each teaching a trading concept:
-              Fibonacci retracements, Elliott Waves, Support/Resistance breakouts, Order Blocks, and the Golden Ratio.
-              Collect tokens, avoid liquidity traps, break resistance walls together. Pure skill, no luck!
-            </p>
-            <div className="flex items-center gap-3 mb-4 flex-wrap">
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-900/40 text-rose-300 border border-rose-500/30 font-medium">Advanced</span>
-              <span className="text-[10px] text-slate-600">🕐 ~20 min</span>
-              <span className="text-[10px] text-slate-600">🎮 2 Players · WASD + Arrows</span>
-              <span className="text-[10px] text-emerald-500 font-medium ml-auto">● 6 playing</span>
-            </div>
-            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-orange-500 to-rose-500 group-hover:from-orange-400 group-hover:to-rose-400 text-white text-center transition-colors">
-              Enter the Temple {"\u2192"}
-            </div>
-          </Link>
-        </div>
-
-        {/* u2Coin Prediction Arena */}
-        <h2 className="text-xl font-bold text-white mt-12 mb-5 flex items-center gap-3">
-          <span className="text-3xl">&#x26A1;</span>
-          u2Coin Prediction Arena
-          <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/30 font-bold uppercase tracking-wider">
-            u2Coin
-          </span>
-        </h2>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {/* Price Prediction */}
-          <Link
-            href="/education/games/predict"
-            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-cyan-500/40 transition-all hover:shadow-[0_0_30px_rgba(6,182,212,0.1)]"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <span className="text-4xl">&#x1F4C8;</span>
-              <div className="flex flex-col items-end gap-1">
-                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-[#00f0ff] bg-[#00f0ff]/10 border-cyan-500/30">
-                  Prediction
-                </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/30 font-semibold">
-                  1.85x Payout
-                </span>
-              </div>
-            </div>
-            <h3 className="text-base font-bold text-white mb-1">Price Prediction</h3>
-            <p className="text-[10px] text-cyan-400 font-semibold mb-2 uppercase tracking-wider">Teaches: Market Bias &amp; Probability</p>
-            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">
-              Predict if BTC, ETH, SOL, or BNB will go UP or DOWN. Win 1.85x your bet with u2Coin.
-            </p>
-            <div className="flex items-center gap-2 mb-4 flex-wrap">
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/[0.06]">Beginner</span>
-              <span className="text-[10px] text-slate-600">🕐 5min–4hr</span>
-              <span className="text-[10px] text-emerald-500 font-medium ml-auto">● 23 playing</span>
-            </div>
-            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-cyan-500 group-hover:bg-[#00f0ff] text-white text-center transition-colors">
-              Play Now &#x2192;
-            </div>
-          </Link>
-
-          {/* Bot Trade Betting */}
-          <Link
-            href="/education/games/bot-bet"
-            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-purple-500/40 transition-all hover:shadow-[0_0_30px_rgba(168,85,247,0.1)]"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <span className="text-4xl">&#x1F916;</span>
-              <div className="flex flex-col items-end gap-1">
-                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-purple-400 bg-purple-500/10 border-purple-500/30">
-                  Betting
-                </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/30 font-semibold">
-                  2.0x Payout
-                </span>
-              </div>
-            </div>
-            <h3 className="text-base font-bold text-white mb-1">Bot Trade Betting</h3>
-            <p className="text-[10px] text-purple-400 font-semibold mb-2 uppercase tracking-wider">Teaches: Algorithmic Trade Analysis</p>
-            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-3">
-              Will the bot&apos;s trade be a winner? Predict the outcome and earn 2.0x your stake with u2Coin.
-            </p>
-            <div className="flex items-center gap-2 mb-4 flex-wrap">
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/[0.06]">Intermediate</span>
-              <span className="text-[10px] text-slate-600">🎯 WIN / LOSS</span>
-              <span className="text-[10px] text-emerald-500 font-medium ml-auto">● 9 playing</span>
-            </div>
-            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-purple-500 group-hover:bg-purple-400 text-white text-center transition-colors">
-              Play Now &#x2192;
-            </div>
-          </Link>
-
-          {/* u2Coin Wallet */}
+          </div>
           <Link
             href="/education/games/wallet"
-            className="group relative flex flex-col bg-[#0d1117]/60 border border-white/[0.06] rounded-2xl p-5 hover:border-yellow-500/40 transition-all hover:shadow-[0_0_30px_rgba(234,179,8,0.1)]"
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:from-yellow-400 hover:to-amber-400 transition-colors"
           >
-            <div className="flex items-start justify-between mb-3">
-              <span className="text-4xl">&#x1FA99;</span>
-              <div className="flex flex-col items-end gap-1">
-                <span className="text-xs px-2 py-0.5 rounded-full border font-medium text-yellow-400 bg-yellow-500/10 border-yellow-500/30">
-                  Wallet
-                </span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-[#00ff88]/10 text-[#00ff88] border border-emerald-500/30 font-semibold">
-                  Free
-                </span>
-              </div>
-            </div>
-            <h3 className="text-base font-bold text-white mb-2">u2Coin Wallet</h3>
-            <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
-              View your u2Coin balance, claim daily bonus (+500), and track all your transaction history.
-            </p>
-            <div className="flex items-center justify-between text-xs text-slate-600 mb-4">
-              <span>&#x1F381; Daily Bonus</span>
-              <span>&#x1F4CA; History</span>
-            </div>
-            <div className="w-full py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-yellow-500 to-orange-500 group-hover:from-yellow-400 group-hover:to-orange-400 text-slate-950 text-center transition-colors">
-              Open Wallet &#x2192;
-            </div>
+            Open Wallet →
           </Link>
         </div>
       </section>
 
-      {/* Plan comparison */}
-      <section className="max-w-5xl mx-auto px-6 pb-16">
-        <div className="bg-gradient-to-r from-violet-900/30 to-purple-900/20 border border-violet-500/20 rounded-2xl p-6">
-          <h2 className="text-lg font-bold text-white mb-4">🎮 Game Access by Plan</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left">
-                  <th className="pb-3 text-slate-400 font-medium">Game</th>
-                  <th className="pb-3 text-slate-400 font-medium text-center">Free</th>
-                  <th className="pb-3 text-slate-400 font-medium text-center">Pro</th>
-                  <th className="pb-3 text-slate-400 font-medium text-center">Premium</th>
-                </tr>
-              </thead>
-              <tbody className="space-y-1">
-                {[
-                  ["🕯️ Candle Quiz", "✅ Full", "✅ Full", "✅ Full"],
-                  ["🎯 Entry Sniper", "⏱ 5/day", "✅ Unlimited", "✅ Unlimited"],
-                  ["🧱 Order Block Hunt", "🔒", "✅ Full", "✅ Full"],
-                  ["🌊 Wave Counter", "🔒", "✅ Full", "✅ Full"],
-                  ["⚖️ Risk Roulette", "🔒", "🔒", "✅ Full"],
-                  ["🤑 Market Pac-Man", "✅ Free", "✅ Free", "✅ Free"],
-                  ["🌊 Storm Valley", "✅ Free", "✅ Free", "✅ Free"],
-                  ["🧱 Block Master", "✅ Free", "✅ Free", "✅ Free"],
-                  ["⛩️ Shinobi Temple", "✅ Free", "✅ Free", "✅ Free"],
-                ].map(([game, free, pro, prem]) => (
-                  <tr key={game} className="border-t border-white/[0.06]">
-                    <td className="py-2.5 text-slate-200">{game}</td>
-                    <td className="py-2.5 text-center text-slate-400">{free}</td>
-                    <td className="py-2.5 text-center text-slate-400">{pro}</td>
-                    <td className="py-2.5 text-center text-slate-400">{prem}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="mt-4 flex items-center gap-3">
-            <Link href="/pricing" className="inline-flex items-center gap-2 text-sm font-semibold text-violet-400 hover:text-violet-300 transition-colors">
-              View pricing plans →
-            </Link>
-          </div>
-        </div>
-      </section>
+      {/* Game Modals */}
+      {activeGame === "candle_quiz" && <CandleQuiz onClose={closeGame} plan={plan} />}
+      {activeGame === "entry_sniper" && <EntrySniper onClose={closeGame} plan={plan} />}
+      {activeGame === "order_block_hunt" && <OrderBlockHunt onClose={closeGame} plan={plan} />}
+      {activeGame === "wave_counter" && <WaveCounter onClose={closeGame} plan={plan} />}
+      {activeGame === "risk_roulette" && <RiskRoulette onClose={closeGame} plan={plan} />}
     </div>
   );
 }

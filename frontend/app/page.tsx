@@ -388,6 +388,71 @@ function HeroBackground() {
    LANDING PAGE
    ================================================================ */
 
+/* ================================================================
+   PRICING CARD — compact preview
+   ================================================================ */
+
+function PricingCard({
+  name,
+  price,
+  desc,
+  features,
+  cta,
+  href,
+  highlighted,
+  badge,
+}: {
+  name: string;
+  price: string;
+  desc: string;
+  features: string[];
+  cta: string;
+  href: string;
+  highlighted?: boolean;
+  badge?: string;
+}) {
+  return (
+    <FadeInSection>
+      <div className={`relative h-full rounded-2xl border p-6 sm:p-7 flex flex-col transition-all duration-300 hover:-translate-y-1 ${
+        highlighted
+          ? "border-sky-500/30 bg-gradient-to-b from-sky-500/[0.07] to-transparent"
+          : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.1]"
+      }`}>
+        {highlighted && (
+          <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-[10px] font-bold bg-gradient-to-r from-sky-500 to-indigo-500 text-white tracking-wide font-display shadow-lg shadow-sky-500/20">
+            {badge || "Most Popular"}
+          </div>
+        )}
+        <div className="mb-5">
+          <div className="text-xs font-bold text-white/35 uppercase tracking-[0.2em] font-display mb-2">{name}</div>
+          <div className="flex items-baseline gap-1 mb-2">
+            <span className="text-3xl font-bold text-white/90 font-display">{price}</span>
+            {price !== "Free" && <span className="text-xs text-white/30">/mo</span>}
+          </div>
+          <p className="text-[13px] text-white/35 leading-relaxed">{desc}</p>
+        </div>
+        <ul className="space-y-2.5 flex-1 mb-6">
+          {features.map((f, i) => (
+            <li key={i} className="flex items-start gap-2 text-[13px] text-white/50">
+              <span className="text-emerald-400 mt-0.5 shrink-0 font-bold">&#10003;</span>
+              {f}
+            </li>
+          ))}
+        </ul>
+        <Link href={href}>
+          <button className={`w-full py-2.5 rounded-xl text-sm font-bold font-display transition-all ${
+            highlighted
+              ? "bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white shadow-lg shadow-sky-500/20"
+              : "border border-white/[0.08] hover:border-white/[0.16] text-white/60 hover:text-white/90"
+          }`}>
+            {cta}
+          </button>
+        </Link>
+      </div>
+    </FadeInSection>
+  );
+}
+
 export default function Home() {
   const { t } = useI18n();
   const heroRef = useRef<HTMLDivElement>(null);
@@ -423,27 +488,42 @@ export default function Home() {
         <HeroBackground />
 
         <div className="relative z-10 text-center max-w-4xl mx-auto">
-          {/* Mathematical formula badge */}
+          {/* Badge row */}
           <FadeInSection>
-            <HeroFormula />
+            <div className="flex flex-wrap items-center justify-center gap-3 mb-4">
+              <HeroFormula />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-display">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Live AI Analysis
+              </span>
+            </div>
           </FadeInSection>
 
-          {/* Headline */}
+          {/* Headline — stronger, more specific */}
           <FadeInSection delay={100}>
-            <h1 className="mt-8 text-[2.75rem] sm:text-6xl lg:text-7xl font-display font-bold leading-[1.05] tracking-tight">
-              <span className="text-white/95">{t("land_hero_1")}</span>
+            <h1 className="mt-6 text-[2.75rem] sm:text-6xl lg:text-7xl font-display font-bold leading-[1.05] tracking-tight">
+              <span className="text-white/95">Stop Guessing.</span>
               <br />
               <span className="bg-clip-text text-transparent bg-gradient-to-r from-sky-400 via-indigo-400 to-violet-400">
-                {t("land_hero_2")}
+                Let AI Find the Edge.
               </span>
             </h1>
           </FadeInSection>
 
-          {/* Subtitle */}
+          {/* Stronger subtitle with specifics */}
           <FadeInSection delay={200}>
-            <p className="mt-6 text-base sm:text-lg text-white/35 max-w-2xl mx-auto leading-relaxed font-light">
-              {t("land_subtitle")}
+            <p className="mt-6 text-base sm:text-lg text-white/40 max-w-2xl mx-auto leading-relaxed font-light">
+              5 specialized AI agents scan crypto charts 24/7 — detecting Order Blocks, Elliott Waves, and SMC setups so you get exact entry, stop-loss, and target levels.
             </p>
+          </FadeInSection>
+
+          {/* Trust micro-signals */}
+          <FadeInSection delay={280}>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-white/25">
+              <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />No credit card required</span>
+              <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-sky-400" />Free plan available</span>
+              <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-violet-400" />6 languages supported</span>
+            </div>
           </FadeInSection>
 
           {/* Agent Orbit */}
@@ -503,22 +583,33 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ═══════ PARTNERS ═══════ */}
+      {/* ═══════ PARTNERS / TECH STACK ═══════ */}
       <section aria-label="Partners" className="py-10 border-y border-white/[0.04]">
-        <div className="max-w-5xl mx-auto px-4 flex items-center justify-center">
-          <p className="text-xs sm:text-sm text-white/30 font-display tracking-wide text-center flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
-            <span>
-              <span className="text-white/20">Built for</span>{" "}
-              <span className="font-bold text-[#F0B90B]">Binance</span>
-            </span>
-            <span className="text-white/[0.06]">|</span>
-            <span>
-              <span className="text-white/20">Powered by</span>{" "}
-              <span className="font-bold bg-clip-text text-transparent bg-gradient-to-r from-sky-400 to-indigo-400">Claude AI</span>
-            </span>
-            <span className="text-white/[0.06]">|</span>
-            <span className="font-bold text-emerald-400/80">Real-time Analysis</span>
+        <div className="max-w-5xl mx-auto px-4">
+          <p className="text-[10px] font-display font-bold text-white/20 tracking-[0.3em] uppercase text-center mb-6">
+            Built on trusted infrastructure
           </p>
+          <div className="flex items-center justify-center flex-wrap gap-x-10 gap-y-4 text-sm text-white/30 font-display">
+            <span className="flex items-center gap-2">
+              <span className="text-[#F0B90B] font-bold">Binance</span>
+              <span className="text-white/[0.08] text-xs">Exchange API</span>
+            </span>
+            <span className="w-px h-4 bg-white/[0.06]" aria-hidden="true" />
+            <span className="flex items-center gap-2">
+              <span className="font-bold bg-clip-text text-transparent bg-gradient-to-r from-sky-400 to-indigo-400">Claude AI</span>
+              <span className="text-white/[0.08] text-xs">by Anthropic</span>
+            </span>
+            <span className="w-px h-4 bg-white/[0.06]" aria-hidden="true" />
+            <span className="flex items-center gap-2">
+              <span className="text-emerald-400 font-bold">WebSocket</span>
+              <span className="text-white/[0.08] text-xs">Real-time feeds</span>
+            </span>
+            <span className="w-px h-4 bg-white/[0.06]" aria-hidden="true" />
+            <span className="flex items-center gap-2">
+              <span className="text-violet-400 font-bold">Next.js 15</span>
+              <span className="text-white/[0.08] text-xs">Frontend</span>
+            </span>
+          </div>
         </div>
       </section>
 
@@ -533,6 +624,9 @@ export default function Home() {
               <h2 className="text-3xl sm:text-4xl font-display font-bold text-white/90 tracking-tight">
                 {t("land_how_title")}
               </h2>
+              <p className="mt-4 text-white/30 max-w-xl mx-auto text-sm leading-relaxed">
+                From raw market data to precise trade signals in seconds.
+              </p>
             </div>
           </FadeInSection>
 
@@ -544,6 +638,24 @@ export default function Home() {
             <StepCard step={t("land_step") + " 02"} icon="🧠" title={t("land_how_2")} desc={t("land_how_2_desc")} delay={150} />
             <StepCard step={t("land_step") + " 03"} icon="🎯" title={t("land_how_3")} desc={t("land_how_3_desc")} delay={300} />
           </div>
+
+          {/* Quick feature bullets below steps */}
+          <FadeInSection delay={400}>
+            <div className="mt-14 flex flex-wrap items-center justify-center gap-4">
+              {[
+                "Exact entry & stop-loss levels",
+                "Confluence scoring",
+                "Risk:Reward ratios",
+                "Multi-timeframe analysis",
+                "6-language support",
+              ].map((item) => (
+                <span key={item} className="flex items-center gap-2 text-xs text-white/35 bg-white/[0.03] border border-white/[0.05] px-3 py-1.5 rounded-full font-display">
+                  <span className="text-emerald-400 font-bold">&#10003;</span>
+                  {item}
+                </span>
+              ))}
+            </div>
+          </FadeInSection>
         </div>
       </section>
 
@@ -607,15 +719,96 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ═══════ PRICING PREVIEW ═══════ */}
+      <section aria-label="Pricing" className="py-24 px-4" style={{ background: "rgba(255,255,255,0.008)" }}>
+        <div className="max-w-5xl mx-auto">
+          <FadeInSection>
+            <div className="text-center mb-14">
+              <span className="text-[10px] font-display font-bold text-amber-400/50 tracking-[0.3em] uppercase block mb-3">
+                Pricing
+              </span>
+              <h2 className="text-3xl sm:text-4xl font-display font-bold text-white/90 tracking-tight">
+                Start Free. Scale When Ready.
+              </h2>
+              <p className="mt-4 text-white/30 max-w-2xl mx-auto text-sm leading-relaxed">
+                No lock-in, no tricks. Upgrade or downgrade anytime.
+              </p>
+            </div>
+          </FadeInSection>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
+            <PricingCard
+              name="Free"
+              price="Free"
+              desc="Perfect for learning the platform"
+              features={[
+                "Basic crypto indicators",
+                "Support & resistance levels",
+                "1-hour delayed signals",
+                "Education hub access",
+                "5 backtests/month",
+              ]}
+              cta="Get Started Free"
+              href="/auth/register"
+            />
+            <PricingCard
+              name="Pro"
+              price="$39.99"
+              desc="For active traders who need precision"
+              features={[
+                "All Free features",
+                "Order Blocks & Breaker Blocks",
+                "Elliott Wave auto-count",
+                "5-min delayed signals",
+                "20 backtests/day",
+                "AI Expert Chat",
+              ]}
+              cta="Start Pro Trial"
+              href="/auth/register?plan=pro"
+              highlighted
+              badge="Most Popular"
+            />
+            <PricingCard
+              name="Premium"
+              price="$59.99"
+              desc="Real-time signals for serious traders"
+              features={[
+                "All Pro features",
+                "Real-time AI signals",
+                "Bot trading automation",
+                "50 backtests/day",
+                "Priority support",
+                "API access",
+              ]}
+              cta="Go Premium"
+              href="/auth/register?plan=premium"
+            />
+          </div>
+
+          <FadeInSection delay={200}>
+            <p className="text-center text-xs text-white/20 mt-6">
+              All plans include a 7-day free trial. Cancel anytime.{" "}
+              <Link href="/pricing" className="text-sky-400/60 hover:text-sky-400 transition-colors underline">
+                See full comparison
+              </Link>
+            </p>
+          </FadeInSection>
+        </div>
+      </section>
+
       {/* ═══════ FINAL CTA ═══════ */}
       <section aria-label="Call to action" className="relative py-24 px-4 overflow-hidden">
         {/* Background glow */}
         <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full opacity-[0.04]" style={{ background: "radial-gradient(circle, #6366F1, transparent 70%)" }} />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full opacity-[0.04]" style={{ background: "radial-gradient(circle, #6366F1, transparent 70%)" }} />
         </div>
 
         <FadeInSection>
           <div className="relative z-10 max-w-3xl mx-auto text-center">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest bg-violet-500/10 text-violet-400 border border-violet-500/20 font-display mb-6">
+              <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse" />
+              Join the community
+            </div>
             <h2 className="text-3xl sm:text-4xl font-display font-bold text-white/90 tracking-tight mb-5">
               {t("land_cta_title")}
             </h2>
@@ -634,6 +827,25 @@ export default function Home() {
                   {t("land_cta_pricing")}
                 </button>
               </Link>
+            </div>
+            {/* Social follow row */}
+            <div className="mt-10 flex items-center justify-center gap-4">
+              <span className="text-xs text-white/20">Follow for signals:</span>
+              {[
+                { href: "https://x.com/u2algo", label: "X", color: "hover:text-sky-400" },
+                { href: "https://instagram.com/u2algo", label: "Instagram", color: "hover:text-pink-400" },
+                { href: "https://facebook.com/u2algo", label: "Facebook", color: "hover:text-indigo-400" },
+              ].map((s) => (
+                <a
+                  key={s.label}
+                  href={s.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`text-xs font-medium text-white/25 ${s.color} transition-colors`}
+                >
+                  {s.label}
+                </a>
+              ))}
             </div>
           </div>
         </FadeInSection>

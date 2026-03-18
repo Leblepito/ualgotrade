@@ -16,6 +16,8 @@ interface CompareEntry {
   label: string;
   formState: BacktestFormState;
   result?: BacktestResult;
+  running?: boolean;
+  error?: string;
 }
 
 export default function BacktestClient() {
@@ -65,18 +67,23 @@ export default function BacktestClient() {
     if (!canRunBacktest) { setUpgradeOpen(true); return; }
     setCompareRunning(true);
     setError(null);
-    const updated = await Promise.all(
-      compareQueue.map(async (entry) => {
-        try {
-          const request = formStateToRequest(entry.formState);
-          const data = await postAuthed<BacktestResult>("/api/Backtest/run", request);
-          return { ...entry, result: data };
-        } catch {
-          return entry;
-        }
-      })
-    );
-    setCompareQueue(updated);
+    // Mark all as running
+    setCompareQueue((prev) => prev.map((e) => ({ ...e, running: true, error: undefined })));
+    // Run sequentially so each card updates individually
+    for (let i = 0; i < compareQueue.length; i++) {
+      const entry = compareQueue[i];
+      try {
+        const request = formStateToRequest(entry.formState);
+        const data = await postAuthed<BacktestResult>("/api/Backtest/run", request);
+        setCompareQueue((prev) =>
+          prev.map((e, j) => j === i ? { ...e, result: data, running: false } : e)
+        );
+      } catch (err) {
+        setCompareQueue((prev) =>
+          prev.map((e, j) => j === i ? { ...e, running: false, error: err instanceof Error ? err.message : "Failed" } : e)
+        );
+      }
+    }
     setCompareRunning(false);
   }, [canRunBacktest, compareQueue]);
 
@@ -114,49 +121,92 @@ export default function BacktestClient() {
           {/* Compare Mode Banner */}
           {compareMode && (
             <div className="mb-5 rounded-lg border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] p-4">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-start gap-4">
                 <div className="flex-1">
                   <p className="text-xs font-bold text-[#00f0ff] font-display mb-1">
                     Compare Mode — Queue up to 3 strategies
                   </p>
-                  <p className="text-[10px] text-slate-500">
+                  <p className="text-[10px] text-slate-500 mb-3">
                     Configure a strategy, click &quot;Add to Queue&quot;, then change settings and add another. When ready, click &quot;Run All&quot;.
                   </p>
-                  <div className="flex flex-wrap gap-2 mt-2">
+                  <div className="flex flex-wrap gap-2">
                     {compareQueue.map((entry, i) => (
-                      <div key={i} className="flex items-center gap-1.5 px-2 py-1 rounded bg-[#00f0ff]/10 border border-[#00f0ff]/20">
-                        <span className="text-[10px] text-[#00f0ff] font-mono-nums font-bold">{entry.label}</span>
-                        {entry.result && <span className="text-[9px] text-[#00ff88]">done</span>}
+                      <div key={i} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded border transition-all ${
+                        entry.running ? "bg-[#ffaa00]/10 border-[#ffaa00]/30 animate-pulse"
+                          : entry.error ? "bg-[#ff3366]/10 border-[#ff3366]/20"
+                          : entry.result ? "bg-[#00ff88]/10 border-[#00ff88]/20"
+                          : "bg-[#00f0ff]/10 border-[#00f0ff]/20"
+                      }`}>
+                        {entry.running && (
+                          <span className="h-2.5 w-2.5 rounded-full border-2 border-[#ffaa00] border-t-transparent animate-spin shrink-0" />
+                        )}
+                        {entry.result && !entry.running && (
+                          <span className="text-[#00ff88] text-[10px]">✓</span>
+                        )}
+                        {entry.error && (
+                          <span className="text-[#ff3366] text-[10px]">!</span>
+                        )}
+                        <span className={`text-[10px] font-mono-nums font-bold ${
+                          entry.running ? "text-[#ffaa00]" : entry.error ? "text-[#ff3366]" : entry.result ? "text-[#00ff88]" : "text-[#00f0ff]"
+                        }`}>
+                          {entry.label}
+                        </span>
+                        {entry.result && (
+                          <span className={`text-[9px] font-mono-nums ml-0.5 ${(entry.result.totalPnLPercent ?? 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                            {(entry.result.totalPnLPercent ?? 0) >= 0 ? "+" : ""}{(entry.result.totalPnLPercent ?? 0).toFixed(1)}%
+                          </span>
+                        )}
+                        {entry.error && (
+                          <span className="text-[9px] text-[#ff3366]/70 max-w-[100px] truncate" title={entry.error}>
+                            {entry.error}
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={() => setCompareQueue((prev) => prev.filter((_, j) => j !== i))}
-                          className="text-slate-600 hover:text-[#ff3366] text-xs leading-none"
+                          disabled={compareRunning}
+                          className="text-slate-600 hover:text-[#ff3366] text-xs leading-none ml-1 disabled:opacity-30"
                         >
                           ×
                         </button>
                       </div>
                     ))}
                     {compareQueue.length === 0 && (
-                      <span className="text-[10px] text-slate-600">Queue is empty</span>
+                      <span className="text-[10px] text-slate-600 italic">Queue is empty — add strategies below</span>
                     )}
                   </div>
+                  {compareRunning && (
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between text-[10px] mb-1.5" style={{ color: "var(--u2-text-muted)" }}>
+                        <span>Running strategies...</span>
+                        <span className="font-mono-nums">{compareQueue.filter((e) => e.result || e.error).length}/{compareQueue.length}</span>
+                      </div>
+                      <div className="h-1 rounded-full bg-white/[0.06] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#00f0ff] transition-all duration-500"
+                          style={{ width: `${(compareQueue.filter((e) => e.result || e.error).length / compareQueue.length) * 100}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={handleAddToCompare}
-                    disabled={compareQueue.length >= 3}
+                    disabled={compareQueue.length >= 3 || compareRunning}
                     className="px-3 py-1.5 rounded text-xs font-bold font-display border border-[#00f0ff]/30 text-[#00f0ff] hover:bg-[#00f0ff]/10 disabled:opacity-40 transition-all"
                   >
-                    Add to Queue ({compareQueue.length}/3)
+                    + Add ({compareQueue.length}/3)
                   </button>
                   {compareQueue.length >= 2 && (
                     <button
                       type="button"
                       onClick={handleRunAll}
                       disabled={compareRunning}
-                      className="px-3 py-1.5 rounded text-xs font-bold font-display bg-[#00f0ff] text-black hover:bg-[#00d4e0] disabled:opacity-50 transition-all"
+                      className="px-3 py-1.5 rounded text-xs font-bold font-display bg-[#00f0ff] text-black hover:bg-[#00d4e0] disabled:opacity-50 transition-all flex items-center gap-1.5"
                     >
+                      {compareRunning && <span className="h-3 w-3 border-2 border-black/30 border-t-transparent rounded-full animate-spin" />}
                       {compareRunning ? "Running..." : "Run All"}
                     </button>
                   )}

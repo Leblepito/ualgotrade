@@ -24,10 +24,18 @@ const AGE_TRACKS = [
         color: "from-emerald-500/20 to-teal-500/10",
         border: "border-emerald-500/30",
         badge: "bg-emerald-500/20 text-emerald-300",
+        badgeHover: "group-hover:bg-emerald-500/30",
         cta: "Start Exploring",
-        ctaColor: "bg-emerald-500 hover:bg-[#00ff88]",
+        ctaColor: "bg-emerald-500 hover:bg-[#00ff88] hover:shadow-emerald-400/30",
         plan: "Free",
-        modules: ["Market Basics", "Candle Shapes", "What is Risk?"],
+        planColor: "text-emerald-400",
+        progress: 0,
+        modules: [
+            { name: "Market Basics", done: false },
+            { name: "Candle Shapes", done: false },
+            { name: "What is Risk?", done: false },
+        ],
+        glowColor: "shadow-emerald-500/10",
     },
     {
         id: "teens",
@@ -42,10 +50,19 @@ const AGE_TRACKS = [
         color: "from-blue-500/20 to-purple-500/10",
         border: "border-blue-500/30",
         badge: "bg-blue-500/20 text-blue-300",
+        badgeHover: "group-hover:bg-blue-500/30",
         cta: "Start Training",
-        ctaColor: "bg-blue-500 hover:bg-blue-400",
+        ctaColor: "bg-blue-500 hover:bg-blue-400 hover:shadow-blue-400/30",
         plan: "Pro",
-        modules: ["Market Structure", "Order Blocks", "Elliott Wave 1-5", "Position Sizing"],
+        planColor: "text-blue-400",
+        progress: 0,
+        modules: [
+            { name: "Market Structure", done: false },
+            { name: "Order Blocks", done: false },
+            { name: "Elliott Wave 1-5", done: false },
+            { name: "Position Sizing", done: false },
+        ],
+        glowColor: "shadow-blue-500/10",
     },
     {
         id: "adults",
@@ -60,12 +77,27 @@ const AGE_TRACKS = [
         color: "from-amber-500/20 to-orange-500/10",
         border: "border-amber-500/30",
         badge: "bg-amber-500/20 text-amber-300",
+        badgeHover: "group-hover:bg-amber-500/30",
         cta: "Master Trading",
-        ctaColor: "bg-amber-500 hover:bg-[#ffaa00]",
+        ctaColor: "bg-amber-500 hover:bg-[#ffaa00] hover:shadow-amber-400/30",
         plan: "Premium",
-        modules: ["FVG & Liquidity", "Multi-Degree Elliott", "Algo Strategy Builder", "Confluence Trading"],
+        planColor: "text-amber-400",
+        progress: 0,
+        modules: [
+            { name: "FVG & Liquidity", done: false },
+            { name: "Multi-Degree Elliott", done: false },
+            { name: "Algo Strategy Builder", done: false },
+            { name: "Confluence Trading", done: false },
+        ],
+        glowColor: "shadow-amber-500/10",
     },
 ];
+
+const DIFFICULTIES = [
+    { key: "beginner", label: "Beginner", color: "text-emerald-400", border: "border-emerald-500/40", bg: "bg-emerald-500/10" },
+    { key: "intermediate", label: "Intermediate", color: "text-blue-400", border: "border-blue-500/40", bg: "bg-blue-500/10" },
+    { key: "advanced", label: "Advanced", color: "text-amber-400", border: "border-amber-500/40", bg: "bg-amber-500/10" },
+] as const;
 
 /* ------------------------------------------------------------------ */
 /*  Learning Activities                                                 */
@@ -77,9 +109,11 @@ const ACTIVITIES = [
         emoji: "🎮",
         title: "Trading Games",
         description: "Candle Quiz, Entry Sniper, Order Block Hunt, Wave Counter, Risk Roulette",
-        badge: "5 Games",
+        badge: "7 Games",
         color: "from-violet-500/20 to-purple-500/10",
         border: "border-violet-500/30",
+        hoverBorder: "hover:border-violet-400/50",
+        glow: "hover:shadow-violet-500/10",
     },
     {
         href: "/marketplace",
@@ -89,6 +123,8 @@ const ACTIVITIES = [
         badge: "7+ Indicators",
         color: "from-rose-500/20 to-pink-500/10",
         border: "border-rose-500/30",
+        hoverBorder: "hover:border-rose-400/50",
+        glow: "hover:shadow-rose-500/10",
     },
     {
         href: "/indicators",
@@ -98,6 +134,8 @@ const ACTIVITIES = [
         badge: "Real-time",
         color: "from-cyan-500/20 to-blue-500/10",
         border: "border-cyan-500/30",
+        hoverBorder: "hover:border-cyan-400/50",
+        glow: "hover:shadow-cyan-500/10",
     },
     {
         href: "/backtest",
@@ -107,13 +145,15 @@ const ACTIVITIES = [
         badge: "Pro+",
         color: "from-teal-500/20 to-green-500/10",
         border: "border-teal-500/30",
+        hoverBorder: "hover:border-teal-400/50",
+        glow: "hover:shadow-teal-500/10",
     },
 ];
 
 const stats = [
     { value: "3", label: "Age Tracks", icon: "👥" },
     { value: "50+", label: "Lessons", icon: "📚" },
-    { value: "5", label: "Mini-Games", icon: "🎮" },
+    { value: "7", label: "Mini-Games", icon: "🎮" },
     { value: "7+", label: "Indicators", icon: "📊" },
     { value: "3", label: "AI Mentors", icon: "🤖" },
     { value: "24/7", label: "AI Analysis", icon: "⚡" },
@@ -131,6 +171,83 @@ interface LeaderboardEntry {
     level: number;
     streakDays: number;
     ageGroup: string;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Continue Where You Left Off                                          */
+/* ------------------------------------------------------------------ */
+
+function ContinueSection({ xp }: { xp: number }) {
+    const levelInfo = getLevelInfo(xp);
+    const levelPct = getLevelProgress(xp);
+    const nextLevel = LEVELS.find((l) => l.level === levelInfo.level + 1);
+
+    const recentGames = [
+        { name: "Block Master", href: "/education/games/block-master", emoji: "🧱", lastScore: "Round 4" },
+        { name: "Bollinger Storm", href: "/education/games/bollinger-storm", emoji: "⚡", lastScore: "Score 300" },
+        { name: "Market Pac-Man", href: "/education/games/market-pacman", emoji: "🟡", lastScore: "Best: 1240" },
+    ];
+
+    if (xp === 0) return null;
+
+    return (
+        <section className="max-w-6xl mx-auto px-6 pb-8">
+            <div className="rounded-2xl border border-cyan-500/20 bg-gradient-to-r from-cyan-950/40 via-slate-900/60 to-violet-950/40 p-6">
+                <div className="flex flex-col lg:flex-row gap-6 items-start lg:items-center">
+                    {/* XP Progress */}
+                    <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-3">
+                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-violet-500/20 border border-cyan-500/30 flex items-center justify-center text-xl">
+                                {levelInfo.level === 1 ? "🌱" : levelInfo.level === 2 ? "📘" : levelInfo.level === 3 ? "⚡" : levelInfo.level === 4 ? "🔥" : "🏆"}
+                            </div>
+                            <div>
+                                <div className="text-base font-bold text-white">Continue Your Journey</div>
+                                <div className="text-xs text-slate-400">{levelInfo.title} — Level {levelInfo.level}</div>
+                            </div>
+                        </div>
+                        <div className="flex justify-between items-center mb-1.5 text-xs">
+                            <span className="text-slate-400">XP Progress</span>
+                            <span className="font-bold text-cyan-300 tabular-nums">{xp.toLocaleString()} XP</span>
+                        </div>
+                        <div className="h-2.5 rounded-full bg-white/[0.06] overflow-hidden mb-1">
+                            <div
+                                className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-violet-500 transition-all duration-700"
+                                style={{ width: `${levelPct}%` }}
+                            />
+                        </div>
+                        {nextLevel && (
+                            <div className="text-[10px] text-slate-600">
+                                {(nextLevel.min - xp).toLocaleString()} XP to unlock {nextLevel.title}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Quick Resume Cards */}
+                    <div className="flex gap-2 flex-wrap">
+                        {recentGames.map((g) => (
+                            <Link
+                                key={g.href}
+                                href={g.href}
+                                className="flex flex-col items-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:border-cyan-500/30 transition-all px-4 py-3 group"
+                            >
+                                <span className="text-2xl group-hover:scale-110 transition-transform">{g.emoji}</span>
+                                <span className="text-[10px] font-semibold text-slate-300 whitespace-nowrap">{g.name}</span>
+                                <span className="text-[10px] text-slate-600">{g.lastScore}</span>
+                            </Link>
+                        ))}
+                        <Link
+                            href="/education/games"
+                            className="flex flex-col items-center gap-1.5 rounded-xl border border-violet-500/20 bg-violet-500/5 hover:bg-violet-500/10 hover:border-violet-400/40 transition-all px-4 py-3 group"
+                        >
+                            <span className="text-2xl group-hover:scale-110 transition-transform">🎮</span>
+                            <span className="text-[10px] font-semibold text-violet-300 whitespace-nowrap">All Games</span>
+                            <span className="text-[10px] text-slate-600">7 total</span>
+                        </Link>
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
 }
 
 /* ------------------------------------------------------------------ */
@@ -182,6 +299,8 @@ function ProgressLeaderboard() {
         { key: "adults" as const, label: "Adults" },
     ];
 
+    const levelEmoji = levelInfo.level === 1 ? "🌱" : levelInfo.level === 2 ? "📘" : levelInfo.level === 3 ? "⚡" : levelInfo.level === 4 ? "🔥" : "🏆";
+
     return (
         <section className="max-w-6xl mx-auto px-6 pb-16">
             <div className="grid lg:grid-cols-3 gap-6">
@@ -192,7 +311,9 @@ function ProgressLeaderboard() {
 
                     {!mounted || !isLoggedIn ? (
                         <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 text-center">
-                            <div className="text-3xl mb-3">🎓</div>
+                            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-500/10 to-violet-500/10 border border-cyan-500/20 flex items-center justify-center text-3xl mx-auto mb-3">
+                                🎓
+                            </div>
                             <p className="text-sm text-slate-400 mb-4">Sign in to track your progress and appear on the leaderboard.</p>
                             <Link
                                 href="/auth/login"
@@ -202,47 +323,79 @@ function ProgressLeaderboard() {
                             </Link>
                         </div>
                     ) : (
-                        <div className="rounded-2xl border border-white/[0.06] bg-gradient-to-br from-slate-900/70 to-slate-800/30 p-6">
+                        <div className="rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-slate-900/70 to-slate-800/30 p-6 shadow-lg shadow-cyan-500/5">
                             {/* Level badge */}
                             <div className="flex items-center gap-3 mb-5">
-                                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-violet-500/20 border border-cyan-500/30 flex items-center justify-center text-2xl">
-                                    {levelInfo.level === 1 ? "🌱" : levelInfo.level === 2 ? "📘" : levelInfo.level === 3 ? "⚡" : levelInfo.level === 4 ? "🔥" : "🏆"}
+                                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-violet-500/20 border border-cyan-500/30 flex items-center justify-center text-2xl shadow-lg shadow-cyan-500/10">
+                                    {levelEmoji}
                                 </div>
                                 <div>
                                     <div className="text-lg font-bold text-white">{levelInfo.title}</div>
-                                    <div className="text-xs text-slate-400">Level {levelInfo.level}</div>
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-xs text-slate-400">Level {levelInfo.level}</span>
+                                        <span className="w-1 h-1 rounded-full bg-slate-600" />
+                                        <span className="text-xs font-bold text-cyan-400">{xp.toLocaleString()} XP</span>
+                                    </div>
                                 </div>
                             </div>
 
-                            {/* XP */}
-                            <div className="mb-4">
-                                <div className="flex justify-between items-center mb-1.5">
-                                    <span className="text-sm text-slate-400">XP</span>
-                                    <span className="text-sm font-bold text-cyan-300 tabular-nums">{xp.toLocaleString()}</span>
+                            {/* XP Progress Bar */}
+                            <div className="mb-5">
+                                <div className="flex justify-between items-center mb-2">
+                                    <span className="text-xs text-slate-400 font-medium">Level Progress</span>
+                                    <span className="text-xs font-bold text-cyan-300">{levelPct}%</span>
                                 </div>
-                                <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                                <div className="h-3 rounded-full bg-white/[0.06] overflow-hidden relative">
                                     <div
-                                        className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-violet-500 transition-all duration-700"
+                                        className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-violet-500 transition-all duration-700 shadow-lg shadow-cyan-500/30"
                                         style={{ width: `${levelPct}%` }}
+                                    />
+                                    {/* Glow pulse on the tip */}
+                                    <div
+                                        className="absolute top-0 h-full w-2 rounded-full bg-white/30 blur-sm transition-all duration-700"
+                                        style={{ left: `calc(${levelPct}% - 4px)` }}
                                     />
                                 </div>
                                 {nextLevel && (
-                                    <div className="text-[10px] text-slate-600 mt-1">
+                                    <div className="text-[10px] text-slate-600 mt-1.5">
                                         {(nextLevel.min - xp).toLocaleString()} XP to {nextLevel.title}
                                     </div>
                                 )}
                             </div>
 
                             {/* Stats row */}
-                            <div className="grid grid-cols-2 gap-3">
-                                <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3 text-center">
+                            <div className="grid grid-cols-2 gap-3 mb-4">
+                                <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3 text-center hover:bg-white/[0.04] transition-colors">
                                     <div className="text-lg font-bold text-white tabular-nums">{xp.toLocaleString()}</div>
                                     <div className="text-[10px] text-slate-500">Total XP</div>
                                 </div>
-                                <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3 text-center">
+                                <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3 text-center hover:bg-white/[0.04] transition-colors">
                                     <div className="text-lg font-bold text-white">Lv. {levelInfo.level}</div>
                                     <div className="text-[10px] text-slate-500">{levelInfo.title}</div>
                                 </div>
+                            </div>
+
+                            {/* Level milestones */}
+                            <div className="space-y-1.5">
+                                {LEVELS.filter(l => l.level <= 5).map((l) => (
+                                    <div key={l.level} className="flex items-center gap-2">
+                                        <div className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 ${
+                                            xp >= l.min
+                                                ? "bg-cyan-500 text-white"
+                                                : "bg-white/[0.04] border border-white/[0.06] text-slate-600"
+                                        }`}>
+                                            {xp >= l.min ? "✓" : l.level}
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <div className={`text-[10px] font-semibold truncate ${xp >= l.min ? "text-slate-300" : "text-slate-600"}`}>
+                                                {l.title}
+                                            </div>
+                                        </div>
+                                        <div className={`text-[10px] tabular-nums shrink-0 ${xp >= l.min ? "text-cyan-400" : "text-slate-700"}`}>
+                                            {l.min === 0 ? "Start" : l.min.toLocaleString()}
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         </div>
                     )}
@@ -252,6 +405,7 @@ function ProgressLeaderboard() {
                 <div className="lg:col-span-2">
                     <div className="flex items-center justify-between mb-2">
                         <h2 className="text-xl font-bold text-slate-200">Top Traders</h2>
+                        <span className="text-xs text-slate-500">Live Rankings</span>
                     </div>
                     <p className="text-sm text-slate-400 mb-4">Global XP leaderboard across all education tracks.</p>
 
@@ -262,10 +416,10 @@ function ProgressLeaderboard() {
                                 key={tab.key}
                                 type="button"
                                 onClick={() => setActiveTab(tab.key)}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                                     activeTab === tab.key
-                                        ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30"
-                                        : "bg-white/[0.02] text-slate-400 border border-white/[0.06] hover:text-white"
+                                        ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shadow-lg shadow-cyan-500/10"
+                                        : "bg-white/[0.02] text-slate-400 border border-white/[0.06] hover:text-white hover:bg-white/[0.04]"
                                 }`}
                             >
                                 {tab.label}
@@ -275,21 +429,29 @@ function ProgressLeaderboard() {
 
                     <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] overflow-hidden">
                         {loadingLb ? (
-                            <div className="py-10 text-center text-slate-500 text-sm">Loading leaderboard...</div>
-                        ) : leaderboard.length === 0 ? (
                             <div className="py-10 text-center">
-                                <div className="text-3xl mb-2">🏆</div>
-                                <p className="text-sm text-slate-500">No traders on the board yet.<br />Be the first to earn XP!</p>
+                                <div className="inline-flex gap-1 items-center">
+                                    <span className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: "0ms" }} />
+                                    <span className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: "150ms" }} />
+                                    <span className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: "300ms" }} />
+                                </div>
+                                <p className="text-slate-500 text-sm mt-2">Loading leaderboard...</p>
+                            </div>
+                        ) : leaderboard.length === 0 ? (
+                            <div className="py-12 text-center">
+                                <div className="text-4xl mb-3">🏆</div>
+                                <p className="text-sm text-slate-500">No traders on the board yet.</p>
+                                <p className="text-xs text-slate-600 mt-1">Be the first to earn XP!</p>
                             </div>
                         ) : (
                             <div className="divide-y divide-white/[0.04]">
                                 {leaderboard.map((entry, i) => (
                                     <div
                                         key={i}
-                                        className={`flex items-center gap-3 px-4 py-3 ${i < 3 ? "bg-gradient-to-r" : ""} ${
-                                            i === 0 ? "from-amber-500/5 to-transparent" :
-                                            i === 1 ? "from-slate-400/5 to-transparent" :
-                                            i === 2 ? "from-amber-700/5 to-transparent" : ""
+                                        className={`flex items-center gap-3 px-4 py-3 transition-colors hover:bg-white/[0.02] ${
+                                            i === 0 ? "bg-gradient-to-r from-amber-500/5 to-transparent" :
+                                            i === 1 ? "bg-gradient-to-r from-slate-400/5 to-transparent" :
+                                            i === 2 ? "bg-gradient-to-r from-amber-700/5 to-transparent" : ""
                                         }`}
                                     >
                                         {/* Rank */}
@@ -308,7 +470,11 @@ function ProgressLeaderboard() {
                                         {/* Name + group */}
                                         <div className="flex-1 min-w-0">
                                             <div className="text-sm font-semibold text-white truncate">{entry.displayName}</div>
-                                            <div className="text-[10px] text-slate-500 capitalize">{entry.ageGroup} · Lv.{entry.level}</div>
+                                            <div className="flex items-center gap-1.5">
+                                                <span className="text-[10px] text-slate-500 capitalize">{entry.ageGroup}</span>
+                                                <span className="w-0.5 h-0.5 rounded-full bg-slate-600" />
+                                                <span className="text-[10px] text-slate-500">Lv.{entry.level}</span>
+                                            </div>
                                         </div>
 
                                         {/* Streak */}
@@ -319,8 +485,11 @@ function ProgressLeaderboard() {
                                         )}
 
                                         {/* XP */}
-                                        <div className="text-sm font-bold text-cyan-300 tabular-nums shrink-0">
-                                            {entry.xpTotal.toLocaleString()} XP
+                                        <div className="text-right shrink-0">
+                                            <div className="text-sm font-bold text-cyan-300 tabular-nums">
+                                                {entry.xpTotal.toLocaleString()}
+                                            </div>
+                                            <div className="text-[10px] text-slate-600">XP</div>
                                         </div>
                                     </div>
                                 ))}
@@ -333,13 +502,42 @@ function ProgressLeaderboard() {
     );
 }
 
+/* ------------------------------------------------------------------ */
+/*  Track Selection Difficulty Filter                                    */
+/* ------------------------------------------------------------------ */
+
 export default function EducationPage() {
+    const [activeDifficulty, setActiveDifficulty] = useState<"beginner" | "intermediate" | "advanced" | "all">("all");
+    const [xp, setXp] = useState(0);
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+        setXp(getXP());
+    }, []);
+
+    const difficultyToTrack: Record<string, string> = {
+        beginner: "kids",
+        intermediate: "teens",
+        advanced: "adults",
+    };
+
+    const filteredTracks = activeDifficulty === "all"
+        ? AGE_TRACKS
+        : AGE_TRACKS.filter(t => t.id === difficultyToTrack[activeDifficulty]);
+
     return (
         <main className="min-h-screen bg-slate-950 text-white">
             <Navbar />
+
             {/* Hero */}
             <section className="relative overflow-hidden border-b border-white/[0.06]">
                 <div className="absolute inset-0 bg-gradient-to-br from-cyan-900/20 via-slate-950 to-violet-900/20 pointer-events-none" />
+                {/* Animated grid */}
+                <div className="absolute inset-0 opacity-[0.03] pointer-events-none" style={{
+                    backgroundImage: "linear-gradient(#00f0ff 1px, transparent 1px), linear-gradient(to right, #00f0ff 1px, transparent 1px)",
+                    backgroundSize: "60px 60px"
+                }} />
                 <div className="relative max-w-6xl mx-auto px-6 py-20 text-center">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00f0ff]/10 border border-[#00f0ff]/20 text-[#00f0ff] text-xs font-semibold mb-6">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
@@ -359,8 +557,8 @@ export default function EducationPage() {
                     {/* Stats row */}
                     <div className="mt-10 grid grid-cols-3 sm:grid-cols-6 gap-3 max-w-2xl mx-auto">
                         {stats.map((s) => (
-                            <div key={s.label} className="bg-white/[0.02] border border-white/[0.06] rounded-xl py-3 px-2">
-                                <div className="text-lg mb-0.5">{s.icon}</div>
+                            <div key={s.label} className="bg-white/[0.02] border border-white/[0.06] rounded-xl py-3 px-2 hover:bg-white/[0.04] hover:border-white/[0.10] transition-all group">
+                                <div className="text-lg mb-0.5 group-hover:scale-110 transition-transform">{s.icon}</div>
                                 <div className="text-xl font-bold text-white">{s.value}</div>
                                 <div className="text-[10px] text-slate-400">{s.label}</div>
                             </div>
@@ -369,41 +567,93 @@ export default function EducationPage() {
                 </div>
             </section>
 
-            {/* Age Group Tracks */}
+            {/* Continue Where You Left Off — only shown when user has XP */}
+            {mounted && xp > 0 && <ContinueSection xp={xp} />}
+
+            {/* Track Selection with Difficulty Filter */}
             <section className="max-w-6xl mx-auto px-6 py-16">
-                <h2 className="text-xl font-bold text-slate-200 mb-2">Choose Your Track</h2>
-                <p className="text-sm text-slate-400 mb-8">
-                    Each track is designed for a specific age group with appropriate content, difficulty, and AI mentor.
-                </p>
-                <div className="grid sm:grid-cols-3 gap-6">
-                    {AGE_TRACKS.map((t) => (
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+                    <div>
+                        <h2 className="text-xl font-bold text-slate-200 mb-1">Choose Your Track</h2>
+                        <p className="text-sm text-slate-400">
+                            Each track is designed for a specific age group with appropriate content, difficulty, and AI mentor.
+                        </p>
+                    </div>
+
+                    {/* Difficulty Filter */}
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => setActiveDifficulty("all")}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+                                activeDifficulty === "all"
+                                    ? "bg-white/[0.08] border-white/20 text-white"
+                                    : "bg-white/[0.02] border-white/[0.06] text-slate-400 hover:text-white"
+                            }`}
+                        >
+                            All
+                        </button>
+                        {DIFFICULTIES.map((d) => (
+                            <button
+                                key={d.key}
+                                type="button"
+                                onClick={() => setActiveDifficulty(d.key)}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+                                    activeDifficulty === d.key
+                                        ? `${d.bg} ${d.border} ${d.color}`
+                                        : "bg-white/[0.02] border-white/[0.06] text-slate-400 hover:text-white"
+                                }`}
+                            >
+                                {d.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                <div className={`grid gap-6 transition-all duration-300 ${
+                    filteredTracks.length === 1 ? "max-w-md mx-auto" :
+                    filteredTracks.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"
+                }`}>
+                    {filteredTracks.map((t) => (
                         <Link
                             key={t.id}
                             href={t.href}
-                            className={`group relative flex flex-col rounded-2xl border ${t.border} bg-gradient-to-br ${t.color} p-6 hover:scale-[1.02] transition-transform duration-200`}
+                            className={`group relative flex flex-col rounded-2xl border ${t.border} bg-gradient-to-br ${t.color} p-6 hover:scale-[1.02] hover:shadow-xl ${t.glowColor} transition-all duration-300`}
                         >
+                            {/* Hover shimmer overlay */}
                             <div className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-white/[0.02]" />
 
-                            <div className="flex items-center justify-between mb-4">
-                                <span className="text-4xl">{t.emoji}</span>
-                                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${t.badge}`}>
-                                    {t.plan}
-                                </span>
+                            <div className="flex items-start justify-between mb-4">
+                                <span className="text-4xl group-hover:scale-110 transition-transform duration-300">{t.emoji}</span>
+                                <div className="flex flex-col items-end gap-1.5">
+                                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${t.badge} ${t.badgeHover} transition-colors`}>
+                                        {t.plan}
+                                    </span>
+                                    <span className={`text-[10px] font-semibold ${t.planColor} opacity-70`}>{t.ageRange}</span>
+                                </div>
                             </div>
 
                             <h3 className="text-lg font-bold text-white mb-1">{t.title}</h3>
-                            <div className="text-xs text-slate-400 mb-1">{t.ageRange} &middot; Mentor: {t.mentor}</div>
+                            <div className="text-xs text-slate-400 mb-3">Mentor: {t.mentor}</div>
 
                             <p className="text-sm text-slate-400 leading-relaxed flex-1 mb-4">
                                 {t.description}
                             </p>
 
-                            {/* Modules preview */}
-                            <div className="space-y-1 mb-4">
+                            {/* Module list with progress dots */}
+                            <div className="space-y-2 mb-4">
                                 {t.modules.map((mod, i) => (
-                                    <div key={i} className="flex items-center gap-2 text-xs text-slate-300">
-                                        <span className="text-[#00f0ff]/70">{i + 1}.</span>
-                                        {mod}
+                                    <div key={i} className="flex items-center gap-2 text-xs">
+                                        <div className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 ${
+                                            mod.done
+                                                ? "bg-emerald-500 text-white"
+                                                : "bg-white/[0.04] border border-white/[0.10] text-slate-600"
+                                        }`}>
+                                            {mod.done ? "✓" : i + 1}
+                                        </div>
+                                        <span className={mod.done ? "text-emerald-300 line-through" : "text-slate-300"}>
+                                            {mod.name}
+                                        </span>
                                     </div>
                                 ))}
                             </div>
@@ -417,9 +667,9 @@ export default function EducationPage() {
                                 ))}
                             </div>
 
-                            <span className={`inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-white rounded-xl py-2.5 px-4 transition-colors ${t.ctaColor}`}>
+                            <span className={`inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-white rounded-xl py-2.5 px-4 transition-all shadow-lg ${t.ctaColor}`}>
                                 {t.cta}
-                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                                 </svg>
                             </span>
@@ -439,16 +689,22 @@ export default function EducationPage() {
                         <Link
                             key={a.href}
                             href={a.href}
-                            className={`group flex flex-col rounded-2xl border ${a.border} bg-gradient-to-br ${a.color} p-5 hover:scale-[1.02] transition-transform duration-200`}
+                            className={`group flex flex-col rounded-2xl border ${a.border} ${a.hoverBorder} bg-gradient-to-br ${a.color} p-5 hover:scale-[1.02] hover:shadow-xl ${a.glow} transition-all duration-300`}
                         >
                             <div className="flex items-center justify-between mb-3">
-                                <span className="text-3xl">{a.emoji}</span>
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.04] text-slate-300 font-medium">
+                                <span className="text-3xl group-hover:scale-110 transition-transform duration-300">{a.emoji}</span>
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-slate-300 font-medium">
                                     {a.badge}
                                 </span>
                             </div>
                             <h3 className="text-sm font-bold text-white mb-1">{a.title}</h3>
                             <p className="text-xs text-slate-400 flex-1">{a.description}</p>
+                            <div className="mt-3 flex items-center gap-1 text-xs text-slate-500 group-hover:text-slate-300 transition-colors">
+                                <span>Explore</span>
+                                <svg className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                </svg>
+                            </div>
                         </Link>
                     ))}
                 </div>
@@ -460,7 +716,10 @@ export default function EducationPage() {
             {/* Membership CTA */}
             <section className="border-t border-white/[0.06] bg-gradient-to-b from-transparent to-slate-900/50">
                 <div className="max-w-6xl mx-auto px-6 py-14">
-                    <div className="rounded-2xl border border-[#00f0ff]/20 bg-gradient-to-r from-cyan-500/10 to-violet-500/10 p-8 text-center">
+                    <div className="rounded-2xl border border-[#00f0ff]/20 bg-gradient-to-r from-cyan-500/10 to-violet-500/10 p-8 text-center relative overflow-hidden">
+                        <div className="absolute inset-0 opacity-[0.02]" style={{
+                            backgroundImage: "radial-gradient(circle at 50% 0%, #00f0ff, transparent 70%)"
+                        }} />
                         <h3 className="text-xl font-bold text-white mb-3">
                             Unlock Your Full Trading Potential
                         </h3>
@@ -471,13 +730,13 @@ export default function EducationPage() {
                         <div className="flex items-center justify-center gap-4 flex-wrap">
                             <Link
                                 href="/pricing"
-                                className="rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-2.5 text-sm font-semibold text-white hover:from-cyan-400 hover:to-blue-500 transition-colors"
+                                className="rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-2.5 text-sm font-semibold text-white hover:from-cyan-400 hover:to-blue-500 transition-colors shadow-lg shadow-cyan-500/20"
                             >
                                 View Plans & Pricing
                             </Link>
                             <Link
                                 href="/marketplace"
-                                className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-6 py-2.5 text-sm font-semibold text-slate-200 hover:bg-white/[0.04] transition-colors"
+                                className="rounded-lg border border-white/[0.10] bg-white/[0.02] px-6 py-2.5 text-sm font-semibold text-slate-200 hover:bg-white/[0.06] transition-colors"
                             >
                                 Browse Marketplace
                             </Link>

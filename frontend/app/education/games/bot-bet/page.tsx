@@ -86,25 +86,31 @@ export default function BotBetPage() {
         </Link>
 
         {/* Header */}
-        <section className="bg-[#0d1117] border border-white/[0.06] rounded-2xl p-5 sm:p-7">
-          <p className="text-xs uppercase tracking-[0.2em] text-purple-300/80 mb-2">
-            Bot Trade Betting
-          </p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold">
-            Predict{" "}
-            <span className="bg-clip-text text-transparent bg-gradient-to-r from-purple-400 via-pink-500 to-rose-500">
-              Bot Trade Outcomes
-            </span>
-          </h1>
-          <p className="mt-2 text-sm text-slate-300">
-            Will the bot&apos;s trade be a winner or loser? Bet on the outcome and win 2.0x your
-            stake.
-          </p>
-          {wallet && (
-            <p className="mt-2 text-sm text-yellow-300">
-              Balance: <span className="font-bold">{wallet.balance.toLocaleString()} u2C</span>
+        <section className="bg-gradient-to-r from-[#0d1117] to-purple-950/20 border border-purple-500/15 rounded-2xl p-5 sm:p-7 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-48 h-48 bg-purple-500/5 rounded-full blur-3xl pointer-events-none" />
+          <div className="relative">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-2xl">🤖</span>
+              <p className="text-xs uppercase tracking-[0.2em] text-purple-300/80 font-bold">
+                Bot Trade Betting
+              </p>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold">
+              Predict{" "}
+              <span className="bg-clip-text text-transparent bg-gradient-to-r from-purple-400 via-pink-500 to-rose-500">
+                Bot Trade Outcomes
+              </span>
+            </h1>
+            <p className="mt-2 text-sm text-slate-400 max-w-lg">
+              Will the bot&apos;s trade be a winner or loser? Bet on the outcome and win <span className="text-emerald-400 font-bold">2.0x</span> your stake.
             </p>
-          )}
+            {wallet && (
+              <div className="mt-3 inline-flex items-center gap-2 bg-yellow-500/10 border border-yellow-500/20 rounded-xl px-3 py-1.5">
+                <span className="text-sm">💰</span>
+                <span className="text-sm text-yellow-300 font-bold tabular-nums">{wallet.balance.toLocaleString()} u2C</span>
+              </div>
+            )}
+          </div>
         </section>
 
         {authLoading ? (

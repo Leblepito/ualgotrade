@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import DailyChallenge from "@/components/education/DailyChallenge";
+import EducationNav from "@/components/education/EducationNav";
 
 export const metadata: Metadata = {
     title: "Education Hub | U2Algo",
@@ -10,6 +11,7 @@ export default function EducationLayout({ children }: { children: React.ReactNod
     return (
         <>
             <DailyChallenge />
+            <EducationNav />
             {children}
         </>
     );

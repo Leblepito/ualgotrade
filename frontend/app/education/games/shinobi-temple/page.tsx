@@ -1018,88 +1018,117 @@ export default function ShinobiTemplePage() {
 
         {/* ===================== LOBBY ===================== */}
         {gameState === "lobby" && (
-          <div className="w-full max-w-3xl bg-[#0d1117] border border-slate-700 p-10 rounded-[2rem] shadow-[0_0_50px_rgba(30,27,75,0.8)] text-center relative overflow-hidden">
-            <div className="absolute top-[-50%] left-[-20%] w-[150%] h-[150%] bg-[radial-gradient(circle,rgba(76,29,149,0.2)_0%,transparent_70%)] animate-pulse" />
+          <div className="w-full max-w-3xl bg-[#0d1117] border border-indigo-500/20 p-8 sm:p-10 rounded-[2rem] shadow-[0_0_80px_rgba(30,27,75,0.9)] text-center relative overflow-hidden">
+            {/* Background glow orbs */}
+            <div className="absolute top-[-30%] left-[-10%] w-[60%] h-[60%] bg-[radial-gradient(circle,rgba(99,102,241,0.15)_0%,transparent_70%)] pointer-events-none" />
+            <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-[radial-gradient(circle,rgba(244,63,94,0.1)_0%,transparent_70%)] pointer-events-none" />
+            {/* Top accent bar */}
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-orange-500 via-indigo-500 to-rose-500" />
 
             <div className="relative z-10">
-              <h3 className="text-indigo-400 font-bold tracking-[0.5em] text-sm uppercase mb-2">
+              {/* Icon + tagline */}
+              <div className="flex justify-center mb-4">
+                <div className="w-16 h-16 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-3xl shadow-lg shadow-indigo-500/10">
+                  {"\u26E9\uFE0F"}
+                </div>
+              </div>
+              <p className="text-indigo-400 font-bold tracking-[0.4em] text-xs uppercase mb-2">
                 Isometric 3D Co-Op Puzzle
-              </h3>
-              <h1 className="text-5xl md:text-6xl font-black mb-4 text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-rose-500 to-indigo-500">
+              </p>
+              <h1 className="text-4xl md:text-5xl font-black mb-3 text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-rose-500 to-indigo-400">
                 JIGOKU NO SHINOBI
               </h1>
-              <p className="text-lg text-slate-300 font-light mb-2 italic">
+              <p className="text-base text-slate-400 font-light mb-1 italic">
                 &ldquo;Follow the rhythm of Fibonacci to reach the Scroll of Truth.&rdquo;
               </p>
-              <p className="text-sm text-slate-600 mb-8">
-                5 levels &bull; Trading concepts &bull; Skill-based puzzles
+              <p className="text-xs text-slate-600 mb-6">
+                5 levels &bull; Trading concepts &bull; Skill-based co-op puzzles
               </p>
 
-              {/* Level badge */}
-              <div className="inline-flex items-center gap-2 bg-[#ffaa00]/10 border border-[#ffaa00]/20 rounded-xl px-4 py-2 mb-8">
-                <span className="text-lg">{"\u26A1"}</span>
-                <span className="text-sm font-bold text-[#ffaa00]">
-                  Lv.{lvlInfo.level} &mdash; {lvlInfo.title}
+              {/* Player XP badge */}
+              <div className="inline-flex items-center gap-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-2 mb-8">
+                <div className="w-6 h-6 rounded-md bg-amber-500/20 flex items-center justify-center">
+                  <span className="text-xs">{"\u26A1"}</span>
+                </div>
+                <span className="text-sm font-bold text-amber-300">
+                  Lv.{lvlInfo.level} — {lvlInfo.title}
                 </span>
-                <span className="text-xs text-slate-400">{totalXp.toLocaleString()} XP</span>
+                <span className="text-xs text-slate-500 border-l border-slate-700 pl-2.5">{totalXp.toLocaleString()} XP</span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10 text-left">
-                <div className="bg-[#161b22]/80 p-6 rounded-2xl border border-orange-500/30">
-                  <h4 className="text-orange-400 font-bold text-lg mb-2">{"\u{1F525}"} Player 1 (Fire)</h4>
-                  <p className="text-sm text-slate-400 mb-2">
-                    Move:{" "}
-                    <span className="bg-slate-700 px-2 py-1 rounded text-white font-mono">W A S D</span>
+              {/* Controls */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8 text-left">
+                <div className="bg-[#161b22]/80 p-5 rounded-2xl border border-orange-500/20 hover:border-orange-500/40 transition-colors">
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="w-8 h-8 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-base">
+                      {"\u{1F525}"}
+                    </div>
+                    <h4 className="text-orange-400 font-bold">Player 1 — Fire</h4>
+                  </div>
+                  <p className="text-sm text-slate-400 mb-1">
+                    Move: <span className="bg-slate-800 border border-slate-600 px-2 py-0.5 rounded text-white font-mono text-xs">W A S D</span>
                   </p>
-                  <p className="text-xs text-slate-600">
-                    Navigate the temple, use chakra blocks to cross liquidity traps.
+                  <p className="text-xs text-slate-600 mt-2">
+                    Use chakra blocks to bridge liquidity traps safely.
                   </p>
                 </div>
-                <div className="bg-[#161b22]/80 p-6 rounded-2xl border border-rose-500/30">
-                  <h4 className="text-[#ff3366] font-bold text-lg mb-2">{"\u{1FA78}"} Player 2 (Blood)</h4>
-                  <p className="text-sm text-slate-400 mb-2">
-                    Move:{" "}
-                    <span className="bg-slate-700 px-2 py-1 rounded text-white font-mono">
-                      Arrow Keys
-                    </span>
+                <div className="bg-[#161b22]/80 p-5 rounded-2xl border border-rose-500/20 hover:border-rose-500/40 transition-colors">
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-base">
+                      {"\u{1FA78}"}
+                    </div>
+                    <h4 className="text-rose-400 font-bold">Player 2 — Blood</h4>
+                  </div>
+                  <p className="text-sm text-slate-400 mb-1">
+                    Move: <span className="bg-slate-800 border border-slate-600 px-2 py-0.5 rounded text-white font-mono text-xs">Arrow Keys</span>
                   </p>
-                  <p className="text-xs text-slate-600">
-                    Synchronize with your partner, break resistance walls together.
+                  <p className="text-xs text-slate-600 mt-2">
+                    Sync with your partner to break resistance walls together.
                   </p>
                 </div>
               </div>
 
-              {/* Concept cards */}
+              {/* Level concept cards */}
               <div className="grid grid-cols-5 gap-2 mb-8">
-                {["Fibonacci", "Elliott", "S/R", "Order Blocks", "Golden Ratio"].map((c, i) => (
+                {[
+                  { name: "Fibonacci", icon: "\u{1F300}" },
+                  { name: "Elliott", icon: "\u{1F4C8}" },
+                  { name: "S/R", icon: "\u{1F9F1}" },
+                  { name: "Order Blocks", icon: "\u{1F4A0}" },
+                  { name: "Golden Ratio", icon: "\u2B50" },
+                ].map((c, i) => (
                   <div
-                    key={c}
-                    className="bg-[#161b22]/50 border border-slate-700/50 rounded-xl p-2 text-center"
+                    key={c.name}
+                    className="bg-[#161b22]/60 border border-slate-700/40 hover:border-indigo-500/30 rounded-xl p-2 text-center transition-colors"
                   >
-                    <p className="text-xs text-slate-600">Lv.{i + 1}</p>
-                    <p className="text-xs font-bold text-indigo-300">{c}</p>
+                    <p className="text-base mb-0.5">{c.icon}</p>
+                    <p className="text-[9px] text-slate-600">Lv.{i + 1}</p>
+                    <p className="text-[10px] font-bold text-indigo-300 leading-tight">{c.name}</p>
                   </div>
                 ))}
               </div>
 
               <button
                 onClick={handleConnect}
-                className="relative overflow-hidden group px-12 py-5 bg-indigo-600 hover:bg-indigo-500 rounded-2xl font-black text-xl tracking-wider transition-all active:scale-95"
+                className="relative overflow-hidden group px-12 py-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 rounded-2xl font-black text-lg tracking-wider transition-all active:scale-95 shadow-lg shadow-indigo-500/20"
               >
                 <span className="relative z-10">ENTER THE TEMPLE {"\u26E9\uFE0F"}</span>
-                <div className="absolute inset-0 h-full w-full scale-0 rounded-2xl transition-all duration-300 ease-out group-hover:scale-100 group-hover:bg-indigo-400/30" />
+                <div className="absolute inset-0 h-full w-full scale-0 rounded-2xl transition-all duration-300 ease-out group-hover:scale-100 group-hover:bg-white/5" />
               </button>
-              <p className="mt-4 text-xs text-slate-600">Local Co-Op &bull; 2 Players &bull; 1 Keyboard</p>
+              <p className="mt-3 text-xs text-slate-600">Local Co-Op &bull; 2 Players &bull; 1 Keyboard</p>
             </div>
           </div>
         )}
 
         {/* ===================== MATCHMAKING ===================== */}
         {gameState === "matchmaking" && (
-          <div className="flex flex-col items-center justify-center space-y-6 py-24">
-            <div className="w-16 h-16 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-            <h2 className="text-2xl font-bold text-indigo-300">Constructing Temple Geometry...</h2>
-            <p className="text-slate-600">Weaving chakra networks. Fibonacci spirals aligning...</p>
+          <div className="flex flex-col items-center justify-center space-y-5 py-24">
+            <div className="relative">
+              <div className="w-16 h-16 border-4 border-indigo-500/20 rounded-full" />
+              <div className="absolute inset-0 w-16 h-16 border-4 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+            </div>
+            <h2 className="text-xl font-bold text-indigo-300">Constructing Temple Geometry...</h2>
+            <p className="text-sm text-slate-600">Weaving chakra networks. Fibonacci spirals aligning...</p>
           </div>
         )}
 
@@ -1107,56 +1136,65 @@ export default function ShinobiTemplePage() {
         {gameState === "playing" && (
           <div className="w-full max-w-5xl flex flex-col gap-4">
             {/* HUD */}
-            <div className="flex justify-between items-center bg-[#0d1117]/90 backdrop-blur-sm px-6 py-3 rounded-2xl border border-slate-700 shadow-xl">
-              <div className="flex items-center gap-6">
-                <div>
-                  <p className="text-xs text-slate-600 font-bold uppercase tracking-widest">Level</p>
-                  <p className="text-2xl font-black text-white">
-                    {currentLevelIdx + 1}{" "}
-                    <span className="text-sm font-normal text-indigo-400">
+            <div className="flex flex-wrap justify-between items-center gap-3 bg-[#0d1117]/95 backdrop-blur-sm px-4 sm:px-6 py-3 rounded-2xl border border-indigo-500/15 shadow-xl">
+              <div className="flex items-center gap-4 sm:gap-6">
+                {/* Level */}
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
+                    <span className="text-xs font-black text-indigo-300">{currentLevelIdx + 1}</span>
+                  </div>
+                  <div>
+                    <p className="text-[9px] text-slate-600 font-bold uppercase tracking-widest">Level</p>
+                    <p className="text-sm font-bold text-indigo-300">
                       {LEVELS[currentLevelIdx].name}
-                    </span>
-                  </p>
+                    </p>
+                  </div>
                 </div>
-                <div className="h-8 w-px bg-slate-700" />
+                <div className="h-8 w-px bg-slate-800" />
+                {/* Chakra Blocks */}
                 <div>
-                  <p className="text-xs text-slate-600 font-bold uppercase tracking-widest">
+                  <p className="text-[9px] text-slate-600 font-bold uppercase tracking-widest mb-1">
                     Chakra Blocks
                   </p>
-                  <div className="flex gap-1 mt-1">
+                  <div className="flex gap-1">
                     {[...Array(FIBONACCI[LEVELS[currentLevelIdx].fibIndexBlocks])].map((_, i) => (
                       <div
                         key={i}
-                        className={`w-5 h-5 rounded ${
+                        className={`w-4 h-4 rounded-sm transition-all ${
                           i < hudBlocks
-                            ? "bg-[#00f0ff] shadow-[0_0_8px_rgba(34,211,238,0.8)]"
-                            : "bg-slate-700 border border-slate-600"
+                            ? "bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.8)]"
+                            : "bg-slate-800 border border-slate-700"
                         }`}
                       />
                     ))}
                   </div>
                 </div>
-                <div className="h-8 w-px bg-slate-700" />
+                <div className="h-8 w-px bg-slate-800" />
+                {/* Tokens */}
                 <div>
-                  <p className="text-xs text-slate-600 font-bold uppercase tracking-widest">Tokens</p>
-                  <p className="text-lg font-bold text-[#00f0ff]">
-                    {hudTokens}/{hudTokensTotal}
-                  </p>
+                  <p className="text-[9px] text-slate-600 font-bold uppercase tracking-widest">Tokens</p>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-base font-bold text-cyan-400 tabular-nums">{hudTokens}</span>
+                    <span className="text-slate-600 text-sm">/</span>
+                    <span className="text-sm text-slate-400 tabular-nums">{hudTokensTotal}</span>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-6">
+              <div className="flex items-center gap-4 sm:gap-6">
                 <div className="text-right">
-                  <p className="text-xs text-slate-600 font-bold uppercase tracking-widest">Wait Time</p>
-                  <p className="text-lg font-black text-[#00ff88]">
-                    {FIBONACCI[LEVELS[currentLevelIdx].fibIndexWait]}s (F
-                    {LEVELS[currentLevelIdx].fibIndexWait})
+                  <p className="text-[9px] text-slate-600 font-bold uppercase tracking-widest">Chest Wait</p>
+                  <p className="text-sm font-black text-emerald-400">
+                    {FIBONACCI[LEVELS[currentLevelIdx].fibIndexWait]}s
+                    <span className="text-[9px] text-slate-600 font-normal ml-1">
+                      F{LEVELS[currentLevelIdx].fibIndexWait}
+                    </span>
                   </p>
                 </div>
-                <div className="h-8 w-px bg-slate-700" />
+                <div className="h-8 w-px bg-slate-800" />
                 <div className="text-right">
-                  <p className="text-xs text-slate-600 font-bold uppercase tracking-widest">Session XP</p>
-                  <p className="text-lg font-bold text-[#ffaa00]">+{sessionXp}</p>
+                  <p className="text-[9px] text-slate-600 font-bold uppercase tracking-widest">Session XP</p>
+                  <p className="text-sm font-bold text-amber-400">+{sessionXp}</p>
                 </div>
               </div>
             </div>
@@ -1185,14 +1223,21 @@ export default function ShinobiTemplePage() {
             </div>
 
             {/* Legend */}
-            <div className="flex flex-wrap gap-3 justify-center text-xs text-slate-600">
-              <span>{"\u{1F7E6}"} Fib Token</span>
-              <span>{"\u{1F52E}"} Chakra Orb</span>
-              <span>{"\u2B50"} Golden Gem</span>
-              <span>{"\u{1F7E5}"} Liquidity Trap</span>
-              <span>{"\u{1F7E8}"} Breakout Wall</span>
-              <span>{"\u2620\uFE0F"} Dead Zone</span>
-              <span>{"\u{1F7E9}"} Order Block (Safe)</span>
+            <div className="flex flex-wrap gap-2 justify-center">
+              {[
+                { icon: "\u{1F7E6}", label: "Fib Token", color: "text-cyan-400" },
+                { icon: "\u{1F52E}", label: "Chakra Orb", color: "text-violet-400" },
+                { icon: "\u2B50", label: "Golden Gem", color: "text-amber-400" },
+                { icon: "\u{1F7E5}", label: "Liquidity Trap", color: "text-rose-400" },
+                { icon: "\u{1F7E8}", label: "Breakout Wall", color: "text-yellow-400" },
+                { icon: "\u2620\uFE0F", label: "Dead Zone", color: "text-red-500" },
+                { icon: "\u{1F7E9}", label: "Order Block", color: "text-emerald-400" },
+              ].map((item) => (
+                <div key={item.label} className="flex items-center gap-1 bg-[#161b22]/60 border border-slate-800 rounded-lg px-2 py-1">
+                  <span className="text-xs">{item.icon}</span>
+                  <span className={`text-[10px] font-medium ${item.color}`}>{item.label}</span>
+                </div>
+              ))}
             </div>
           </div>
         )}

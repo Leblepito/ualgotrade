@@ -128,25 +128,31 @@ export default function PredictPage() {
         </Link>
 
         {/* Header */}
-        <section className="bg-[#0d1117] border border-white/[0.06] rounded-2xl p-5 sm:p-7">
-          <p className="text-xs uppercase tracking-[0.2em] text-cyan-300/80 mb-2">
-            Price Prediction
-          </p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold">
-            Predict the{" "}
-            <span className="bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-600">
-              Market Direction
-            </span>
-          </h1>
-          <p className="mt-2 text-sm text-slate-300">
-            Choose a symbol, predict UP or DOWN, set your duration and amount. Win 1.85x if
-            you&apos;re right.
-          </p>
-          {wallet && (
-            <p className="mt-2 text-sm text-yellow-300">
-              Balance: <span className="font-bold">{wallet.balance.toLocaleString()} u2C</span>
+        <section className="bg-gradient-to-r from-[#0d1117] to-cyan-950/20 border border-cyan-500/15 rounded-2xl p-5 sm:p-7 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-48 h-48 bg-cyan-500/5 rounded-full blur-3xl pointer-events-none" />
+          <div className="relative">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-2xl">🔮</span>
+              <p className="text-xs uppercase tracking-[0.2em] text-cyan-300/80 font-bold">
+                Price Prediction
+              </p>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold">
+              Predict the{" "}
+              <span className="bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-600">
+                Market Direction
+              </span>
+            </h1>
+            <p className="mt-2 text-sm text-slate-400 max-w-lg">
+              Choose a symbol, predict UP or DOWN, set your duration and amount. Win <span className="text-emerald-400 font-bold">1.85x</span> if you&apos;re right.
             </p>
-          )}
+            {wallet && (
+              <div className="mt-3 inline-flex items-center gap-2 bg-yellow-500/10 border border-yellow-500/20 rounded-xl px-3 py-1.5">
+                <span className="text-sm">💰</span>
+                <span className="text-sm text-yellow-300 font-bold tabular-nums">{wallet.balance.toLocaleString()} u2C</span>
+              </div>
+            )}
+          </div>
         </section>
 
         {authLoading ? (
@@ -184,38 +190,49 @@ export default function PredictPage() {
               </div>
 
               {/* Current Price */}
-              <div className="mb-5">
-                <p className="text-xs text-slate-400 mb-1">Current Price</p>
-                <p className="text-2xl font-bold text-white tabular-nums">
-                  {price
-                    ? `$${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
-                    : "Loading..."}
-                </p>
+              <div className="mb-5 p-4 bg-slate-950/50 rounded-xl border border-white/[0.06]">
+                <p className="text-[10px] text-slate-500 uppercase font-bold mb-1">Live Price</p>
+                <div className="flex items-baseline gap-2">
+                  <p className="text-3xl font-black text-white tabular-nums">
+                    {price
+                      ? `$${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
+                      : "..."}
+                  </p>
+                  {price && (
+                    <div className="flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      <span className="text-xs text-emerald-400 font-medium">Live</span>
+                    </div>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 mt-1">Updates every 10 seconds</p>
               </div>
 
-              {/* Direction */}
+              {/* Direction — big buttons */}
               <div className="grid grid-cols-2 gap-3 mb-5">
                 <button
                   type="button"
                   onClick={() => setDirection("UP")}
-                  className={`py-4 rounded-xl text-lg font-bold transition-all ${
+                  className={`py-5 rounded-xl font-black transition-all text-lg flex flex-col items-center gap-1 ${
                     direction === "UP"
-                      ? "bg-emerald-500/30 border-2 border-emerald-400 text-emerald-300 shadow-lg shadow-emerald-500/20"
-                      : "bg-[#161b22]/40 border border-white/[0.06] text-slate-300 hover:border-emerald-500/30 hover:text-emerald-300"
+                      ? "bg-emerald-500/25 border-2 border-emerald-400 text-emerald-300 shadow-xl shadow-emerald-500/20 scale-[1.02]"
+                      : "bg-[#161b22]/40 border border-white/[0.06] text-slate-300 hover:border-emerald-500/30 hover:text-emerald-300 hover:bg-emerald-500/5"
                   }`}
                 >
-                  UP
+                  <span className="text-2xl">📈</span>
+                  <span>UP</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setDirection("DOWN")}
-                  className={`py-4 rounded-xl text-lg font-bold transition-all ${
+                  className={`py-5 rounded-xl font-black transition-all text-lg flex flex-col items-center gap-1 ${
                     direction === "DOWN"
-                      ? "bg-rose-500/30 border-2 border-rose-400 text-rose-300 shadow-lg shadow-rose-500/20"
-                      : "bg-[#161b22]/40 border border-white/[0.06] text-slate-300 hover:border-rose-500/30 hover:text-rose-300"
+                      ? "bg-rose-500/25 border-2 border-rose-400 text-rose-300 shadow-xl shadow-rose-500/20 scale-[1.02]"
+                      : "bg-[#161b22]/40 border border-white/[0.06] text-slate-300 hover:border-rose-500/30 hover:text-rose-300 hover:bg-rose-500/5"
                   }`}
                 >
-                  DOWN
+                  <span className="text-2xl">📉</span>
+                  <span>DOWN</span>
                 </button>
               </div>
 
