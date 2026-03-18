@@ -1,0 +1,144 @@
+name: Weekly Marketing Content Cycle
+
+on:
+  # Her Pazartesi sabah 08:00 UTC'de çalışır
+  schedule:
+    - cron: "0 8 * * 1"
+  # Manuel tetikleme için
+  workflow_dispatch:
+    inputs:
+      num_articles:
+        description: "Number of articles to produce"
+        required: false
+        default: "3"
+        type: string
+      focus_topics:
+        description: "Comma-separated focus topics (optional)"
+        required: false
+        default: ""
+        type: string
+      primary_locale:
+        description: "Primary language for content"
+        required: false
+        default: "en"
+        type: choice
+        options:
+          - en
+          - tr
+
+jobs:
+  run-marketing-cycle:
+    name: Run Marketing Swarm
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install AI Engine dependencies
+        working-directory: ai-engine
+        run: pip install -e ".[dev]" openai
+
+      - name: Run Marketing Swarm
+        working-directory: ai-engine
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          python -c "
+          import asyncio
+          import sys
+          import os
+          sys.path.insert(0, '.')
+          from src.agents.marketing import marketing_orchestrator
+
+          focus_topics_raw = '${{ github.event.inputs.focus_topics }}'
+          focus_topics = [t.strip() for t in focus_topics_raw.split(',') if t.strip()] or None
+
+          async def main():
+              report = await marketing_orchestrator.run_weekly_content_cycle(
+                  num_articles=int('${{ github.event.inputs.num_articles || 3 }}'),
+                  focus_topics=focus_topics,
+                  primary_locale='${{ github.event.inputs.primary_locale || \"en\" }}',
+              )
+              print(f'✅ Cycle complete: {report[\"articles_produced\"]} articles produced')
+              print(f'   Total content pieces: {report[\"total_content_pieces\"]}')
+              print(f'   Duration: {report[\"duration_seconds\"]:.1f}s')
+
+          asyncio.run(main())
+          "
+
+      - name: Commit new content
+        run: |
+          git config --local user.email "marketing-bot@u2algo.com"
+          git config --local user.name "u2Algo Marketing Bot"
+          git add frontend/content/blog/ docs/marketing/
+          git diff --staged --quiet || git commit -m "chore(marketing): weekly content cycle $(date +%Y-%m-%d)"
+
+      - name: Push changes
+        uses: ad-m/github-push-action@master
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          branch: ${{ github.ref }}
+
+  run-seo-audit:
+    name: Weekly SEO Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install AI Engine dependencies
+        working-directory: ai-engine
+        run: pip install -e ".[dev]" openai
+
+      - name: Run SEO Audit
+        working-directory: ai-engine
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          python -c "
+          import asyncio
+          import sys
+          sys.path.insert(0, '.')
+          from src.agents.marketing import analytics_agent
+
+          async def main():
+              report = await analytics_agent.generate_seo_audit_report()
+              score = report.get('overall_score', 0)
+              issues = sum(len(p.get('issues', [])) for p in report.get('pages', []))
+              print(f'✅ SEO Audit complete: score={score}/100, issues={issues}')
+              analytics_agent.save_report(report, 'seo-audit')
+
+          asyncio.run(main())
+          "
+
+      - name: Commit audit report
+        run: |
+          git config --local user.email "marketing-bot@u2algo.com"
+          git config --local user.name "u2Algo Marketing Bot"
+          git add docs/marketing/reports/
+          git diff --staged --quiet || git commit -m "chore(seo): weekly audit report $(date +%Y-%m-%d)"
+
+      - name: Push changes
+        uses: ad-m/github-push-action@master
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          branch: ${{ github.ref }}
