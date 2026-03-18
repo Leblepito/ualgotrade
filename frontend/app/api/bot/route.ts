@@ -3,7 +3,7 @@ import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-// v2 — added close-all action support
+// v3 — added admin-only guard for modifying actions
 
 /**
  * Proxy /api/bot requests to the AI Engine's /setups/bot/* endpoints.
@@ -48,6 +48,25 @@ function engineHeaders(): Record<string, string> {
   const h: Record<string, string> = { "Content-Type": "application/json" };
   if (AI_ENGINE_SECRET) h["X-Internal-Secret"] = AI_ENGINE_SECRET;
   return h;
+}
+
+async function isAdmin(request: NextRequest): Promise<boolean> {
+  const cookie = request.headers.get("cookie") || "";
+  try {
+    const backendUrl =
+      process.env.BACKEND_INTERNAL_URL ||
+      process.env.BACKEND_URL ||
+      "http://localhost:8080";
+    const res = await fetch(`${backendUrl}/api/account/me`, {
+      headers: { cookie },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    return data.roles?.includes("admin") ?? false;
+  } catch {
+    return false;
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -125,6 +144,10 @@ export async function GET(request: NextRequest) {
       path = `${botPathPrefix}/open-orders`;
       break;
     case "close-all": {
+      // Admin-only: close-all is a modifying action
+      if (!(await isAdmin(request))) {
+        return NextResponse.json({ error: "Only admin can control bots" }, { status: 403 });
+      }
       // Proxy close-all as POST to backend (even though this is a GET handler)
       try {
         console.log(`[api/bot] GET close-all → POST ${targetUrl}${botPathPrefix}/close-all`);
@@ -197,6 +220,15 @@ export async function POST(request: NextRequest) {
   }
 
   const action = request.nextUrl.searchParams.get("action") || "start";
+
+  // Guard: only admin can perform modifying actions
+  const modifyingActions = ["start", "stop", "config", "close-all", "manual-order", "close-position", "close-partial"];
+  if (modifyingActions.includes(action)) {
+    if (!(await isAdmin(request))) {
+      return NextResponse.json({ error: "Only admin can control bots" }, { status: 403 });
+    }
+  }
+
   const postBotId = request.nextUrl.searchParams.get("botId");
   const postTargetUrl = postBotId ? (BOT_SERVICES[postBotId] || AI_ENGINE_URL) : AI_ENGINE_URL;
   const postBotPrefix = postBotId === "hedge" ? "/setups/hedge/bot" : "/setups/bot";

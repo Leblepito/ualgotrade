@@ -286,6 +286,11 @@ export default function HedgeBotDetail({ isAdmin }: HedgeBotDetailProps) {
             {toggling ? "..." : isRunning ? "Stop Bot" : "Start Bot"}
           </button>
         )}
+        {!isAdmin && (
+          <div className="text-xs text-center" style={{ color: "var(--u2-text-muted)" }}>
+            Bot kontrolü sadece admin tarafından yapılabilir
+          </div>
+        )}
       </div>
 
       {/* ── Stats Row ── */}

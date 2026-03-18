@@ -190,6 +190,11 @@ export function BotCard({
           </button>
         </div>
       )}
+      {!isAdmin && (
+        <div className="mt-4 text-xs text-muted-foreground text-center" style={{ color: "var(--u2-text-muted, #64748b)" }}>
+          Bot kontrolü sadece admin tarafından yapılabilir
+        </div>
+      )}
     </button>
   );
 }
