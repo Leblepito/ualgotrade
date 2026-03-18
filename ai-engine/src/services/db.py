@@ -668,6 +668,16 @@ class DatabasePool:
         rows = await self.fetch("SELECT * FROM order_seal WHERE is_active=TRUE")
         return [self._row_to_seal(r) for r in rows]
 
+    async def get_active_seals_by_symbol(self, symbol: str):
+        """Returns all active seals for a symbol (supports hedge mode dual-seal)."""
+        if self._should_use_memory:
+            return []
+        rows = await self.fetch(
+            "SELECT * FROM order_seal WHERE symbol=$1 AND is_active=TRUE",
+            symbol
+        )
+        return [self._row_to_seal(r) for r in rows]
+
     async def insert_seal(self, seal):
         """Persist a new OrderSeal to the database, returning the seal with its generated id."""
         if self._should_use_memory:

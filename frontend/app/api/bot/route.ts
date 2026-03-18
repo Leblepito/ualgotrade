@@ -143,6 +143,14 @@ export async function GET(request: NextRequest) {
     case "open-orders":
       path = `${botPathPrefix}/open-orders`;
       break;
+    case "sealed-orders": {
+      const symbol = request.nextUrl.searchParams.get("symbol") || "";
+      if (!/^[A-Z0-9]{2,20}$/.test(symbol)) {
+        return NextResponse.json({ error: "Invalid symbol" }, { status: 400 });
+      }
+      path = `${botPathPrefix}/sealed-orders?symbol=${symbol}`;
+      break;
+    }
     case "close-all": {
       // Admin-only: close-all is a modifying action
       if (!(await isAdmin(request))) {

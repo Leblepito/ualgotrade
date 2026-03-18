@@ -9,7 +9,7 @@ Provides endpoints for:
 
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from src.indicators.elliott_smc_setup import (
@@ -698,6 +698,57 @@ async def get_bot_open_orders():
         "bot_order_count": total_bot,
         "position_count": len(orders),
     }
+
+
+@router.get("/bot/sealed-orders")
+async def get_sealed_orders(symbol: str = Query(..., pattern=r"^[A-Z0-9]{2,20}$")):
+    """Get active sealed orders for a symbol (for chart overlay)."""
+    from src.services.db import db_pool
+    seals = await db_pool.get_active_seals_by_symbol(symbol)
+
+    SETUP_TO_BOT = {
+        "EW_WAVE_3": "EW-SMC Bot",
+        "EW_WAVE_5": "EW-SMC Bot",
+        "SMC_OB": "EW-SMC Bot",
+        "HEDGE": "Hedge Bot",
+    }
+
+    result = []
+    for seal in seals:
+        trade_row = None
+        try:
+            trade_row = await db_pool.fetchrow(
+                "SELECT setup_type, confidence, entry_time, position_size_usdt, quantity FROM active_trades WHERE trade_id=$1",
+                seal.trade_id
+            )
+        except Exception:
+            pass
+
+        setup_type = trade_row["setup_type"] if trade_row else "unknown"
+        result.append({
+            "trade_id": seal.trade_id,
+            "symbol": seal.symbol,
+            "position_side": seal.position_side,
+            "entry_price": seal.entry_price,
+            "stop_loss": seal.stop_loss,
+            "take_profit_1": seal.take_profit_1,
+            "take_profit_2": seal.take_profit_2,
+            "sl_quantity": seal.sl_quantity,
+            "tp1_quantity": seal.tp1_quantity,
+            "tp2_quantity": seal.tp2_quantity,
+            "tp1_filled": seal.tp1_filled,
+            "tp2_filled": seal.tp2_filled,
+            "sealed_at": str(seal.sealed_at) if seal.sealed_at else None,
+            "sealed_by": seal.sealed_by,
+            "setup_type": setup_type,
+            "bot_name": SETUP_TO_BOT.get(setup_type, setup_type),
+            "confidence": float(trade_row["confidence"]) if trade_row and trade_row.get("confidence") else 0.0,
+            "entry_time": trade_row["entry_time"] if trade_row else None,
+            "position_size_usdt": float(trade_row["position_size_usdt"]) if trade_row and trade_row.get("position_size_usdt") else seal.entry_price * seal.sl_quantity,
+            "quantity": seal.sl_quantity,
+        })
+
+    return {"seals": result}
 
 
 @router.get("/bot/wallet")
