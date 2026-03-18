@@ -12,6 +12,8 @@ RUN npm ci --legacy-peer-deps
 FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
+# Cache-bust: changing this ARG forces Docker to re-copy files
+ARG CACHE_BUST=1
 COPY . .
 
 # Build args become env vars at build time so NEXT_PUBLIC_* get inlined
