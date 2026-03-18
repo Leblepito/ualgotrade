@@ -21,6 +21,7 @@ import { Watchlist } from "@/components/Watchlist";
 import FundingMsbSetupPanel, { type TradeSetupData } from "@/components/FundingMsbSetupPanel";
 import type { IChartApi } from "lightweight-charts";
 import { SkeletonPulse } from "@/components/SkeletonPatterns";
+import { SetupScannerPanel } from "@/components/SetupScannerPanel";
 
 const FinancialChart = dynamic(
   () => import("@/components/FinancialChart").then((mod) => mod.FinancialChart),
@@ -287,6 +288,8 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
                 )}
                 {children}
               </div>
+
+              <SetupScannerPanel symbol={symbol} timeframe={interval} />
             </div>
           </div>
         </div>

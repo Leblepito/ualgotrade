@@ -124,6 +124,7 @@ class TechnicalAnalystAgent(BaseAgent):
         bullish_fvgs = indicator_results["bullish_fvgs"]
         bearish_fvgs = indicator_results["bearish_fvgs"]
         elliott = pattern_results["elliott"]
+        zones = indicator_results["zones"]
 
         # Dynamic ATR multipliers based on volatility regime
         volatility_pct = atr / current_price if current_price > 0 else 0
@@ -213,6 +214,8 @@ class TechnicalAnalystAgent(BaseAgent):
             },
             "reasoning": reasoning,
             "signal_count": len(sub_signals),
+            "zones": zones,
+            "wave_points": elliott.get("wave_points", []),
         }
 
         await self.memory.store_decision(symbol, {
@@ -380,6 +383,9 @@ class TechnicalAnalystAgent(BaseAgent):
             sub_signals.append(("NEUTRAL", 0.30, INDICATOR_WEIGHTS["fvg"],
                                 f"FVGs present but not proximate ({len(bullish_fvgs)} bull, {len(bearish_fvgs)} bear)"))
 
+        # Extract drawable zone coordinates for chart overlay
+        zones = self._extract_zone_coordinates(order_blocks, fvg_zones, breaker_blocks, candles)
+
         return {
             "sub_signals": sub_signals,
             "rsi_data": rsi_data,
@@ -391,7 +397,115 @@ class TechnicalAnalystAgent(BaseAgent):
             "breaker_blocks": breaker_blocks,
             "bullish_fvgs": bullish_fvgs,
             "bearish_fvgs": bearish_fvgs,
+            "zones": zones,
         }
+
+    def _extract_zone_coordinates(
+        self,
+        ob_result: dict,
+        fvg_result: dict,
+        breaker_blocks: list,
+        candles: list[dict],
+    ) -> list[dict]:
+        """Extract drawable zone coordinates from raw indicator results.
+
+        OB/FVG indices are relative to their respective recent slices
+        (last 20 candles for OB, last 50 for FVG). We resolve candle_date
+        by mapping index into the end of the full candle list.
+        """
+        zones = []
+        ob_lookback = 20
+        fvg_lookback = 50
+
+        # Order Blocks (detect_order_blocks uses candles[-20:])
+        ob_offset = max(0, len(candles) - ob_lookback)
+        for ob in ob_result.get("bullish", []):
+            idx = ob.get("index", 0)
+            absolute_idx = ob_offset + idx
+            candle_date = ""
+            if absolute_idx < len(candles):
+                c = candles[absolute_idx]
+                candle_date = c.get("open_time", c.get("timestamp", ""))
+            zones.append({
+                "type": "order_block",
+                "subtype": "bullish",
+                "high": float(ob.get("high", 0)),
+                "low": float(ob.get("low", 0)),
+                "candle_date": str(candle_date),
+                "is_mitigated": ob.get("mitigated", False),
+            })
+
+        for ob in ob_result.get("bearish", []):
+            idx = ob.get("index", 0)
+            absolute_idx = ob_offset + idx
+            candle_date = ""
+            if absolute_idx < len(candles):
+                c = candles[absolute_idx]
+                candle_date = c.get("open_time", c.get("timestamp", ""))
+            zones.append({
+                "type": "order_block",
+                "subtype": "bearish",
+                "high": float(ob.get("high", 0)),
+                "low": float(ob.get("low", 0)),
+                "candle_date": str(candle_date),
+                "is_mitigated": ob.get("mitigated", False),
+            })
+
+        # FVG — uses top/bottom keys (detect_fvg uses candles[-50:])
+        fvg_offset = max(0, len(candles) - fvg_lookback)
+        for fvg in fvg_result.get("bullish", []):
+            idx = fvg.get("index", 0)
+            absolute_idx = fvg_offset + idx
+            candle_date = ""
+            if absolute_idx < len(candles):
+                c = candles[absolute_idx]
+                candle_date = c.get("open_time", c.get("timestamp", ""))
+            zones.append({
+                "type": "fvg",
+                "subtype": "bullish",
+                "high": float(fvg.get("top", fvg.get("high", 0))),
+                "low": float(fvg.get("bottom", fvg.get("low", 0))),
+                "candle_date": str(candle_date),
+            })
+
+        for fvg in fvg_result.get("bearish", []):
+            idx = fvg.get("index", 0)
+            absolute_idx = fvg_offset + idx
+            candle_date = ""
+            if absolute_idx < len(candles):
+                c = candles[absolute_idx]
+                candle_date = c.get("open_time", c.get("timestamp", ""))
+            zones.append({
+                "type": "fvg",
+                "subtype": "bearish",
+                "high": float(fvg.get("top", fvg.get("high", 0))),
+                "low": float(fvg.get("bottom", fvg.get("low", 0))),
+                "candle_date": str(candle_date),
+            })
+
+        # Breaker Blocks — flat list with type field "bullish_breaker"/"bearish_breaker"
+        # Indices are from detect_order_blocks (ob_lookback=50 when called from detect_breaker_blocks)
+        bb_lookback = 50
+        bb_offset = max(0, len(candles) - bb_lookback)
+        for bb in (breaker_blocks or []):
+            bb_type = bb.get("type", "")
+            subtype = "bullish" if "bullish" in bb_type else "bearish"
+            idx = bb.get("index", 0)
+            absolute_idx = bb_offset + idx
+            candle_date = ""
+            if absolute_idx < len(candles):
+                c = candles[absolute_idx]
+                candle_date = c.get("open_time", c.get("timestamp", ""))
+            zones.append({
+                "type": "breaker_block",
+                "subtype": subtype,
+                "high": float(bb.get("high", 0)),
+                "low": float(bb.get("low", 0)),
+                "candle_date": str(candle_date),
+                "is_mitigated": bb.get("mitigated", False),
+            })
+
+        return zones
 
     async def _run_patterns(
         self,

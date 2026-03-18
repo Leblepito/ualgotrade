@@ -16,6 +16,7 @@ from src.indicators.elliott_smc_setup import (
     estimate_monthly_return,
     scan_elliott_smc_setups,
 )
+from src.indicators.smc import detect_breaker_blocks, detect_fvg, detect_order_blocks
 from src.services.ew_smc_bot import bot_close_all, bot_config, bot_status, bot_trades, start_bot, stop_bot, update_bot_config
 from src.services.setup_manager import (
     activate_bot,
@@ -28,6 +29,74 @@ from src.services.setup_manager import (
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def _extract_scan_zones(candles: list[dict]) -> list[dict]:
+    """Extract SMC zone coordinates from candles for chart overlay."""
+    ob_result = detect_order_blocks(candles)
+    fvg_result = detect_fvg(candles)
+    breaker_blocks = detect_breaker_blocks(candles)
+
+    zones = []
+    ob_lookback = 20
+    fvg_lookback = 50
+    bb_lookback = 50
+
+    ob_offset = max(0, len(candles) - ob_lookback)
+    for subtype, key in [("bullish", "bullish"), ("bearish", "bearish")]:
+        for ob in ob_result.get(key, []):
+            idx = ob.get("index", 0)
+            absolute_idx = ob_offset + idx
+            candle_date = ""
+            if absolute_idx < len(candles):
+                c = candles[absolute_idx]
+                candle_date = c.get("open_time", c.get("timestamp", ""))
+            zones.append({
+                "type": "order_block",
+                "subtype": subtype,
+                "high": float(ob.get("high", 0)),
+                "low": float(ob.get("low", 0)),
+                "candle_date": str(candle_date),
+                "is_mitigated": ob.get("mitigated", False),
+            })
+
+    fvg_offset = max(0, len(candles) - fvg_lookback)
+    for subtype, key in [("bullish", "bullish"), ("bearish", "bearish")]:
+        for fvg in fvg_result.get(key, []):
+            idx = fvg.get("index", 0)
+            absolute_idx = fvg_offset + idx
+            candle_date = ""
+            if absolute_idx < len(candles):
+                c = candles[absolute_idx]
+                candle_date = c.get("open_time", c.get("timestamp", ""))
+            zones.append({
+                "type": "fvg",
+                "subtype": subtype,
+                "high": float(fvg.get("top", fvg.get("high", 0))),
+                "low": float(fvg.get("bottom", fvg.get("low", 0))),
+                "candle_date": str(candle_date),
+            })
+
+    bb_offset = max(0, len(candles) - bb_lookback)
+    for bb in (breaker_blocks or []):
+        bb_type = bb.get("type", "")
+        subtype = "bullish" if "bullish" in bb_type else "bearish"
+        idx = bb.get("index", 0)
+        absolute_idx = bb_offset + idx
+        candle_date = ""
+        if absolute_idx < len(candles):
+            c = candles[absolute_idx]
+            candle_date = c.get("open_time", c.get("timestamp", ""))
+        zones.append({
+            "type": "breaker_block",
+            "subtype": subtype,
+            "high": float(bb.get("high", 0)),
+            "low": float(bb.get("low", 0)),
+            "candle_date": str(candle_date),
+            "is_mitigated": bb.get("mitigated", False),
+        })
+
+    return zones
 
 
 class ScanRequest(BaseModel):
@@ -97,6 +166,7 @@ async def scan_setups(
         )
 
         monthly_estimate = estimate_monthly_return(setups)
+        zones = _extract_scan_zones(candles)
 
         return {
             "symbol": symbol,
@@ -104,6 +174,8 @@ async def scan_setups(
             "setups": setups,
             "setup_count": len(setups),
             "monthly_estimate": monthly_estimate,
+            "zones": zones,
+            "wave_points": [],
         }
 
     except ImportError:
@@ -141,6 +213,7 @@ async def scan_setups_with_candles(request: ScanRequest):
         )
 
         monthly_estimate = estimate_monthly_return(setups)
+        zones = _extract_scan_zones(candles)
 
         return {
             "symbol": request.symbol,
@@ -148,6 +221,8 @@ async def scan_setups_with_candles(request: ScanRequest):
             "setups": setups,
             "setup_count": len(setups),
             "monthly_estimate": monthly_estimate,
+            "zones": zones,
+            "wave_points": [],
         }
 
     except Exception as e:

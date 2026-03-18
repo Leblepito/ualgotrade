@@ -6,6 +6,28 @@ import { fetcher } from "@/lib/fetcher";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import { useUser } from "@/hooks/useUser";
+
+const PRESETS = [
+  {
+    name: "EW+SMC Conservative",
+    strategy: "elliott-smc",
+    params: { length1: "4", length2: "8", length3: "16", obLookback: "50", fvgLookback: "50", minConfidence: "0.65", minRiskReward: "2.0" },
+    requiresPro: true,
+  },
+  {
+    name: "Pure SMC Aggressive",
+    strategy: "market-structure",
+    params: { zigZagLength: "10", fibFactor: "0.5", minConfidence: "0.45", minRiskReward: "1.5" },
+    requiresPro: true,
+  },
+  {
+    name: "S/R Basic",
+    strategy: "support-resistance",
+    params: { atrLength: "14", multiplicativeFactor: "2.0", extendLast: "true" },
+    requiresPro: false,
+  },
+];
 
 interface BacktestSettingsProps {
   formState: BacktestFormState;
@@ -30,6 +52,7 @@ export function BacktestSettings({
 }: BacktestSettingsProps) {
   const [symbols, setSymbols] = useState<SymbolInfo[]>([]);
   const [timeframes, setTimeframes] = useState<TimeframeInfo[]>([]);
+  const { isPro: isPaid } = useUser();
 
   useEffect(() => {
     let cancelled = false;
@@ -114,6 +137,40 @@ export function BacktestSettings({
       </div>
 
       <div className="p-4 space-y-5">
+        {/* Presets */}
+        <div>
+          <label className="block text-xs font-medium text-slate-400 mb-2 font-display">Quick Presets</label>
+          <div className="flex flex-wrap gap-2">
+            {PRESETS.map((p) => {
+              const locked = p.requiresPro && !isPaid;
+              return (
+                <button
+                  key={p.name}
+                  type="button"
+                  onClick={() => {
+                    if (locked) return;
+                    setFormState((prev) => ({
+                      ...prev,
+                      indicatorType: p.strategy,
+                      parameters: { ...prev.parameters, ...p.params },
+                    }));
+                  }}
+                  title={locked ? "Pro/Premium required" : `Apply ${p.name} preset`}
+                  className={`px-3 py-1.5 rounded text-xs border transition-all font-display ${
+                    locked
+                      ? "border-white/5 text-slate-600 cursor-not-allowed"
+                      : "border-white/10 text-white hover:bg-white/5 cursor-pointer"
+                  }`}
+                >
+                  {locked ? "🔒 " : ""}{p.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="border-t border-white/[0.06]" />
+
         {/* Symbol + Timeframe */}
         <div className="grid grid-cols-2 gap-3">
           <Select
