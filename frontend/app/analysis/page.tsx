@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { LiveTickerBar } from "@/components/LiveTickerBar";
@@ -13,8 +13,10 @@ import type { TradingSignal } from "@/types/swarm";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/Tabs";
 import { Switch } from "@/components/ui/switch";
 import { FinancialChart, type EnabledIndicators } from "@/components/FinancialChart";
-import type { SealedOrderData } from "@/app/bot/bot-types";
 import { PositionInfoBar } from "@/components/PositionInfoBar";
+import { useTradingContext } from "@/contexts/TradingContext";
+import { PortfolioSummaryBar } from "@/components/PortfolioSummaryBar";
+import { TimeframeSyncBanner } from "@/components/TimeframeSyncBanner";
 
 /* ── Shared symbol list (synced with BotDashboard + Signals) ── */
 const AVAILABLE_SYMBOLS = [
@@ -44,82 +46,36 @@ interface ScanSetup {
   confluence_count?: number;
 }
 
-interface BotStatus {
-  is_running: boolean;
-  active_trades: number;
-  daily_trades: number;
-  portfolio_usdt: number;
-  wallet?: {
-    total_wallet_balance: number;
-    available_balance: number;
-    position_count: number;
-    positions: Array<{
-      symbol: string;
-      side: string;
-      position_amt: number;
-      entry_price: number;
-      unrealized_pnl: number;
-      leverage: number;
-      mark_price: number;
-    }>;
-  };
-}
-
 export default function AnalysisPage() {
   const { signals: wsSignals, wsStatus } = useSwarmContext();
   const allSymbolIds = useMemo(() => AVAILABLE_SYMBOLS.map((s) => `${s}USDT`), []);
   const { tickers, status: binanceStatus } = useBinanceStream(allSymbolIds);
 
-  const [selectedSymbol, setSelectedSymbol] = useState("BTCUSDT");
-  const [sealedOrders, setSealedOrders] = useState<SealedOrderData[] | null>(null);
+  const {
+    selectedSymbol, setSelectedSymbol,
+    botStatus, activePositions,
+    sealedOrders,
+    selectedTimeframe: chartTfCtx, setSelectedTimeframe: setChartTfCtx,
+    setScanTimeframe,
+  } = useTradingContext();
+
   const [selectedTf, setSelectedTf] = useState("1h");
   const [multiTfMode, setMultiTfMode] = useState(false);
   const [multiTfResults, setMultiTfResults] = useState<Record<string, { setups: ScanSetup[]; error: string | null; loading: boolean }>>({});
   const [scanning, setScanning] = useState(false);
   const [scanResults, setScanResults] = useState<ScanSetup[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
-  const [botStatus, setBotStatus] = useState<BotStatus | null>(null);
   const [tab, setTab] = useState<"scan" | "signals" | "positions" | "chart">("scan");
-  const [chartTf, setChartTf] = useState<typeof CHART_TIMEFRAMES[number]>("1h");
+  const chartTf = (CHART_TIMEFRAMES.includes(chartTfCtx as typeof CHART_TIMEFRAMES[number]) ? chartTfCtx : "1h") as typeof CHART_TIMEFRAMES[number];
+  const setChartTf = (tf: typeof CHART_TIMEFRAMES[number]) => setChartTfCtx(tf);
 
   // SMC overlay toggles
   const [showOrderBlocks, setShowOrderBlocks] = useState(true);
   const [showFVG, setShowFVG] = useState(true);
   const [showBreakerBlocks, setShowBreakerBlocks] = useState(false);
 
-  useEffect(() => {
-    const fetchBot = async () => {
-      try {
-        const res = await fetch("/api/bot?action=status");
-        if (res.ok) setBotStatus(await res.json());
-      } catch (err) { console.error("Failed to fetch bot status:", err); }
-    };
-    fetchBot();
-    const iv = setInterval(fetchBot, 15_000);
-    return () => clearInterval(iv);
-  }, []);
-
-  useEffect(() => {
-    if (!selectedSymbol) return;
-    const fetchSealed = async () => {
-      try {
-        const res = await fetch(`/api/bot?action=sealed-orders&symbol=${selectedSymbol}`);
-        if (res.ok) {
-          const data = await res.json();
-          setSealedOrders(data.seals?.length ? data.seals : null);
-        } else {
-          setSealedOrders(null);
-        }
-      } catch {
-        setSealedOrders(null);
-      }
-    };
-    fetchSealed();
-    const iv = setInterval(fetchSealed, 15_000);
-    return () => clearInterval(iv);
-  }, [selectedSymbol]);
-
   const handleScan = useCallback(async () => {
+    if (!multiTfMode) setScanTimeframe(selectedTf);
     if (multiTfMode) {
       // Multi-timeframe: scan all timeframes in parallel
       setScanning(true);
@@ -167,17 +123,13 @@ export default function AnalysisPage() {
         setScanning(false);
       }
     }
-  }, [selectedSymbol, selectedTf, multiTfMode]);
+  }, [selectedSymbol, selectedTf, multiTfMode, setScanTimeframe]);
 
   const symbolSignals = useMemo(() => {
     return (wsSignals || []).filter(
       (s: TradingSignal) => s.symbol === selectedSymbol || selectedSymbol === "ALL"
     );
   }, [wsSignals, selectedSymbol]);
-
-  const activePositions = useMemo(() => {
-    return botStatus?.wallet?.positions || [];
-  }, [botStatus]);
 
   const selectedPosition = useMemo(() => {
     return activePositions.find((p) => p.symbol === selectedSymbol);
@@ -195,6 +147,7 @@ export default function AnalysisPage() {
       <Navbar />
 
       <main className="flex-grow">
+        <PortfolioSummaryBar />
         <LiveTickerBar tickers={tickers} status={binanceStatus} symbols={allSymbolIds} />
 
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -586,6 +539,7 @@ export default function AnalysisPage() {
                 )}
               </div>
 
+              <TimeframeSyncBanner />
               {sealedOrders && sealedOrders.length > 0 && (
                 <PositionInfoBar seals={sealedOrders} />
               )}

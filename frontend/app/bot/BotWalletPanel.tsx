@@ -15,6 +15,7 @@ interface BotWalletPanelProps {
   onClosePartial: (symbol: string, side: string, pct: number) => void;
   onSubmitManualOrder: (order: { symbol: string; direction: "LONG" | "SHORT"; amount: string; entry: string; sl: string; tp: string }) => void;
   orderSubmitting: boolean;
+  onViewChart?: (symbol: string) => void;
 }
 
 export default function BotWalletPanel({
@@ -28,6 +29,7 @@ export default function BotWalletPanel({
   onClosePartial,
   onSubmitManualOrder,
   orderSubmitting,
+  onViewChart,
 }: BotWalletPanelProps) {
   const [showOrderForm, setShowOrderForm] = useState(false);
   const [orderSymbol, setOrderSymbol] = useState("BTCUSDT");
@@ -236,6 +238,14 @@ export default function BotWalletPanel({
                     <td className="px-4 py-2.5 text-right text-xs font-mono-nums text-[#ff3366]/60">${fmtUsd(p.liquidation_price)}</td>
                     <td className="px-4 py-2.5 text-right">
                       <div className="flex items-center justify-end gap-1">
+                        {onViewChart && (
+                          <button
+                            onClick={() => onViewChart(p.symbol)}
+                            className="text-[9px] font-bold px-2 py-1 rounded bg-[#00f0ff]/10 text-cyan-400 hover:text-cyan-300 hover:bg-[#00f0ff]/20 transition-colors"
+                          >
+                            Chart
+                          </button>
+                        )}
                         <button
                           onClick={() => onSetCloseConfirm({ symbol: p.symbol, side: p.side })}
                           disabled={closingSymbol === p.symbol}

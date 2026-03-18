@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 
 import { useUser } from "@/hooks/useUser";
 import { useSwarmContext } from "@/contexts/SwarmWebSocketContext";
+import { useTradingContext } from "@/contexts/TradingContext";
 import { useBinanceStream } from "@/hooks/useBinanceStream";
 import { LiveTickerBar } from "@/components/LiveTickerBar";
 import { FundingRateBanner } from "@/components/FundingRateBanner";
@@ -81,6 +82,7 @@ function DashboardSkeleton() {
 
 export default function BotDashboard() {
   const { user, isLoading: userLoading, isLoggedIn, isAdmin } = useUser();
+  const { navigateToChart } = useTradingContext();
 
   // Swarm Context
   const { signals: wsSignals, rawSignals, wsStatus, killSwitch: wsKillSwitch, delayMs, isRealtime, planCode } = useSwarmContext();
@@ -503,6 +505,7 @@ export default function BotDashboard() {
                 onClosePartial={closePartial}
                 onSubmitManualOrder={submitManualOrder}
                 orderSubmitting={orderSubmitting}
+                onViewChart={navigateToChart}
               />
             )}
 

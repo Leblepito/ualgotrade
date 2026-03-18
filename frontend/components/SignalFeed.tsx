@@ -40,9 +40,10 @@ const STATUS_COLORS: Record<string, { bg: string; text: string; border: string }
 interface SignalFeedProps {
   signals: TradingSignal[];
   livePrices?: Record<string, TickerData>;
+  onSignalClick?: (signal: TradingSignal) => void;
 }
 
-export function SignalFeed({ signals, livePrices }: SignalFeedProps) {
+export function SignalFeed({ signals, livePrices, onSignalClick }: SignalFeedProps) {
   if (!signals.length) {
     return (
       <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
@@ -77,8 +78,9 @@ export function SignalFeed({ signals, livePrices }: SignalFeedProps) {
         return (
           <div
             key={signal.id}
-            className="bg-[#0d1117] border border-white/[0.06] rounded-lg p-3 hover:border-[#00f0ff]/20 transition-all animate-stagger-in"
+            className={`bg-[#0d1117] border border-white/[0.06] rounded-lg p-3 hover:border-[#00f0ff]/20 transition-all animate-stagger-in${onSignalClick ? " cursor-pointer" : ""}`}
             style={{ animationDelay: `${Math.min(i * 0.03, 0.5)}s` }}
+            onClick={onSignalClick ? () => onSignalClick(signal) : undefined}
           >
             {/* Main row */}
             <div className="flex items-center gap-3 sm:grid sm:grid-cols-[60px_1fr_120px_80px_80px_60px] sm:gap-2">

@@ -9,6 +9,7 @@ import WSStatusIndicator from "@/components/WSStatusIndicator";
 import { useSwarmContext } from "@/contexts/SwarmWebSocketContext";
 import { useBinanceStream } from "@/hooks/useBinanceStream";
 import type { TradingSignal } from "@/types/swarm";
+import { useTradingContext } from "@/contexts/TradingContext";
 
 /* ── Shared symbol & timeframe constants (synced with BotDashboard) ── */
 const AVAILABLE_SYMBOLS = [
@@ -62,29 +63,7 @@ export default function SignalsPage() {
   const [selectedTimeframes, setSelectedTimeframes] = useState<string[]>(["4h", "1h", "15m"]);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Bot status
-  const [botStatus, setBotStatus] = useState<{
-    is_running: boolean;
-    active_trades: number;
-    pending_count: number;
-    total_pnl: number;
-    win_rate: number;
-    signals_generated: number;
-    daily_trades: number;
-    pending_orders?: { order_id: number; symbol: string; direction: string; entry_price: number; setup_type: string }[];
-  } | null>(null);
-
-  useEffect(() => {
-    const fetchBot = async () => {
-      try {
-        const res = await fetch("/api/bot?action=status");
-        if (res.ok) setBotStatus(await res.json());
-      } catch { /* ignore */ }
-    };
-    fetchBot();
-    const iv = setInterval(fetchBot, 15_000);
-    return () => clearInterval(iv);
-  }, []);
+  const { botStatus, navigateToChart } = useTradingContext();
 
   const isWsConnected = wsStatus === "connected";
   const signals = isWsConnected && wsSignals.length > 0 ? wsSignals : restSignals;
@@ -603,7 +582,11 @@ export default function SignalsPage() {
             </button>
           </div>
         ) : (
-          <SignalFeed signals={filteredAndSortedSignals} livePrices={tickers} />
+          <SignalFeed
+            signals={filteredAndSortedSignals}
+            livePrices={tickers}
+            onSignalClick={(sig) => navigateToChart(sig.symbol, sig.timeframe)}
+          />
         )}
 
         {/* ── Upgrade CTA ── */}
