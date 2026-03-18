@@ -90,7 +90,35 @@ function ActionCard({
 export default function MarketingDashboard() {
     const [numArticles, setNumArticles] = useState(3);
     const [socialTopic, setSocialTopic] = useState("");
-    const noopResult: ActionResult = { status: "idle", message: "" };
+    const [region, setRegion] = useState("tr");
+    const [platform, setPlatform] = useState("x_twitter");
+    const [weeklyResult, setWeeklyResult] = useState<ActionResult>({ status: "idle", message: "" });
+    const [socialResult, setSocialResult] = useState<ActionResult>({ status: "idle", message: "" });
+    const [seoResult, setSeoResult] = useState<ActionResult>({ status: "idle", message: "" });
+    const [metaResult, setMetaResult] = useState<ActionResult>({ status: "idle", message: "" });
+
+    const callSwarm = async (action: string, body: Record<string, unknown>, setResult: (r: ActionResult) => void) => {
+        setResult({ status: "loading", message: "" });
+        try {
+            const res = await fetch(`/api/swarm?action=${action}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+                signal: AbortSignal.timeout(30_000),
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                setResult({ status: "error", message: err.error || `Error ${res.status}` });
+                return;
+            }
+            const data = await res.json();
+            setResult({ status: "success", message: data.message || "Task submitted successfully" });
+        } catch (e) {
+            const msg = e instanceof DOMException && e.name === "TimeoutError"
+                ? "Request timed out (30s)" : "AI Engine unreachable";
+            setResult({ status: "error", message: msg });
+        }
+    };
 
     return (
         <div className="min-h-screen" style={{ background: 'var(--u2-bg-base)' }}>
@@ -105,8 +133,18 @@ export default function MarketingDashboard() {
                     </p>
                 </div>
 
-                <div className="mb-4 px-4 py-3 rounded-xl border text-xs text-[var(--u2-text-muted)]" style={{ borderColor: 'var(--u2-border-default)', background: 'var(--u2-surface-raised)' }}>
-                    Marketing API integration is planned for Phase 5. Actions below are currently disabled.
+                <div className="mb-4 flex items-center gap-3">
+                    <label className="text-xs text-[var(--u2-text-muted)]">Region:</label>
+                    <select value={region} onChange={(e) => setRegion(e.target.value)}
+                        className="px-3 py-1.5 text-xs rounded-lg border outline-none"
+                        style={{ borderColor: 'var(--u2-border-default)', background: 'var(--u2-surface-overlay)', color: 'var(--u2-text-primary)' }}>
+                        <option value="tr">Turkce (TR)</option>
+                        <option value="en">English (EN)</option>
+                        <option value="th">Thai (TH)</option>
+                        <option value="ar">Arabic (AR)</option>
+                        <option value="ru">Russian (RU)</option>
+                        <option value="zh">Chinese (ZH)</option>
+                    </select>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -114,12 +152,11 @@ export default function MarketingDashboard() {
                     <ActionCard
                         icon={RefreshCw}
                         title="Weekly Content Cycle"
-                        description="Run the full 5-step pipeline: SEO plan → article writing → localization (6 languages) → social posts → analytics."
+                        description="Run the full 5-step pipeline: SEO plan -> article writing -> localization (6 languages) -> social posts -> analytics."
                         buttonLabel="Run Weekly Cycle"
                         buttonColor="border-[#00f0ff]/30 text-[#00f0ff] hover:bg-[#00f0ff]/10"
-                        onRun={() => {}}
-                        result={noopResult}
-                        disabled
+                        onRun={() => callSwarm("marketing-weekly-cycle", { num_articles: numArticles, target_locales: [region], primary_locale: region }, setWeeklyResult)}
+                        result={weeklyResult}
                     >
                         <div className="mt-2 mb-1">
                             <label className="text-xs text-[var(--u2-text-muted)] mb-1 block">Articles to produce</label>
@@ -129,8 +166,7 @@ export default function MarketingDashboard() {
                                 max={10}
                                 value={numArticles}
                                 onChange={(e) => setNumArticles(Number(e.target.value))}
-                                disabled
-                                className="w-20 px-2 py-1 text-xs rounded-lg border outline-none opacity-50 cursor-not-allowed"
+                                className="w-20 px-2 py-1 text-xs rounded-lg border outline-none"
                                 style={{
                                     borderColor: 'var(--u2-border-default)',
                                     background: 'var(--u2-surface-overlay)',
@@ -147,9 +183,8 @@ export default function MarketingDashboard() {
                         description="Generate X, Facebook, Instagram, and TradingView posts for a single topic without writing a full article."
                         buttonLabel="Generate Social Posts"
                         buttonColor="border-pink-500/30 text-pink-400 hover:bg-pink-500/10"
-                        onRun={() => {}}
-                        result={noopResult}
-                        disabled
+                        onRun={() => callSwarm("marketing-social-cycle", { topic: socialTopic, locale: region, platforms: [platform] }, setSocialResult)}
+                        result={socialResult}
                     >
                         <div className="mt-2 mb-1">
                             <label className="text-xs text-[var(--u2-text-muted)] mb-1 block">Topic</label>
@@ -158,14 +193,25 @@ export default function MarketingDashboard() {
                                 placeholder="e.g. BTC Elliott Wave breakout"
                                 value={socialTopic}
                                 onChange={(e) => setSocialTopic(e.target.value)}
-                                disabled
-                                className="w-full px-2 py-1 text-xs rounded-lg border outline-none opacity-50 cursor-not-allowed"
+                                className="w-full px-2 py-1 text-xs rounded-lg border outline-none"
                                 style={{
                                     borderColor: 'var(--u2-border-default)',
                                     background: 'var(--u2-surface-overlay)',
                                     color: 'var(--u2-text-primary)',
                                 }}
                             />
+                        </div>
+                        <div className="mt-2 mb-1">
+                            <label className="text-xs text-[var(--u2-text-muted)] mb-1 block">Platform</label>
+                            <select value={platform} onChange={(e) => setPlatform(e.target.value)}
+                                className="w-full px-2 py-1 text-xs rounded-lg border outline-none"
+                                style={{ borderColor: 'var(--u2-border-default)', background: 'var(--u2-surface-overlay)', color: 'var(--u2-text-primary)' }}>
+                                <option value="x_twitter">X (Twitter)</option>
+                                <option value="meta_fb">Facebook</option>
+                                <option value="meta_ig">Instagram</option>
+                                <option value="youtube">YouTube</option>
+                                <option value="seo_blog">Blog</option>
+                            </select>
                         </div>
                     </ActionCard>
 
@@ -176,9 +222,8 @@ export default function MarketingDashboard() {
                         description="Run a full SEO audit of u2algo.com. Results saved to docs/marketing/reports/. Analyzes keyword rankings, meta tags, and content gaps."
                         buttonLabel="Run SEO Audit"
                         buttonColor="border-[#ffaa00]/30 text-[#ffaa00] hover:bg-[#ffaa00]/10"
-                        onRun={() => {}}
-                        result={noopResult}
-                        disabled
+                        onRun={() => callSwarm("marketing-seo-audit", {}, setSeoResult)}
+                        result={seoResult}
                     />
 
                     {/* Meta Tags */}
@@ -188,9 +233,8 @@ export default function MarketingDashboard() {
                         description="Generate optimized meta tags for all key pages (/, /indicators, /backtest, /pricing, /education, /blog) in all 6 languages."
                         buttonLabel="Generate Meta Tags"
                         buttonColor="border-purple-500/30 text-purple-400 hover:bg-purple-500/10"
-                        onRun={() => {}}
-                        result={noopResult}
-                        disabled
+                        onRun={() => callSwarm("marketing-meta-tags", {}, setMetaResult)}
+                        result={metaResult}
                     />
                 </div>
 
