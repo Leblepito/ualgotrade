@@ -2,6 +2,7 @@ import type { IChartApi, ISeriesApi, Time } from "lightweight-charts";
 import type { DrawingState } from "@/lib/drawings";
 import { renderDrawings } from "@/lib/drawings";
 import type { TradeSetupData } from "@/components/FundingMsbSetupPanel";
+import type { ScanZone } from "@/app/analysis/page";
 
 // ── API response types ──
 
@@ -229,6 +230,7 @@ export interface OverlayIndicatorData {
   activeSetup: TradeSetupData | null | undefined;
   drawingState: DrawingState;
   tempDrawing: import("@/lib/drawings").Drawing | null;
+  scanZones?: ScanZone[];
 }
 
 export interface OverlayCanvasInfo {
@@ -440,6 +442,36 @@ export function drawIndicatorOverlays(
 
       ctx.restore();
     }
+  }
+
+  // ── FVG zones from scan data ──
+  const scanZones = data.scanZones || [];
+  const fvgZones = scanZones.filter(z => z.type === "fvg");
+  for (const fvg of fvgZones) {
+    const xDate = xForDateLocal(fvg.candle_date);
+    if (xDate == null) continue;
+    const yHigh = candleSeries.priceToCoordinate(fvg.high);
+    const yLow = candleSeries.priceToCoordinate(fvg.low);
+    if (yHigh == null || yLow == null) continue;
+
+    const xRight = xRightForBlocks;
+
+    // Fill
+    ctx.fillStyle = fvg.subtype === "bullish"
+      ? "rgba(0, 255, 136, 0.08)"
+      : "rgba(255, 51, 102, 0.08)";
+    ctx.fillRect(xDate, Math.min(yHigh, yLow), xRight - xDate, Math.abs(yLow - yHigh));
+
+    // Dashed border
+    ctx.strokeStyle = fvg.subtype === "bullish" ? "rgba(0,255,136,0.25)" : "rgba(255,51,102,0.25)";
+    ctx.setLineDash([4, 4]);
+    ctx.strokeRect(xDate, Math.min(yHigh, yLow), xRight - xDate, Math.abs(yLow - yHigh));
+    ctx.setLineDash([]);
+
+    // Label
+    ctx.font = "10px monospace";
+    ctx.fillStyle = fvg.subtype === "bullish" ? "#00ff88" : "#ff3366";
+    ctx.fillText("FVG", xDate + 4, Math.min(yHigh, yLow) + 12);
   }
 
   // ── Elliott Wave patterns ──

@@ -30,6 +30,21 @@ const AVAILABLE_SYMBOLS = [
 const TIMEFRAMES = ["15m", "1h", "4h", "1d"];
 const CHART_TIMEFRAMES = ["15m", "1h", "4h", "1d"] as const;
 
+export interface ScanZone {
+  type: "order_block" | "fvg" | "breaker_block";
+  subtype: "bullish" | "bearish";
+  high: number;
+  low: number;
+  candle_date: string;
+  is_mitigated?: boolean;
+}
+
+export interface WavePoint {
+  label: string;
+  price: number;
+  time: string;
+}
+
 interface ScanSetup {
   setup_type: string;
   direction: string;
@@ -44,6 +59,8 @@ interface ScanSetup {
   reasoning: string[];
   confirming_indicators?: string[];
   confluence_count?: number;
+  zones?: ScanZone[];
+  wave_points?: WavePoint[];
 }
 
 export default function AnalysisPage() {

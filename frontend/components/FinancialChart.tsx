@@ -10,6 +10,7 @@ import {
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import type { SealedOrderData } from "@/app/bot/bot-types";
+import type { ScanZone } from "@/app/analysis/page";
 import { addPositionOverlay, removePositionOverlay } from "./chart/PositionOverlay";
 import type { IndicatorParameters } from "@/types/indicators";
 import type { DrawingTool } from "@/components/DrawingToolbar";
@@ -57,9 +58,10 @@ interface FinancialChartProps {
   onCandleTimesReady?: (times: number[]) => void;
   activeSetup?: TradeSetupData | null;
   sealedOrders?: SealedOrderData[] | null;
+  scanZones?: ScanZone[];
 }
 
-export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval, enabledIndicators, indicatorParams = {}, activeTool = "cursor", drawingState, onDrawingComplete, onChartReady, onCandleTimesReady, activeSetup, sealedOrders }) => {
+export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval, enabledIndicators, indicatorParams = {}, activeTool = "cursor", drawingState, onDrawingComplete, onChartReady, onCandleTimesReady, activeSetup, sealedOrders, scanZones }) => {
   const drawingStateRef = useRef<DrawingState>(drawingState ?? createDrawingState());
   const activeToolRef = useRef(activeTool);
   // eslint-disable-next-line react-hooks/immutability
@@ -111,6 +113,10 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
   const activeSetupRef = useRef(activeSetup);
   // eslint-disable-next-line react-hooks/immutability
   activeSetupRef.current = activeSetup;
+
+  const scanZonesRef = useRef(scanZones);
+  // eslint-disable-next-line react-hooks/immutability
+  scanZonesRef.current = scanZones;
 
   const symbolRef = useRef(symbol);
   // eslint-disable-next-line react-hooks/immutability
@@ -362,6 +368,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
         activeSetup: activeSetupRef.current,
         drawingState: drawingStateRef.current,
         tempDrawing: tempDrawingRef.current,
+        scanZones: scanZonesRef.current || [],
       },
       { ctx, width, height, dpr },
     );
