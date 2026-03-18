@@ -1,0 +1,91 @@
+"use client";
+
+import { createContext, useContext, useState, useEffect, useMemo, useCallback, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import type { BotStatus, WalletPosition, SealedOrderData } from "@/app/bot/bot-types";
+
+interface TradingContextValue {
+  selectedSymbol: string;
+  selectedTimeframe: string;
+  setSelectedSymbol: (s: string) => void;
+  setSelectedTimeframe: (tf: string) => void;
+  botStatus: BotStatus | null;
+  activePositions: WalletPosition[];
+  sealedOrders: SealedOrderData[] | null;
+  navigateToChart: (symbol: string, timeframe?: string) => void;
+  scanTimeframe: string;
+  setScanTimeframe: (tf: string) => void;
+  isTimeframeSynced: boolean;
+}
+
+const TradingContext = createContext<TradingContextValue | null>(null);
+
+export function TradingProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const [selectedSymbol, setSelectedSymbol] = useState("BTCUSDT");
+  const [selectedTimeframe, setSelectedTimeframe] = useState("1h");
+  const [scanTimeframe, setScanTimeframe] = useState("1h");
+  const [botStatus, setBotStatus] = useState<BotStatus | null>(null);
+  const [sealedOrders, setSealedOrders] = useState<SealedOrderData[] | null>(null);
+
+  // Bot status polling (single source, 15s)
+  useEffect(() => {
+    const fetchBot = async () => {
+      try {
+        const res = await fetch("/api/bot?action=status");
+        if (res.ok) setBotStatus(await res.json());
+      } catch { /* silent */ }
+    };
+    fetchBot();
+    const iv = setInterval(fetchBot, 15_000);
+    return () => clearInterval(iv);
+  }, []);
+
+  // Sealed orders (per symbol, 15s)
+  useEffect(() => {
+    if (!selectedSymbol) return;
+    const fetchSealed = async () => {
+      try {
+        const res = await fetch(`/api/bot?action=sealed-orders&symbol=${selectedSymbol}`);
+        if (res.ok) {
+          const data = await res.json();
+          setSealedOrders(data.seals?.length ? data.seals : null);
+        } else {
+          setSealedOrders(null);
+        }
+      } catch { setSealedOrders(null); }
+    };
+    fetchSealed();
+    const iv = setInterval(fetchSealed, 15_000);
+    return () => clearInterval(iv);
+  }, [selectedSymbol]);
+
+  const activePositions = useMemo(() => {
+    return botStatus?.wallet?.positions?.filter(
+      (p: WalletPosition) => Math.abs(p.position_amt) > 0
+    ) ?? [];
+  }, [botStatus]);
+
+  const isTimeframeSynced = scanTimeframe === selectedTimeframe;
+
+  const navigateToChart = useCallback((symbol: string, timeframe?: string) => {
+    setSelectedSymbol(symbol);
+    if (timeframe) setSelectedTimeframe(timeframe);
+    router.push(`/analysis?tab=chart&symbol=${symbol}&tf=${timeframe || selectedTimeframe}`);
+  }, [router, selectedTimeframe]);
+
+  const value = useMemo(() => ({
+    selectedSymbol, selectedTimeframe, setSelectedSymbol, setSelectedTimeframe,
+    botStatus, activePositions, sealedOrders, navigateToChart,
+    scanTimeframe, setScanTimeframe, isTimeframeSynced,
+  }), [selectedSymbol, selectedTimeframe, botStatus, activePositions, sealedOrders,
+       navigateToChart, scanTimeframe, isTimeframeSynced]);
+
+  return <TradingContext.Provider value={value}>{children}</TradingContext.Provider>;
+}
+
+export function useTradingContext() {
+  const ctx = useContext(TradingContext);
+  if (!ctx) throw new Error("useTradingContext must be used within TradingProvider");
+  return ctx;
+}

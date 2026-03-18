@@ -7,6 +7,7 @@ import { getSiteOrigin, getSiteUrl, OG_IMAGE_PATH, SITE_DESCRIPTION, SITE_NAME }
 import { I18nProvider } from "@/lib/i18n/context";
 import { ExpertChatWrapper } from "@/components/ExpertChatWrapper";
 import { SwarmProvider } from "@/contexts/SwarmWebSocketContext";
+import { TradingProvider } from "@/contexts/TradingContext";
 import { SignalNotificationTray } from "@/components/SignalNotificationTray";
 import { OnboardingWizard } from "@/components/OnboardingWizard";
 import { NotificationBanner } from "@/components/NotificationBanner";
@@ -203,13 +204,15 @@ export default function RootLayout({
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }} />
         <I18nProvider>
           <SwarmProvider>
-            <main id="main-content">
-              {children}
-            </main>
-            <SignalNotificationTray />
-            <ExpertChatWrapper />
-            <OnboardingWizard />
-            <NotificationBanner />
+            <TradingProvider>
+              <main id="main-content">
+                {children}
+              </main>
+              <SignalNotificationTray />
+              <ExpertChatWrapper />
+              <OnboardingWizard />
+              <NotificationBanner />
+            </TradingProvider>
           </SwarmProvider>
         </I18nProvider>
         <MobileNav />
