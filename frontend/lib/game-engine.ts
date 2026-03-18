@@ -91,7 +91,9 @@ export const DAILY_LIMITS: Partial<Record<GameId, Record<PlanCode, number>>> = {
 };
 
 export function canPlayGame(gameId: GameId, plan: PlanCode): boolean {
-  return GAME_ACCESS[gameId].includes(plan);
+  const access = GAME_ACCESS[gameId];
+  if (!access) return true; // unknown games default to accessible
+  return access.includes(plan);
 }
 
 export function getRemainingRounds(gameId: GameId, plan: PlanCode): number {
