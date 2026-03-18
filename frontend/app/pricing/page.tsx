@@ -8,6 +8,10 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/Footer";
 import { getAccessToken } from "@/lib/auth";
 import { useUser } from "@/hooks/useUser";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Separator } from "@/components/ui/separator";
 
 type Plan = {
   code: "free" | "pro" | "premium";
@@ -263,92 +267,79 @@ function PricingContent() {
 
             <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
               {plans.map((p) => (
-                <div
+                <Card
                   key={p.code}
-                  className={`relative flex flex-col rounded-lg border p-5 sm:p-6 overflow-hidden ${p.highlight
+                  className={`relative flex flex-col overflow-hidden ${p.highlight
                       ? "border-[#00f0ff]/30 bg-[#00f0ff]/5"
                       : ""
                     } ${isCurrentPlan(p.code) ? "ring-1 ring-[#00f0ff]/50" : ""}`}
                   style={!p.highlight ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)" } : undefined}
                 >
-                  {p.highlight && (
-                    <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#00f0ff]/20 bg-[#00f0ff]/10 px-2.5 py-1 text-[10px] font-bold text-[#00f0ff]">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#00f0ff]" />
-                      MOST POPULAR
+                  <CardHeader className="gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      {p.highlight && (
+                        <Badge variant="outline" className="border-[#00f0ff]/30 text-[#00f0ff] bg-[#00f0ff]/10 text-[10px]">
+                          MOST POPULAR
+                        </Badge>
+                      )}
+                      {isCurrentPlan(p.code) && (
+                        <Badge variant="outline" className="border-[#00ff88]/30 text-[#00ff88] bg-[#00ff88]/10 text-[10px]">
+                          YOUR PLAN
+                        </Badge>
+                      )}
                     </div>
-                  )}
-
-                  {isCurrentPlan(p.code) && (
-                    <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#00ff88]/20 bg-[#00ff88]/10 px-2.5 py-1 text-[10px] font-bold text-[#00ff88]">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#00ff88]" />
-                      YOUR PLAN
+                    <div className="flex items-baseline justify-between gap-3">
+                      <CardTitle className="text-xl font-bold font-display" style={{ color: "var(--u2-text-primary)" }}>{p.name}</CardTitle>
+                      <div className="text-sm font-semibold" style={{ color: "var(--u2-text-muted)" }}>
+                        <span className="font-mono-nums">{p.price}</span>
+                        {p.period && <span>{p.period}</span>}
+                      </div>
                     </div>
-                  )}
+                    <p className="text-sm" style={{ color: "var(--u2-text-muted)" }}>{p.subtitle}</p>
+                  </CardHeader>
 
-                  <div className="flex items-baseline justify-between gap-3">
-                    <div className="text-xl font-bold font-display" style={{ color: "var(--u2-text-primary)" }}>{p.name}</div>
-                    <div className="text-sm font-semibold" style={{ color: "var(--u2-text-muted)" }}>
-                      <span className="font-mono-nums">{p.price}</span>
-                      {p.period && <span style={{ color: "var(--u2-text-muted)" }}>{p.period}</span>}
-                    </div>
-                  </div>
-                  <div className="mt-2 text-sm" style={{ color: "var(--u2-text-muted)" }}>{p.subtitle}</div>
+                  <CardContent className="flex-1">
+                    <ul className="space-y-2.5 text-sm" style={{ color: "var(--u2-text-muted)" }}>
+                      {p.bullets.map((b) => (
+                        <li key={b} className="flex gap-2">
+                          <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full" style={{ background: "var(--u2-text-muted)" }} />
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
 
-                  <ul className="mt-5 space-y-2.5 text-sm" style={{ color: "var(--u2-text-muted)" }}>
-                    {p.bullets.map((b) => (
-                      <li key={b} className="flex gap-2">
-                        <span className="mt-1.5 h-1.5 w-1.5 rounded-full" style={{ background: "var(--u2-text-muted)" }} />
-                        <span>{b}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="mt-auto pt-6 space-y-2">
+                  <CardFooter className="flex-col gap-2 bg-transparent border-t-0 pt-0 pb-5 px-4">
                     {/* Free plan — Get Started or Current plan */}
                     {!isPaidPlan(p.code) && (
                       isCurrentPlan(p.code) ? (
-                        <button
-                          type="button"
-                          disabled
-                          className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold cursor-not-allowed"
-                          style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" }}
-                        >
+                        <Button variant="outline" disabled className="w-full">
                           Current plan
-                        </button>
+                        </Button>
                       ) : (
-                        <Link
-                          href="/auth"
-                          className="block w-full rounded-lg px-4 py-2.5 text-sm font-semibold text-center transition-colors hover:opacity-80"
-                          style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-primary)" }}
-                        >
+                        <Button variant="outline" className="w-full" render={<Link href="/api/auth/signup" />}>
                           Get Started
-                        </Link>
+                        </Button>
                       )
                     )}
 
                     {/* Paid plan — payment methods */}
                     {isPaidPlan(p.code) && isCurrentPlan(p.code) && (
-                      <button
-                        type="button"
-                        disabled
-                        className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold cursor-not-allowed"
-                        style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" }}
-                      >
+                      <Button variant="outline" disabled className="w-full">
                         Current plan
-                      </button>
+                      </Button>
                     )}
 
                     {isPaidPlan(p.code) && !isCurrentPlan(p.code) && (
-                      <div className="relative" data-payment-menu>
+                      <div className="relative w-full" data-payment-menu>
                         {/* Main upgrade button — Card/Bank */}
-                        <button
-                          type="button"
+                        <Button
                           disabled={loading?.startsWith(p.code) ?? false}
                           onClick={() => handleUpgrade(p.code, "card")}
-                          className={`w-full rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors bg-[#00f0ff] text-black font-bold hover:bg-[#00f0ff]/80 ${loading?.startsWith(p.code) ? "opacity-50 cursor-wait" : ""}`}
+                          className={`w-full bg-[#00f0ff] text-black font-bold hover:bg-[#00f0ff]/80 ${loading?.startsWith(p.code) ? "opacity-50 cursor-wait" : ""}`}
                         >
                           {loading?.startsWith(p.code) ? "Redirecting..." : "Subscribe with Card / Bank"}
-                        </button>
+                        </Button>
 
                         {/* More payment options toggle */}
                         <button
@@ -411,9 +402,51 @@ function PricingContent() {
                         )}
                       </div>
                     )}
-                  </div>
-                </div>
+                  </CardFooter>
+                </Card>
               ))}
+            </div>
+
+            {/* Feature comparison matrix */}
+            <div className="mt-10">
+              <h2 className="text-xl font-bold font-display mb-4" style={{ color: "var(--u2-text-primary)" }}>Feature Comparison</h2>
+              <div className="rounded-lg overflow-hidden" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
+                      <th className="text-left px-5 py-3 font-semibold" style={{ color: "var(--u2-text-muted)" }}>Feature</th>
+                      <th className="px-5 py-3 font-semibold text-center" style={{ color: "var(--u2-text-primary)" }}>Free</th>
+                      <th className="px-5 py-3 font-semibold text-center text-[#00f0ff]">Pro</th>
+                      <th className="px-5 py-3 font-semibold text-center" style={{ color: "#ffaa00" }}>Premium</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      { feature: "Bot count", free: "1", pro: "3", premium: "Unlimited" },
+                      { feature: "Backtests / day", free: "—", pro: "50", premium: "Unlimited" },
+                      { feature: "Alerts", free: "3", pro: "20", premium: "Unlimited" },
+                      { feature: "Indicators", free: "S/R", pro: "+SMC", premium: "+EW + all" },
+                      { feature: "Marketplace sell", free: false, pro: true, premium: true },
+                      { feature: "Priority support", free: false, pro: false, premium: true },
+                    ].map((row, i) => (
+                      <tr key={row.feature} style={i > 0 ? { borderTop: "1px solid var(--u2-border-subtle)" } : undefined}>
+                        <td className="px-5 py-3 font-medium" style={{ color: "var(--u2-text-muted)" }}>{row.feature}</td>
+                        {[row.free, row.pro, row.premium].map((val, j) => (
+                          <td key={j} className="px-5 py-3 text-center">
+                            {typeof val === "boolean" ? (
+                              val
+                                ? <span className="text-[#00ff88] font-bold">&#10003;</span>
+                                : <span style={{ color: "var(--u2-text-muted)" }}>&#10007;</span>
+                            ) : (
+                              <span style={{ color: j === 0 ? "var(--u2-text-muted)" : j === 1 ? "var(--u2-text-primary)" : "#ffaa00" }}>{val}</span>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
