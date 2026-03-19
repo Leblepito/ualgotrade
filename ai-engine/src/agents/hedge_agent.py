@@ -15,9 +15,61 @@ Note: Funding rate arbitrage signals are handled separately by the arbitrage bot
 
 import logging
 import time
+from collections import defaultdict
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
+
+# ── Conflict Resolution Priority (lower = higher priority) ────────────
+HEDGE_TRIGGER_PRIORITY = {
+    "kill_switch": 1,
+    "wave5_protective": 2,
+    "range_break": 3,
+    "correlation": 4,
+    "funding_drag": 5,
+}
+
+
+def resolve_hedge_conflicts(signals: list) -> list:
+    """Keep only the highest-priority signal per symbol.
+
+    Priority is determined by matching the reason prefix (before ':')
+    against HEDGE_TRIGGER_PRIORITY. Unknown prefixes get priority 99.
+    """
+    if not signals:
+        return []
+
+    by_symbol: dict[str, list] = defaultdict(list)
+    for sig in signals:
+        by_symbol[sig.symbol].append(sig)
+
+    result = []
+    for symbol, group in by_symbol.items():
+        best = min(
+            group,
+            key=lambda s: HEDGE_TRIGGER_PRIORITY.get(
+                s.reason.split(":")[0].strip(), 99
+            ),
+        )
+        result.append(best)
+    return result
+
+
+class HedgeCooldownTracker:
+    """Prevents rapid-fire hedge triggers on the same symbol."""
+
+    def __init__(self, cooldown_seconds: int = 60):
+        self._cooldown = cooldown_seconds
+        self._last_trigger: dict[str, float] = {}
+
+    def can_trigger(self, symbol: str) -> bool:
+        last = self._last_trigger.get(symbol)
+        if last is None:
+            return True
+        return (time.time() - last) >= self._cooldown
+
+    def record(self, symbol: str) -> None:
+        self._last_trigger[symbol] = time.time()
 
 
 @dataclass
