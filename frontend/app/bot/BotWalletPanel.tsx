@@ -181,6 +181,24 @@ export default function BotWalletPanel({
         </div>
       )}
 
+      {/* Shared Wallet Info — cooperative mode */}
+      {status?.cooperative_mode && status?.combined && (
+        <div className="flex gap-3">
+          <div className="flex-1 bg-zinc-800/50 rounded-lg p-3 border border-zinc-700/50">
+            <p className="text-[10px] text-slate-500 uppercase tracking-widest">Allocated</p>
+            <p className="text-lg font-semibold font-mono-nums text-white">
+              ${(status.combined.shared_wallet_allocated ?? 0).toFixed(2)}
+            </p>
+          </div>
+          <div className="flex-1 bg-zinc-800/50 rounded-lg p-3 border border-zinc-700/50">
+            <p className="text-[10px] text-slate-500 uppercase tracking-widest">Available</p>
+            <p className="text-lg font-semibold font-mono-nums text-[#00ff88]">
+              ${(status.combined.shared_wallet_available ?? 0).toFixed(2)}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Full Positions Table */}
       {positions.length > 0 ? (
         <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] overflow-hidden">
@@ -203,6 +221,7 @@ export default function BotWalletPanel({
                   <th className="px-4 py-2.5 text-right">ROE%</th>
                   <th className="px-4 py-2.5 text-center">Lev</th>
                   <th className="px-4 py-2.5 text-right">Liq. Price</th>
+                  <th className="px-4 py-2.5 text-right">Source</th>
                   <th className="px-4 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
@@ -236,6 +255,15 @@ export default function BotWalletPanel({
                       <span className="text-[10px] font-bold text-[#ffaa00] bg-[#ffaa00]/10 px-1.5 py-0.5 rounded-sm font-mono-nums">{p.leverage}x</span>
                     </td>
                     <td className="px-4 py-2.5 text-right text-xs font-mono-nums text-[#ff3366]/60">${fmtUsd(p.liquidation_price)}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded ${
+                        (p as WalletPosition & { source?: string }).source === "hedge"
+                          ? "bg-orange-500/20 text-orange-400"
+                          : "bg-blue-500/20 text-blue-400"
+                      }`}>
+                        {(p as WalletPosition & { source?: string }).source === "hedge" ? "Hedge" : "EW-SMC"}
+                      </span>
+                    </td>
                     <td className="px-4 py-2.5 text-right">
                       <div className="flex items-center justify-end gap-1">
                         {onViewChart && (
