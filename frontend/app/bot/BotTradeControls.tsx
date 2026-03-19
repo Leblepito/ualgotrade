@@ -97,6 +97,7 @@ export default function BotTradeControls({
                       <th className="px-3 py-3 text-right">SL / TP</th>
                       <th className="px-3 py-3 text-right">PnL</th>
                       <th className="px-3 py-3 text-right">Status</th>
+                      <th className="px-3 py-3 text-right">Source</th>
                     </tr>
                   </thead>
                   <tbody>

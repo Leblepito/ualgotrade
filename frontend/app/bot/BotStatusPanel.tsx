@@ -95,6 +95,15 @@ function TradeRow({ trade }: { trade: Trade }) {
           </span>
           <div className="text-[9px] text-slate-700 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity">{expanded ? "COLLAPSE" : "EXPAND"}</div>
         </td>
+        <td className="px-3 py-3 text-right">
+          <span className={`text-[10px] px-1.5 py-0.5 rounded ${
+            (trade as Trade & { source?: string }).source === "hedge"
+              ? "bg-orange-500/20 text-orange-400"
+              : "bg-blue-500/20 text-blue-400"
+          }`}>
+            {(trade as Trade & { source?: string }).source === "hedge" ? "Hedge" : "EW-SMC"}
+          </span>
+        </td>
       </tr>
       {expanded && (
         <tr className="border-b border-white/[0.04] bg-[#080c14]">
@@ -219,35 +228,71 @@ export default function BotStatusPanel({
 
       {/* PnL Summary Cards */}
       {status && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
-            <p className="text-[9px] text-slate-600 uppercase tracking-widest">Daily P&L</p>
-            <p className={`text-lg font-bold font-mono-nums ${(status.daily_pnl || 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-              {(status.daily_pnl || 0) >= 0 ? "+" : ""}${(status.daily_pnl || 0).toFixed(2)}
-            </p>
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
+              <p className="text-[9px] text-slate-600 uppercase tracking-widest">Daily P&L</p>
+              <p className={`text-lg font-bold font-mono-nums ${(status.daily_pnl || 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                {(status.daily_pnl || 0) >= 0 ? "+" : ""}${(status.daily_pnl || 0).toFixed(2)}
+              </p>
+            </div>
+            <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
+              <p className="text-[9px] text-slate-600 uppercase tracking-widest">
+                {status.cooperative_mode ? "Combined PnL" : "Total P&L"}
+              </p>
+              <p className={`text-lg font-bold font-mono-nums ${((status.cooperative_mode ? status.combined?.total_pnl : status.total_pnl) || 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                {((status.cooperative_mode ? status.combined?.total_pnl : status.total_pnl) || 0) >= 0 ? "+" : ""}${((status.cooperative_mode ? status.combined?.total_pnl : status.total_pnl) || 0).toFixed(2)}
+              </p>
+              {status.cooperative_mode && (
+                <p className="text-[9px] text-slate-600 font-mono-nums mt-0.5">EW-SMC + Hedge</p>
+              )}
+            </div>
+            <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
+              <p className="text-[9px] text-slate-600 uppercase tracking-widest">Win Rate</p>
+              <p className="text-lg font-bold font-mono-nums text-white">
+                {(status.win_rate || 0).toFixed(1)}%
+              </p>
+              <p className="text-[10px] text-slate-500 font-mono-nums">
+                {status.win_count || 0}W / {status.loss_count || 0}L
+              </p>
+            </div>
+            <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
+              <p className="text-[9px] text-slate-600 uppercase tracking-widest">Profit Factor</p>
+              <p className={`text-lg font-bold font-mono-nums ${(status.profit_factor || 0) >= 1 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                {(status.profit_factor || 0).toFixed(2)}x
+              </p>
+            </div>
           </div>
-          <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
-            <p className="text-[9px] text-slate-600 uppercase tracking-widest">Total P&L</p>
-            <p className={`text-lg font-bold font-mono-nums ${(status.total_pnl || 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-              {(status.total_pnl || 0) >= 0 ? "+" : ""}${(status.total_pnl || 0).toFixed(2)}
-            </p>
-          </div>
-          <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
-            <p className="text-[9px] text-slate-600 uppercase tracking-widest">Win Rate</p>
-            <p className="text-lg font-bold font-mono-nums text-white">
-              {(status.win_rate || 0).toFixed(1)}%
-            </p>
-            <p className="text-[10px] text-slate-500 font-mono-nums">
-              {status.win_count || 0}W / {status.loss_count || 0}L
-            </p>
-          </div>
-          <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
-            <p className="text-[9px] text-slate-600 uppercase tracking-widest">Profit Factor</p>
-            <p className={`text-lg font-bold font-mono-nums ${(status.profit_factor || 0) >= 1 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-              {(status.profit_factor || 0).toFixed(2)}x
-            </p>
-          </div>
-        </div>
+
+          {/* Cooperative Mode — additional KPIs */}
+          {status.cooperative_mode && status.hedge && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <KpiCard
+                label="Market Regime"
+                value={status.hedge.market_regime}
+                accent={
+                  status.hedge.market_regime === "RANGING" ? "green" :
+                  status.hedge.market_regime === "TRENDING" ? "red" : "amber"
+                }
+              />
+              <KpiCard
+                label="Hedge PnL"
+                value={`$${(status.hedge.hedge_pnl ?? 0).toFixed(2)}`}
+                accent={(status.hedge.hedge_pnl ?? 0) >= 0 ? "green" : "red"}
+              />
+              <KpiCard
+                label="Hedge Positions"
+                value={String(status.hedge.active_hedges ?? 0)}
+                accent="cyan"
+              />
+              <KpiCard
+                label="Wallet Available"
+                value={status.combined?.shared_wallet_available != null ? `$${status.combined.shared_wallet_available.toFixed(0)}` : "—"}
+                accent="purple"
+              />
+            </div>
+          )}
+        </>
       )}
 
       {/* Positions Summary */}
