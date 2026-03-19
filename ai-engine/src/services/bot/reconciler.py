@@ -206,7 +206,9 @@ class OrderReconciler:
                     pos_side = trade.position_side or None
                     position_qty = self._client.round_quantity(pos_amt, info)
 
-                    # ── Trailing profit ──
+                    # ── Trailing profit (SKIP for sealed trades) ──
+                    if getattr(trade, '_sealed', False):
+                        continue  # Sealed: SL/TP immutable until SL/TP fills
                     mark_price = float(pos_data.get("mark_price", 0))
                     if mark_price > 0 and trade.entry_price > 0:
                         if trade.direction == "LONG":
@@ -233,16 +235,17 @@ class OrderReconciler:
                                 state_changed = True
                                 continue
 
-                    # ── Timeframe re-analysis ──
-                    tf_seconds = self._TF_SECONDS.get(trade.timeframe, 3600)
-                    if now - (trade._last_analysis_time or 0) >= tf_seconds:
-                        changed = await self._reanalyze_position(trade, position_qty, sl_side, pos_side, info, now)
-                        if changed:
-                            state_changed = True
-                            continue
+                    # ── Timeframe re-analysis (SKIP for sealed trades) ──
+                    if not getattr(trade, '_sealed', False):
+                        tf_seconds = self._TF_SECONDS.get(trade.timeframe, 3600)
+                        if now - (trade._last_analysis_time or 0) >= tf_seconds:
+                            changed = await self._reanalyze_position(trade, position_qty, sl_side, pos_side, info, now)
+                            if changed:
+                                state_changed = True
+                                continue
 
-                    # ── Position has NO orders -> place SL/TP ──
-                    if not has_sl and not has_tp:
+                    # ── Position has NO orders -> place SL/TP (SKIP for sealed) ──
+                    if not has_sl and not has_tp and not getattr(trade, '_sealed', False):
                         cooldown_ok = now - getattr(trade, '_last_order_attempt', 0) > _ORDER_COOLDOWN
                         if cooldown_ok:
                             # If trade has no SL/TP levels, set fallback
