@@ -8,6 +8,8 @@ import { useState, useEffect, useCallback } from "react";
 
 interface HedgeBotDetailProps {
   isAdmin: boolean;
+  cooperativeMode?: boolean;
+  onSelectBot?: (botId: string) => void;
 }
 
 interface HedgePosition {
@@ -131,7 +133,7 @@ function StatCard({
 /*  Main Component                                                      */
 /* ================================================================== */
 
-export default function HedgeBotDetail({ isAdmin }: HedgeBotDetailProps) {
+export default function HedgeBotDetail({ isAdmin, cooperativeMode, onSelectBot }: HedgeBotDetailProps) {
   const [status, setStatus] = useState<HedgeBotStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -163,6 +165,26 @@ export default function HedgeBotDetail({ isAdmin }: HedgeBotDetailProps) {
     if (ok) await refresh();
     setToggling(false);
   };
+
+  /* ---- Cooperative Mode redirect ---- */
+  if (cooperativeMode) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-sm text-zinc-400 mb-2">
+          Hedge Bot is running in Cooperative Mode alongside EW-SMC Trader.
+        </p>
+        <p className="text-[10px] text-zinc-600 mb-5">
+          All metrics, positions, and controls are unified in the EW-SMC dashboard.
+        </p>
+        <button
+          onClick={() => onSelectBot?.("ew-smc")}
+          className="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-bold rounded-lg transition-colors"
+        >
+          View Unified Dashboard
+        </button>
+      </div>
+    );
+  }
 
   /* ---- Loading ---- */
   if (loading) {
