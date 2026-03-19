@@ -1,6 +1,7 @@
 """MessageBus — Inter-agent communication via in-process pub/sub."""
 
 import logging
+import time
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -23,6 +24,15 @@ TOPIC_RECONCILIATION_FIX = "reconciliation.fix_applied"
 TOPIC_AGENTS_FAILED = "signal.all_agents_failed"
 TOPIC_TRADE_LESSON = "trade.lesson"
 
+# Cross-bot coordination topics
+TOPIC_HEDGE_OPENED = "hedge.opened"
+TOPIC_HEDGE_CLOSED = "hedge.closed"
+TOPIC_HEDGE_RANGE_UPDATE = "hedge.range_update"
+TOPIC_POSITION_TP1_HIT = "position.tp1_hit"
+TOPIC_POSITION_CLOSED = "position.closed"
+TOPIC_PORTFOLIO_SNAPSHOT = "portfolio.snapshot"
+TOPIC_EW_WAVE_CONTEXT = "ew.wave_context"
+
 
 @dataclass
 class AgentMessage:
@@ -32,6 +42,7 @@ class AgentMessage:
     payload: dict[str, Any]
     timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     priority: int = 0  # higher = more important
+    sequence: int = 0
 
 
 class MessageBus:
@@ -41,6 +52,8 @@ class MessageBus:
         self._subscribers: dict[str, list[Callable]] = defaultdict(list)
         self._message_log: deque[AgentMessage] = deque(maxlen=1000)
         self._dead_letters: deque[dict] = deque(maxlen=100)
+        self._sequence: int = 0
+        self._throttle: dict[str, float] = {}
 
     def subscribe(self, topic: str, handler: Callable[[AgentMessage], Coroutine]):
         """Subscribe a handler to a topic."""
@@ -51,8 +64,22 @@ class MessageBus:
         if handler in self._subscribers[topic]:
             self._subscribers[topic].remove(handler)
 
-    async def publish(self, message: AgentMessage):
+    async def publish(
+        self,
+        message: AgentMessage,
+        throttle_key: str | None = None,
+        throttle_seconds: float = 0,
+    ):
         """Publish a message to all subscribers of its topic."""
+        if throttle_key and throttle_seconds > 0:
+            now = time.monotonic()
+            last = self._throttle.get(throttle_key)
+            if last is not None and (now - last) < throttle_seconds:
+                return
+            self._throttle[throttle_key] = now
+
+        self._sequence += 1
+        message.sequence = self._sequence
         self._message_log.append(message)
 
         handlers = self._subscribers.get(message.topic, [])
