@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     # AI Model
     gemini_api_key: str = ""
 
+    # COWORK-main Bridge (ireska.com/world 3D visualization)
+    cowork_bridge_url: str = "http://localhost:8888"
+    cowork_bridge_enabled: bool = False
+
     model_config = {"env_prefix": "U2ALGO_", "env_file": ".env"}
 
 

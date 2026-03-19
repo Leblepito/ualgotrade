@@ -188,8 +188,25 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("Auto-restart failed (non-fatal): %s", e)
 
+    # Start COWORK-main bridge if enabled
+    if settings.cowork_bridge_enabled:
+        try:
+            from src.services.cowork_bridge import cowork_bridge
+            cowork_bridge._url = settings.cowork_bridge_url
+            await cowork_bridge.start()
+        except Exception as e:
+            logger.warning("Cowork bridge start failed (non-fatal): %s", e)
+
     yield
     stop_scheduler()
+
+    # Stop COWORK-main bridge
+    if settings.cowork_bridge_enabled:
+        try:
+            from src.services.cowork_bridge import cowork_bridge
+            await cowork_bridge.stop()
+        except Exception as e:
+            logger.debug("Cowork bridge stop failed: %s", e)
 
     # Stop Telegram bot gracefully
     try:
