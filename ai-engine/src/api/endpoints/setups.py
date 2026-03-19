@@ -425,6 +425,14 @@ async def start_trading_bot(request: StartBotRequest):
                 _cooperative_mode_active = True
                 logger.info("Cooperative mode: Hedge Bot started alongside EW-SMC")
 
+                # Notify COWORK-main 3D world
+                try:
+                    from src.services.cowork_bridge import cowork_bridge
+                    await cowork_bridge.send_bot_status("ew-smc-bot", True)
+                    await cowork_bridge.send_bot_status("hedge-bot", True)
+                except Exception:
+                    pass
+
                 # Persist cooperative flag for auto-restart
                 import os as _os, json as _json
                 _cpath = _os.getenv("BOT_CONFIG_FILE", "/tmp/bot_last_config.json")
@@ -437,6 +445,13 @@ async def start_trading_bot(request: StartBotRequest):
                     _json.dump(_csaved, _cf)
             else:
                 logger.warning("Cooperative mode requested but EW-SMC failed to start")
+
+        # Notify COWORK-main about EW-SMC start (even without cooperative)
+        try:
+            from src.services.cowork_bridge import cowork_bridge
+            await cowork_bridge.send_bot_status("ew-smc-bot", True)
+        except Exception:
+            pass
 
         return {"started": True, "status": status, "cooperative_mode": _cooperative_mode_active}
     except Exception as e:
@@ -455,6 +470,13 @@ async def stop_trading_bot():
             try:
                 await stop_hedge_bot()
                 logger.info("Cooperative mode: Hedge Bot stopped alongside EW-SMC")
+                # Notify COWORK-main 3D world
+                try:
+                    from src.services.cowork_bridge import cowork_bridge
+                    await cowork_bridge.send_bot_status("ew-smc-bot", False)
+                    await cowork_bridge.send_bot_status("hedge-bot", False)
+                except Exception:
+                    pass
             except Exception as e:
                 logger.warning("Failed to stop hedge bot: %s", e)
             _cooperative_mode_active = False
