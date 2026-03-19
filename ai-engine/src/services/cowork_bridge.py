@@ -74,6 +74,26 @@ class CoworkBridge:
         except Exception as e:
             logger.debug("Cowork bridge event failed: %s", e)
 
+        # Also send to Telegram for important events
+        telegram_events = {"trade_opened", "trade_closed", "bot_started", "bot_stopped", "hedge_opened"}
+        if event_type in telegram_events:
+            try:
+                from src.services.telegram_bot import send_alert
+                icon_map = {
+                    "trade_opened": "📈", "trade_closed": "📉",
+                    "bot_started": "🤖", "bot_stopped": "⏹️",
+                    "hedge_opened": "🛡️",
+                }
+                icon = icon_map.get(event_type, "📡")
+                msg = f"{icon} <b>u2Supervisor:</b> {event_type} → {agent_id}"
+                if data.get("symbol"):
+                    msg += f"\nSymbol: <code>{data['symbol']}</code>"
+                if data.get("direction"):
+                    msg += f" | {data['direction']}"
+                await send_alert(msg)
+            except Exception:
+                pass
+
     # ── MessageBus Handlers ──────────────────────────────────────
 
     async def _on_trade_opened(self, msg: AgentMessage):
