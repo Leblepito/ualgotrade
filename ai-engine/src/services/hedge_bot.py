@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 import httpx
 
 from src.config import settings
+from src.indicators.market_regime import RegimeResult, detect_regime
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,7 @@ class HedgeBot:
         self._wallet_cache: dict | None = None
         self._wallet_error: str | None = None
         self._sr_cache: dict[str, dict] = {}  # symbol -> {support, resistance, updated_at}
+        self._current_regime: RegimeResult | None = None
 
     async def start(self, config: dict | None = None):
         if config:
@@ -392,6 +394,10 @@ class HedgeBot:
             "range_pct": round((resistance - support) / current_price * 100, 2),
         }
 
+    def _get_scaled_position_pct(self, regime: RegimeResult) -> float:
+        """Return position_pct scaled by regime's position_scale."""
+        return self.config.position_pct * regime.position_scale
+
     async def _check_symbol(self, symbol: str):
         """Check if price is near S/R for a hedge entry.
 
@@ -401,6 +407,17 @@ class HedgeBot:
         """
         if not self._trading_client:
             return
+
+        # --- Regime gate: skip trending markets ---
+        try:
+            regime_klines = await self._fetch_klines(symbol, "4h")
+            regime = detect_regime(regime_klines)
+            if regime.regime == "TRENDING":
+                logger.info("REGIME SKIP: %s is TRENDING (ADX=%.2f) — skipping", symbol, regime.adx_value)
+                return None
+            self._current_regime = regime
+        except Exception as e:
+            logger.warning("Regime detection failed for %s: %s — proceeding without filter", symbol, e)
 
         open_count = sum(1 for h in self.active_hedges if h.status == "open")
         if open_count >= self.config.max_hedge_positions:
@@ -454,7 +471,12 @@ class HedgeBot:
             if self._wallet_cache and self._wallet_cache.get("available_balance"):
                 available = self._wallet_cache["available_balance"]
 
-            position_usdt = available * (self.config.position_pct / 100)
+            effective_pct = (
+                self._get_scaled_position_pct(self._current_regime)
+                if self._current_regime
+                else self.config.position_pct
+            )
+            position_usdt = available * (effective_pct / 100)
 
             # Fibonacci range levels for SL/TP
             sr = self._sr_cache.get(symbol)
