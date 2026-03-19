@@ -13,6 +13,7 @@ import time
 import httpx
 
 from src.config import settings
+from src.core.portfolio_risk import PortfolioRiskManager
 from src.services.binance_ws import get_24h_volume
 from src.services.setup_manager import save_setup
 from src.services.telegram_notifier import send_alert
@@ -43,6 +44,7 @@ class TradeExecutor:
         funding_rates_ref=None,
         last_funding_rate_ref=None,
         trade_counter_ref: list | None = None,
+        risk_manager: PortfolioRiskManager | None = None,
     ):
         self._client = trading_client
         self._order_placer = order_placer
@@ -60,6 +62,7 @@ class TradeExecutor:
         self._funding_rates_ref = funding_rates_ref        # callable -> dict
         self._last_funding_rate_ref = last_funding_rate_ref # callable -> dict|None
         self._trade_counter_ref = trade_counter_ref or [0]  # mutable list [int]
+        self._risk_manager = risk_manager
 
         # Volume filter state (private to executor)
         self._top_volume_coins: list[str] = []
@@ -404,6 +407,14 @@ class TradeExecutor:
             elif direction == "SHORT" and fr < -0.05:
                 logger.warning("REJECTED %s SHORT: funding rate %.4f%% too negative (<-0.05%%)", symbol, fr)
                 return
+
+        # Portfolio risk budget check
+        try:
+            if self._risk_manager and not self._risk_manager.can_open_position("ew-smc"):
+                logger.warning("[%s] Blocked by portfolio risk budget", symbol)
+                return None
+        except Exception as e:
+            logger.debug("Risk budget check failed: %s", e)
 
         # Position sizing
         available_balance = self._state.portfolio_usdt

@@ -68,6 +68,17 @@ class LifecycleMixin:
                     if real_balance > self.state.max_portfolio:
                         self.state.max_portfolio = real_balance
                     logger.info("Portfolio synced from Binance wallet: $%.2f", real_balance)
+
+                    # Sync shared wallet + risk manager
+                    try:
+                        self._shared_wallet.update(
+                            total_balance=real_balance,
+                            available_balance=wallet.get("available_balance", 0),
+                            positions=wallet.get("positions", []),
+                        )
+                        self._risk_manager.update_balance(real_balance)
+                    except Exception as e:
+                        logger.debug("Shared wallet/risk sync failed on start: %s", e)
                 else:
                     self._wallet_error = (
                         "Wallet returned zero balance — check API keys match the correct "
@@ -229,6 +240,22 @@ class LifecycleMixin:
             self._wallet_cache = await self._trading_client.get_wallet_summary()
             self._wallet_last_fetch = now
             self._wallet_error = None
+
+            # Sync shared wallet + risk manager
+            if self._wallet_cache:
+                try:
+                    wb = self._wallet_cache.get("total_wallet_balance", 0)
+                    ab = self._wallet_cache.get("available_balance", 0)
+                    pos = self._wallet_cache.get("positions", [])
+                    self._shared_wallet.update(
+                        total_balance=wb,
+                        available_balance=ab,
+                        positions=pos,
+                    )
+                    if wb > 0:
+                        self._risk_manager.update_balance(wb)
+                except Exception as e:
+                    logger.debug("Shared wallet/risk sync failed: %s", e)
 
             if self._wallet_cache:
                 binance_symbols = {

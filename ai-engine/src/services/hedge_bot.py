@@ -23,7 +23,9 @@ from src.core.message_bus import (
     TOPIC_POSITION_TP1_HIT, TOPIC_EW_WAVE_CONTEXT,
     TOPIC_HEDGE_OPENED, TOPIC_HEDGE_CLOSED, TOPIC_HEDGE_RANGE_UPDATE,
 )
+from src.core.portfolio_risk import PortfolioRiskManager
 from src.indicators.market_regime import RegimeResult, detect_regime
+from src.services.shared_wallet import shared_wallet
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +105,8 @@ class HedgeBot:
         self._wallet_error: str | None = None
         self._sr_cache: dict[str, dict] = {}  # symbol -> {support, resistance, updated_at}
         self._current_regime: RegimeResult | None = None
+        self._shared_wallet = shared_wallet
+        self._risk_manager = PortfolioRiskManager(total_balance=0)
         self._ewsmc_positions: dict = {}   # symbol -> position data from EW-SMC bot
         self._wave_contexts: dict = {}     # symbol -> wave context from EW-SMC bot
 
@@ -141,6 +145,15 @@ class HedgeBot:
                 if balance > 0:
                     self.config.max_portfolio_usdt = balance
                     logger.info("Wallet synced: $%.2f", balance)
+                    try:
+                        self._shared_wallet.update(
+                            total_balance=balance,
+                            available_balance=self._wallet_cache.get("available_balance", 0),
+                            positions=self._wallet_cache.get("positions", []),
+                        )
+                        self._risk_manager.update_balance(balance)
+                    except Exception as e:
+                        logger.debug("Shared wallet/risk sync failed on start: %s", e)
             except Exception as e:
                 self._wallet_error = f"Wallet sync failed: {e}"
                 logger.error("Wallet sync failed: %s", e)
@@ -358,6 +371,21 @@ class HedgeBot:
                     try:
                         self._wallet_cache = await self._trading_client.get_wallet_summary()
                         self._wallet_error = None
+                        # Sync shared wallet + risk manager
+                        if self._wallet_cache:
+                            try:
+                                wb = self._wallet_cache.get("total_wallet_balance", 0)
+                                ab = self._wallet_cache.get("available_balance", 0)
+                                pos = self._wallet_cache.get("positions", [])
+                                self._shared_wallet.update(
+                                    total_balance=wb,
+                                    available_balance=ab,
+                                    positions=pos,
+                                )
+                                if wb > 0:
+                                    self._risk_manager.update_balance(wb)
+                            except Exception as e:
+                                logger.debug("Shared wallet/risk sync failed: %s", e)
                     except Exception as e:
                         self._wallet_error = f"Wallet fetch failed: {e}"
 
@@ -613,6 +641,14 @@ class HedgeBot:
         """Open a hedge position on Binance testnet."""
         if not self._trading_client:
             return
+
+        # Portfolio risk budget check
+        try:
+            if not self._risk_manager.can_open_position("hedge"):
+                logger.warning("[%s] Blocked by portfolio risk budget", symbol)
+                return
+        except Exception as e:
+            logger.debug("Risk budget check failed: %s", e)
 
         try:
             info = await self._trading_client.get_exchange_info(symbol)

@@ -59,6 +59,9 @@ from src.core.message_bus import (
     message_bus, TOPIC_POSITION_OPENED, TOPIC_POSITION_CLOSED,
     TOPIC_EW_WAVE_CONTEXT,
 )
+from src.services.shared_wallet import shared_wallet
+from src.core.portfolio_risk import PortfolioRiskManager
+
 from src.services.bot.lifecycle import LifecycleMixin
 from src.services.bot.position_mgmt import PositionMgmtMixin
 from src.services.bot.hedge_coord import HedgeCoordMixin
@@ -78,6 +81,8 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
         self._trading_client = None
         self._wallet_cache: dict | None = None
         self._wallet_error: str | None = None
+        self._shared_wallet = shared_wallet
+        self._risk_manager = PortfolioRiskManager(total_balance=0)
         self._last_funding_rate: dict | None = None
         self._funding_rates: dict[str, dict] = {}
         self._wallet_last_fetch: float = 0
@@ -1518,6 +1523,14 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             elif direction == "SHORT" and fr < -0.05:
                 logger.warning("REJECTED %s SHORT: funding rate %.4f%% too negative (<-0.05%%)", symbol, fr)
                 return
+
+        # Portfolio risk budget check
+        try:
+            if self._risk_manager and not self._risk_manager.can_open_position("ew-smc"):
+                logger.warning("[%s] Blocked by portfolio risk budget", symbol)
+                return
+        except Exception as e:
+            logger.debug("Risk budget check failed: %s", e)
 
         available_balance = self.state.portfolio_usdt
         if self._wallet_cache and self._wallet_cache.get("available_balance"):
