@@ -36,6 +36,11 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
   const [marketType, setMarketType] = useState("futures");
   const [autoQuoteSelect, setAutoQuoteSelect] = useState(true);
   const [hedgeMode, setHedgeMode] = useState(false);
+  const [cooperativeMode, setCooperativeMode] = useState(false);
+  const [hedgeMaxPositions, setHedgeMaxPositions] = useState("5");
+  const [hedgeScanInterval, setHedgeScanInterval] = useState("300");
+  const [hedgeSlPct, setHedgeSlPct] = useState("3");
+  const [hedgeTpPct, setHedgeTpPct] = useState("2");
 
   const [starting, setStarting] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -142,6 +147,13 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
       cooldown_after_loss_seconds: parseInt(cfgCooldown) || 3600,
       monthly_target_pct: parseFloat(cfgMonthlyTarget) || 5.0,
       max_risk_per_trade_pct: parseFloat(cfgRiskPct) || 2.0,
+      cooperative_mode: cooperativeMode && (cfgMarketType || marketType) === "futures",
+      ...(cooperativeMode && (cfgMarketType || marketType) === "futures" && {
+        hedge_max_positions: parseInt(hedgeMaxPositions) || 5,
+        hedge_scan_interval: parseInt(hedgeScanInterval) || 300,
+        hedge_sl_pct: parseFloat(hedgeSlPct) || 3.0,
+        hedge_tp_pct: parseFloat(hedgeTpPct) || 2.0,
+      }),
     });
     if (ok) await onRefresh();
     setStarting(false);
@@ -297,6 +309,75 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${hedgeMode ? "bg-[#00f0ff]" : "bg-slate-700"}`}>
                   <span className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${hedgeMode ? "translate-x-6" : "translate-x-1"}`} />
                 </button>
+              </div>
+            )}
+
+            {/* Cooperative Mode — EW-SMC + Hedge Bot unified */}
+            {marketType === "futures" && (
+              <div className="space-y-3 border border-cyan-500/20 rounded-lg p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium font-display">Cooperative Mode</p>
+                    <p className="text-[10px] text-slate-600 mt-0.5">Auto-start Hedge Bot alongside EW-SMC</p>
+                  </div>
+                  <button
+                    type="button"
+                    title="Toggle Cooperative Mode"
+                    onClick={() => setCooperativeMode(!cooperativeMode)}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${cooperativeMode ? "bg-cyan-500" : "bg-slate-700"}`}
+                  >
+                    <span className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${cooperativeMode ? "translate-x-6" : "translate-x-1"}`} />
+                  </button>
+                </div>
+
+                {/* Progressive disclosure — hedge settings */}
+                {cooperativeMode && (
+                  <div className="space-y-3 pt-2 border-t border-zinc-700/50">
+                    <p className="text-[10px] text-cyan-400">Hedge Bot will auto-start with your bot. Market regime filter gates hedge activity.</p>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-slate-500">Max Hedge Positions</span>
+                      <input
+                        type="number"
+                        value={hedgeMaxPositions}
+                        onChange={(e) => setHedgeMaxPositions(e.target.value)}
+                        min={1} max={20}
+                        className="w-16 bg-[#080c14] border border-white/[0.06] text-white text-xs rounded px-2 py-1 font-mono-nums focus:border-cyan-500/30 focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-slate-500">Scan Interval (sec)</span>
+                      <input
+                        type="number"
+                        value={hedgeScanInterval}
+                        onChange={(e) => setHedgeScanInterval(e.target.value)}
+                        min={60} max={3600}
+                        className="w-16 bg-[#080c14] border border-white/[0.06] text-white text-xs rounded px-2 py-1 font-mono-nums focus:border-cyan-500/30 focus:outline-none"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-slate-500">SL %</span>
+                        <input
+                          type="number"
+                          value={hedgeSlPct}
+                          onChange={(e) => setHedgeSlPct(e.target.value)}
+                          step={0.5} min={0.5} max={10}
+                          className="w-16 bg-[#080c14] border border-white/[0.06] text-white text-xs rounded px-2 py-1 font-mono-nums focus:border-cyan-500/30 focus:outline-none"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-slate-500">TP %</span>
+                        <input
+                          type="number"
+                          value={hedgeTpPct}
+                          onChange={(e) => setHedgeTpPct(e.target.value)}
+                          step={0.5} min={0.5} max={10}
+                          className="w-16 bg-[#080c14] border border-white/[0.06] text-white text-xs rounded px-2 py-1 font-mono-nums focus:border-cyan-500/30 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
