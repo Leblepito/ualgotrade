@@ -9,6 +9,8 @@ export interface SealOverlayData {
   side: "LONG" | "SHORT" | "BOTH";
   tp1Filled: boolean;
   tp2Filled: boolean;
+  quantity?: number;
+  positionSizeUsdt?: number;
 }
 
 export function addPositionOverlay(
@@ -16,33 +18,30 @@ export function addPositionOverlay(
   data: SealOverlayData
 ): IPriceLine[] {
   const lines: IPriceLine[] = [];
-  const isLong = data.side !== "SHORT";
+  const sideLabel = data.side === "SHORT" ? "SHORT" : "LONG";
 
-  // Entry line
+  // Entry line — 2px dashed blue
   lines.push(
     series.createPriceLine({
       price: data.entry,
-      color: "#ffffff",
-      lineWidth: 1,
+      color: "#3b82f6",
+      lineWidth: 2,
       lineStyle: LineStyle.Dashed,
       axisLabelVisible: true,
-      title: `ENTRY $${data.entry.toLocaleString()}`,
+      title: `${sideLabel} $${data.entry.toLocaleString()}`,
     })
   );
 
   // TP1 line
   if (!data.tp1Filled) {
-    const tp1Pct = isLong
-      ? ((data.tp1 - data.entry) / data.entry) * 100
-      : ((data.entry - data.tp1) / data.entry) * 100;
     lines.push(
       series.createPriceLine({
         price: data.tp1,
-        color: "#00ff88",
-        lineWidth: 2,
+        color: "#22c55e",
+        lineWidth: 1,
         lineStyle: LineStyle.Solid,
         axisLabelVisible: true,
-        title: `TP1 $${data.tp1.toLocaleString()} (+${tp1Pct.toFixed(2)}%)`,
+        title: "TP1",
       })
     );
   } else {
@@ -60,17 +59,14 @@ export function addPositionOverlay(
 
   // TP2 line
   if (!data.tp2Filled) {
-    const tp2Pct = isLong
-      ? ((data.tp2 - data.entry) / data.entry) * 100
-      : ((data.entry - data.tp2) / data.entry) * 100;
     lines.push(
       series.createPriceLine({
         price: data.tp2,
-        color: "#00cc66",
+        color: "rgba(34,197,94,0.5)",
         lineWidth: 1,
-        lineStyle: LineStyle.Dotted,
+        lineStyle: LineStyle.Dashed,
         axisLabelVisible: true,
-        title: `TP2 $${data.tp2.toLocaleString()} (+${tp2Pct.toFixed(2)}%)`,
+        title: "TP2",
       })
     );
   } else {
@@ -86,18 +82,15 @@ export function addPositionOverlay(
     );
   }
 
-  // SL line
-  const slPct = isLong
-    ? ((data.entry - data.sl) / data.entry) * 100
-    : ((data.sl - data.entry) / data.entry) * 100;
+  // SL line — 1px solid red
   lines.push(
     series.createPriceLine({
       price: data.sl,
-      color: "#ff3366",
-      lineWidth: 2,
+      color: "#ef4444",
+      lineWidth: 1,
       lineStyle: LineStyle.Solid,
       axisLabelVisible: true,
-      title: `SL $${data.sl.toLocaleString()} (-${slPct.toFixed(2)}%)`,
+      title: "SL",
     })
   );
 
