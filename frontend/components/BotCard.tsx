@@ -13,6 +13,12 @@ export interface BotCardProps {
   openPositions?: number;
   isSelected: boolean;
   isAdmin: boolean;
+  /** True when this card represents the Hedge Bot acting as a cooperative enhancement */
+  isCooperativeEnhancement?: boolean;
+  /** True when EW-SMC cooperative mode is currently active */
+  cooperativeActive?: boolean;
+  /** When true the start/stop toggle is suppressed */
+  toggleDisabled?: boolean;
   onSelect: () => void;
   onToggle?: () => void;
 }
@@ -37,11 +43,20 @@ export function BotCard({
   openPositions,
   isSelected,
   isAdmin,
+  isCooperativeEnhancement = false,
+  cooperativeActive = false,
+  toggleDisabled = false,
   onSelect,
   onToggle,
 }: BotCardProps) {
   const cfg = statusConfig[status];
   const pnlPositive = (totalPnl ?? 0) >= 0;
+
+  // Cooperative enhancement cards show a special status instead of the raw bot status
+  const cooperativeStatusLabel = cooperativeActive ? "Active" : "Available";
+  const cooperativeStatusDot = cooperativeActive
+    ? "bg-[#00ff88] animate-live-dot"
+    : "bg-amber-400";
 
   return (
     <button
@@ -66,12 +81,27 @@ export function BotCard({
             {icon}
           </span>
           <div>
-            <h3
-              className="text-sm font-bold font-display"
-              style={{ color: "var(--u2-text-primary, #ffffff)" }}
-            >
-              {name}
-            </h3>
+            <div className="flex items-center gap-2">
+              <h3
+                className="text-sm font-bold font-display"
+                style={{ color: "var(--u2-text-primary, #ffffff)" }}
+              >
+                {name}
+              </h3>
+              {/* Cooperative Enhancement badge */}
+              {isCooperativeEnhancement && (
+                <span
+                  className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full uppercase tracking-wide"
+                  style={{
+                    background: "rgba(0, 240, 255, 0.10)",
+                    color: "#00f0ff",
+                    border: "1px solid rgba(0, 240, 255, 0.25)",
+                  }}
+                >
+                  Cooperative
+                </span>
+              )}
+            </div>
             <p
               className="text-xs mt-0.5"
               style={{ color: "var(--u2-text-muted, #64748b)" }}
@@ -81,20 +111,34 @@ export function BotCard({
           </div>
         </div>
 
-        {/* Status badge */}
+        {/* Status badge — cooperative cards show Active/Available */}
         <div
           className="flex items-center gap-1.5 px-2 py-1 rounded-full"
           style={{
             background: "var(--u2-surface-base, #010409)",
           }}
         >
-          <div className={`w-2 h-2 rounded-full ${cfg.dotClass}`} />
-          <span
-            className="text-xs capitalize"
-            style={{ color: "var(--u2-text-muted, #94a3b8)" }}
-          >
-            {cfg.label}
-          </span>
+          {isCooperativeEnhancement ? (
+            <>
+              <div className={`w-2 h-2 rounded-full ${cooperativeStatusDot}`} />
+              <span
+                className="text-xs capitalize"
+                style={{ color: "var(--u2-text-muted, #94a3b8)" }}
+              >
+                {cooperativeStatusLabel}
+              </span>
+            </>
+          ) : (
+            <>
+              <div className={`w-2 h-2 rounded-full ${cfg.dotClass}`} />
+              <span
+                className="text-xs capitalize"
+                style={{ color: "var(--u2-text-muted, #94a3b8)" }}
+              >
+                {cfg.label}
+              </span>
+            </>
+          )}
         </div>
       </div>
 
@@ -105,6 +149,16 @@ export function BotCard({
       >
         {description}
       </p>
+
+      {/* Cooperative enhancement call-to-action note */}
+      {isCooperativeEnhancement && (
+        <p
+          className="text-[10px] mb-3 italic"
+          style={{ color: "#00f0ff", opacity: 0.7 }}
+        >
+          Managed via EW-SMC Trader — click to view unified dashboard
+        </p>
+      )}
 
       {/* Metrics row */}
       <div
@@ -164,8 +218,8 @@ export function BotCard({
         </div>
       </div>
 
-      {/* Admin toggle */}
-      {isAdmin && onToggle && (status === "running" || status === "stopped") && (
+      {/* Admin toggle — hidden on cooperative enhancement cards when cooperative mode is active */}
+      {isAdmin && onToggle && !toggleDisabled && (status === "running" || status === "stopped") && (
         <div className="mt-4 flex justify-end">
           <button
             type="button"
@@ -188,6 +242,12 @@ export function BotCard({
           >
             {status === "running" ? "Stop" : "Start"}
           </button>
+        </div>
+      )}
+      {/* Cooperative mode active — explain why toggle is hidden */}
+      {isAdmin && isCooperativeEnhancement && toggleDisabled && (
+        <div className="mt-4 text-[10px] text-center" style={{ color: "#00f0ff", opacity: 0.6 }}>
+          Controlled by EW-SMC cooperative start/stop
         </div>
       )}
       {!isAdmin && (

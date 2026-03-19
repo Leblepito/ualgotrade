@@ -10,13 +10,15 @@ const BOTS = [
     description: "Elliott Wave + Smart Money Concepts strategy",
     market: "USDT-M Futures",
     icon: "\uD83D\uDCCA",
+    isCooperativeEnhancement: false,
   },
   {
     id: "hedge",
     name: "Hedge Bot",
-    description: "Range-based hedge \u2014 long at support, short at resistance",
+    description: "Range-based cooperative enhancement — activates with EW-SMC in ranging markets",
     market: "USDT-M Futures (Hedge Mode)",
     icon: "\uD83D\uDEE1\uFE0F",
+    isCooperativeEnhancement: true,
   },
 ];
 
@@ -28,6 +30,7 @@ interface BotStatus {
   total_pnl_pct?: number;
   win_rate?: number;
   active_trades?: number;
+  cooperative_mode?: boolean;
 }
 
 interface BotGridProps {
@@ -69,6 +72,9 @@ export function BotGrid({ selectedBot, onSelect, isAdmin }: BotGridProps) {
     return () => clearInterval(interval);
   }, [fetchStatuses]);
 
+  // Cooperative mode is driven by the EW-SMC bot status
+  const ewSmcCooperativeMode = botStatuses["ew-smc"]?.cooperative_mode === true;
+
   const handleToggle = async (botId: string, currentStatus: string) => {
     const action = currentStatus === "running" ? "stop" : "start";
     try {
@@ -96,6 +102,15 @@ export function BotGrid({ selectedBot, onSelect, isAdmin }: BotGridProps) {
               ? "error"
               : "stopped";
 
+        // Cooperative enhancement card: clicking the hedge card selects the EW-SMC bot
+        const handleSelect = bot.isCooperativeEnhancement
+          ? () => onSelect("ew-smc")
+          : () => onSelect(bot.id);
+
+        // Toggle is disabled on the hedge card when cooperative mode is active —
+        // the hedge bot lifecycle is managed by EW-SMC start/stop in that case.
+        const toggleDisabled = bot.isCooperativeEnhancement && ewSmcCooperativeMode;
+
         return (
           <BotCard
             key={bot.id}
@@ -111,8 +126,11 @@ export function BotGrid({ selectedBot, onSelect, isAdmin }: BotGridProps) {
             openPositions={s?.active_trades}
             isSelected={selectedBot === bot.id}
             isAdmin={isAdmin}
-            onSelect={() => onSelect(bot.id)}
-            onToggle={() => handleToggle(bot.id, status)}
+            isCooperativeEnhancement={bot.isCooperativeEnhancement}
+            cooperativeActive={ewSmcCooperativeMode}
+            toggleDisabled={toggleDisabled}
+            onSelect={handleSelect}
+            onToggle={toggleDisabled ? undefined : () => handleToggle(bot.id, status)}
           />
         );
       })}
