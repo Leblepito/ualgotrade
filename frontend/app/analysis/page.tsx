@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { LiveTickerBar } from "@/components/LiveTickerBar";
@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { FinancialChart, type EnabledIndicators } from "@/components/FinancialChart";
 import { PositionInfoBar } from "@/components/PositionInfoBar";
 import { useTradingContext } from "@/contexts/TradingContext";
+import type { ClosedTrade } from "@/components/chart/TradeHistoryOverlay";
 import { PortfolioSummaryBar } from "@/components/PortfolioSummaryBar";
 import { TimeframeSyncBanner } from "@/components/TimeframeSyncBanner";
 
@@ -90,6 +91,26 @@ export default function AnalysisPage() {
   const [showOrderBlocks, setShowOrderBlocks] = useState(true);
   const [showFVG, setShowFVG] = useState(true);
   const [showBreakerBlocks, setShowBreakerBlocks] = useState(false);
+
+  // Trade history overlay
+  const [tradeHistory, setTradeHistory] = useState<ClosedTrade[]>([]);
+  const [showTradeHistory, setShowTradeHistory] = useState(true);
+
+  useEffect(() => {
+    if (!selectedSymbol) return;
+    const fetchHistory = async () => {
+      try {
+        const res = await fetch(`/api/bot?action=trade-history&symbol=${selectedSymbol}&limit=20`);
+        if (res.ok) {
+          const data = await res.json();
+          setTradeHistory(data);
+        }
+      } catch { /* silent */ }
+    };
+    fetchHistory();
+    const interval = setInterval(fetchHistory, 60_000);
+    return () => clearInterval(interval);
+  }, [selectedSymbol]);
 
   const handleScan = useCallback(async () => {
     if (!multiTfMode) setScanTimeframe(selectedTf);
@@ -544,6 +565,15 @@ export default function AnalysisPage() {
                   <span className="text-xs font-medium" style={{ color: showBreakerBlocks ? 'var(--u2-text-primary)' : 'var(--u2-text-muted)' }}>BB</span>
                 </label>
 
+                <div className="w-px h-4 bg-white/[0.06]" />
+
+                <button
+                  onClick={() => setShowTradeHistory(!showTradeHistory)}
+                  className={`px-2 py-1 text-xs rounded font-bold font-display transition-all ${showTradeHistory ? 'bg-blue-600 text-white' : 'bg-zinc-800 text-zinc-400'}`}
+                >
+                  Trade History
+                </button>
+
                 {/* Current price badge */}
                 {ticker && (
                   <div className="ml-auto flex items-center gap-2 text-[10px] font-mono-nums">
@@ -566,6 +596,7 @@ export default function AnalysisPage() {
                   interval={chartTf}
                   enabledIndicators={chartIndicators}
                   sealedOrders={sealedOrders}
+                  tradeHistory={showTradeHistory ? tradeHistory : []}
                 />
               </div>
             </div>

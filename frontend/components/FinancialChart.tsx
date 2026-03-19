@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { SealedOrderData } from "@/app/bot/bot-types";
 import type { ScanZone } from "@/app/analysis/page";
 import { addPositionOverlay, removePositionOverlay } from "./chart/PositionOverlay";
+import { applyTradeHistoryOverlay, type ClosedTrade } from "./chart/TradeHistoryOverlay";
 import type { IndicatorParameters } from "@/types/indicators";
 import type { DrawingTool } from "@/components/DrawingToolbar";
 import { type Drawing, type DrawingState, generateDrawingId, nextDrawingColor, createDrawingState } from "@/lib/drawings";
@@ -59,10 +60,11 @@ interface FinancialChartProps {
   onCandleTimesReady?: (times: number[]) => void;
   activeSetup?: TradeSetupData | null;
   sealedOrders?: SealedOrderData[] | null;
+  tradeHistory?: ClosedTrade[];
   scanZones?: ScanZone[];
 }
 
-export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval, enabledIndicators, indicatorParams = {}, activeTool = "cursor", drawingState, onDrawingComplete, onChartReady, onCandleTimesReady, activeSetup, sealedOrders, scanZones }) => {
+export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval, enabledIndicators, indicatorParams = {}, activeTool = "cursor", drawingState, onDrawingComplete, onChartReady, onCandleTimesReady, activeSetup, sealedOrders, tradeHistory, scanZones }) => {
   const drawingStateRef = useRef<DrawingState>(drawingState ?? createDrawingState());
   const activeToolRef = useRef(activeTool);
   // eslint-disable-next-line react-hooks/immutability
@@ -505,6 +507,13 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       }
     };
   }, [sealedOrders]);
+
+  // Trade history markers overlay
+  useEffect(() => {
+    if (!candleSeriesRef.current || !tradeHistory?.length) return;
+    const cleanup = applyTradeHistoryOverlay(candleSeriesRef.current, tradeHistory);
+    return () => { cleanup(); };
+  }, [tradeHistory]);
 
   useEffect(() => {
     const chart = chartRef.current;
