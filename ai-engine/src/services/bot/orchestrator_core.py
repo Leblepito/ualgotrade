@@ -55,7 +55,10 @@ from src.services.bot.scanner import SetupScanner
 from src.services.order_seal import OrderSealGuard, OrderSealService
 from src.services.reconciliation import ReconciliationService
 
-from src.core.message_bus import message_bus
+from src.core.message_bus import (
+    message_bus, TOPIC_POSITION_OPENED, TOPIC_POSITION_CLOSED,
+    TOPIC_EW_WAVE_CONTEXT,
+)
 from src.services.bot.lifecycle import LifecycleMixin
 from src.services.bot.position_mgmt import PositionMgmtMixin
 from src.services.bot.hedge_coord import HedgeCoordMixin
@@ -1127,6 +1130,16 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                     )
                 except (OSError, ValueError):
                     pass
+                try:
+                    await message_bus.broadcast("ew-smc-bot", TOPIC_POSITION_CLOSED, {
+                        "symbol": trade.symbol,
+                        "direction": trade.direction,
+                        "pnl": trade.pnl_usdt,
+                        "exit_reason": "sl_hit",
+                        "trade_id": trade.trade_id,
+                    })
+                except Exception:
+                    pass
                 break
 
             if order.order_id == trade.tp1_order_id or order.algo_id == trade.tp1_order_id:
@@ -1197,6 +1210,16 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                         f"P&L: <code>${trade.pnl_usdt:+,.2f} ({trade.pnl_pct:+.2f}%)</code>"
                     )
                 except (OSError, ValueError):
+                    pass
+                try:
+                    await message_bus.broadcast("ew-smc-bot", TOPIC_POSITION_CLOSED, {
+                        "symbol": trade.symbol,
+                        "direction": trade.direction,
+                        "pnl": trade.pnl_usdt,
+                        "exit_reason": "tp2_hit",
+                        "trade_id": trade.trade_id,
+                    })
+                except Exception:
                     pass
                 break
 
@@ -1301,6 +1324,20 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
 
                     self.state.signals_generated += len(setups)
                     best = setups[0]
+
+                    # Publish wave context if available
+                    ew_ctx = best.get("wave_context")
+                    if ew_ctx and ew_ctx.get("wave_count"):
+                        try:
+                            await message_bus.broadcast("ew-smc-bot", TOPIC_EW_WAVE_CONTEXT, {
+                                "symbol": symbol,
+                                "wave_count": ew_ctx["wave_count"],
+                                "trend": ew_ctx.get("trend", "neutral"),
+                                "confidence": best.get("confidence", 0),
+                                "target": best.get("take_profit_1", 0),
+                            })
+                        except Exception:
+                            pass
 
                     if self.config.hedge_mode and self.config.market_type == "futures":
                         has_same_direction = any(
@@ -1718,6 +1755,22 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                     except Exception as db_err:
                         logger.warning("DB persist failed for %s: %s", symbol, db_err)
 
+                    # Publish position opened event
+                    try:
+                        await message_bus.broadcast("ew-smc-bot", TOPIC_POSITION_OPENED, {
+                            "symbol": trade.symbol,
+                            "direction": trade.direction,
+                            "qty": trade.quantity,
+                            "entry": trade.entry_price,
+                            "sl": trade.stop_loss,
+                            "tp1": trade.take_profit_1,
+                            "tp2": getattr(trade, "take_profit_2", 0),
+                            "tp3": getattr(trade, "take_profit_3", 0),
+                            "trade_id": trade.trade_id,
+                        })
+                    except Exception as bus_err:
+                        logger.debug("MessageBus publish failed (opened): %s", bus_err)
+
             except (ConnectionError, TimeoutError, OSError) as e:
                 logger.error("Execute trade network error %s: %s", symbol, e)
             except (ValueError, KeyError) as e:
@@ -1729,6 +1782,22 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             self.save_state()
             logger.info("PAPER TRADE: %s %s %s entry=%.4f",
                         trade.trade_id, setup["direction"], symbol, entry_price)
+
+            # Publish position opened event (paper mode)
+            try:
+                await message_bus.broadcast("ew-smc-bot", TOPIC_POSITION_OPENED, {
+                    "symbol": trade.symbol,
+                    "direction": trade.direction,
+                    "qty": getattr(trade, "quantity", 0),
+                    "entry": trade.entry_price,
+                    "sl": trade.stop_loss,
+                    "tp1": trade.take_profit_1,
+                    "tp2": getattr(trade, "take_profit_2", 0),
+                    "tp3": getattr(trade, "take_profit_3", 0),
+                    "trade_id": trade.trade_id,
+                })
+            except Exception as bus_err:
+                logger.debug("MessageBus publish failed (opened/paper): %s", bus_err)
 
     # ── Manual Trade API ─────────────────────────────────────────────────
 
@@ -1955,6 +2024,17 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                 f"P&L: <code>${trade.pnl_usdt:+,.2f} ({trade.pnl_pct:+.2f}%)</code>"
             )
         except (OSError, ValueError):
+            pass
+
+        try:
+            await message_bus.broadcast("ew-smc-bot", TOPIC_POSITION_CLOSED, {
+                "symbol": trade.symbol,
+                "direction": trade.direction,
+                "pnl": trade.pnl_usdt,
+                "exit_reason": "manual_close",
+                "trade_id": trade.trade_id,
+            })
+        except Exception:
             pass
 
         return {

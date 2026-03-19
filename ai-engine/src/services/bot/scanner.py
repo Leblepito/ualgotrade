@@ -18,6 +18,10 @@ from src.services.binance_ws import get_recent_candles, get_current_price, get_2
 from src.services.funding_rate import get_funding_rate
 from src.services.telegram_notifier import send_alert
 
+from src.core.message_bus import (
+    message_bus, TOPIC_POSITION_TP1_HIT, TOPIC_POSITION_CLOSED,
+    TOPIC_EW_WAVE_CONTEXT,
+)
 from src.services.bot.state import (
     BotMode, BotConfig, ActiveTrade, PendingOrder, BotState,
 )
@@ -285,6 +289,20 @@ class SetupScanner:
 
                     # Take the best setup
                     best = setups[0]
+
+                    # Publish wave context if available
+                    ew_ctx = best.get("wave_context")
+                    if ew_ctx and ew_ctx.get("wave_count"):
+                        try:
+                            await message_bus.broadcast("ew-smc-bot", TOPIC_EW_WAVE_CONTEXT, {
+                                "symbol": symbol,
+                                "wave_count": ew_ctx["wave_count"],
+                                "trend": ew_ctx.get("trend", "neutral"),
+                                "confidence": best.get("confidence", 0),
+                                "target": best.get("take_profit_1", 0),
+                            })
+                        except Exception:
+                            pass
 
                     # Grade the setup — skip C-grade (low confidence)
                     grade = classify_setup_grade(best["confidence"])
@@ -630,6 +648,16 @@ class SetupScanner:
                 self._state.last_loss_time = time.time()
                 logger.info("Trade stopped out: %s PnL=$%.2f", trade.trade_id, trade.pnl_usdt)
                 try:
+                    await message_bus.broadcast("ew-smc-bot", TOPIC_POSITION_CLOSED, {
+                        "symbol": trade.symbol,
+                        "direction": trade.direction,
+                        "pnl": trade.pnl_usdt,
+                        "exit_reason": "sl_hit",
+                        "trade_id": trade.trade_id,
+                    })
+                except Exception:
+                    pass
+                try:
                     _dur_sl = int(time.time() - (trade.entry_time or time.time()))
                     _dur_h_sl = _dur_sl // 3600
                     _dur_m_sl = (_dur_sl % 3600) // 60
@@ -665,6 +693,15 @@ class SetupScanner:
                     self._state.monthly_pnl += partial_pnl
                     self._state.portfolio_usdt += partial_pnl
                     logger.info("TP1 hit: %s partial=$%.2f SL→BE", trade.trade_id, partial_pnl)
+                    try:
+                        await message_bus.broadcast("ew-smc-bot", TOPIC_POSITION_TP1_HIT, {
+                            "symbol": trade.symbol,
+                            "new_sl": trade.entry_price,
+                            "remaining_qty": trade.position_size_usdt * 0.5,
+                            "trade_id": trade.trade_id,
+                        })
+                    except Exception:
+                        pass
                     try:
                         _dur_tp1 = int(time.time() - (trade.entry_time or time.time()))
                         _dur_h_tp1 = _dur_tp1 // 3600
@@ -737,6 +774,16 @@ class SetupScanner:
                     trades_to_close.append(trade)
                     self._state.win_count += 1
                     logger.info("TP3 hit (full close): %s PnL=$%.2f", trade.trade_id, trade.pnl_usdt)
+                    try:
+                        await message_bus.broadcast("ew-smc-bot", TOPIC_POSITION_CLOSED, {
+                            "symbol": trade.symbol,
+                            "direction": trade.direction,
+                            "pnl": trade.pnl_usdt,
+                            "exit_reason": "tp3_hit",
+                            "trade_id": trade.trade_id,
+                        })
+                    except Exception:
+                        pass
                     try:
                         _dur_tp3 = int(time.time() - (trade.entry_time or time.time()))
                         _dur_h_tp3 = _dur_tp3 // 3600
