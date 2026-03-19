@@ -151,6 +151,15 @@ export async function GET(request: NextRequest) {
       path = `${botPathPrefix}/sealed-orders?symbol=${symbol}`;
       break;
     }
+    case "trade-history": {
+      const thSymbol = request.nextUrl.searchParams.get("symbol") || "";
+      const thLimit = request.nextUrl.searchParams.get("limit") || "20";
+      const qs = new URLSearchParams();
+      if (thSymbol) qs.set("symbol", thSymbol);
+      qs.set("limit", thLimit);
+      path = `${botPathPrefix}/trade-history?${qs.toString()}`;
+      break;
+    }
     case "close-all": {
       // Admin-only: close-all is a modifying action
       if (!(await isAdmin(request))) {
