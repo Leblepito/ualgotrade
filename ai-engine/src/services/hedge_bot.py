@@ -358,6 +358,79 @@ class HedgeBot:
                     continue
         return []
 
+    def _dynamic_touch_threshold(self, candles: list) -> float:
+        """Calculate dynamic S/R touch threshold based on ATR volatility.
+
+        threshold = ATR / mid_price * 0.15, clamped to [0.001, 0.01].
+        Falls back to config.sr_touch_threshold if fewer than 14 candles.
+        """
+        if len(candles) < 14:
+            return self.config.sr_touch_threshold
+
+        closes = [float(k[4]) for k in candles]
+        highs = [float(k[2]) for k in candles]
+        lows = [float(k[3]) for k in candles]
+
+        trs = []
+        for i in range(1, len(closes)):
+            tr = max(
+                highs[i] - lows[i],
+                abs(highs[i] - closes[i - 1]),
+                abs(lows[i] - closes[i - 1]),
+            )
+            trs.append(tr)
+
+        atr = sum(trs[-14:]) / 14
+        mid_price = (highs[-1] + lows[-1]) / 2 if highs[-1] != lows[-1] else closes[-1]
+        if mid_price <= 0:
+            return self.config.sr_touch_threshold
+
+        threshold = (atr / mid_price) * 0.15
+        return max(0.001, min(0.01, threshold))
+
+    def _calculate_sr_enhanced(self, candles: list, ob_zones: list = None, fvg_zones: list = None):
+        """Calculate S/R with OB/FVG adjustments.
+
+        1. Get base support/resistance from _calculate_sr
+        2. Adjust support down if bullish OB nearby (within 15% of range)
+        3. Adjust resistance up if bearish OB nearby
+        4. Extend support if unfilled bullish FVG below
+        5. Extend resistance if unfilled bearish FVG above
+        Returns (support, resistance).
+        """
+        sr = self._calculate_sr(candles)
+        if not sr:
+            return None
+        support = sr["support"]
+        resistance = sr["resistance"]
+        range_size = resistance - support
+
+        if ob_zones:
+            for ob in ob_zones:
+                if ob.get("mitigated", False):
+                    continue
+                if ob["type"] == "bullish":
+                    # Bullish OB near support → adjust support to OB low
+                    if abs(ob["high"] - support) <= range_size * 0.15:
+                        support = min(support, ob["low"])
+                elif ob["type"] == "bearish":
+                    # Bearish OB near resistance → adjust resistance to OB high
+                    if abs(ob["low"] - resistance) <= range_size * 0.15:
+                        resistance = max(resistance, ob["high"])
+
+        if fvg_zones:
+            for fvg in fvg_zones:
+                if fvg.get("filled", False):
+                    continue
+                if fvg["type"] == "bullish" and fvg["high"] <= support:
+                    # Unfilled bullish FVG below support → extend support down
+                    support = min(support, fvg["low"])
+                elif fvg["type"] == "bearish" and fvg["low"] >= resistance:
+                    # Unfilled bearish FVG above resistance → extend resistance up
+                    resistance = max(resistance, fvg["high"])
+
+        return (support, resistance)
+
     def _calculate_sr(self, klines: list) -> dict | None:
         """Calculate support/resistance using ATR-based method."""
         if len(klines) < self.config.atr_period + 5:
@@ -432,6 +505,7 @@ class HedgeBot:
 
         # S/R levels — recalculate from klines periodically
         sr = self._sr_cache.get(symbol)
+        klines = None
         needs_sr_refresh = not sr or time.time() - sr.get("updated_at", 0) > self.config.scan_interval
         if needs_sr_refresh or price <= 0:
             klines = await self._fetch_klines(symbol, self.config.timeframe)
@@ -444,7 +518,7 @@ class HedgeBot:
 
         support = sr["support"]
         resistance = sr["resistance"]
-        threshold = self.config.sr_touch_threshold
+        threshold = self._dynamic_touch_threshold(klines) if klines else self.config.sr_touch_threshold
 
         # Check LONG signal: price near support
         has_long = any(h.direction == "LONG" for h in open_for_symbol)
