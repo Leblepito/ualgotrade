@@ -1701,7 +1701,13 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                         logger.error("SL/TP calculation/placement failed for %s: %s", symbol, e)
 
                     try:
-                        await notify_new_trade(trade, setup, settings, self.config, self.state)
+                        _sl_ok = trade.sl_order_id > 0
+                        await notify_new_trade(
+                            trade, setup, self.config, _sl_ok,
+                            trade.stop_loss, trade.take_profit_1,
+                            trade.take_profit_2 or trade.take_profit_1,
+                            timeframe,
+                        )
                     except (ImportError, OSError, ValueError):
                         pass
 

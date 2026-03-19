@@ -800,18 +800,55 @@ async def _on_order_sealed(event) -> None:
 
 
 async def _on_signal_approved(event) -> None:
-    """Alert when a signal is approved by consensus."""
+    """Alert when a signal is approved by consensus — with reasoning."""
     if not settings.telegram_chat_id:
         return
     data = event.payload if hasattr(event, "payload") else (event if isinstance(event, dict) else {})
-    symbol = data.get("symbol", "?")
-    direction = data.get("direction", "?")
-    confidence = data.get("confidence", 0)
-    text = (
-        f"✅ <b>Signal Approved</b>\n"
-        f"Symbol: {symbol} {direction}\n"
-        f"Confidence: {confidence:.0%}"
-    )
+
+    # Handle nested signal dict
+    sig = data.get("signal", data)
+    symbol = sig.get("symbol", data.get("symbol", "?"))
+    direction = sig.get("direction", data.get("direction", "?"))
+    confidence = sig.get("confidence", data.get("confidence", 0))
+    entry = sig.get("entry_price", 0)
+    sl = sig.get("stop_loss", 0)
+    tp = sig.get("take_profit", 0)
+    rr = sig.get("risk_reward", 0)
+    timeframe = sig.get("timeframe", "1h")
+
+    # Extract reasoning
+    reasoning = sig.get("reasoning", {})
+    tech_reasons = []
+    sentiment_info = ""
+    if isinstance(reasoning, dict):
+        tech = reasoning.get("technical", [])
+        if isinstance(tech, list):
+            tech_reasons = [str(r) for r in tech[:3]]
+        sent = reasoning.get("sentiment", {})
+        if isinstance(sent, dict):
+            regime = sent.get("regime", "")
+            sent_dir = sent.get("direction", "")
+            if regime:
+                sentiment_info = f"\nSentiment: <code>{sent_dir}</code> | Regime: <code>{regime}</code>"
+
+    _reason_text = "\n".join(f"  \u2022 {r}" for r in tech_reasons) if tech_reasons else ""
+    _is_long = "LONG" in str(direction).upper()
+    de = "\u2705" if _is_long else "\u2705"
+
+    lines = [
+        f"{de} <b>Signal Approved: {symbol} {direction} ({timeframe})</b>",
+        f"Confidence: <code>{confidence:.0%}</code>",
+    ]
+    if entry:
+        lines.append(f"Entry: <code>${entry:,.4f}</code>")
+    if sl and tp:
+        lines.append(f"SL: <code>${sl:,.4f}</code> | TP: <code>${tp:,.4f}</code> | R:R: <code>{rr:.1f}x</code>")
+    if sentiment_info:
+        lines.append(sentiment_info)
+    if _reason_text:
+        lines.append(f"<b>Analiz:</b>\n{_reason_text}")
+
+    text = "\n".join(lines)
     try:
         await _send(settings.telegram_chat_id, text)
     except Exception as e:
