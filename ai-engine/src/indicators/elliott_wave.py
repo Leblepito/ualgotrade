@@ -325,6 +325,33 @@ def _calculate_fib_projections(
     return levels
 
 
+def calculate_wave_quality_bonus(
+    w2_retrace_pct: float,
+    w3_extension: float,
+    multi_tf_aligned: bool,
+    volume_confirms: bool,
+) -> float:
+    """Calculate confidence bonus based on wave quality indicators.
+
+    Bonuses stack:
+    - Fib alignment: W2 retrace 50-61.8% → +0.10
+    - Strong W3: extension >= 2.618 → +0.05
+    - Multi-timeframe alignment → +0.15
+    - Volume confirmation → +0.10
+    Max total bonus: 0.40
+    """
+    bonus = 0.0
+    if 0.50 <= w2_retrace_pct <= 0.618:
+        bonus += 0.10
+    if w3_extension >= 2.618:
+        bonus += 0.05
+    if multi_tf_aligned:
+        bonus += 0.15
+    if volume_confirms:
+        bonus += 0.10
+    return bonus
+
+
 def _estimate_trend_strength(closes: np.ndarray, period: int = 14) -> float:
     """Simplified ADX-like trend strength estimation (0-100)."""
     if len(closes) < period + 1:
