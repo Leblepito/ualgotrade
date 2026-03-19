@@ -396,13 +396,17 @@ class BinanceTradingClient:
         exchange_info = await self.get_exchange_info(symbol)
 
         if self.market_type == "futures":
+            # STOP (stop-limit) via Algo endpoint — 0.1% offset to avoid slippage
+            offset = 1 - 0.001 if side.upper() == "SELL" else 1 + 0.001
+            sl_limit_price = stop_price * offset
             order_params: dict = {
                 "algoType": "CONDITIONAL",
                 "symbol": symbol,
                 "side": side.upper(),
-                "type": "STOP_MARKET",
+                "type": "STOP",
                 "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
                 "triggerPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
+                "price": f"{sl_limit_price:.{exchange_info['price_precision']}f}",
             }
             if self._hedge_mode:
                 ps = position_side.upper() if position_side else ("LONG" if side.upper() == "BUY" else "SHORT")

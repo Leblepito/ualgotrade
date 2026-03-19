@@ -213,7 +213,7 @@ class HedgeCoordMixin:
 
         active_hedges = [
             t for t in self.state.active_trades
-            if t._is_hedge and t.status == "open"
+            if t._is_hedge and t.status in ("open", "tp1_hit")
         ]
         if len(active_hedges) >= self.config.max_hedge_positions:
             logger.info("[hedge] Max hedge positions reached (%d/%d)",

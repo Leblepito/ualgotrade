@@ -1,6 +1,10 @@
 """Agent status and management endpoints."""
 
+import logging
+
 from fastapi import APIRouter
+
+logger = logging.getLogger(__name__)
 
 from src.models.agent_config import AgentInfo, AgentStatus, SwarmStatus
 from src.services.db import db_pool
@@ -46,8 +50,8 @@ async def get_swarm_status():
         from src.services.ew_smc_bot import _bot_instance
         if _bot_instance and _bot_instance.state.is_running:
             active_positions = len(_bot_instance.state.active_trades)
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug("Failed to get bot instance positions: %s", e)
     if not active_positions:
         active_positions = await db_pool.fetchval(
             "SELECT COUNT(*) FROM bot_trade WHERE status = 'open'"

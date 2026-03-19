@@ -104,6 +104,10 @@ class SetupScanner:
         self._range_contexts: dict = {}
         message_bus.subscribe(TOPIC_HEDGE_RANGE_UPDATE, self._on_range_update)
 
+    def stop(self):
+        """Unsubscribe from message bus to prevent leaks."""
+        message_bus.unsubscribe(TOPIC_HEDGE_RANGE_UPDATE, self._on_range_update)
+
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------

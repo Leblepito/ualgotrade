@@ -1,5 +1,7 @@
 """Tests for wave-aware hedge logic in HedgeBot."""
 
+import time
+
 import pytest
 
 
@@ -15,6 +17,7 @@ class TestWavePositionScale:
             "trend": "bullish",
             "wave_count": 3,
             "confidence": 0.80,
+            "timestamp": time.time(),
         }
         assert bot._wave_position_scale("BTCUSDT", "LONG") == 1.3
 
@@ -27,6 +30,7 @@ class TestWavePositionScale:
             "trend": "bullish",
             "wave_count": 3,
             "confidence": 0.80,
+            "timestamp": time.time(),
         }
         assert bot._wave_position_scale("BTCUSDT", "SHORT") == 0.7
 
@@ -46,6 +50,7 @@ class TestWavePositionScale:
             "trend": "bullish",
             "wave_count": 3,
             "confidence": 0.40,
+            "timestamp": time.time(),
         }
         assert bot._wave_position_scale("BTCUSDT", "LONG") == 1.0
 
@@ -58,6 +63,7 @@ class TestWavePositionScale:
             "trend": "bearish",
             "wave_count": 3,
             "confidence": 0.75,
+            "timestamp": time.time(),
         }
         assert bot._wave_position_scale("ETHUSDT", "SHORT") == 1.3
 
@@ -70,6 +76,7 @@ class TestWavePositionScale:
             "trend": "bearish",
             "wave_count": 1,
             "confidence": 0.70,
+            "timestamp": time.time(),
         }
         assert bot._wave_position_scale("ETHUSDT", "LONG") == 0.7
 
@@ -82,6 +89,7 @@ class TestWavePositionScale:
             "trend": "bullish",
             "wave_count": 2,
             "confidence": 0.80,
+            "timestamp": time.time(),
         }
         assert bot._wave_position_scale("BTCUSDT", "LONG") == 1.0
 
@@ -98,6 +106,7 @@ class TestShouldPreemptiveHedge:
             "trend": "bullish",
             "wave_count": 5,
             "confidence": 0.75,
+            "timestamp": time.time(),
         }
         assert bot._should_preemptive_hedge("BTCUSDT") is True
 
@@ -110,6 +119,7 @@ class TestShouldPreemptiveHedge:
             "trend": "bullish",
             "wave_count": 3,
             "confidence": 0.80,
+            "timestamp": time.time(),
         }
         assert bot._should_preemptive_hedge("BTCUSDT") is False
 
@@ -122,6 +132,7 @@ class TestShouldPreemptiveHedge:
             "trend": "bullish",
             "wave_count": 5,
             "confidence": 0.50,
+            "timestamp": time.time(),
         }
         assert bot._should_preemptive_hedge("BTCUSDT") is False
 

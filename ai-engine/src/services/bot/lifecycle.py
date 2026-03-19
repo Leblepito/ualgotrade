@@ -15,6 +15,8 @@ import json
 import logging
 import time
 
+from src.core.message_bus import message_bus, TOPIC_POSITION_TP1_HIT
+
 logger = logging.getLogger(__name__)
 
 
@@ -495,10 +497,53 @@ class LifecycleMixin:
                                     f"🎯 <b>TP1 HIT {symbol}</b> — SL → breakeven\n"
                                     f"New SL: <code>${be_price:,.4f}</code> (entry ±0.1%)"
                                 )
+                                # Publish TP1 hit for cooperative bots (live mode)
+                                try:
+                                    await message_bus.broadcast("ew-smc-bot", TOPIC_POSITION_TP1_HIT, {
+                                        "symbol": symbol,
+                                        "new_sl": be_price,
+                                        "remaining_qty": position_qty,
+                                        "trade_id": trade.trade_id,
+                                    })
+                                except Exception as e:
+                                    logger.debug("Failed to publish TP1 hit: %s", e)
                             except (ConnectionError, TimeoutError, OSError, ValueError) as e:
                                 logger.error("[reconcile] Failed to move SL to BE for %s: %s",
                                              symbol, e)
                             state_changed = True
+                        elif pos_amt < trade._original_qty * 0.25 and trade.status == "tp1_hit":
+                            # TP2 filled — move SL from breakeven to TP1 price
+                            trade.status = "tp2_hit"
+                            if trade.take_profit_1 <= 0:
+                                logger.error("[reconcile] %s TP2 hit but take_profit_1=0 — keeping current SL", symbol)
+                                state_changed = True
+                            else:
+                                tp1_price = self._trading_client.round_price(trade.take_profit_1, info)
+                                # Recompute qty for current position size
+                                position_qty = self._trading_client.round_quantity(pos_amt, info)
+                                for sl_o in sl_orders:
+                                    oid = sl_o.get("algoId") or sl_o.get("orderId")
+                                    if oid:
+                                        try:
+                                            await self._trading_client.cancel_order(symbol, int(oid))
+                                        except (ConnectionError, TimeoutError, OSError, ValueError):
+                                            pass
+                                try:
+                                    await self._place_sl_tp_order(
+                                        trade, "SL", position_qty, tp1_price,
+                                        sl_side, pos_side, info, True, now,
+                                    )
+                                    trade.stop_loss = tp1_price
+                                    logger.info("[reconcile] %s TP2 hit — SL moved to TP1 $%.4f",
+                                                symbol, tp1_price)
+                                    await send_alert(
+                                        f"🎯 <b>TP2 HIT {symbol}</b> — SL → TP1\n"
+                                        f"New SL: <code>${tp1_price:,.4f}</code> (locked profit)"
+                                    )
+                                except (ConnectionError, TimeoutError, OSError, ValueError) as e:
+                                    logger.error("[reconcile] Failed to move SL to TP1 for %s: %s",
+                                                 symbol, e)
+                                state_changed = True
                         elif sl_count > 1 or tp_count > 2:
                             await self._cleanup_excess_orders(
                                 symbol, pos_side, sl_orders, tp_orders, expected_tp_count=2
