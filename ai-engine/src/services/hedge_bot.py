@@ -471,6 +471,27 @@ class HedgeBot:
         """Return position_pct scaled by regime's position_scale."""
         return self.config.position_pct * regime.position_scale
 
+    def _calculate_tp_split(self, range_pct: float, qty: float) -> list:
+        """Return TP split plan based on range width.
+
+        Narrow  (<2%): single TP  — 100%
+        Normal (2-5%): two TPs   — 60% / 40%
+        Wide   (>5%): three TPs  — 50% / 30% / 20%
+        """
+        if range_pct < 2.0:
+            return [{"qty_pct": 100.0, "level": "tp1"}]
+        elif range_pct <= 5.0:
+            return [
+                {"qty_pct": 60.0, "level": "tp1"},
+                {"qty_pct": 40.0, "level": "tp2"},
+            ]
+        else:
+            return [
+                {"qty_pct": 50.0, "level": "tp1"},
+                {"qty_pct": 30.0, "level": "tp2"},
+                {"qty_pct": 20.0, "level": "tp3"},
+            ]
+
     async def _check_symbol(self, symbol: str):
         """Check if price is near S/R for a hedge entry.
 
@@ -617,9 +638,19 @@ class HedgeBot:
             self._trade_counter += 1
             trade_id = f"HEDGE_{self._trade_counter}_{symbol}_{direction}_{int(time.time())}"
 
-            # Calculate split quantities
-            tp1_qty = self._trading_client.round_quantity(fill_qty * self.config.tp1_qty_pct / 100, info)
-            tp2_qty = self._trading_client.round_quantity(fill_qty - tp1_qty, info)
+            # Smart TP split based on range width
+            range_pct = sr.get("range_pct", 3.0)
+            tp_split = self._calculate_tp_split(range_pct, fill_qty)
+
+            # Map TP levels to prices
+            tp_prices = {"tp1": tp1, "tp2": tp2}
+            if len(tp_split) >= 3:
+                # TP3 for wide ranges: use 0.85 fib level (closer to opposite boundary)
+                if direction == "LONG":
+                    tp3 = support + range_size * 0.85
+                else:
+                    tp3 = support + range_size * 0.15
+                tp_prices["tp3"] = tp3
 
             hedge = HedgePosition(
                 trade_id=trade_id, symbol=symbol,
@@ -627,7 +658,7 @@ class HedgeBot:
                 entry_price=fill_price, quantity=fill_qty,
                 stop_loss=self._trading_client.round_price(sl, info),
                 take_profit=self._trading_client.round_price(tp1, info),
-                take_profit_2=self._trading_client.round_price(tp2, info),
+                take_profit_2=self._trading_client.round_price(tp2, info) if len(tp_split) >= 2 else 0.0,
                 entry_time=time.time(),
                 _original_qty=fill_qty,
             )
@@ -643,37 +674,57 @@ class HedgeBot:
             except Exception as e:
                 logger.error("Hedge SL failed %s: %s", symbol, e)
 
-            # Place TP1 (60% qty at EQ)
-            try:
-                tp1_order = await self._trading_client.create_take_profit_order(
-                    symbol=symbol, side=sl_side, quantity=tp1_qty,
-                    stop_price=hedge.take_profit, position_side=position_side,
-                )
-                hedge.tp_order_id = tp1_order.get("algoId", tp1_order.get("orderId", 0))
-            except Exception as e:
-                logger.error("Hedge TP1 failed %s: %s", symbol, e)
+            # Place TP orders based on smart split
+            remaining_qty = fill_qty
+            for i, tp_info in enumerate(tp_split):
+                level = tp_info["level"]
+                tp_price = tp_prices.get(level)
+                if not tp_price:
+                    continue
 
-            # Place TP2 (40% qty at opposite OTE)
-            if tp2_qty > 0:
+                if i < len(tp_split) - 1:
+                    tp_qty = self._trading_client.round_quantity(fill_qty * tp_info["qty_pct"] / 100, info)
+                    remaining_qty -= tp_qty
+                else:
+                    tp_qty = self._trading_client.round_quantity(remaining_qty, info)
+
+                if tp_qty <= 0:
+                    continue
+
                 try:
-                    tp2_order = await self._trading_client.create_take_profit_order(
-                        symbol=symbol, side=sl_side, quantity=tp2_qty,
-                        stop_price=hedge.take_profit_2, position_side=position_side,
+                    tp_order = await self._trading_client.create_take_profit_order(
+                        symbol=symbol, side=sl_side, quantity=tp_qty,
+                        stop_price=self._trading_client.round_price(tp_price, info),
+                        position_side=position_side,
                     )
-                    hedge.tp2_order_id = tp2_order.get("algoId", tp2_order.get("orderId", 0))
+                    order_id = tp_order.get("algoId", tp_order.get("orderId", 0))
+                    if level == "tp1":
+                        hedge.tp_order_id = order_id
+                    elif level == "tp2":
+                        hedge.tp2_order_id = order_id
+                    # tp3 order id not tracked in HedgePosition (no field)
                 except Exception as e:
-                    logger.error("Hedge TP2 failed %s: %s", symbol, e)
+                    logger.error("Hedge %s failed %s: %s", level.upper(), symbol, e)
 
             self.active_hedges.append(hedge)
+            tp_count = len(tp_split)
             logger.info(
-                "HEDGE OPENED: %s %s qty=%.6f entry=$%.4f SL=$%.4f TP1=$%.4f(EQ) TP2=$%.4f(OTE)",
-                direction, symbol, fill_qty, fill_price, hedge.stop_loss, hedge.take_profit, hedge.take_profit_2,
+                "HEDGE OPENED: %s %s qty=%.6f entry=$%.4f SL=$%.4f TPs=%d range=%.1f%%",
+                direction, symbol, fill_qty, fill_price, hedge.stop_loss, tp_count, range_pct,
             )
 
             # Telegram alert
             try:
                 from src.services.telegram_notifier import send_alert
                 _range_pct = sr.get("range_pct", 0)
+                tp_lines = []
+                for tp_info in tp_split:
+                    level = tp_info["level"]
+                    tp_price_val = tp_prices.get(level, 0)
+                    tp_lines.append(
+                        f"{level.upper()}: <code>${tp_price_val:,.4f}</code> — {tp_info['qty_pct']:.0f}%"
+                    )
+                tp_text = "\n".join(tp_lines)
                 await send_alert(
                     f"\U0001f6e1\ufe0f <b>HEDGE {direction} {symbol}</b>\n"
                     f"\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
@@ -683,10 +734,9 @@ class HedgeBot:
                     f"Size: <code>{fill_qty:.4f} (${fill_qty * fill_price:,.2f})</code>\n"
                     f"\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
                     f"SL: <code>${hedge.stop_loss:,.4f}</code> (S/R - ATR\u00d70.5)\n"
-                    f"TP1: <code>${hedge.take_profit:,.4f}</code> (EQ 0.5) \u2014 60%\n"
-                    f"TP2: <code>${hedge.take_profit_2:,.4f}</code> (OTE {self.config.fib_ote_level}) \u2014 40%\n"
+                    f"{tp_text}\n"
                     f"\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
-                    f"Orders: <code>1 SL + 2 TP = 3</code>"
+                    f"Orders: <code>1 SL + {tp_count} TP = {1 + tp_count}</code>"
                 )
             except Exception:
                 pass
