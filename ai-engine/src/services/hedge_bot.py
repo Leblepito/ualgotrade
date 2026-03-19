@@ -303,6 +303,7 @@ class HedgeBot:
                 "quantity": h.quantity, "stop_loss": h.stop_loss,
                 "take_profit": h.take_profit, "pnl": h.pnl,
                 "status": h.status, "entry_time": h.entry_time,
+                "source": "hedge",
             }
             for h in self.closed_hedges
         ]
@@ -316,6 +317,7 @@ class HedgeBot:
                 "stop_loss": h.stop_loss, "take_profit": h.take_profit,
                 "status": h.status, "entry_time": h.entry_time,
                 "sl_order_id": h.sl_order_id, "tp_order_id": h.tp_order_id,
+                "source": "hedge",
             }
             for h in self.active_hedges if h.status == "open"
         ]
@@ -356,7 +358,9 @@ class HedgeBot:
         logger.info("[Hedge] EW-SMC TP1 hit on %s", symbol)
 
     async def _on_wave_context(self, msg: AgentMessage):
-        self._wave_contexts[msg.payload["symbol"]] = msg.payload
+        import time as _time
+        payload = {**msg.payload, "timestamp": _time.time()}
+        self._wave_contexts[msg.payload["symbol"]] = payload
 
     # ── Wave-Aware Hedge Logic ───────────────────────────────────
 
@@ -369,6 +373,10 @@ class HedgeBot:
         """
         ctx = self._wave_contexts.get(symbol)
         if not ctx or ctx.get("confidence", 0) < 0.60:
+            return 1.0
+        # Expire stale wave context (>5 min)
+        import time as _time
+        if _time.time() - ctx.get("timestamp", 0) > 300:
             return 1.0
 
         trend = ctx.get("trend", "")
@@ -388,10 +396,15 @@ class HedgeBot:
         """Return True if wave 5 completion suggests an imminent reversal.
 
         Triggers preemptive counter-position when wave count is 5
-        and confidence is at least 0.65.
+        and confidence is at least 0.65. Wave context expires after 5 minutes.
         """
         ctx = self._wave_contexts.get(symbol)
         if not ctx:
+            return False
+        # Expire stale wave context (>5 min)
+        import time as _time
+        if _time.time() - ctx.get("timestamp", 0) > 300:
+            self._wave_contexts.pop(symbol, None)
             return False
         return ctx.get("wave_count") == 5 and ctx.get("confidence", 0) >= 0.65
 
@@ -489,17 +502,17 @@ class HedgeBot:
         threshold = (atr / mid_price) * 0.15
         return max(0.001, min(0.01, threshold))
 
-    def _calculate_sr_enhanced(self, candles: list, ob_zones: list = None, fvg_zones: list = None):
+    def _calculate_sr_enhanced(self, candles: list, ob_zones: list = None, fvg_zones: list = None, *, base_sr: dict = None):
         """Calculate S/R with OB/FVG adjustments.
 
-        1. Get base support/resistance from _calculate_sr
+        1. Use base_sr if provided, otherwise compute from _calculate_sr
         2. Adjust support down if bullish OB nearby (within 15% of range)
         3. Adjust resistance up if bearish OB nearby
         4. Extend support if unfilled bullish FVG below
         5. Extend resistance if unfilled bearish FVG above
         Returns (support, resistance).
         """
-        sr = self._calculate_sr(candles)
+        sr = base_sr or self._calculate_sr(candles)
         if not sr:
             return None
         support = sr["support"]
@@ -623,7 +636,7 @@ class HedgeBot:
         except Exception as e:
             logger.warning("Regime detection failed for %s: %s — proceeding without filter", symbol, e)
 
-        open_count = sum(1 for h in self.active_hedges if h.status == "open")
+        open_count = sum(1 for h in self.active_hedges if h.status in ("open", "tp1_hit"))
         if open_count >= self.config.max_hedge_positions:
             return
 
@@ -643,6 +656,10 @@ class HedgeBot:
             sr = self._calculate_sr(klines)
             if not sr:
                 return
+            # Enhance S/R with OB/FVG zones (reuse base sr to avoid double calc)
+            enhanced = self._calculate_sr_enhanced(klines, base_sr=sr)
+            if enhanced:
+                sr["support"], sr["resistance"] = enhanced
             self._sr_cache[symbol] = {**sr, "updated_at": time.time()}
             if price <= 0:
                 price = sr["current_price"]
