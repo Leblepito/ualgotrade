@@ -188,7 +188,6 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
         ).then((data) => {
           if (!onCancelled()) {
             ewRef.current = data;
-            console.log(`[EW] Loaded: ${data.zigZagPoints?.length ?? 0} zigzag, ${data.wavePatterns?.length ?? 0} patterns`);
           }
         }).catch((e) => { console.warn("[EW] Fetch failed:", e); })
       );

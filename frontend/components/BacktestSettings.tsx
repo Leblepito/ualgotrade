@@ -152,7 +152,7 @@ export function BacktestSettings({
                     setFormState((prev) => ({
                       ...prev,
                       indicatorType: p.strategy,
-                      parameters: { ...prev.parameters, ...p.params },
+                      parameters: { ...prev.parameters, ...(p.params as unknown as Record<string, string>) },
                     }));
                   }}
                   title={locked ? "Pro/Premium required" : `Apply ${p.name} preset`}

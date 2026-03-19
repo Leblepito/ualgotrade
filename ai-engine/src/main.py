@@ -222,6 +222,9 @@ async def verify_internal_secret(request: Request, call_next):
     exempt_paths = {"/health", "/", "/docs", "/openapi.json", "/redoc"}
     if request.url.path in exempt_paths:
         return await call_next(request)
+    # WebSocket upgrades bypass HTTP middleware — auth is enforced inside
+    # each WS endpoint handler via query-param secret verification.
+    # (HTTP middleware cannot properly reject WS upgrades with JSON errors.)
     if request.headers.get("upgrade", "").lower() == "websocket":
         return await call_next(request)
     expected = settings.ai_engine_secret

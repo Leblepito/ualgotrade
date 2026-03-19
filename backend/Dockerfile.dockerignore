@@ -1,0 +1,14 @@
+# Exclude everything by default (build context is repo root)
+*
+
+# Include only what the backend build needs
+!backend/
+!database/postgres/
+
+# Exclude build artifacts within backend
+backend/**/bin/
+backend/**/obj/
+backend/.vs/
+backend/*.user
+backend/*.suo
+backend/*.pdb

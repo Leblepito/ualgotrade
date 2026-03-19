@@ -1,19 +1,20 @@
-"use client";
+'use client';
 
-import { useEffect } from "react";
+import { useEffect } from 'react';
+import * as Sentry from '@sentry/nextjs';
 
-export default function BotError({ error, reset }: { error: Error; reset: () => void }) {
-  useEffect(() => { console.error("Bot page error:", error); }, [error]);
+export default function BotError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => {
+    Sentry.captureException(error);
+  }, [error]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="text-center max-w-md p-6">
-        <h2 className="text-xl font-semibold mb-2">Bot sayfası yüklenemedi</h2>
-        <p className="text-muted-foreground mb-4 text-sm">{error.message || "Beklenmeyen bir hata oluştu."}</p>
-        <button onClick={reset} className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm">
-          Tekrar Dene
-        </button>
-      </div>
+    <div className="flex flex-col items-center justify-center min-h-[60vh] p-8 text-center" style={{ background: 'var(--u2-surface-base)' }}>
+      <h2 className="text-xl font-bold font-display mb-3" style={{ color: 'var(--u2-text-primary)' }}>Bir hata olustu</h2>
+      <p className="text-sm mb-6" style={{ color: 'var(--u2-text-muted)' }}>Bot sayfasinda beklenmeyen bir hata olustu.</p>
+      <button onClick={reset} className="px-4 py-2 bg-[#00f0ff] text-black font-bold rounded-lg hover:bg-[#00d4e0] transition-colors text-sm">
+        Tekrar Dene
+      </button>
     </div>
   );
 }

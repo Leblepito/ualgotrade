@@ -441,7 +441,7 @@ export default function SwarmDashboard() {
     [signals]
   );
 
-  const [consensusData, setConsensusData] = useState<{ votes?: Array<{ agent: string; vote: string; confidence: number }> } | null>(null);
+  const [consensusData, setConsensusData] = useState<{ votes?: Array<{ agent: string; vote: "approve" | "reject" | "abstain"; confidence: number }> } | null>(null);
 
   useEffect(() => {
     if (!latestApprovedSignal?.id) return;

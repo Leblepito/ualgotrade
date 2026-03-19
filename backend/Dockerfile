@@ -3,18 +3,19 @@
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
 
-# Copy solution and project files to leverage Docker cache
-COPY ["FinancePlatform.sln", "."]
-COPY ["src/FinancePlatform.API/FinancePlatform.API.csproj", "src/FinancePlatform.API/"]
-COPY ["src/FinancePlatform.Application/FinancePlatform.Application.csproj", "src/FinancePlatform.Application/"]
-COPY ["src/FinancePlatform.Domain/FinancePlatform.Domain.csproj", "src/FinancePlatform.Domain/"]
-COPY ["src/FinancePlatform.Infrastructure/FinancePlatform.Infrastructure.csproj", "src/FinancePlatform.Infrastructure/"]
+# Build context is the REPO ROOT (not backend/).
+# Copy solution and project files to leverage Docker cache.
+COPY ["backend/FinancePlatform.sln", "."]
+COPY ["backend/src/FinancePlatform.API/FinancePlatform.API.csproj", "src/FinancePlatform.API/"]
+COPY ["backend/src/FinancePlatform.Application/FinancePlatform.Application.csproj", "src/FinancePlatform.Application/"]
+COPY ["backend/src/FinancePlatform.Domain/FinancePlatform.Domain.csproj", "src/FinancePlatform.Domain/"]
+COPY ["backend/src/FinancePlatform.Infrastructure/FinancePlatform.Infrastructure.csproj", "src/FinancePlatform.Infrastructure/"]
 
 # Restore packages
 RUN dotnet restore "FinancePlatform.sln"
 
-# Copy the rest of the source code
-COPY . .
+# Copy the rest of the backend source code
+COPY backend/ .
 
 # Build and Publish
 WORKDIR "/src/src/FinancePlatform.API"
@@ -28,6 +29,10 @@ FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
 RUN groupadd -r appuser && useradd -r -g appuser -s /sbin/nologin appuser
 WORKDIR /app
 COPY --from=build /app/publish .
+
+# Copy database migration SQL files into the image
+COPY database/postgres/ /app/database/postgres/
+
 RUN chown -R appuser:appuser /app
 USER appuser
 

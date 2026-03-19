@@ -5,8 +5,9 @@ import json
 import logging
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, status
 
+from src.config import settings
 from src.core.message_bus import message_bus, AgentMessage
 
 logger = logging.getLogger(__name__)
@@ -61,13 +62,23 @@ def _ensure_subscribed():
 
 
 @router.websocket("/ws/events")
-async def ws_events(ws: WebSocket):
+async def ws_events(ws: WebSocket, secret: str = Query(default="")):
     """
     WebSocket endpoint that streams AI agent events.
 
     The .NET backend connects here to receive real-time updates,
     then re-broadcasts to frontend clients via its own WebSocket hub.
+
+    Authentication: pass ?secret=<AI_ENGINE_SECRET> as a query parameter.
+    Browsers cannot set custom headers on WebSocket connections, so we
+    verify the internal secret via query param instead of X-Internal-Secret.
     """
+    expected = settings.ai_engine_secret
+    if expected and secret != expected:
+        logger.warning("WebSocket auth failed — invalid or missing secret")
+        await ws.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
     await ws.accept()
     _ensure_subscribed()
     _ws_clients.add(ws)

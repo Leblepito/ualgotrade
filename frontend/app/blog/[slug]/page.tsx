@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import Script from "next/script";
+import DOMPurify from "isomorphic-dompurify";
 import { Calendar, Clock, ChevronLeft, BookOpen, Zap } from "lucide-react";
 import { getBlogPost, getBlogPosts } from "@/lib/blog";
 import { SITE_NAME, getSiteUrl } from "@/lib/site";
@@ -123,7 +124,9 @@ export default async function BlogPostPage({ params }: Props) {
   const siteUrl = getSiteUrl();
   const readingTime = estimateReadingTime(post.rawContent);
   const toc = extractToc(post.htmlContent);
-  const processedHtml = addHeadingIds(post.htmlContent);
+  const processedHtml = DOMPurify.sanitize(addHeadingIds(post.htmlContent), {
+    ADD_ATTR: ["id"],
+  });
   const relatedPosts = await getRelatedPosts(slug, post.tags ?? []);
 
   const articleJsonLd = {
