@@ -358,6 +358,43 @@ class HedgeBot:
     async def _on_wave_context(self, msg: AgentMessage):
         self._wave_contexts[msg.payload["symbol"]] = msg.payload
 
+    # ── Wave-Aware Hedge Logic ───────────────────────────────────
+
+    def _wave_position_scale(self, symbol: str, direction: str) -> float:
+        """Scale position size based on EW wave context.
+
+        Boosts (1.3) when direction aligns with trend on impulsive waves (1, 3).
+        Reduces (0.7) when direction opposes trend on impulsive waves.
+        Returns 1.0 for no context, low confidence, or non-impulsive waves.
+        """
+        ctx = self._wave_contexts.get(symbol)
+        if not ctx or ctx.get("confidence", 0) < 0.60:
+            return 1.0
+
+        trend = ctx.get("trend", "")
+        wave = ctx.get("wave_count", 0)
+
+        if wave not in (1, 3):
+            return 1.0
+
+        if trend == "bullish":
+            return 1.3 if direction == "LONG" else 0.7
+        elif trend == "bearish":
+            return 1.3 if direction == "SHORT" else 0.7
+
+        return 1.0
+
+    def _should_preemptive_hedge(self, symbol: str) -> bool:
+        """Return True if wave 5 completion suggests an imminent reversal.
+
+        Triggers preemptive counter-position when wave count is 5
+        and confidence is at least 0.65.
+        """
+        ctx = self._wave_contexts.get(symbol)
+        if not ctx:
+            return False
+        return ctx.get("wave_count") == 5 and ctx.get("confidence", 0) >= 0.65
+
     # ── Scanning Loop ──────────────────────────────────────────────
 
     async def _scan_loop(self):
@@ -637,6 +674,17 @@ class HedgeBot:
             logger.info("HEDGE SIGNAL: %s at resistance $%.4f (price=$%.4f)", symbol, resistance, price)
             await self._open_hedge(symbol, "SHORT", price, resistance, support)
 
+        # Wave-5 preemptive hedge: open counter-position before reversal
+        if self._should_preemptive_hedge(symbol):
+            ctx = self._wave_contexts.get(symbol, {})
+            trend = ctx.get("trend", "")
+            if trend == "bullish" and not has_short:
+                logger.info("PREEMPTIVE HEDGE: %s wave-5 bullish — opening SHORT counter-position", symbol)
+                await self._open_hedge(symbol, "SHORT", price, resistance, support)
+            elif trend == "bearish" and not has_long:
+                logger.info("PREEMPTIVE HEDGE: %s wave-5 bearish — opening LONG counter-position", symbol)
+                await self._open_hedge(symbol, "LONG", price, support, resistance)
+
     async def _open_hedge(self, symbol: str, direction: str, price: float, entry_level: float, target_level: float):
         """Open a hedge position on Binance testnet."""
         if not self._trading_client:
@@ -664,6 +712,12 @@ class HedgeBot:
                 else self.config.position_pct
             )
             position_usdt = available * (effective_pct / 100)
+
+            # Wave-aware position scaling
+            wave_scale = self._wave_position_scale(symbol, direction)
+            if wave_scale != 1.0:
+                logger.info("WAVE SCALE: %s %s scale=%.2f", symbol, direction, wave_scale)
+            position_usdt *= wave_scale
 
             # Fibonacci range levels for SL/TP
             sr = self._sr_cache.get(symbol)
