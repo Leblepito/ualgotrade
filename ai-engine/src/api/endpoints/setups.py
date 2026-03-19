@@ -939,3 +939,36 @@ async def get_hedge_positions():
 @hedge_router.get("/bot/open-orders")
 async def get_hedge_open_orders():
     return {"orders": [], "count": 0}
+
+
+# ── Trade History for Chart Overlay ───────────────────────────────────
+
+
+@router.get("/bot/trade-history")
+async def get_trade_history(symbol: str = "", limit: int = 20):
+    """Return recent closed trades for chart overlay."""
+    from src.services.db import db_pool
+
+    query = """
+        SELECT symbol, side, entry_price, exit_price, realized_pnl, realized_pnl_pct,
+               entry_time, exit_time, duration_seconds
+        FROM ualgo_trade_history
+        WHERE ($1 = '' OR symbol = $1)
+        ORDER BY exit_time DESC
+        LIMIT $2
+    """
+    rows = await db_pool.fetch(query, symbol, min(limit, 50))
+    return [
+        {
+            "symbol": r["symbol"],
+            "side": r["side"],
+            "entryPrice": float(r["entry_price"]),
+            "exitPrice": float(r["exit_price"]),
+            "realizedPnl": float(r["realized_pnl"] or 0),
+            "realizedPnlPct": float(r["realized_pnl_pct"] or 0),
+            "entryTime": int(r["entry_time"].timestamp()) if r["entry_time"] else 0,
+            "exitTime": int(r["exit_time"].timestamp()) if r["exit_time"] else 0,
+            "durationSeconds": r["duration_seconds"] or 0,
+        }
+        for r in rows
+    ]
