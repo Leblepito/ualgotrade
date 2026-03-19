@@ -1013,6 +1013,30 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             logger.info("[orders] %s replacement complete: SL=%s TP1=%s TP2=%s TP3=%s",
                         trade.symbol, trade.sl_order_id, trade.tp1_order_id,
                         trade.tp2_order_id, trade.tp3_order_id)
+
+            # Auto-seal after first SL/TP placement — prevent reconciler from modifying
+            if not getattr(trade, '_sealed', False) and self._seal_service and trade.sl_order_id:
+                try:
+                    await self._seal_service.seal(
+                        trade_id=trade.trade_id,
+                        symbol=trade.symbol,
+                        position_side=trade.position_side or "BOTH",
+                        entry_price=trade.entry_price,
+                        stop_loss=trade.stop_loss,
+                        tp1=trade.take_profit_1,
+                        tp2=trade.take_profit_2 or trade.take_profit_1,
+                        sl_order_id=str(trade.sl_order_id),
+                        tp1_order_id=str(trade.tp1_order_id),
+                        tp2_order_id=str(trade.tp2_order_id or trade.tp1_order_id),
+                        actual_sl_qty=position_qty,
+                        actual_tp1_qty=position_qty,
+                        actual_tp2_qty=position_qty,
+                    )
+                    trade._sealed = True
+                    logger.info("[orders] %s SEALED — SL/TP locked, no further modifications", trade.symbol)
+                except Exception as e:
+                    logger.warning("[orders] %s seal failed (orders still placed): %s", trade.symbol, e)
+
             self.save_state()
 
     async def _place_sl_tp_order(
