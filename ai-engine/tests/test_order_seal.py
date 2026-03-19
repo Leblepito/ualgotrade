@@ -332,13 +332,11 @@ class TestOrderSealService:
         db.get_seal_by_trade.return_value = seal
         service = OrderSealService(db, bus)
 
-        # tp_number=3 is not handled — seal state unchanged, update still called
-        # (seal is active, method runs but no branch matches tp_number)
+        # tp_number=3 is not handled — returns early, no DB write
         await service.mark_tp_filled("T001", tp_number=3, remaining_qty=0.005)
         assert seal.tp1_filled is False
         assert seal.tp2_filled is False
-        # update_seal is still called because the seal was found and active
-        db.update_seal.assert_awaited_once_with(seal)
+        db.update_seal.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_deactivate_calls_db(self):
@@ -361,3 +359,196 @@ class TestOrderSealService:
         await service.deactivate("T003")
 
         assert db.deactivate_seal.await_count == 3
+
+    @pytest.mark.asyncio
+    async def test_update_sl_after_trail(self):
+        db = _make_mock_db()
+        bus = _make_mock_bus()
+        seal = _make_seal(trade_id="T001", stop_loss=49000.0, sl_order_id="OLD_SL")
+        db.get_seal_by_trade.return_value = seal
+        service = OrderSealService(db, bus)
+
+        await service.update_sl_after_trail(
+            "T001", new_sl_order_id="NEW_SL", new_sl_price=50000.0, new_sl_qty=0.008,
+        )
+
+        assert seal.sl_order_id == "NEW_SL"
+        assert seal.stop_loss == 50000.0
+        assert seal.sl_quantity == 0.008
+        db.update_seal.assert_awaited_once_with(seal)
+
+    @pytest.mark.asyncio
+    async def test_update_sl_after_trail_no_seal_is_noop(self):
+        db = _make_mock_db()
+        bus = _make_mock_bus()
+        db.get_seal_by_trade.return_value = None
+        service = OrderSealService(db, bus)
+
+        await service.update_sl_after_trail("T999", "NEW", 50000.0, 0.01)
+        db.update_seal.assert_not_awaited()
+
+
+# ---------------------------------------------------------------------------
+# OrderSealGuard — allow_trailing_sl tests
+# ---------------------------------------------------------------------------
+
+class TestOrderSealGuardTrailingSL:
+    @pytest.mark.asyncio
+    async def test_trailing_sl_no_seal_allows(self):
+        db = _make_mock_db()
+        db.get_seal_by_trade.return_value = None
+        guard = OrderSealGuard(db)
+        result = await guard.allow_trailing_sl("T001", "tp1_hit_trail_to_be")
+        assert result is True
+
+    @pytest.mark.asyncio
+    async def test_trailing_sl_inactive_seal_allows(self):
+        db = _make_mock_db()
+        db.get_seal_by_trade.return_value = _make_seal(is_active=False)
+        guard = OrderSealGuard(db)
+        result = await guard.allow_trailing_sl("T001", "tp1_hit_trail_to_be")
+        assert result is True
+
+    @pytest.mark.asyncio
+    async def test_tp1_hit_trail_to_be_allowed_on_sealed(self):
+        db = _make_mock_db()
+        db.get_seal_by_trade.return_value = _make_seal(is_active=True)
+        guard = OrderSealGuard(db)
+        result = await guard.allow_trailing_sl("T001", "tp1_hit_trail_to_be")
+        assert result is True
+
+    @pytest.mark.asyncio
+    async def test_tp2_hit_trail_to_tp1_allowed_when_tp1_filled(self):
+        db = _make_mock_db()
+        db.get_seal_by_trade.return_value = _make_seal(is_active=True, tp1_filled=True)
+        guard = OrderSealGuard(db)
+        result = await guard.allow_trailing_sl("T001", "tp2_hit_trail_to_tp1")
+        assert result is True
+
+    @pytest.mark.asyncio
+    async def test_tp2_hit_trail_to_tp1_blocked_when_tp1_not_filled(self):
+        db = _make_mock_db()
+        db.get_seal_by_trade.return_value = _make_seal(is_active=True, tp1_filled=False)
+        guard = OrderSealGuard(db)
+        result = await guard.allow_trailing_sl("T001", "tp2_hit_trail_to_tp1")
+        assert result is False
+
+    @pytest.mark.asyncio
+    async def test_arbitrary_reason_blocked_on_sealed(self):
+        db = _make_mock_db()
+        db.get_seal_by_trade.return_value = _make_seal(is_active=True)
+        guard = OrderSealGuard(db)
+        result = await guard.allow_trailing_sl("T001", "hedge_adjustment")
+        assert result is False
+
+    @pytest.mark.asyncio
+    async def test_empty_reason_blocked_on_sealed(self):
+        db = _make_mock_db()
+        db.get_seal_by_trade.return_value = _make_seal(is_active=True)
+        guard = OrderSealGuard(db)
+        result = await guard.allow_trailing_sl("T001", "")
+        assert result is False
+
+    @pytest.mark.asyncio
+    async def test_reconciler_reason_blocked_on_sealed(self):
+        db = _make_mock_db()
+        db.get_seal_by_trade.return_value = _make_seal(is_active=True)
+        guard = OrderSealGuard(db)
+        result = await guard.allow_trailing_sl("T001", "reconciler_reanalysis")
+        assert result is False
+
+
+# ---------------------------------------------------------------------------
+# Integration: Sealed order cancel blocked
+# ---------------------------------------------------------------------------
+
+class TestSealedOrderProtection:
+    @pytest.mark.asyncio
+    async def test_sealed_trade_cannot_be_modified(self):
+        """A sealed trade MUST block can_modify_orders."""
+        db = _make_mock_db()
+        db.get_seal_by_trade.return_value = _make_seal(is_active=True)
+        guard = OrderSealGuard(db)
+        assert await guard.can_modify_orders("T001") is False
+
+    @pytest.mark.asyncio
+    async def test_sealed_trade_blocks_new_placement(self):
+        """A sealed symbol/side MUST block can_place_orders."""
+        db = _make_mock_db()
+        db.get_active_seal_by_symbol_side.return_value = _make_seal()
+        guard = OrderSealGuard(db)
+        assert await guard.can_place_orders("BTCUSDT", "BOTH") is False
+
+    @pytest.mark.asyncio
+    async def test_only_tp_trailing_modifies_sealed_sl(self):
+        """ONLY tp1_hit_trail_to_be and tp2_hit_trail_to_tp1 are allowed reasons."""
+        db = _make_mock_db()
+        db.get_seal_by_trade.return_value = _make_seal(is_active=True, tp1_filled=True)
+        guard = OrderSealGuard(db)
+
+        # Allowed reasons
+        assert await guard.allow_trailing_sl("T001", "tp1_hit_trail_to_be") is True
+        assert await guard.allow_trailing_sl("T001", "tp2_hit_trail_to_tp1") is True
+
+        # Blocked reasons
+        for bad_reason in ["manual", "reanalysis", "hedge", "trailing_profit", ""]:
+            assert await guard.allow_trailing_sl("T001", bad_reason) is False, (
+                f"Reason '{bad_reason}' should be blocked but was allowed"
+            )
+
+    @pytest.mark.asyncio
+    async def test_seal_service_trail_updates_all_fields(self):
+        """After trailing SL, seal must have updated sl_order_id, stop_loss, sl_quantity."""
+        db = _make_mock_db()
+        bus = _make_mock_bus()
+        seal = _make_seal(
+            trade_id="T001",
+            sl_order_id="ORIGINAL_SL_123",
+            stop_loss=49000.0,
+            sl_quantity=0.01,
+        )
+        db.get_seal_by_trade.return_value = seal
+        service = OrderSealService(db, bus)
+
+        await service.update_sl_after_trail(
+            "T001",
+            new_sl_order_id="TRAILED_SL_456",
+            new_sl_price=50000.0,
+            new_sl_qty=0.006,
+        )
+
+        assert seal.sl_order_id == "TRAILED_SL_456"
+        assert seal.stop_loss == 50000.0
+        assert seal.sl_quantity == 0.006
+        db.update_seal.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_tp1_fill_then_tp2_fill_full_lifecycle(self):
+        """Full lifecycle: seal → TP1 fill → SL trail to BE → TP2 fill → SL trail to TP1."""
+        db = _make_mock_db()
+        bus = _make_mock_bus()
+        seal = _make_seal(
+            trade_id="T001",
+            entry_price=50000.0,
+            stop_loss=49000.0,
+            take_profit_1=51000.0,
+            take_profit_2=52000.0,
+        )
+
+        # Step 1: TP1 fills
+        db.get_seal_by_trade.return_value = seal
+        guard = OrderSealGuard(db)
+        service = OrderSealService(db, bus)
+
+        assert await guard.allow_trailing_sl("T001", "tp1_hit_trail_to_be") is True
+        await service.mark_tp_filled("T001", 1, remaining_qty=0.005)
+        assert seal.tp1_filled is True
+        await service.update_sl_after_trail("T001", "NEW_SL_1", 50050.0, 0.005)
+        assert seal.stop_loss == 50050.0
+
+        # Step 2: TP2 fills — tp1_filled must be True for tp2 trail
+        assert await guard.allow_trailing_sl("T001", "tp2_hit_trail_to_tp1") is True
+        await service.mark_tp_filled("T001", 2, remaining_qty=0.0)
+        assert seal.tp2_filled is True
+        await service.update_sl_after_trail("T001", "NEW_SL_2", 51000.0, 0.0)
+        assert seal.stop_loss == 51000.0

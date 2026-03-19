@@ -473,54 +473,21 @@ class LifecycleMixin:
 
                     if sl_count >= 1 and tp_count >= 1:
                         if pos_amt < trade._original_qty * 0.55 and trade.status == "open":
-                            trade.status = "tp1_hit"
-                            be_price = trade.entry_price * (
-                                1.001 if trade.direction == "LONG" else 0.999
-                            )
-                            be_price = self._trading_client.round_price(be_price, info)
-                            for sl_o in sl_orders:
-                                oid = sl_o.get("algoId") or sl_o.get("orderId")
-                                if oid:
-                                    try:
-                                        await self._trading_client.cancel_order(symbol, int(oid))
-                                    except (ConnectionError, TimeoutError, OSError, ValueError):
-                                        pass
-                            try:
-                                await self._place_sl_tp_order(
-                                    trade, "SL", position_qty, be_price,
-                                    sl_side, pos_side, info, True, now,
+                            # TP1 filled — move SL to breakeven (ALLOWED trailing)
+                            # Seal guard: verify trailing is permitted
+                            _trail_allowed = True
+                            if hasattr(self, '_seal_guard') and self._seal_guard and trade.trade_id:
+                                _trail_allowed = await self._seal_guard.allow_trailing_sl(
+                                    trade.trade_id, "tp1_hit_trail_to_be"
                                 )
-                                trade.stop_loss = be_price
-                                logger.info("[reconcile] %s TP1 hit — SL moved to breakeven $%.4f",
-                                            symbol, be_price)
-                                await send_alert(
-                                    f"🎯 <b>TP1 HIT {symbol}</b> — SL → breakeven\n"
-                                    f"New SL: <code>${be_price:,.4f}</code> (entry ±0.1%)"
-                                )
-                                # Publish TP1 hit for cooperative bots (live mode)
-                                try:
-                                    await message_bus.broadcast("ew-smc-bot", TOPIC_POSITION_TP1_HIT, {
-                                        "symbol": symbol,
-                                        "new_sl": be_price,
-                                        "remaining_qty": position_qty,
-                                        "trade_id": trade.trade_id,
-                                    })
-                                except Exception as e:
-                                    logger.debug("Failed to publish TP1 hit: %s", e)
-                            except (ConnectionError, TimeoutError, OSError, ValueError) as e:
-                                logger.error("[reconcile] Failed to move SL to BE for %s: %s",
-                                             symbol, e)
-                            state_changed = True
-                        elif pos_amt < trade._original_qty * 0.25 and trade.status == "tp1_hit":
-                            # TP2 filled — move SL from breakeven to TP1 price
-                            trade.status = "tp2_hit"
-                            if trade.take_profit_1 <= 0:
-                                logger.error("[reconcile] %s TP2 hit but take_profit_1=0 — keeping current SL", symbol)
-                                state_changed = True
+                            if not _trail_allowed:
+                                logger.warning("[reconcile] SEALED: %s — SL trail to BE blocked", symbol)
                             else:
-                                tp1_price = self._trading_client.round_price(trade.take_profit_1, info)
-                                # Recompute qty for current position size
-                                position_qty = self._trading_client.round_quantity(pos_amt, info)
+                                trade.status = "tp1_hit"
+                                be_price = trade.entry_price * (
+                                    1.001 if trade.direction == "LONG" else 0.999
+                                )
+                                be_price = self._trading_client.round_price(be_price, info)
                                 for sl_o in sl_orders:
                                     oid = sl_o.get("algoId") or sl_o.get("orderId")
                                     if oid:
@@ -530,20 +497,102 @@ class LifecycleMixin:
                                             pass
                                 try:
                                     await self._place_sl_tp_order(
-                                        trade, "SL", position_qty, tp1_price,
+                                        trade, "SL", position_qty, be_price,
                                         sl_side, pos_side, info, True, now,
                                     )
-                                    trade.stop_loss = tp1_price
-                                    logger.info("[reconcile] %s TP2 hit — SL moved to TP1 $%.4f",
-                                                symbol, tp1_price)
+                                    trade.stop_loss = be_price
+                                    # Update seal: mark TP1 filled + update SL order ID
+                                    if hasattr(self, '_seal_service') and self._seal_service:
+                                        try:
+                                            await self._seal_service.mark_tp_filled(
+                                                trade.trade_id, tp_number=1,
+                                                remaining_qty=position_qty,
+                                            )
+                                            await self._seal_service.update_sl_after_trail(
+                                                trade.trade_id,
+                                                new_sl_order_id=str(trade.sl_order_id),
+                                                new_sl_price=be_price,
+                                                new_sl_qty=position_qty,
+                                            )
+                                        except Exception as _se:
+                                            logger.warning("[reconcile] seal update failed on TP1: %s", _se)
+                                    logger.info("[reconcile] %s TP1 hit — SL moved to breakeven $%.4f",
+                                                symbol, be_price)
                                     await send_alert(
-                                        f"🎯 <b>TP2 HIT {symbol}</b> — SL → TP1\n"
-                                        f"New SL: <code>${tp1_price:,.4f}</code> (locked profit)"
+                                        f"🎯 <b>TP1 HIT {symbol}</b> — SL → breakeven\n"
+                                        f"New SL: <code>${be_price:,.4f}</code> (entry ±0.1%)"
                                     )
+                                    # Publish TP1 hit for cooperative bots (live mode)
+                                    try:
+                                        await message_bus.broadcast("ew-smc-bot", TOPIC_POSITION_TP1_HIT, {
+                                            "symbol": symbol,
+                                            "new_sl": be_price,
+                                            "remaining_qty": position_qty,
+                                            "trade_id": trade.trade_id,
+                                        })
+                                    except Exception as e:
+                                        logger.debug("Failed to publish TP1 hit: %s", e)
                                 except (ConnectionError, TimeoutError, OSError, ValueError) as e:
-                                    logger.error("[reconcile] Failed to move SL to TP1 for %s: %s",
+                                    logger.error("[reconcile] Failed to move SL to BE for %s: %s",
                                                  symbol, e)
                                 state_changed = True
+                        elif pos_amt < trade._original_qty * 0.25 and trade.status == "tp1_hit":
+                            # TP2 filled — move SL from breakeven to TP1 price (ALLOWED trailing)
+                            # Seal guard: verify trailing is permitted
+                            _trail_allowed = True
+                            if hasattr(self, '_seal_guard') and self._seal_guard and trade.trade_id:
+                                _trail_allowed = await self._seal_guard.allow_trailing_sl(
+                                    trade.trade_id, "tp2_hit_trail_to_tp1"
+                                )
+                            if not _trail_allowed:
+                                logger.warning("[reconcile] SEALED: %s — SL trail to TP1 blocked", symbol)
+                            else:
+                                trade.status = "tp2_hit"
+                                if trade.take_profit_1 <= 0:
+                                    logger.error("[reconcile] %s TP2 hit but take_profit_1=0 — keeping current SL", symbol)
+                                    state_changed = True
+                                else:
+                                    tp1_price = self._trading_client.round_price(trade.take_profit_1, info)
+                                    # Recompute qty for current position size
+                                    position_qty = self._trading_client.round_quantity(pos_amt, info)
+                                    for sl_o in sl_orders:
+                                        oid = sl_o.get("algoId") or sl_o.get("orderId")
+                                        if oid:
+                                            try:
+                                                await self._trading_client.cancel_order(symbol, int(oid))
+                                            except (ConnectionError, TimeoutError, OSError, ValueError):
+                                                pass
+                                    try:
+                                        await self._place_sl_tp_order(
+                                            trade, "SL", position_qty, tp1_price,
+                                            sl_side, pos_side, info, True, now,
+                                        )
+                                        trade.stop_loss = tp1_price
+                                        # Update seal: mark TP2 filled + update SL order ID
+                                        if hasattr(self, '_seal_service') and self._seal_service:
+                                            try:
+                                                await self._seal_service.mark_tp_filled(
+                                                    trade.trade_id, tp_number=2,
+                                                    remaining_qty=position_qty,
+                                                )
+                                                await self._seal_service.update_sl_after_trail(
+                                                    trade.trade_id,
+                                                    new_sl_order_id=str(trade.sl_order_id),
+                                                    new_sl_price=tp1_price,
+                                                    new_sl_qty=position_qty,
+                                                )
+                                            except Exception as _se:
+                                                logger.warning("[reconcile] seal update failed on TP2: %s", _se)
+                                        logger.info("[reconcile] %s TP2 hit — SL moved to TP1 $%.4f",
+                                                    symbol, tp1_price)
+                                        await send_alert(
+                                            f"🎯 <b>TP2 HIT {symbol}</b> — SL → TP1\n"
+                                            f"New SL: <code>${tp1_price:,.4f}</code> (locked profit)"
+                                        )
+                                    except (ConnectionError, TimeoutError, OSError, ValueError) as e:
+                                        logger.error("[reconcile] Failed to move SL to TP1 for %s: %s",
+                                                     symbol, e)
+                                    state_changed = True
                         elif sl_count > 1 or tp_count > 2:
                             await self._cleanup_excess_orders(
                                 symbol, pos_side, sl_orders, tp_orders, expected_tp_count=2

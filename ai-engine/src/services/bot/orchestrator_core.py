@@ -920,6 +920,12 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                 logger.debug("[reanalyze] %s %s: SL/TP unchanged", trade.symbol, tf)
                 return False
 
+            # Seal guard: block reanalysis price changes on sealed trades
+            if hasattr(self, '_seal_guard') and self._seal_guard and trade.trade_id:
+                if not await self._seal_guard.can_modify_orders(trade.trade_id):
+                    logger.info("[reanalyze] SEALED: %s — blocking SL/TP reanalysis", trade.symbol)
+                    return False
+
             old_sl, old_tp1 = trade.stop_loss, trade.take_profit_1
             trade.stop_loss = new_sl
             trade.take_profit_1 = new_tp1
@@ -965,6 +971,15 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
         sl_side: str, pos_side: str | None, info: dict, now: float,
     ):
         """Cancel all orders for a symbol/positionSide, then place correct SL/TP."""
+        # Seal guard: sealed trades cannot have orders replaced
+        if hasattr(self, '_seal_guard') and self._seal_guard:
+            trade_id = trade.trade_id or str(getattr(trade, 'id', ''))
+            if trade_id and not await self._seal_guard.can_modify_orders(trade_id):
+                logger.info("SEALED: %s — blocking order replacement (mixin)", trade.symbol)
+                if hasattr(self, '_reconciliation_service') and self._reconciliation_service:
+                    await self._reconciliation_service.reconcile_single(trade_id)
+                return
+
         async with self._get_symbol_lock(trade.symbol):
             min_notional = info.get("min_notional", 5.0)
 
@@ -1150,6 +1165,17 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
 
             if order.order_id == trade.tp1_order_id or order.algo_id == trade.tp1_order_id:
                 logger.info("[WS] TP1 FILLED %s — moving SL to breakeven", symbol)
+
+                # Seal guard: verify trailing SL is allowed
+                _ws_trail_ok = True
+                if hasattr(self, '_seal_guard') and self._seal_guard and trade.trade_id:
+                    _ws_trail_ok = await self._seal_guard.allow_trailing_sl(
+                        trade.trade_id, "tp1_hit_trail_to_be"
+                    )
+                if not _ws_trail_ok:
+                    logger.warning("[WS] SEALED: %s — TP1 SL trail blocked", symbol)
+                    break
+
                 trade.status = "tp1_hit"
                 trade.tp1_order_id = 0
 
@@ -1178,8 +1204,14 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                             await self._seal_service.mark_tp_filled(
                                 trade.trade_id, tp_number=1, remaining_qty=remaining_qty
                             )
+                            await self._seal_service.update_sl_after_trail(
+                                trade.trade_id,
+                                new_sl_order_id=str(trade.sl_order_id),
+                                new_sl_price=be_price,
+                                new_sl_qty=remaining_qty,
+                            )
                         except Exception as _seal_err:
-                            logger.warning("[WS] seal mark_tp_filled(1) failed: %s", _seal_err)
+                            logger.warning("[WS] seal update on TP1 failed: %s", _seal_err)
                     await send_alert(
                         f"\U0001f3af <b>TP1 HIT {symbol}</b> — SL → breakeven\n"
                         f"New SL: <code>${be_price:,.4f}</code>"
@@ -1203,8 +1235,10 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                         await self._seal_service.mark_tp_filled(
                             trade.trade_id, tp_number=2, remaining_qty=0.0
                         )
+                        # Deactivate seal — position is fully closed
+                        await self._seal_service.deactivate(trade.trade_id)
                     except Exception as _seal_err:
-                        logger.warning("[WS] seal mark_tp_filled(2) failed: %s", _seal_err)
+                        logger.warning("[WS] seal TP2 close update failed: %s", _seal_err)
                 if trade.sl_order_id and trade.sl_order_id > 0:
                     try:
                         await self._trading_client.cancel_order(symbol, trade.sl_order_id)

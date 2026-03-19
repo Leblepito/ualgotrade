@@ -245,6 +245,21 @@ class PositionMgmtMixin:
         )
 
         if needs_recreate:
+            # Seal guard: if trade is sealed, delegate SL recovery to ReconciliationService
+            _sealed = getattr(trade, '_sealed', False)
+            if not _sealed and hasattr(self, '_seal_guard') and self._seal_guard and trade.trade_id:
+                if not await self._seal_guard.can_modify_orders(trade.trade_id):
+                    _sealed = True
+            if _sealed:
+                logger.info("SEALED: %s — SL re-creation delegated to ReconciliationService",
+                            trade.symbol)
+                if hasattr(self, '_reconciliation_service') and self._reconciliation_service:
+                    try:
+                        await self._reconciliation_service.reconcile_single(trade.trade_id)
+                    except Exception as _re:
+                        logger.warning("Reconciliation delegation failed for %s: %s", trade.symbol, _re)
+                return
+
             try:
                 sl_on_ex, _ = await self._count_exchange_protection_orders(
                     trade.symbol,

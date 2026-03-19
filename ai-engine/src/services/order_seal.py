@@ -31,6 +31,31 @@ class OrderSealGuard:
             return False
         return True
 
+    async def allow_trailing_sl(self, trade_id: str, reason: str) -> bool:
+        """Allow SL modification ONLY for trailing: tp1_hit→BE or tp2_hit→TP1.
+
+        All other SL modifications on sealed trades are BLOCKED.
+        """
+        ALLOWED_REASONS = {"tp1_hit_trail_to_be", "tp2_hit_trail_to_tp1"}
+        seal = await self._db.get_seal_by_trade(trade_id)
+        if not seal or not seal.is_active:
+            return True  # No active seal, allow
+
+        if reason not in ALLOWED_REASONS:
+            logger.warning(
+                "SEAL_GUARD: Blocked SL trail for %s — reason '%s' not in %s",
+                trade_id, reason, ALLOWED_REASONS,
+            )
+            return False
+
+        if reason == "tp1_hit_trail_to_be":
+            return True  # TP1 hit detected, allow SL→BE
+
+        if reason == "tp2_hit_trail_to_tp1":
+            return seal.tp1_filled  # TP1 must be filled before TP2 trail
+
+        return False
+
 
 class OrderSealService:
     """Creates and manages immutable order seals."""
@@ -79,8 +104,29 @@ class OrderSealService:
             seal.tp2_filled = True
             seal.tp2_order_id = "FILLED"
             seal.sl_quantity = remaining_qty
+        else:
+            logger.warning("SEAL: invalid tp_number=%d for %s — ignoring", tp_number, trade_id)
+            return
         await self._db.update_seal(seal)
         logger.info(f"SEAL_TP{tp_number}_FILLED: {trade_id} remaining_qty={remaining_qty}")
+
+    async def update_sl_after_trail(
+        self, trade_id: str, new_sl_order_id: str,
+        new_sl_price: float, new_sl_qty: float,
+    ):
+        """Update seal's SL order ID and price after an allowed trailing SL move."""
+        seal = await self._db.get_seal_by_trade(trade_id)
+        if not seal or not seal.is_active:
+            return
+        old_sl = seal.sl_order_id
+        seal.sl_order_id = new_sl_order_id
+        seal.stop_loss = new_sl_price
+        seal.sl_quantity = new_sl_qty
+        await self._db.update_seal(seal)
+        logger.info(
+            "SEAL_SL_TRAILED: %s old_oid=%s → new_oid=%s price=%.4f qty=%.6f",
+            trade_id, old_sl, new_sl_order_id, new_sl_price, new_sl_qty,
+        )
 
     async def deactivate(self, trade_id: str):
         await self._db.deactivate_seal(trade_id)
