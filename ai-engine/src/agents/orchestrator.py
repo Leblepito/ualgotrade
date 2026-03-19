@@ -305,7 +305,25 @@ class PrimeOrchestrator(BaseAgent):
                 f"confidence {consensus.weighted_confidence:.2%} < {MIN_CONSENSUS_CONFIDENCE:.2%} threshold"
             )
 
-        # Step 7: Update signal status
+        # Step 7: Position guard — reject if symbol already has open position on Binance
+        if consensus.approved:
+            try:
+                from src.services.ew_smc_bot import _bot_instance
+                if _bot_instance and _bot_instance._trading_client:
+                    positions = await _bot_instance._trading_client.get_positions()
+                    has_position = any(
+                        p.get("symbol") == symbol and abs(float(p.get("positionAmt", p.get("position_amt", 0)))) > 0
+                        for p in positions
+                    )
+                    if has_position:
+                        consensus.approved = False
+                        logger.info(
+                            f"[{self.name}] signal {signal_id} REJECTED: {symbol} already has open position on Binance"
+                        )
+            except Exception as e:
+                logger.debug(f"[{self.name}] position check failed (allowing signal): {e}")
+
+        # Step 8: Update signal status
         new_status = "approved" if consensus.approved else "rejected"
         await self._update_signal_status(signal_id, new_status)
 

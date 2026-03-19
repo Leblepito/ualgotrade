@@ -591,11 +591,42 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                 for wp in self._wallet_cache["positions"]:
                     active_symbols.add(wp.get("symbol", ""))
 
+            # Fetch actual Binance positions to prevent orphaned orders
+            binance_position_symbols: set[str] = set()
+            if self._trading_client:
+                try:
+                    live_positions = await self._trading_client.get_positions()
+                    for p in live_positions:
+                        if abs(float(p.get("positionAmt", p.get("position_amt", 0)))) > 0:
+                            binance_position_symbols.add(p.get("symbol", ""))
+                except Exception as e:
+                    logger.warning("_execute_approved_signals: Binance position fetch failed: %s", e)
+
             for row in rows:
                 symbol = row["symbol"]
                 direction = row["direction"]
 
                 if symbol in pending_symbols:
+                    continue
+
+                # Seal guard: skip if symbol already has sealed position
+                if self._seal_guard:
+                    position_side = "LONG" if direction in ("BUY", "LONG") else "SHORT"
+                    if not await self._seal_guard.can_place_orders(symbol, position_side):
+                        logger.info("[orchestrator] SEALED: %s/%s — skipping signal %d", symbol, position_side, row["id"])
+                        await db_pool.execute(
+                            "UPDATE ualgo_signal SET status = 'rejected', processed_at = NOW() WHERE id = $1",
+                            row["id"],
+                        )
+                        continue
+
+                # Binance position check: skip if already has open position
+                if symbol in binance_position_symbols:
+                    logger.info("[orchestrator] SKIP signal %d: %s already has open position on Binance", row["id"], symbol)
+                    await db_pool.execute(
+                        "UPDATE ualgo_signal SET status = 'rejected', processed_at = NOW() WHERE id = $1",
+                        row["id"],
+                    )
                     continue
 
                 if self._wallet_cache and self._wallet_cache.get("total_wallet_balance", 0) > 0:
@@ -692,17 +723,24 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                     row["id"], symbol, direction, confidence, setup["risk_reward"], entry_price,
                 )
 
-                await self._execute_trade(setup, symbol, timeframe)
-
                 try:
+                    await self._execute_trade(setup, symbol, timeframe)
                     await db_pool.execute(
                         "UPDATE ualgo_signal SET status = 'executed', processed_at = NOW() WHERE id = $1",
                         row["id"],
                     )
                 except Exception as e:
                     logger.warning(
-                        "[orchestrator] Failed to mark signal %d as executed: %s", row["id"], e
+                        "[orchestrator] Signal %d execution failed, marking as failed: %s", row["id"], e
                     )
+                    try:
+                        await db_pool.execute(
+                            "UPDATE ualgo_signal SET status = 'failed', processed_at = NOW() WHERE id = $1",
+                            row["id"],
+                        )
+                    except Exception:
+                        pass
+                    continue
 
                 executed += 1
 
