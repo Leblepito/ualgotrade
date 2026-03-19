@@ -20,7 +20,7 @@ from src.services.telegram_notifier import send_alert
 
 from src.core.message_bus import (
     message_bus, TOPIC_POSITION_TP1_HIT, TOPIC_POSITION_CLOSED,
-    TOPIC_EW_WAVE_CONTEXT,
+    TOPIC_EW_WAVE_CONTEXT, TOPIC_HEDGE_RANGE_UPDATE,
 )
 from src.services.bot.state import (
     BotMode, BotConfig, ActiveTrade, PendingOrder, BotState,
@@ -100,6 +100,10 @@ class SetupScanner:
         self._funding_rates: dict[str, dict] = {}
         self._last_funding_rate: dict | None = None
 
+        # Range context from Hedge Bot (Phase 3B)
+        self._range_contexts: dict = {}
+        message_bus.subscribe(TOPIC_HEDGE_RANGE_UPDATE, self._on_range_update)
+
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
@@ -107,6 +111,10 @@ class SetupScanner:
     @staticmethod
     async def _noop_async() -> None:  # noqa: D401
         """Async no-op placeholder."""
+
+    async def _on_range_update(self, msg) -> None:
+        """Handle hedge bot range updates — store per-symbol range context."""
+        self._range_contexts[msg.data["symbol"]] = msg.data
 
     # ------------------------------------------------------------------
     # Public: property access for mutable counters
@@ -289,6 +297,25 @@ class SetupScanner:
 
                     # Take the best setup
                     best = setups[0]
+
+                    # Apply range confluence bonus (Phase 3B)
+                    range_ctx = self._range_contexts.get(symbol)
+                    if range_ctx:
+                        from src.indicators.elliott_smc_setup import apply_range_confluence_bonus
+                        ew_ctx_bonus = best.get("wave_context")
+                        range_bonus = apply_range_confluence_bonus(
+                            setup_entry=best["entry_price"],
+                            setup_direction=best["direction"],
+                            range_support=range_ctx.get("support"),
+                            range_resistance=range_ctx.get("resistance"),
+                            wave_count=ew_ctx_bonus.get("wave_count", 0) if ew_ctx_bonus else 0,
+                        )
+                        if range_bonus > 0:
+                            best["confidence"] = min(0.95, best["confidence"] + range_bonus)
+                            logger.info(
+                                "[scan] %s range confluence bonus +%.2f → conf=%.2f",
+                                symbol, range_bonus, best["confidence"],
+                            )
 
                     # Publish wave context if available
                     ew_ctx = best.get("wave_context")

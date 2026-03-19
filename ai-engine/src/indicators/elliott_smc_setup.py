@@ -1094,3 +1094,50 @@ def _compute_atr(
         ),
     )
     return float(np.mean(tr[-period:]))
+
+
+# ------------------------------------------------------------------
+# Range confluence bonus (Phase 3B — Range-Informed EW-SMC)
+# ------------------------------------------------------------------
+
+def apply_range_confluence_bonus(
+    setup_entry: float,
+    setup_direction: str,
+    range_support: float | None,
+    range_resistance: float | None,
+    wave_count: int,
+) -> float:
+    """Calculate confidence bonus from Hedge Bot range context.
+
+    When the EW-SMC setup aligns with the hedge bot's detected range
+    boundaries, the confluence increases confidence:
+    - Wave 2 at range support (LONG) or resistance (SHORT) → +0.15
+    - Wave 3 breaking out of range → +0.10 (momentum confirmation)
+    """
+    if range_support is None or range_resistance is None:
+        return 0.0
+    range_size = range_resistance - range_support
+    if range_size <= 0:
+        return 0.0
+
+    bonus = 0.0
+
+    # Wave 2 at range support → strong confluence
+    if wave_count == 2 and setup_direction == "LONG":
+        distance = abs(setup_entry - range_support) / range_size
+        if distance < 0.10:
+            bonus += 0.15
+
+    if wave_count == 2 and setup_direction == "SHORT":
+        distance = abs(setup_entry - range_resistance) / range_size
+        if distance < 0.10:
+            bonus += 0.15
+
+    # Range breakout + Wave 3 = momentum
+    if wave_count == 3:
+        if setup_direction == "LONG" and setup_entry > range_resistance:
+            bonus += 0.10
+        elif setup_direction == "SHORT" and setup_entry < range_support:
+            bonus += 0.10
+
+    return bonus
