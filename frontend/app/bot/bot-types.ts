@@ -51,6 +51,20 @@ export interface BotStatus {
   };
   pending_orders?: PendingOrderData[];
   pending_count?: number;
+  cooperative_mode?: boolean;
+  hedge?: {
+    is_running: boolean;
+    active_hedges: number;
+    hedge_pnl: number;
+    market_regime: "TRENDING" | "RANGING" | "TRANSITION";
+    regime_adx: number;
+  };
+  combined?: {
+    total_pnl: number;
+    total_positions: number;
+    shared_wallet_allocated: number;
+    shared_wallet_available: number;
+  };
 }
 
 export interface PendingOrderData {
@@ -87,6 +101,7 @@ export interface WalletPosition {
   liquidation_price: number;
   notional: number;
   roe_pct: number;
+  source?: "ew-smc" | "hedge";
 }
 
 export interface ExchangeOrder {
@@ -110,6 +125,7 @@ export interface PositionOrders {
   take_profit_3: number;
   exchange_orders: ExchangeOrder[];
   exchange_order_count: number;
+  source?: "ew-smc" | "hedge";
 }
 
 export interface WalletData {
@@ -160,6 +176,7 @@ export interface Trade {
     sl_order_id: number;
     tp_order_id: number;
   }[];
+  source?: "ew-smc" | "hedge";
 }
 
 export interface ScanResult {
@@ -363,7 +380,15 @@ export async function fetchOpenOrders(): Promise<PositionOrders[]> {
   }
 }
 
-export async function startBot(config: Record<string, unknown>): Promise<boolean> {
+export interface StartBotConfig extends Record<string, unknown> {
+  cooperative_mode?: boolean;
+  hedge_max_positions?: number;
+  hedge_scan_interval?: number;
+  hedge_sl_pct?: number;
+  hedge_tp_pct?: number;
+}
+
+export async function startBot(config: StartBotConfig): Promise<boolean> {
   try {
     const res = await fetch("/api/bot?action=start", {
       method: "POST",
