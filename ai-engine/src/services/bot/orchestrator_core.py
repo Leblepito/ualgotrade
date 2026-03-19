@@ -1331,17 +1331,19 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                     self.state.signals_generated += len(setups)
                     best = setups[0]
 
-                    # Publish wave context if available
+                    # Publish wave context if available + store locally for hedge loop
                     ew_ctx = best.get("wave_context")
                     if ew_ctx and ew_ctx.get("wave_count"):
+                        _wc_payload = {
+                            "symbol": symbol,
+                            "wave_count": ew_ctx["wave_count"],
+                            "trend": ew_ctx.get("trend", "neutral"),
+                            "confidence": best.get("confidence", 0),
+                            "target": best.get("take_profit_1", 0),
+                        }
+                        self._wave_contexts[symbol] = _wc_payload
                         try:
-                            await message_bus.broadcast("ew-smc-bot", TOPIC_EW_WAVE_CONTEXT, {
-                                "symbol": symbol,
-                                "wave_count": ew_ctx["wave_count"],
-                                "trend": ew_ctx.get("trend", "neutral"),
-                                "confidence": best.get("confidence", 0),
-                                "target": best.get("take_profit_1", 0),
-                            })
+                            await message_bus.broadcast("ew-smc-bot", TOPIC_EW_WAVE_CONTEXT, _wc_payload)
                         except Exception:
                             pass
 
