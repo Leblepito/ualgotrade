@@ -114,7 +114,7 @@ class SetupScanner:
 
     async def _on_range_update(self, msg) -> None:
         """Handle hedge bot range updates — store per-symbol range context."""
-        self._range_contexts[msg.data["symbol"]] = msg.data
+        self._range_contexts[msg.payload["symbol"]] = msg.payload
 
     # ------------------------------------------------------------------
     # Public: property access for mutable counters
@@ -331,12 +331,31 @@ class SetupScanner:
                         except Exception:
                             pass
 
+                    # Apply wave quality bonus (Phase 3A)
+                    try:
+                        from src.indicators.elliott_wave import calculate_wave_quality_bonus
+                        ew_data = best.get("wave_context") or best.get("elliott_wave") or {}
+                        _fib_val = ew_data.get("fib_validation", {}) if isinstance(ew_data.get("fib_validation"), dict) else {}
+                        bonus = calculate_wave_quality_bonus(
+                            w2_retrace_pct=_fib_val.get("w2_retrace", 0),
+                            w3_extension=_fib_val.get("w3_extension", 0),
+                            multi_tf_aligned=best.get("_multi_tf_aligned", False),
+                            volume_confirms=best.get("_volume_confirms", False),
+                        )
+                        if bonus > 0:
+                            best["confidence"] = min(0.95, best.get("confidence", 0) + bonus)
+                            logger.info("[scan] %s wave quality bonus +%.2f → conf=%.2f",
+                                        symbol, bonus, best["confidence"])
+                    except Exception as e:
+                        logger.debug("[scan] Wave quality bonus failed: %s", e)
+
                     # Grade the setup — skip C-grade (low confidence)
                     grade = classify_setup_grade(best["confidence"])
                     if not grade.should_trade:
                         logger.info(f"[{symbol}] Setup skipped: grade={grade.label} conf={best['confidence']:.2f}")
                         continue
                     best["_grade"] = grade
+                    best["_position_pct_override"] = grade.position_pct
 
                     # In hedge mode, skip only if same direction already active
                     if self._config.hedge_mode and self._config.market_type == "futures":

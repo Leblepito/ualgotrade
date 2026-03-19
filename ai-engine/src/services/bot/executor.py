@@ -431,7 +431,17 @@ class TradeExecutor:
 
         sl_pct = sl_distance / entry_price
 
-        max_position_usdt = usable_balance * (self._config.max_position_pct / 100.0)
+        # Look for grade-based position sizing override
+        _grade_pct = None
+        if isinstance(setup, dict):
+            _grade_pct = setup.get("_position_pct_override")
+        elif hasattr(setup, '_position_pct_override'):
+            _grade_pct = setup._position_pct_override
+
+        if _grade_pct is not None:
+            max_position_usdt = usable_balance * (_grade_pct / 100.0)
+        else:
+            max_position_usdt = usable_balance * (self._config.max_position_pct / 100.0)
 
         max_loss_usdt = usable_balance * (self._config.max_risk_per_trade_pct / 100.0)
         if sl_pct > 0:

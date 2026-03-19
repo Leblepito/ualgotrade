@@ -254,6 +254,16 @@ class LifecycleMixin:
                     )
                     if wb > 0:
                         self._risk_manager.update_balance(wb)
+                        # Calculate and update drawdown from peak balance
+                        try:
+                            if not hasattr(self, '_peak_balance'):
+                                self._peak_balance = wb
+                            self._peak_balance = max(self._peak_balance, wb)
+                            if self._peak_balance > 0:
+                                drawdown_pct = ((self._peak_balance - wb) / self._peak_balance) * 100
+                                self._risk_manager.update_drawdown(drawdown_pct)
+                        except Exception as dd_err:
+                            logger.debug("Drawdown update failed: %s", dd_err)
                 except Exception as e:
                     logger.debug("Shared wallet/risk sync failed: %s", e)
 

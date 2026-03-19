@@ -43,12 +43,22 @@ class HedgeCoordMixin:
                     if t._is_hedge and t.status in ("open", "pending_hedge")
                 ]
 
+                # Pass wave contexts for proactive hedge analysis
+                _wave_ctx = getattr(self, '_wave_contexts', None) or {}
                 hedge_signals = await self._hedge_agent.analyze_positions(
                     self.state.active_trades,
                     self._wallet_cache,
                     self._funding_rates,
                     active_hedges=active_hedges,
+                    wave_context=_wave_ctx,
                 )
+
+                # Resolve conflicts: keep only highest-priority signal per symbol
+                try:
+                    from src.agents.hedge_agent import resolve_hedge_conflicts
+                    hedge_signals = resolve_hedge_conflicts(hedge_signals)
+                except Exception as _e:
+                    logger.debug("Hedge conflict resolution failed: %s", _e)
 
                 for hs in hedge_signals:
                     if hs.urgency == "high":

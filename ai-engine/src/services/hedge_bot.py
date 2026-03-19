@@ -606,7 +606,16 @@ class HedgeBot:
         # --- Regime gate: skip trending markets ---
         try:
             regime_klines = await self._fetch_klines(symbol, "4h")
-            regime = detect_regime(regime_klines)
+            # Convert raw Binance kline arrays to dicts for detect_regime
+            # (Binance returns list-of-lists: [timestamp, open, high, low, close, volume, ...])
+            if regime_klines and isinstance(regime_klines[0], (list, tuple)):
+                regime_candles = [
+                    {"open": float(k[1]), "high": float(k[2]), "low": float(k[3]), "close": float(k[4]), "volume": float(k[5])}
+                    for k in regime_klines
+                ]
+            else:
+                regime_candles = regime_klines or []
+            regime = detect_regime(regime_candles)
             if regime.regime == "TRENDING":
                 logger.info("REGIME SKIP: %s is TRENDING (ADX=%.2f) — skipping", symbol, regime.adx_value)
                 return None
@@ -673,6 +682,11 @@ class HedgeBot:
         if not has_short and price >= resistance * (1 - threshold):
             logger.info("HEDGE SIGNAL: %s at resistance $%.4f (price=$%.4f)", symbol, resistance, price)
             await self._open_hedge(symbol, "SHORT", price, resistance, support)
+
+        # Refresh position state after S/R signals to prevent duplicate wave-5 hedge
+        open_for_symbol = [h for h in self.active_hedges if h.symbol == symbol and h.status in ("open", "tp1_hit")]
+        has_long = any(h.direction == "LONG" for h in open_for_symbol)
+        has_short = any(h.direction == "SHORT" for h in open_for_symbol)
 
         # Wave-5 preemptive hedge: open counter-position before reversal
         if self._should_preemptive_hedge(symbol):

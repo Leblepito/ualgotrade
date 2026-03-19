@@ -95,6 +95,7 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
         self._hedge_agent = HedgeAgent()
         self._symbol_locks: dict[str, asyncio.Lock] = {}
         self._last_hedge_time: dict[str, float] = {}
+        self._wave_contexts: dict = {}  # symbol -> wave context for hedge analysis
         self._user_stream = None
 
         if self.config.mode == BotMode.LIVE:
