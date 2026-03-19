@@ -17,6 +17,12 @@ from dataclasses import dataclass, field
 import httpx
 
 from src.config import settings
+from src.core.message_bus import (
+    message_bus, AgentMessage,
+    TOPIC_POSITION_OPENED, TOPIC_POSITION_CLOSED,
+    TOPIC_POSITION_TP1_HIT, TOPIC_EW_WAVE_CONTEXT,
+    TOPIC_HEDGE_OPENED, TOPIC_HEDGE_CLOSED, TOPIC_HEDGE_RANGE_UPDATE,
+)
 from src.indicators.market_regime import RegimeResult, detect_regime
 
 logger = logging.getLogger(__name__)
@@ -97,6 +103,8 @@ class HedgeBot:
         self._wallet_error: str | None = None
         self._sr_cache: dict[str, dict] = {}  # symbol -> {support, resistance, updated_at}
         self._current_regime: RegimeResult | None = None
+        self._ewsmc_positions: dict = {}   # symbol -> position data from EW-SMC bot
+        self._wave_contexts: dict = {}     # symbol -> wave context from EW-SMC bot
 
     async def start(self, config: dict | None = None):
         if config:
@@ -155,6 +163,12 @@ class HedgeBot:
         logger.info("Hedge Bot started (mode=%s, symbols=%s, ws_prices=%s)",
                      self.config.mode, self.config.symbols, self._market_stream is not None)
 
+        # Subscribe to EW-SMC bot events via MessageBus
+        message_bus.subscribe(TOPIC_POSITION_OPENED, self._on_ewsmc_position_opened)
+        message_bus.subscribe(TOPIC_POSITION_CLOSED, self._on_ewsmc_position_closed)
+        message_bus.subscribe(TOPIC_POSITION_TP1_HIT, self._on_ewsmc_tp1_hit)
+        message_bus.subscribe(TOPIC_EW_WAVE_CONTEXT, self._on_wave_context)
+
         # Start scanning loop
         self._scan_task = asyncio.create_task(self._scan_loop())
 
@@ -188,6 +202,13 @@ class HedgeBot:
                 await self._scan_task
             except asyncio.CancelledError:
                 pass
+
+        # Unsubscribe from EW-SMC events
+        message_bus.unsubscribe(TOPIC_POSITION_OPENED, self._on_ewsmc_position_opened)
+        message_bus.unsubscribe(TOPIC_POSITION_CLOSED, self._on_ewsmc_position_closed)
+        message_bus.unsubscribe(TOPIC_POSITION_TP1_HIT, self._on_ewsmc_tp1_hit)
+        message_bus.unsubscribe(TOPIC_EW_WAVE_CONTEXT, self._on_wave_context)
+
         logger.info("Hedge Bot stopped")
         return {"stopped": True, "total_pnl": self.total_pnl}
 
@@ -308,6 +329,21 @@ class HedgeBot:
             "available_balance": ab,
             "balances": self._wallet_cache.get("balances", []) if self._wallet_cache else [],
         }
+
+    # ── EW-SMC Event Handlers ─────────────────────────────────────
+
+    async def _on_ewsmc_position_opened(self, msg: AgentMessage):
+        self._ewsmc_positions[msg.payload["symbol"]] = msg.payload
+
+    async def _on_ewsmc_position_closed(self, msg: AgentMessage):
+        self._ewsmc_positions.pop(msg.payload.get("symbol"), None)
+
+    async def _on_ewsmc_tp1_hit(self, msg: AgentMessage):
+        symbol = msg.payload.get("symbol", "?")
+        logger.info("[Hedge] EW-SMC TP1 hit on %s", symbol)
+
+    async def _on_wave_context(self, msg: AgentMessage):
+        self._wave_contexts[msg.payload["symbol"]] = msg.payload
 
     # ── Scanning Loop ──────────────────────────────────────────────
 
@@ -537,6 +573,26 @@ class HedgeBot:
             if price <= 0:
                 price = sr["current_price"]
 
+            # Publish range update event (throttled: max once per 5 min per symbol)
+            try:
+                await message_bus.publish(
+                    AgentMessage(
+                        sender="hedge_bot",
+                        topic=TOPIC_HEDGE_RANGE_UPDATE,
+                        payload={
+                            "symbol": symbol,
+                            "support": sr["support"],
+                            "resistance": sr["resistance"],
+                            "atr": sr["atr"],
+                            "range_pct": sr.get("range_pct", 0),
+                        },
+                    ),
+                    throttle_key=f"hedge_range_{symbol}",
+                    throttle_seconds=300,
+                )
+            except Exception:
+                pass
+
         support = sr["support"]
         resistance = sr["resistance"]
         threshold = self._dynamic_touch_threshold(klines) if klines else self.config.sr_touch_threshold
@@ -741,6 +797,23 @@ class HedgeBot:
             except Exception:
                 pass
 
+            # Publish hedge.opened event via MessageBus
+            try:
+                await message_bus.publish(AgentMessage(
+                    sender="hedge_bot",
+                    topic=TOPIC_HEDGE_OPENED,
+                    payload={
+                        "symbol": symbol, "direction": direction,
+                        "qty": fill_qty, "entry_price": fill_price,
+                        "range_high": resistance, "range_low": support,
+                        "stop_loss": hedge.stop_loss,
+                        "take_profit": hedge.take_profit,
+                        "trade_id": trade_id,
+                    },
+                ))
+            except Exception as e:
+                logger.warning("Failed to publish hedge.opened: %s", e)
+
         except Exception as e:
             logger.error("Failed to open hedge %s %s: %s", direction, symbol, e)
 
@@ -868,6 +941,20 @@ class HedgeBot:
                 self.active_hedges.remove(h)
                 self.closed_hedges.append(h)
                 logger.info("[hedge] Closed: %s %s pnl=%.4f", h.direction, h.symbol, h.pnl)
+
+                # Publish hedge.closed event via MessageBus
+                try:
+                    await message_bus.publish(AgentMessage(
+                        sender="hedge_bot",
+                        topic=TOPIC_HEDGE_CLOSED,
+                        payload={
+                            "symbol": h.symbol, "direction": h.direction,
+                            "pnl": h.pnl, "trade_id": h.trade_id,
+                            "entry_price": h.entry_price,
+                        },
+                    ))
+                except Exception as e:
+                    logger.warning("Failed to publish hedge.closed: %s", e)
 
         except Exception as e:
             logger.warning("Hedge reconciliation failed: %s", e)
