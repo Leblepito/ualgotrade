@@ -22,6 +22,7 @@ import { computeSMA, computeEMA } from "@/components/indicators/moving-average";
 import { computeRSI } from "@/components/indicators/rsi";
 import { computeBollingerBands } from "@/components/indicators/bollinger";
 import { useKlineWebSocket, type KlineUpdate } from "@/components/chart/useWebSocket";
+import PositionInfoCard from "./chart/PositionInfoCard";
 
 import {
   type SupportResistanceResponse,
@@ -88,6 +89,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
   const [ohlcData, setOhlcData] = useState<OHLCData>(null);
   const [chartError, setChartError] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
+  const [latestPrice, setLatestPrice] = useState<number | undefined>();
 
   const allCandlesRef = useRef<MappedCandle[]>([]);
   const isLoadingHistoryRef = useRef(false);
@@ -775,6 +777,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       close: kline.close,
     };
     candleSeries.update(update);
+    setLatestPrice(kline.close);
 
     if (volumeSeries) {
       const upColor = "rgba(34, 197, 94, 0.5)";
@@ -921,6 +924,24 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
         onMouseLeave={handleDrawingMouseUp}
         onContextMenu={(e) => e.preventDefault()}
       ></canvas>
+
+      {sealedOrders && sealedOrders.length > 0 && (
+        <PositionInfoCard
+          data={{
+            symbol,
+            side: sealedOrders[0].position_side,
+            entry: sealedOrders[0].entry_price,
+            tp1: sealedOrders[0].take_profit_1,
+            tp2: sealedOrders[0].take_profit_2,
+            sl: sealedOrders[0].stop_loss,
+            quantity: sealedOrders[0].quantity ?? 0,
+            positionSizeUsdt: sealedOrders[0].position_size_usdt ?? 0,
+            tp1Filled: sealedOrders[0].tp1_filled,
+            tp2Filled: sealedOrders[0].tp2_filled,
+            currentPrice: latestPrice,
+          }}
+        />
+      )}
 
       <ChartControls
         symbol={symbol}
