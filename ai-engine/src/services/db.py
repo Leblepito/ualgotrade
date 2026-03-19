@@ -529,14 +529,23 @@ class DatabasePool:
             """INSERT INTO ualgo_trade_history
                (user_id, symbol, side, entry_price, exit_price, quantity,
                 realized_pnl, realized_pnl_pct, fees, strategy_id,
-                entry_time, exit_time, duration_seconds, signal_id)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)""",
+                entry_time, exit_time, duration_seconds, signal_id,
+                exit_reason, entry_rsi, entry_ew_wave, entry_smc_zone,
+                entry_market_regime, entry_funding_rate, entry_volume_ratio,
+                entry_atr_pct, exit_rsi, exit_price_vs_entry_atr)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
+                       $15,$16,$17,$18,$19,$20,$21,$22,$23,$24)""",
             trade.get("user_id"), trade["symbol"], trade["side"],
             trade["entry_price"], trade["exit_price"], trade["quantity"],
             trade["realized_pnl"], trade.get("realized_pnl_pct"),
             trade.get("fees", 0), trade.get("strategy_id", "default"),
             trade["entry_time"], trade["exit_time"],
-            trade.get("duration_seconds"), trade.get("signal_id")
+            trade.get("duration_seconds"), trade.get("signal_id"),
+            trade.get("exit_reason"), trade.get("entry_rsi"),
+            trade.get("entry_ew_wave"), trade.get("entry_smc_zone"),
+            trade.get("entry_market_regime"), trade.get("entry_funding_rate"),
+            trade.get("entry_volume_ratio"), trade.get("entry_atr_pct"),
+            trade.get("exit_rsi"), trade.get("exit_price_vs_entry_atr"),
         )
 
     async def get_trade_history(self, user_id=None, page: int = 1, size: int = 20) -> list:

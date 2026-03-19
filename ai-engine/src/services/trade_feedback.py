@@ -45,6 +45,17 @@ async def _on_trade_closed(msg: AgentMessage):
             "exit_time": p.get("exit_time", datetime.now(timezone.utc)),
             "duration_seconds": p.get("duration_seconds"),
             "signal_id": signal_id,
+            # Technical snapshot fields (nullable, added by migration 045)
+            "exit_reason": p.get("exit_reason"),
+            "entry_rsi": p.get("entry_rsi"),
+            "entry_ew_wave": p.get("entry_ew_wave"),
+            "entry_smc_zone": p.get("entry_smc_zone"),
+            "entry_market_regime": p.get("entry_market_regime"),
+            "entry_funding_rate": p.get("entry_funding_rate"),
+            "entry_volume_ratio": p.get("entry_volume_ratio"),
+            "entry_atr_pct": p.get("entry_atr_pct"),
+            "exit_rsi": p.get("exit_rsi"),
+            "exit_price_vs_entry_atr": p.get("exit_price_vs_entry_atr"),
         })
     except Exception as e:
         logger.error("Failed to insert trade history: %s", e)
