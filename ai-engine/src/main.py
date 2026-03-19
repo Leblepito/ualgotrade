@@ -86,7 +86,7 @@ async def _auto_restart_bot():
         market_type=cfg.get("market_type", "futures"),
         hedge_mode=cfg.get("hedge_mode", True),
         auto_quote_select=cfg.get("auto_quote_select", True),
-        min_confidence=cfg.get("min_confidence", 0.50),
+        min_confidence=cfg.get("min_confidence", 0.55),
         min_risk_reward=cfg.get("min_risk_reward", 1.0),
         max_open_positions=cfg.get("max_open_positions", 200),
         max_daily_trades=cfg.get("max_daily_trades", 999),
@@ -167,18 +167,22 @@ async def lifespan(app: FastAPI):
                     market_type=_cfg.get("market_type", "futures"),
                     hedge_mode=_cfg.get("hedge_mode", False),
                     auto_quote_select=_cfg.get("auto_quote_select", False),
-                    min_confidence=_cfg.get("min_confidence", 0.30),
+                    min_confidence=_cfg.get("min_confidence", 0.55),
                     min_risk_reward=_cfg.get("min_risk_reward", 1.0),
                     scan_interval_seconds=_cfg.get("scan_interval_seconds", 30),
                     confluence_mode=_cfg.get("confluence_mode", "THRESHOLD"),
                     min_confluence=_cfg.get("min_confluence", 1),
                 ))
 
-            if "hedge" in _saved:
-                _hcfg = _saved["hedge"]
-                logger.info("Auto-restarting Hedge Bot from saved config...")
+            # Only start hedge bot if cooperative mode was active (not standalone)
+            if _saved.get("ew_smc", {}).get("cooperative_mode"):
+                logger.info("Auto-restarting Hedge Bot (cooperative mode)...")
                 from src.services.hedge_bot import start_hedge_bot
+                _hcfg = _saved.get("hedge", {})
                 _asyncio.create_task(start_hedge_bot(_hcfg))
+                # Set runtime flag
+                from src.api.endpoints import setups
+                setups._cooperative_mode_active = True
 
             logger.info("Auto-restart complete")
     except Exception as e:
@@ -252,8 +256,8 @@ async def health():
         total_rows = await db_pool.fetch("SELECT COUNT(*) as cnt FROM ualgo_agent_heartbeat")
         total = total_rows[0]["cnt"] if total_rows else 0
         agents_info = {"alive": alive, "total": total}
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug("Failed to fetch agent heartbeat: %s", e)
 
     # Feedback loop status
     feedback_info = {}
@@ -263,8 +267,8 @@ async def health():
             "registered": len(message_bus._subscribers.get("trade.closed", [])) > 0,
             "dead_letters": len(message_bus._dead_letters) if hasattr(message_bus, '_dead_letters') else 0,
         }
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug("Failed to check message bus feedback: %s", e)
 
     return {
         "status": "healthy" if pool_ok else "degraded",
