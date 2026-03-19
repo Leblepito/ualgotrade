@@ -30,6 +30,8 @@ from src.services.setup_manager import (
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+_cooperative_mode_active: bool = False
+
 
 def _extract_scan_zones(candles: list[dict]) -> list[dict]:
     """Extract SMC zone coordinates from candles for chart overlay."""
@@ -361,6 +363,13 @@ class StartBotRequest(BaseModel):
     max_drawdown_pct: float = Field(default=100.0, ge=1.0, le=100.0)
     cooldown_after_loss_seconds: int = Field(default=0, ge=0, le=86400)
     monthly_target_pct: float = Field(default=0.0, ge=0.0, le=100.0)
+    cooperative_mode: bool = Field(default=False)
+    # Hedge-specific config (used when cooperative_mode=True)
+    hedge_max_positions: int = Field(default=5, ge=1, le=20)
+    hedge_scan_interval: int = Field(default=300, ge=60, le=3600)
+    hedge_sl_pct: float = Field(default=3.0, ge=0.5, le=10.0)
+    hedge_tp_pct: float = Field(default=2.0, ge=0.5, le=10.0)
+    hedge_position_pct: float = Field(default=10.0, ge=1.0, le=50.0)
 
 
 @router.post("/bot/start")
@@ -371,6 +380,7 @@ async def start_trading_bot(request: StartBotRequest):
     - paper: Simulate trades without real orders (default)
     - live: Execute real orders via Binance API
     """
+    global _cooperative_mode_active
     try:
         status = await start_bot(
             portfolio_usdt=request.portfolio_usdt,
@@ -395,7 +405,40 @@ async def start_trading_bot(request: StartBotRequest):
             cooldown_after_loss_seconds=request.cooldown_after_loss_seconds,
             monthly_target_pct=request.monthly_target_pct,
         )
-        return {"started": True, "status": status}
+
+        # Cooperative mode: start Hedge Bot after EW-SMC is confirmed running
+        if request.cooperative_mode:
+            from src.services.bot.utils import get_bot
+            bot = get_bot()
+            if bot and bot.state.is_running:
+                hedge_config = {
+                    "mode": request.mode,
+                    "symbols": request.symbols or [],
+                    "leverage": request.leverage,
+                    "scan_interval": request.hedge_scan_interval,
+                    "max_hedge_positions": request.hedge_max_positions,
+                    "position_pct": request.hedge_position_pct,
+                    "hedge_sl_pct": request.hedge_sl_pct,
+                    "hedge_tp_pct": request.hedge_tp_pct,
+                }
+                await start_hedge_bot(hedge_config)
+                _cooperative_mode_active = True
+                logger.info("Cooperative mode: Hedge Bot started alongside EW-SMC")
+
+                # Persist cooperative flag for auto-restart
+                import os as _os, json as _json
+                _cpath = _os.getenv("BOT_CONFIG_FILE", "/tmp/bot_last_config.json")
+                _csaved = {}
+                if _os.path.exists(_cpath):
+                    with open(_cpath) as _cf:
+                        _csaved = _json.load(_cf)
+                _csaved.setdefault("ew_smc", {})["cooperative_mode"] = True
+                with open(_cpath, "w") as _cf:
+                    _json.dump(_csaved, _cf)
+            else:
+                logger.warning("Cooperative mode requested but EW-SMC failed to start")
+
+        return {"started": True, "status": status, "cooperative_mode": _cooperative_mode_active}
     except Exception as e:
         logger.error("Failed to start bot: %s", e)
         raise HTTPException(status_code=500, detail=str(e))
@@ -404,8 +447,29 @@ async def start_trading_bot(request: StartBotRequest):
 @router.post("/bot/stop")
 async def stop_trading_bot():
     """Stop the EW+SMC algorithmic trading bot and return performance summary."""
+    global _cooperative_mode_active
     try:
         summary = await stop_bot()
+        # Stop hedge bot if cooperative mode was active
+        if _cooperative_mode_active:
+            try:
+                await stop_hedge_bot()
+                logger.info("Cooperative mode: Hedge Bot stopped alongside EW-SMC")
+            except Exception as e:
+                logger.warning("Failed to stop hedge bot: %s", e)
+            _cooperative_mode_active = False
+            # Clear cooperative flag from saved config
+            import os as _os, json as _json
+            _cpath = _os.getenv("BOT_CONFIG_FILE", "/tmp/bot_last_config.json")
+            if _os.path.exists(_cpath):
+                try:
+                    with open(_cpath) as _cf:
+                        _csaved = _json.load(_cf)
+                    _csaved.setdefault("ew_smc", {})["cooperative_mode"] = False
+                    with open(_cpath, "w") as _cf:
+                        _json.dump(_csaved, _cf)
+                except Exception:
+                    pass
         return {"stopped": True, "summary": summary}
     except Exception as e:
         logger.error("Failed to stop bot: %s", e)
@@ -414,8 +478,40 @@ async def stop_trading_bot():
 
 @router.get("/bot/status")
 async def get_bot_status():
-    """Get current status of the EW+SMC trading bot."""
+    """Get current status of the EW+SMC trading bot with cooperative mode info."""
     status = await bot_status()
+    status["cooperative_mode"] = _cooperative_mode_active
+
+    if _cooperative_mode_active:
+        try:
+            hedge_status = await hedge_bot_status()
+            status["hedge"] = {
+                "is_running": hedge_status.get("is_running", False),
+                "active_hedges": hedge_status.get("active_hedges", 0),
+                "hedge_pnl": hedge_status.get("total_pnl", 0),
+                "market_regime": hedge_status.get("market_regime", "RANGING"),
+                "regime_adx": hedge_status.get("regime_adx", 0),
+            }
+            # Combined metrics
+            ewsmc_pnl = status.get("total_pnl", 0)
+            hedge_pnl = status["hedge"]["hedge_pnl"]
+            ewsmc_positions = status.get("active_trades", 0)
+            hedge_positions = status["hedge"]["active_hedges"]
+
+            from src.services.shared_wallet import shared_wallet
+            wallet = shared_wallet.snapshot()
+            total_bal = wallet.get("total_balance", 0)
+            avail_bal = wallet.get("available_balance", 0)
+
+            status["combined"] = {
+                "total_pnl": round(ewsmc_pnl + hedge_pnl, 2),
+                "total_positions": ewsmc_positions + hedge_positions,
+                "shared_wallet_allocated": round(total_bal - avail_bal, 2),
+                "shared_wallet_available": round(avail_bal, 2),
+            }
+        except Exception as e:
+            logger.debug("Failed to get hedge status for combined view: %s", e)
+
     return status
 
 
@@ -437,8 +533,17 @@ async def deactivate_kill_switch(body: dict = {}):
 @router.post("/bot/close-all")
 async def close_all_positions():
     """Close ALL open positions and cancel all orders. Emergency stop."""
+    global _cooperative_mode_active
     try:
         result = await bot_close_all()
+        # Also close hedge positions in cooperative mode
+        if _cooperative_mode_active:
+            try:
+                await stop_hedge_bot()
+                _cooperative_mode_active = False
+                logger.info("Emergency close-all: Hedge Bot also stopped")
+            except Exception as e:
+                logger.warning("Failed to stop hedge in close-all: %s", e)
         return result
     except Exception as e:
         logger.error("Failed to close all: %s", e)
@@ -532,9 +637,25 @@ async def close_partial(req: ClosePartialRequest):
 
 @router.get("/bot/trades")
 async def get_bot_trades():
-    """Get trade history from the EW+SMC trading bot."""
+    """Get trade history from the EW+SMC trading bot with source field."""
     trades = await bot_trades()
-    return {"trades": trades, "count": len(trades)}
+
+    # Add source field to EW-SMC trades
+    for trade in trades:
+        trade["source"] = "ew-smc"
+
+    # Merge hedge trades if cooperative mode active
+    if _cooperative_mode_active:
+        try:
+            hedge_trades = await hedge_bot_trades()
+            trades.extend(hedge_trades)  # Already have source: "hedge"
+        except Exception as e:
+            logger.debug("Failed to get hedge trades: %s", e)
+
+    # Sort by time (newest first)
+    trades.sort(key=lambda t: t.get("exit_time", t.get("entry_time", 0)), reverse=True)
+
+    return {"trades": trades, "count": len(trades), "cooperative_mode": _cooperative_mode_active}
 
 
 class UpdateConfigRequest(BaseModel):
@@ -641,8 +762,8 @@ async def get_bot_positions():
         try:
             from src.services.binance_ws import get_current_price
             current_price = await get_current_price(trade.symbol) or 0
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug("Failed to get WS price for %s: %s", trade.symbol, e)
 
         # Calculate P&L
         if current_price > 0 and trade.entry_price > 0:
@@ -689,16 +810,29 @@ async def get_bot_positions():
             "has_tp": trade.tp1_order_id > 0,
         })
 
-    # Sort by P&L (best first)
-    positions.sort(key=lambda p: p["pnl_pct"], reverse=True)
+    # Add source field to EW-SMC positions
+    for pos in positions:
+        pos["source"] = "ew-smc"
 
-    total_pnl = sum(p["pnl_usdt"] for p in positions)
+    # Merge hedge positions if cooperative mode active
+    if _cooperative_mode_active:
+        try:
+            hedge_positions = _hedge_bot.get_positions()
+            positions.extend(hedge_positions)  # Already have source: "hedge"
+        except Exception as e:
+            logger.debug("Failed to get hedge positions: %s", e)
+
+    # Sort by entry time (newest first)
+    positions.sort(key=lambda p: p.get("entry_time", 0), reverse=True)
+
+    total_pnl = sum(p.get("pnl_usdt", 0) for p in positions)
 
     return {
         "positions": positions,
         "count": len(positions),
         "total_unrealized_pnl": round(total_pnl, 2),
         "bot_running": True,
+        "cooperative_mode": _cooperative_mode_active,
     }
 
 
@@ -722,8 +856,8 @@ async def get_bot_open_orders():
             exchange_sl, exchange_tp = await _bot_instance._count_exchange_protection_orders(
                 trade.symbol, pos_side,
             )
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug("Failed to count exchange orders: %s", e)
 
         # Build exchange order list with details
         exchange_orders = []
@@ -847,8 +981,8 @@ async def get_bot_wallet():
         try:
             cfg = bot_config()
             market_type = cfg.get("market_type", "futures")
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug("Failed to load bot config: %s", e)
 
         client = BinanceTradingClient(
             api_key=settings.binance_trade_api_key,
