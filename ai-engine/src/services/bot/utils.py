@@ -162,7 +162,7 @@ async def start_bot(
     market_type: str = "futures",
     hedge_mode: bool = False,
     auto_quote_select: bool = True,
-    min_confidence: float = 0.50,
+    min_confidence: float = 0.55,  # Raised to filter C-grade setups (see setup grading system)
     min_risk_reward: float = 1.0,
     max_open_positions: int = 20,
     max_daily_trades: int = 999,

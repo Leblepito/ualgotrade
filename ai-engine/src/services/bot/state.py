@@ -39,7 +39,8 @@ class BotConfig:
     ])
     timeframes: list[str] = field(default_factory=lambda: ["4h", "1h", "15m"])
     scan_interval_seconds: int = 60        # 1 minute
-    min_confidence: float = 0.50
+    # Raised to filter C-grade setups (see setup grading system)
+    min_confidence: float = 0.55
     min_risk_reward: float = 1.0
     max_risk_per_trade_pct: float = 2.0    # 2% of total balance max loss per trade (when SL hits)
     max_position_pct: float = 10.0        # Position size as % of available balance
