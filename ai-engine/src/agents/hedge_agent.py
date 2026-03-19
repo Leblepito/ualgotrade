@@ -31,6 +31,7 @@ class HedgeSignal:
     suggested_size_pct: float  # % of position to hedge/reduce
     funding_rate: float = 0.0
     unrealized_pnl_pct: float = 0.0
+    reduce_pct: int = 0
 
 
 class HedgeAgent:
@@ -45,6 +46,7 @@ class HedgeAgent:
         wallet_cache: dict | None,
         funding_rates: dict,
         active_hedges: list | None = None,
+        wave_context: dict | None = None,
     ) -> list[HedgeSignal]:
         """Analyze all open positions for hedge opportunities. Runs every call — no delay."""
         signals: list[HedgeSignal] = []
@@ -70,6 +72,42 @@ class HedgeAgent:
             # Funding rate for this symbol
             fr_data = funding_rates.get(symbol, {})
             fr = fr_data.get("rate_pct", 0)
+
+            # ── Proactive A: Wave Context Hedge ────────────────────────
+            if wave_context and symbol in wave_context:
+                wc = wave_context[symbol]
+                wave_count = wc.get("wave_count", 0)
+                wave_dir = wc.get("direction", "")
+                wave_conf = wc.get("confidence", 0)
+
+                if wave_count == 5 and wave_conf >= 0.60:
+                    # Wave 5 bullish + LONG → protective hedge
+                    # Wave 5 bearish + SHORT → protective hedge
+                    if (wave_dir == "bullish" and side == "LONG") or \
+                       (wave_dir == "bearish" and side == "SHORT"):
+                        signals.append(HedgeSignal(
+                            symbol=symbol,
+                            action="hedge",
+                            direction="SHORT" if side == "LONG" else "LONG",
+                            reason=f"wave5_protective: {wave_dir} wave 5 complete — reversal risk",
+                            urgency="high",
+                            suggested_size_pct=30,
+                            reduce_pct=30,
+                            unrealized_pnl_pct=pnl_pct,
+                        ))
+
+            # ── Proactive B: Funding Rate TP Tightening ───────────────
+            if (fr > 0.03 and side == "LONG") or (fr < -0.03 and side == "SHORT"):
+                signals.append(HedgeSignal(
+                    symbol=symbol,
+                    action="tighten",
+                    direction=side,
+                    reason=f"funding_drag: {fr:+.4f}% rate eroding profit — tighten TP",
+                    urgency="medium",
+                    suggested_size_pct=0,
+                    funding_rate=fr,
+                    unrealized_pnl_pct=pnl_pct,
+                ))
 
             # ── Check 1: Funding Rate Drag ──────────────────────────
             if side == "LONG" and fr > 0.05:
