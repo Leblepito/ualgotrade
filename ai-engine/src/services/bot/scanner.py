@@ -10,6 +10,7 @@ import asyncio
 import json
 import logging
 import time
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Callable, Awaitable
 
 from src.indicators.elliott_smc_setup import scan_elliott_smc_setups
@@ -28,6 +29,25 @@ if TYPE_CHECKING:
         async def execute_trade(self, setup: dict, symbol: str, timeframe: str) -> None: ...
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class SetupGrade:
+    label: str        # "A+", "A", "B", "C"
+    position_pct: float
+    should_trade: bool
+
+
+def classify_setup_grade(confidence: float) -> SetupGrade:
+    """Classify setup quality and determine position sizing."""
+    if confidence >= 0.80:
+        return SetupGrade(label="A+", position_pct=10.0, should_trade=True)
+    elif confidence >= 0.65:
+        return SetupGrade(label="A", position_pct=7.0, should_trade=True)
+    elif confidence >= 0.55:
+        return SetupGrade(label="B", position_pct=4.0, should_trade=True)
+    else:
+        return SetupGrade(label="C", position_pct=0.0, should_trade=False)
 
 
 class SetupScanner:
@@ -265,6 +285,13 @@ class SetupScanner:
 
                     # Take the best setup
                     best = setups[0]
+
+                    # Grade the setup — skip C-grade (low confidence)
+                    grade = classify_setup_grade(best["confidence"])
+                    if not grade.should_trade:
+                        logger.info(f"[{symbol}] Setup skipped: grade={grade.label} conf={best['confidence']:.2f}")
+                        continue
+                    best["_grade"] = grade
 
                     # In hedge mode, skip only if same direction already active
                     if self._config.hedge_mode and self._config.market_type == "futures":
