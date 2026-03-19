@@ -119,6 +119,9 @@ async def lifespan(app: FastAPI):
     from src.services.trade_feedback import register_trade_feedback_handlers
     register_trade_feedback_handlers()
 
+    from src.services.trade_learning import register_trade_learning_handlers
+    register_trade_learning_handlers()
+
     # Trade execution pipeline DISABLED — all order execution now goes through
     # bot/orchestrator.py (EWSMCBot). The old TradeExecutionService was a duplicate
     # order path that caused orphan orders and log spam (232 rejects/cycle).

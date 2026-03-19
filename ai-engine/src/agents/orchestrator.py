@@ -323,6 +323,29 @@ class PrimeOrchestrator(BaseAgent):
             except Exception as e:
                 logger.debug(f"[{self.name}] position check failed (allowing signal): {e}")
 
+        # Step 7b: Check trade lessons — reduce confidence for known losing patterns
+        if consensus.approved:
+            try:
+                from src.services.trade_learning import get_lessons_for_symbol
+                lessons = await get_lessons_for_symbol(symbol, limit=5)
+                for lesson in lessons:
+                    if lesson["setup_type"] == strategy_id and lesson["weight"] > 0.5:
+                        age_decay = max(0.3, 1.0 - lesson["age_hours"] / (7 * 24))
+                        confidence_penalty = 0.05 * age_decay
+                        blended_confidence -= confidence_penalty
+                        logger.info(
+                            f"[{self.name}] Lesson applied for {symbol}: {lesson['stop_category']} "
+                            f"→ confidence -{confidence_penalty:.3f} (decay={age_decay:.2f})"
+                        )
+                if blended_confidence < MIN_CONSENSUS_CONFIDENCE:
+                    consensus.approved = False
+                    logger.info(
+                        f"[{self.name}] signal {signal_id} rejected after lessons: "
+                        f"confidence {blended_confidence:.2%} < {MIN_CONSENSUS_CONFIDENCE:.2%}"
+                    )
+            except Exception as e:
+                logger.debug(f"[{self.name}] lesson query failed (ignoring): {e}")
+
         # Step 8: Update signal status
         new_status = "approved" if consensus.approved else "rejected"
         await self._update_signal_status(signal_id, new_status)
