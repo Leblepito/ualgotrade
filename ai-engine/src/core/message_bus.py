@@ -21,6 +21,7 @@ TOPIC_POSITION_UPDATED = "position.updated"
 TOPIC_ORDER_SEALED = "order.sealed"
 TOPIC_RECONCILIATION_FIX = "reconciliation.fix_applied"
 TOPIC_AGENTS_FAILED = "signal.all_agents_failed"
+TOPIC_TRADE_LESSON = "trade.lesson"
 
 
 @dataclass
