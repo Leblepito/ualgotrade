@@ -7,6 +7,7 @@ export const translations = {
     // Navigation
     nav_indicators: 'Indicators',
     nav_backtest: 'Backtest',
+    nav_strategies: 'Strategies',
     nav_education: 'Education',
     nav_ai_swarm: 'AI Swarm',
     nav_store: 'Store',
@@ -302,6 +303,7 @@ export const translations = {
   tr: {
     nav_indicators: 'Göstergeler',
     nav_backtest: 'Backtest',
+    nav_strategies: 'Stratejiler',
     nav_education: 'Eğitim',
     nav_ai_swarm: 'AI Sürü',
     nav_store: 'Mağaza',
@@ -585,6 +587,7 @@ export const translations = {
   th: {
     nav_indicators: 'ตัวชี้วัด',
     nav_backtest: 'ทดสอบย้อนหลัง',
+    nav_strategies: 'กลยุทธ์',
     nav_education: 'การศึกษา',
     nav_ai_swarm: 'AI Swarm',
     nav_store: 'ร้านค้า',
@@ -813,6 +816,7 @@ export const translations = {
   ar: {
     nav_indicators: 'المؤشرات',
     nav_backtest: 'اختبار رجعي',
+    nav_strategies: 'استراتيجيات',
     nav_education: 'التعليم',
     nav_ai_swarm: 'سرب الذكاء',
     nav_store: 'المتجر',
@@ -1041,6 +1045,7 @@ export const translations = {
   ru: {
     nav_indicators: 'Индикаторы',
     nav_backtest: 'Бэктест',
+    nav_strategies: 'Стратегии',
     nav_education: 'Обучение',
     nav_ai_swarm: 'AI Swarm',
     nav_store: 'Магазин',
@@ -1269,6 +1274,7 @@ export const translations = {
   zh: {
     nav_indicators: '指标',
     nav_backtest: '回测',
+    nav_strategies: '策略',
     nav_education: '教育',
     nav_ai_swarm: 'AI 群组',
     nav_store: '商店',

@@ -1,0 +1,182 @@
+"""LLM-powered strategy generation service.
+
+Uses the Anthropic Claude API to generate trading strategies from natural-language
+prompts. Falls back to a mock/template response when ANTHROPIC_API_KEY is unset.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from typing import Any
+
+from src.services.code_validator import validate_generated_code
+
+logger = logging.getLogger(__name__)
+
+_SYSTEM_PROMPT = """You are an expert algorithmic trading strategy developer. When given a trading idea or prompt, you generate a complete, executable trading strategy.
+
+You MUST respond with a single valid JSON object (no markdown, no explanation outside JSON) with exactly these fields:
+{
+  "strategy_name": "Descriptive name for the strategy",
+  "description": "Brief description of how the strategy works",
+  "python_code": "Complete Python strategy code using only: pandas, numpy, ta, math, datetime, json, typing",
+  "js_indicator_code": "TradingView Pine Script or lightweight JS indicator for visualization",
+  "parameters": [
+    {
+      "name": "param_name",
+      "type": "float|int|bool|str",
+      "default": 14,
+      "min": 2,
+      "max": 200,
+      "description": "What this parameter controls"
+    }
+  ],
+  "risk_notes": "Important risk considerations and known limitations"
+}
+
+Rules for python_code:
+- Only import from: pandas, numpy, ta, math, datetime, json, typing
+- Define a function: def generate_signals(df: pd.DataFrame, **params) -> pd.DataFrame
+- df has columns: open, high, low, close, volume (all floats)
+- Return df with added columns: signal (1=buy, -1=sell, 0=hold), signal_strength (0.0-1.0)
+- Never use: os, subprocess, socket, requests, urllib, eval, exec, open, compile, __import__
+- Handle NaN values gracefully with .fillna() or .dropna()
+
+Rules for js_indicator_code:
+- Write valid Pine Script v5 for TradingView or plain JS
+- Keep it concise and focused on visualization
+"""
+
+_MOCK_STRATEGY = {
+    "strategy_name": "SMA Crossover (Mock)",
+    "description": "Simple Moving Average crossover strategy. Buys when fast SMA crosses above slow SMA, sells when it crosses below.",
+    "python_code": (
+        "import pandas as pd\n"
+        "import numpy as np\n"
+        "\n"
+        "def generate_signals(df: pd.DataFrame, fast_period: int = 10, slow_period: int = 30) -> pd.DataFrame:\n"
+        "    df = df.copy()\n"
+        "    df['sma_fast'] = df['close'].rolling(window=fast_period).mean()\n"
+        "    df['sma_slow'] = df['close'].rolling(window=slow_period).mean()\n"
+        "    df['signal'] = 0\n"
+        "    df.loc[df['sma_fast'] > df['sma_slow'], 'signal'] = 1\n"
+        "    df.loc[df['sma_fast'] < df['sma_slow'], 'signal'] = -1\n"
+        "    df['signal_strength'] = abs(df['sma_fast'] - df['sma_slow']) / df['sma_slow']\n"
+        "    df['signal_strength'] = df['signal_strength'].clip(0.0, 1.0).fillna(0.0)\n"
+        "    return df\n"
+    ),
+    "js_indicator_code": (
+        "//@version=5\n"
+        "indicator('SMA Crossover', overlay=true)\n"
+        "fast = input.int(10, 'Fast Period', minval=2)\n"
+        "slow = input.int(30, 'Slow Period', minval=2)\n"
+        "sma_fast = ta.sma(close, fast)\n"
+        "sma_slow = ta.sma(close, slow)\n"
+        "plot(sma_fast, color=color.blue, title='Fast SMA')\n"
+        "plot(sma_slow, color=color.red, title='Slow SMA')\n"
+    ),
+    "parameters": [
+        {"name": "fast_period", "type": "int", "default": 10, "min": 2, "max": 50,
+         "description": "Number of candles for the fast SMA"},
+        {"name": "slow_period", "type": "int", "default": 30, "min": 5, "max": 200,
+         "description": "Number of candles for the slow SMA"},
+    ],
+    "risk_notes": (
+        "This is a mock strategy for testing only. SMA crossovers lag price action and "
+        "perform poorly in choppy/sideways markets. Always backtest before live trading."
+    ),
+}
+
+
+async def generate_strategy(
+    prompt: str,
+    conversation_history: list[dict],
+    model: str = "claude-sonnet-4-20250514",
+) -> dict[str, Any]:
+    """Generate a trading strategy from a natural-language prompt.
+
+    Args:
+        prompt: User's trading idea or strategy description.
+        conversation_history: Prior turns in the conversation (each dict has
+            'role' and 'content' keys compatible with the Anthropic messages API).
+        model: Anthropic model ID to use.
+
+    Returns:
+        A dict with keys: strategy_name, description, python_code, js_indicator_code,
+        parameters, risk_notes, validation_passed, validation_errors, model_used.
+    """
+    api_key = os.getenv("ANTHROPIC_API_KEY", "")
+
+    if not api_key or api_key.startswith("sk-ant-test"):
+        logger.info("ANTHROPIC_API_KEY not set or is a test key — returning mock strategy")
+        result = dict(_MOCK_STRATEGY)
+        result["validation_passed"] = True
+        result["validation_errors"] = []
+        result["model_used"] = "mock"
+        return result
+
+    try:
+        from anthropic import AsyncAnthropic
+    except ImportError:
+        logger.warning("anthropic package not installed — returning mock strategy")
+        result = dict(_MOCK_STRATEGY)
+        result["validation_passed"] = True
+        result["validation_errors"] = []
+        result["model_used"] = "mock"
+        return result
+
+    client = AsyncAnthropic(api_key=api_key)
+
+    # Build message list: history + new user prompt
+    messages: list[dict] = []
+    for turn in conversation_history:
+        if isinstance(turn, dict) and turn.get("role") in ("user", "assistant"):
+            messages.append({"role": turn["role"], "content": turn["content"]})
+    messages.append({"role": "user", "content": prompt})
+
+    try:
+        response = await client.messages.create(
+            model=model,
+            max_tokens=4096,
+            system=_SYSTEM_PROMPT,
+            messages=messages,
+        )
+    except Exception as exc:
+        logger.error("Anthropic API call failed: %s", exc)
+        raise
+
+    raw_text = response.content[0].text if response.content else ""
+
+    # Parse JSON from Claude's response
+    try:
+        parsed: dict = json.loads(raw_text)
+    except json.JSONDecodeError:
+        # Try to extract JSON block if Claude wrapped it in text
+        import re
+        match = re.search(r"\{.*\}", raw_text, re.DOTALL)
+        if match:
+            try:
+                parsed = json.loads(match.group())
+            except json.JSONDecodeError as exc2:
+                logger.error("Failed to parse JSON from Claude response: %s", exc2)
+                raise ValueError(f"Claude returned non-JSON response: {raw_text[:200]}") from exc2
+        else:
+            raise ValueError(f"Claude returned non-JSON response: {raw_text[:200]}")
+
+    # Validate generated Python code
+    python_code = parsed.get("python_code", "")
+    valid, validation_errors = validate_generated_code(python_code)
+
+    parsed["validation_passed"] = valid
+    parsed["validation_errors"] = validation_errors
+    parsed["model_used"] = model
+
+    if not valid:
+        logger.warning(
+            "Generated code failed validation (%d errors): %s",
+            len(validation_errors), validation_errors,
+        )
+
+    return parsed

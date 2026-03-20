@@ -1,0 +1,206 @@
+"use client";
+
+import { useState, useCallback } from "react";
+import { Navbar } from "@/components/layout/Navbar";
+import StrategyChat, { type ChatMessage } from "@/components/strategy/StrategyChat";
+import StrategyCodePreview from "@/components/strategy/StrategyCodePreview";
+import StrategyParamEditor, { type ParameterDef } from "@/components/strategy/StrategyParamEditor";
+import BacktestResultsPanel, { type BacktestResult } from "@/components/strategy/BacktestResultsPanel";
+import { useUser } from "@/hooks/useUser";
+
+const FREE_DAILY_LIMIT = 3;
+
+export default function StrategyBuilderClient() {
+  const { planCode } = useUser();
+  const isFree = planCode === "free";
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [pythonCode, setPythonCode] = useState("");
+  const [jsCode, setJsCode] = useState("");
+  const [parameters, setParameters] = useState<Record<string, ParameterDef>>({});
+  const [paramValues, setParamValues] = useState<Record<string, number>>({});
+  const [backtestResult, setBacktestResult] = useState<BacktestResult | null>(null);
+  const [isBacktesting, setIsBacktesting] = useState(false);
+  const [dailyCount, setDailyCount] = useState(0);
+  const [strategyId, setStrategyId] = useState<string | null>(null);
+
+  const hasCode = !!(pythonCode || jsCode);
+  const limitReached = isFree && dailyCount >= FREE_DAILY_LIMIT;
+
+  const handleSendMessage = useCallback(async (content: string) => {
+    if (limitReached) return;
+
+    const userMsg: ChatMessage = {
+      id: `user-${Date.now()}`,
+      role: "user",
+      content,
+      timestamp: new Date(),
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setIsLoading(true);
+
+    try {
+      const res = await fetch("/api/strategies?action=generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: content,
+          strategy_id: strategyId,
+          conversation: messages.map((m) => ({ role: m.role, content: m.content })),
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Generation failed: ${res.status}`);
+      }
+
+      const data = await res.json();
+
+      const aiMsg: ChatMessage = {
+        id: `ai-${Date.now()}`,
+        role: "assistant",
+        content: data.message || data.explanation || "Strategy generated successfully.",
+        timestamp: new Date(),
+      };
+      setMessages((prev) => [...prev, aiMsg]);
+
+      if (data.python_code) setPythonCode(data.python_code);
+      if (data.js_code) setJsCode(data.js_code);
+      if (data.parameters) {
+        setParameters(data.parameters);
+        const defaults: Record<string, number> = {};
+        for (const [key, def] of Object.entries(data.parameters as Record<string, ParameterDef>)) {
+          defaults[key] = def.default;
+        }
+        setParamValues(defaults);
+      }
+      if (data.strategy_id) setStrategyId(data.strategy_id);
+      setDailyCount((c) => c + 1);
+    } catch (e) {
+      const errMsg: ChatMessage = {
+        id: `err-${Date.now()}`,
+        role: "assistant",
+        content: `Error: ${e instanceof Error ? e.message : "Something went wrong. Please try again."}`,
+        timestamp: new Date(),
+      };
+      setMessages((prev) => [...prev, errMsg]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [messages, strategyId, limitReached]);
+
+  const handleParamChange = useCallback((key: string, value: number) => {
+    setParamValues((prev) => ({ ...prev, [key]: value }));
+  }, []);
+
+  const handleRunBacktest = useCallback(async () => {
+    if (!strategyId && !pythonCode) return;
+    setIsBacktesting(true);
+    setBacktestResult(null);
+
+    try {
+      const res = await fetch("/api/strategies?action=backtest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          strategy_id: strategyId,
+          python_code: pythonCode,
+          parameters: paramValues,
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Backtest failed: ${res.status}`);
+      }
+
+      const data = await res.json();
+      setBacktestResult(data);
+    } catch (e) {
+      const errMsg: ChatMessage = {
+        id: `bt-err-${Date.now()}`,
+        role: "assistant",
+        content: `Backtest error: ${e instanceof Error ? e.message : "Failed to run backtest."}`,
+        timestamp: new Date(),
+      };
+      setMessages((prev) => [...prev, errMsg]);
+    } finally {
+      setIsBacktesting(false);
+    }
+  }, [strategyId, pythonCode, paramValues]);
+
+  return (
+    <>
+      <Navbar />
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {/* Header */}
+        <div className="mb-6">
+          <h1 className="text-white font-display text-2xl font-bold">Strategy Builder</h1>
+          <p className="text-slate-400 text-sm mt-1">
+            Describe your trading strategy and let AI generate the code
+          </p>
+          {isFree && (
+            <p className="text-xs text-slate-500 mt-2">
+              Free plan: {dailyCount}/{FREE_DAILY_LIMIT} generations today
+              {limitReached && (
+                <span className="text-[#ffaa00] ml-2">
+                  Daily limit reached. Upgrade for unlimited.
+                </span>
+              )}
+            </p>
+          )}
+        </div>
+
+        {/* Two-column layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Left: Chat */}
+          <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl overflow-hidden flex flex-col min-h-[500px] lg:min-h-[600px]">
+            <div className="px-4 py-3 border-b border-white/[0.06]">
+              <h2 className="text-white font-display text-sm font-bold">AI Chat</h2>
+            </div>
+            <StrategyChat
+              messages={messages}
+              onSendMessage={handleSendMessage}
+              isLoading={isLoading}
+            />
+          </div>
+
+          {/* Right: Code + Params + Backtest */}
+          <div className="space-y-4">
+            <StrategyCodePreview pythonCode={pythonCode} jsCode={jsCode} />
+
+            {Object.keys(parameters).length > 0 && (
+              <StrategyParamEditor
+                parameters={parameters}
+                values={paramValues}
+                onChange={handleParamChange}
+              />
+            )}
+
+            {hasCode && (
+              <button
+                onClick={handleRunBacktest}
+                disabled={isBacktesting}
+                className="w-full px-5 py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-black hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {isBacktesting ? (
+                  <>
+                    <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    Running Backtest...
+                  </>
+                ) : (
+                  "Run Backtest"
+                )}
+              </button>
+            )}
+
+            {backtestResult && <BacktestResultsPanel backtestResult={backtestResult} />}
+          </div>
+        </div>
+      </main>
+    </>
+  );
+}

@@ -1,0 +1,353 @@
+"""AI Strategy Generation API endpoints."""
+
+from __future__ import annotations
+
+import json
+import logging
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+
+from src.api.rate_limit import limiter
+from src.services.db import db_pool
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+
+# ---------------------------------------------------------------------------
+# Request / Response models
+# ---------------------------------------------------------------------------
+
+
+class GenerateStrategyRequest(BaseModel):
+    user_id: str
+    prompt: str = Field(..., min_length=10, max_length=4000)
+    conversation_history: list[dict] = Field(default_factory=list)
+    model: str = "claude-sonnet-4-20250514"
+
+
+class UpdateStrategyRequest(BaseModel):
+    prompt: str = Field(..., min_length=10, max_length=4000)
+    conversation_history: list[dict] = Field(default_factory=list)
+    model: str = "claude-sonnet-4-20250514"
+
+
+class BacktestRequest(BaseModel):
+    symbol: str = Field(..., min_length=2, max_length=20)
+    timeframe: str = Field(..., pattern=r"^(1m|3m|5m|15m|30m|1h|2h|4h|6h|8h|12h|1d|3d|1w)$")
+    start_date: str  # ISO date string
+    end_date: str    # ISO date string
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _row_to_strategy(row) -> dict:
+    """Convert a DB row to a serialisable dict."""
+    d = dict(row)
+    for key in ("parameters", "conversation_history"):
+        if isinstance(d.get(key), str):
+            try:
+                d[key] = json.loads(d[key])
+            except (json.JSONDecodeError, TypeError):
+                d[key] = {} if key == "parameters" else []
+    for key in ("created_at", "updated_at"):
+        if hasattr(d.get(key), "isoformat"):
+            d[key] = d[key].isoformat()
+    if "id" in d and d["id"] is not None:
+        d["id"] = str(d["id"])
+    return d
+
+
+async def _log_usage(user_id: str, action: str) -> None:
+    """Append a usage log entry (fire-and-forget, non-blocking)."""
+    try:
+        await db_pool.execute(
+            "INSERT INTO strategy_usage_logs (user_id, action) VALUES ($1, $2)",
+            user_id, action,
+        )
+    except Exception as exc:
+        logger.debug("Usage log insert failed (non-fatal): %s", exc)
+
+
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
+
+
+@router.post("/generate")
+@limiter.limit("5/minute")
+async def generate_strategy(request: Request, body: GenerateStrategyRequest):
+    """Generate a new trading strategy from a natural-language prompt."""
+    from src.services.llm_strategy import generate_strategy as llm_generate
+
+    try:
+        result = await llm_generate(
+            prompt=body.prompt,
+            conversation_history=body.conversation_history,
+            model=body.model,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception as exc:
+        logger.error("Strategy generation failed: %s", exc)
+        raise HTTPException(status_code=500, detail="Strategy generation failed")
+
+    strategy_id = str(uuid.uuid4())
+    now = datetime.now(timezone.utc)
+
+    try:
+        await db_pool.execute(
+            """INSERT INTO strategies
+               (id, user_id, name, prompt, generated_python, generated_js,
+                parameters, conversation_history, status, model_used, version,
+                created_at, updated_at)
+               VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13)""",
+            strategy_id,
+            body.user_id,
+            result.get("strategy_name", "Untitled Strategy"),
+            body.prompt,
+            result.get("python_code"),
+            result.get("js_indicator_code"),
+            json.dumps(result.get("parameters", {})),
+            json.dumps(body.conversation_history),
+            "draft",
+            result.get("model_used"),
+            1,
+            now,
+            now,
+        )
+    except Exception as exc:
+        logger.warning("Failed to persist strategy to DB: %s", exc)
+        # Return result even if DB fails — don't block the user
+
+    await _log_usage(body.user_id, "generate")
+
+    return {
+        "strategy_id": strategy_id,
+        "strategy_name": result.get("strategy_name"),
+        "description": result.get("description"),
+        "python_code": result.get("python_code"),
+        "js_indicator_code": result.get("js_indicator_code"),
+        "parameters": result.get("parameters", []),
+        "risk_notes": result.get("risk_notes"),
+        "validation_passed": result.get("validation_passed", False),
+        "validation_errors": result.get("validation_errors", []),
+        "model_used": result.get("model_used"),
+        "created_at": now.isoformat(),
+    }
+
+
+@router.get("/")
+async def list_strategies(
+    user_id: str = Query(..., min_length=1),
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
+    """List all strategies for a user, newest first."""
+    rows = await db_pool.fetch(
+        """SELECT * FROM strategies
+           WHERE user_id = $1
+           ORDER BY created_at DESC
+           LIMIT $2 OFFSET $3""",
+        user_id, limit, offset,
+    )
+    strategies = [_row_to_strategy(r) for r in rows]
+    return {"strategies": strategies, "count": len(strategies)}
+
+
+@router.get("/{strategy_id}")
+async def get_strategy(strategy_id: str):
+    """Retrieve a single strategy by ID."""
+    row = await db_pool.fetchrow(
+        "SELECT * FROM strategies WHERE id = $1",
+        strategy_id,
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Strategy not found")
+    return _row_to_strategy(row)
+
+
+@router.put("/{strategy_id}")
+@limiter.limit("5/minute")
+async def update_strategy(request: Request, strategy_id: str, body: UpdateStrategyRequest):
+    """Re-generate or iterate on an existing strategy with a new prompt."""
+    from src.services.llm_strategy import generate_strategy as llm_generate
+
+    # Verify strategy exists
+    existing = await db_pool.fetchrow(
+        "SELECT * FROM strategies WHERE id = $1",
+        strategy_id,
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Strategy not found")
+
+    user_id = existing["user_id"]
+
+    try:
+        result = await llm_generate(
+            prompt=body.prompt,
+            conversation_history=body.conversation_history,
+            model=body.model,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception as exc:
+        logger.error("Strategy update generation failed: %s", exc)
+        raise HTTPException(status_code=500, detail="Strategy generation failed")
+
+    now = datetime.now(timezone.utc)
+    new_version = (existing.get("version") or 1) + 1
+
+    try:
+        await db_pool.execute(
+            """UPDATE strategies SET
+               name=$2, prompt=$3, generated_python=$4, generated_js=$5,
+               parameters=$6::jsonb, conversation_history=$7::jsonb,
+               status='draft', model_used=$8, version=$9, updated_at=$10
+               WHERE id=$1""",
+            strategy_id,
+            result.get("strategy_name", existing.get("name", "Untitled Strategy")),
+            body.prompt,
+            result.get("python_code"),
+            result.get("js_indicator_code"),
+            json.dumps(result.get("parameters", {})),
+            json.dumps(body.conversation_history),
+            result.get("model_used"),
+            new_version,
+            now,
+        )
+    except Exception as exc:
+        logger.warning("Failed to update strategy in DB: %s", exc)
+
+    await _log_usage(user_id, "update")
+
+    return {
+        "strategy_id": strategy_id,
+        "strategy_name": result.get("strategy_name"),
+        "description": result.get("description"),
+        "python_code": result.get("python_code"),
+        "js_indicator_code": result.get("js_indicator_code"),
+        "parameters": result.get("parameters", []),
+        "risk_notes": result.get("risk_notes"),
+        "validation_passed": result.get("validation_passed", False),
+        "validation_errors": result.get("validation_errors", []),
+        "model_used": result.get("model_used"),
+        "version": new_version,
+        "updated_at": now.isoformat(),
+    }
+
+
+@router.delete("/{strategy_id}")
+async def delete_strategy(strategy_id: str, user_id: str = Query(...)):
+    """Soft-delete a strategy by setting status to 'stopped'."""
+    existing = await db_pool.fetchrow(
+        "SELECT id, user_id FROM strategies WHERE id = $1",
+        strategy_id,
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Strategy not found")
+    if existing["user_id"] != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized to delete this strategy")
+
+    await db_pool.execute(
+        "UPDATE strategies SET status='stopped', updated_at=$2 WHERE id=$1",
+        strategy_id,
+        datetime.now(timezone.utc),
+    )
+    await _log_usage(user_id, "delete")
+
+    return {"deleted": True, "strategy_id": strategy_id}
+
+
+@router.post("/{strategy_id}/backtest")
+@limiter.limit("10/minute")
+async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest):
+    """Run a backtest for the given strategy."""
+    from src.services.backtest_engine import run_backtest as engine_run
+
+    strategy = await db_pool.fetchrow(
+        "SELECT * FROM strategies WHERE id = $1",
+        strategy_id,
+    )
+    if not strategy:
+        raise HTTPException(status_code=404, detail="Strategy not found")
+
+    python_code = strategy.get("generated_python")
+    if not python_code:
+        raise HTTPException(status_code=422, detail="Strategy has no generated Python code yet")
+
+    try:
+        start_dt = datetime.fromisoformat(body.start_date.replace("Z", "+00:00"))
+        end_dt = datetime.fromisoformat(body.end_date.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid date format: {exc}")
+
+    if start_dt >= end_dt:
+        raise HTTPException(status_code=422, detail="start_date must be before end_date")
+
+    try:
+        result = await engine_run(
+            strategy_code=python_code,
+            symbol=body.symbol,
+            timeframe=body.timeframe,
+            start_date=start_dt,
+            end_date=end_dt,
+        )
+    except TimeoutError:
+        raise HTTPException(status_code=408, detail="Backtest timed out (30s limit)")
+    except Exception as exc:
+        logger.error("Backtest execution failed: %s", exc)
+        raise HTTPException(status_code=500, detail=f"Backtest failed: {str(exc)[:200]}")
+
+    backtest_id = str(uuid.uuid4())
+    now = datetime.now(timezone.utc)
+
+    try:
+        await db_pool.execute(
+            """INSERT INTO backtest_results
+               (id, strategy_id, symbol, timeframe, start_date, end_date,
+                total_return, sharpe_ratio, max_drawdown, win_rate,
+                total_trades, profit_factor, equity_curve, trade_log,
+                execution_time_ms, created_at)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15,$16)""",
+            backtest_id,
+            strategy_id,
+            body.symbol,
+            body.timeframe,
+            start_dt,
+            end_dt,
+            result.get("total_return"),
+            result.get("sharpe_ratio"),
+            result.get("max_drawdown"),
+            result.get("win_rate"),
+            result.get("total_trades"),
+            result.get("profit_factor"),
+            json.dumps(result.get("equity_curve", [])),
+            json.dumps(result.get("trade_log", [])),
+            result.get("execution_time_ms"),
+            now,
+        )
+        # Update strategy status to 'backtested'
+        await db_pool.execute(
+            "UPDATE strategies SET status='backtested', updated_at=$2 WHERE id=$1",
+            strategy_id,
+            now,
+        )
+    except Exception as exc:
+        logger.warning("Failed to persist backtest result: %s", exc)
+
+    return {
+        "backtest_id": backtest_id,
+        "strategy_id": strategy_id,
+        "symbol": body.symbol,
+        "timeframe": body.timeframe,
+        **result,
+        "created_at": now.isoformat(),
+    }

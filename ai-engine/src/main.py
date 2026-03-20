@@ -297,6 +297,9 @@ async def verify_internal_secret(request: Request, call_next):
 
 app.include_router(api_router)
 
+from src.api.endpoints.strategies import router as strategy_router
+app.include_router(strategy_router, prefix="/strategies", tags=["strategies"])
+
 
 @app.get("/health")
 async def health():
