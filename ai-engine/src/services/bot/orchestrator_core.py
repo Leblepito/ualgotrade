@@ -48,7 +48,6 @@ from src.services.bot.notifier import (
     notify_trailing, notify_orders_reset,
 )
 from src.services.bot.order_placer import OrderPlacer, classify_orders
-from src.services.bot.position_manager import PositionManager
 from src.services.bot.executor import TradeExecutor
 from src.services.bot.reconciler import OrderReconciler
 from src.services.bot.scanner import SetupScanner
@@ -120,9 +119,6 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                 self.config.mode = BotMode.PAPER
 
         self._order_placer = OrderPlacer(self._trading_client) if self._trading_client else None
-        self._position_manager = PositionManager(
-            self._trading_client, self._order_placer, self.state, self.config,
-        ) if self._trading_client else None
 
         # Order Seal system
         from src.services.db import db_pool
@@ -248,6 +244,19 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
 
     # ── State Persistence ───────────────────────────────────────────────
 
+    async def _write_state_file(self, state_data: dict):
+        """Write state dict to disk using aiofiles (non-blocking)."""
+        try:
+            import aiofiles
+            content = json.dumps(state_data, indent=2)
+            async with aiofiles.open(STATE_FILE, "w") as f:
+                await f.write(content)
+            logger.debug("State saved to %s", STATE_FILE)
+        except (OSError, IOError) as e:
+            logger.error("Failed to save state (IO error): %s", e)
+        except (TypeError, ValueError) as e:
+            logger.error("Failed to save state (serialization error): %s", e)
+
     def save_state(self):
         """Save bot state to JSON for crash recovery."""
         try:
@@ -341,22 +350,30 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                     "market_type": self.config.market_type,
                 },
             }
-            with open(STATE_FILE, "w") as f:
-                json.dump(state_data, f, indent=2)
-            logger.debug("State saved to %s", STATE_FILE)
-        except (OSError, IOError) as e:
-            logger.error("Failed to save state (IO error): %s", e)
+            try:
+                loop = asyncio.get_running_loop()
+                loop.create_task(self._write_state_file(state_data))
+            except RuntimeError:
+                # No running event loop (e.g. called from sync test context) — use sync fallback
+                with open(STATE_FILE, "w") as f:
+                    json.dump(state_data, f, indent=2)
+                logger.debug("State saved to %s (sync fallback)", STATE_FILE)
         except (TypeError, ValueError) as e:
             logger.error("Failed to save state (serialization error): %s", e)
+
+    def _read_state_file_sync(self) -> dict | None:
+        """Read state file synchronously (used as executor target)."""
+        if not os.path.exists(STATE_FILE):
+            return None
+        with open(STATE_FILE, "r") as f:
+            return json.load(f)
 
     def load_state(self) -> bool:
         """Load bot state from JSON after restart."""
         try:
-            if not os.path.exists(STATE_FILE):
+            data = self._read_state_file_sync()
+            if data is None:
                 return False
-
-            with open(STATE_FILE, "r") as f:
-                data = json.load(f)
 
             self.state.portfolio_usdt = data.get(
                 "portfolio_usdt",

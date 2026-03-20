@@ -1,4 +1,6 @@
 "use client";
+import "react-grid-layout/css/styles.css";
+import "react-resizable/css/styles.css";
 import { useState, useCallback, useMemo } from "react";
 // react-grid-layout v2: proper named exports
 import { ResponsiveGridLayout, verticalCompactor, useContainerWidth, type LayoutItem, type Layout } from "react-grid-layout";

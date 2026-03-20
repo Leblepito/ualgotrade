@@ -1,25 +1,14 @@
-import type { Metadata } from "next";
 import IndicatorsClient from "./IndicatorsClient";
 import { FundingRateBanner } from "@/components/FundingRateBanner";
+import { createPageMetadata } from "@/lib/metadata";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata = createPageMetadata({
   title: "Indicators Workbench",
   description: "U2Algo indicators workbench on live crypto OHLCV (computed in backend).",
-  alternates: {
-    canonical: "/indicators",
-    languages: {
-      en: "/indicators?lang=en",
-      tr: "/indicators?lang=tr",
-      th: "/indicators?lang=th",
-      ar: "/indicators?lang=ar",
-      ru: "/indicators?lang=ru",
-      zh: "/indicators?lang=zh",
-      "x-default": "/indicators",
-    },
-  },
-};
+  path: "/indicators",
+});
 
 export default function IndicatorsPage() {
   return (
