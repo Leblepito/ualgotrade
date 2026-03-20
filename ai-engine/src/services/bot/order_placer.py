@@ -6,6 +6,7 @@ Only depends on BinanceTradingClient — no other bot modules.
 
 import asyncio
 import logging
+import time
 
 logger = logging.getLogger(__name__)
 
@@ -137,11 +138,14 @@ class OrderPlacer:
     async def replace_orders_for_trade(
         self, trade, position_qty: float,
         sl_side: str, pos_side: str | None, info: dict, now: float,
-        save_state_fn=None,
+        save_state_fn=None, force: bool = False,
     ):
         """Cancel all orders for a symbol/positionSide, then place correct SL/TP.
 
         Atomic: cancel ALL first, verify clean slate, then place new orders.
+
+        Args:
+            force: Bypass cooldown for critical paths (partial close, no-orders recovery).
         """
         # Seal guard: sealed trades cannot have orders replaced
         if self._seal_guard:
@@ -153,15 +157,14 @@ class OrderPlacer:
                 return
 
         # Cooldown: prevent multiple replacements within 60 seconds
-        import time as _time
         _last = self._last_order_replace.get(trade.symbol, 0.0)
-        if _time.time() - _last < self._ORDER_REPLACE_COOLDOWN:
-            logger.debug(
+        if not force and time.time() - _last < self._ORDER_REPLACE_COOLDOWN:
+            logger.warning(
                 "COOLDOWN: %s — skipping order replacement (last=%.0fs ago)",
-                trade.symbol, _time.time() - _last,
+                trade.symbol, time.time() - _last,
             )
             return
-        self._last_order_replace[trade.symbol] = _time.time()
+        self._last_order_replace[trade.symbol] = time.time()
 
         async with self.get_symbol_lock(trade.symbol):
             min_notional = info.get("min_notional", 5.0)

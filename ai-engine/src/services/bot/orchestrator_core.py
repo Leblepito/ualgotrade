@@ -963,7 +963,7 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                 best.get("confidence", 0), best.get("score", 0),
             )
 
-            await self._replace_orders_for_trade(trade, position_qty, sl_side, pos_side, info, now)
+            await self._replace_orders_for_trade(trade, position_qty, sl_side, pos_side, info, now, force=True)
 
             try:
                 _mark_for_pnl = mark_price if mark_price > 0 else trade.entry_price
@@ -994,8 +994,13 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
     async def _replace_orders_for_trade(
         self, trade: ActiveTrade, position_qty: float,
         sl_side: str, pos_side: str | None, info: dict, now: float,
+        force: bool = False,
     ):
-        """Cancel all orders for a symbol/positionSide, then place correct SL/TP."""
+        """Cancel all orders for a symbol/positionSide, then place correct SL/TP.
+
+        Args:
+            force: Bypass cooldown for critical paths (partial close, no-orders recovery).
+        """
         # Seal guard: sealed trades cannot have orders replaced
         if hasattr(self, '_seal_guard') and self._seal_guard:
             trade_id = trade.trade_id or str(getattr(trade, 'id', ''))
@@ -1006,15 +1011,14 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                 return
 
         # Cooldown: prevent multiple replacements within 60 seconds
-        import time as _time
         _last = self._last_order_replace.get(trade.symbol, 0.0)
-        if _time.time() - _last < self._ORDER_REPLACE_COOLDOWN:
-            logger.debug(
+        if not force and time.time() - _last < self._ORDER_REPLACE_COOLDOWN:
+            logger.warning(
                 "COOLDOWN: %s — skipping order replacement (last=%.0fs ago)",
-                trade.symbol, _time.time() - _last,
+                trade.symbol, time.time() - _last,
             )
             return
-        self._last_order_replace[trade.symbol] = _time.time()
+        self._last_order_replace[trade.symbol] = time.time()
 
         async with self._get_symbol_lock(trade.symbol):
             min_notional = info.get("min_notional", 5.0)
@@ -2168,6 +2172,7 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
         if remaining_qty > 0:
             await self._replace_orders_for_trade(
                 trade, remaining_qty, close_side, pos_side, info, time.time(),
+                force=True,  # Must update SL/TP quantities after partial close
             )
         else:
             trade.status = "closed"

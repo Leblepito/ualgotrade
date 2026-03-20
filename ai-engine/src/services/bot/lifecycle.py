@@ -610,9 +610,10 @@ class LifecycleMixin:
                             else:
                                 trade.stop_loss = trade.entry_price * 1.03
                                 trade.take_profit_1 = trade.take_profit_1 or trade.entry_price * 0.96
-                        logger.info("[reconcile] %s NO orders — placing 1 SL + 2 TP", symbol)
+                        logger.info("[reconcile] %s NO orders — placing 1 SL + 2 TP (force)", symbol)
                         await self._replace_orders_for_trade(
-                            trade, position_qty, sl_side, pos_side, info, now
+                            trade, position_qty, sl_side, pos_side, info, now,
+                            force=True,
                         )
                         state_changed = True
 
