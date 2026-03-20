@@ -300,6 +300,9 @@ app.include_router(api_router)
 from src.api.endpoints.strategies import router as strategy_router
 app.include_router(strategy_router, prefix="/strategies", tags=["strategies"])
 
+from src.api.endpoints.education import router as education_router
+app.include_router(education_router, prefix="/education", tags=["education"])
+
 
 @app.get("/health")
 async def health():

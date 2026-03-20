@@ -1,0 +1,127 @@
+"use client";
+
+import { useState } from "react";
+import { Navbar } from "@/components/layout/Navbar";
+import PredictionCard from "@/components/education/arena/PredictionCard";
+import BetSlip from "@/components/education/arena/BetSlip";
+import ArenaLeaderboard from "@/components/education/arena/ArenaLeaderboard";
+import BetResult from "@/components/education/arena/BetResult";
+
+const SAMPLE_PREDICTIONS = [
+  {
+    id: "1",
+    coinSymbol: "BTC",
+    question: "Will BTC be above $100,000 by end of this week?",
+    yesOdds: 62,
+    noOdds: 38,
+    poolSize: 12500,
+    endTime: Date.now() + 3 * 60 * 60 * 1000,
+  },
+  {
+    id: "2",
+    coinSymbol: "ETH",
+    question: "Will ETH break $4,000 in the next 24 hours?",
+    yesOdds: 45,
+    noOdds: 55,
+    poolSize: 8200,
+    endTime: Date.now() + 24 * 60 * 60 * 1000,
+  },
+  {
+    id: "3",
+    coinSymbol: "SOL",
+    question: "Will SOL outperform BTC this week?",
+    yesOdds: 55,
+    noOdds: 45,
+    poolSize: 5400,
+    endTime: Date.now() + 5 * 24 * 60 * 60 * 1000,
+  },
+  {
+    id: "4",
+    coinSymbol: "XRP",
+    question: "Will XRP reach $3 by end of month?",
+    yesOdds: 28,
+    noOdds: 72,
+    poolSize: 3100,
+    endTime: Date.now() + 10 * 24 * 60 * 60 * 1000,
+  },
+];
+
+const MY_BETS = [
+  { won: true, amount: 250, coinSymbol: "BTC", question: "BTC above $95k by Friday?" },
+  { won: false, amount: 100, coinSymbol: "ETH", question: "ETH breaks $3,800 today?" },
+];
+
+export default function ArenaPage() {
+  const [activeBet, setActiveBet] = useState<{ id: string; side: "yes" | "no" } | null>(null);
+
+  const handleBet = (id: string, side: "yes" | "no") => {
+    setActiveBet({ id, side });
+  };
+
+  const prediction = activeBet
+    ? SAMPLE_PREDICTIONS.find((p) => p.id === activeBet.id)
+    : null;
+
+  return (
+    <main className="min-h-screen bg-slate-950 text-white">
+      <Navbar />
+      <section className="max-w-6xl mx-auto px-6 py-12">
+        <div className="mb-8">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#ffaa00]/10 border border-[#ffaa00]/20 text-[#ffaa00] text-xs font-semibold mb-4">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#ffaa00] animate-pulse" />
+            Prediction Arena
+          </div>
+          <h1 className="text-3xl font-bold text-white mb-2">Prediction Arena</h1>
+          <p className="text-slate-400 text-sm">
+            Predict crypto price movements and compete with other traders using u2coin. No real money involved.
+          </p>
+        </div>
+
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Predictions Grid */}
+          <div className="lg:col-span-2 space-y-6">
+            <h2 className="text-lg font-bold text-white">Active Predictions</h2>
+            <div className="grid sm:grid-cols-2 gap-4">
+              {SAMPLE_PREDICTIONS.map((pred) => (
+                <PredictionCard key={pred.id} {...pred} onBet={handleBet} />
+              ))}
+            </div>
+
+            {/* Bet Slip */}
+            {activeBet && prediction && (
+              <BetSlip
+                side={activeBet.side}
+                odds={activeBet.side === "yes" ? prediction.yesOdds : prediction.noOdds}
+                balance={5000}
+                onConfirm={() => setActiveBet(null)}
+                onCancel={() => setActiveBet(null)}
+              />
+            )}
+
+            {/* My Bets */}
+            <div>
+              <h2 className="text-lg font-bold text-white mb-3">My Recent Bets</h2>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {MY_BETS.map((bet, i) => (
+                  <BetResult key={i} {...bet} />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Leaderboard Sidebar */}
+          <div>
+            <ArenaLeaderboard />
+          </div>
+        </div>
+
+        {/* Legal Disclaimer */}
+        <div className="mt-12 rounded-xl bg-[#ffaa00]/5 border border-[#ffaa00]/10 p-4 text-center">
+          <p className="text-xs text-[#ffaa00]/70">
+            u2coin tamamen sanal bir oyun paras&#305;d&#305;r. Ger&#231;ek para de&#287;eri yoktur. Bu bir yat&#305;r&#305;m veya bahis platformu de&#287;ildir.
+          </p>
+        </div>
+      </section>
+    </main>
+  );
+}

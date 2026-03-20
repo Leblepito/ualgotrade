@@ -713,6 +713,68 @@ export default function EducationPage() {
             {/* Progress & Leaderboard */}
             <ProgressLeaderboard />
 
+            {/* Academy Section */}
+            <section className="max-w-6xl mx-auto px-6 pb-16">
+                <div className="flex items-center justify-between mb-2">
+                    <h2 className="text-xl font-bold text-slate-200">Trading Math Academy</h2>
+                    <Link href="/education/academy" className="text-xs text-[#00f0ff] hover:text-[#00f0ff]/80 font-semibold transition-colors">
+                        View All Lessons &rarr;
+                    </Link>
+                </div>
+                <p className="text-sm text-slate-400 mb-6">
+                    Master the math behind trading: correlation, risk management, probability, volatility, and portfolio theory.
+                </p>
+                <div className="grid sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                    {[
+                        { slug: "correlation-matrix", icon: "\uD83D\uDCCA", title: "Correlation", xp: 150 },
+                        { slug: "risk-reward", icon: "\u2696\uFE0F", title: "Risk & Reward", xp: 100 },
+                        { slug: "probability", icon: "\uD83C\uDFB2", title: "Probability", xp: 200 },
+                        { slug: "volatility", icon: "\uD83C\uDF0A", title: "Volatility", xp: 120 },
+                        { slug: "portfolio", icon: "\uD83D\uDCBC", title: "Portfolio", xp: 250 },
+                    ].map((l) => (
+                        <Link
+                            key={l.slug}
+                            href={`/education/academy/${l.slug}`}
+                            className="group flex flex-col items-center rounded-xl bg-white/[0.03] border border-white/[0.06] p-4 hover:bg-white/[0.05] hover:border-white/[0.12] transition-all"
+                        >
+                            <span className="text-2xl mb-2 group-hover:scale-110 transition-transform">{l.icon}</span>
+                            <span className="text-xs font-semibold text-white mb-1">{l.title}</span>
+                            <span className="text-[10px] text-[#00f0ff]">+{l.xp} XP</span>
+                        </Link>
+                    ))}
+                </div>
+            </section>
+
+            {/* Arena Section */}
+            <section className="max-w-6xl mx-auto px-6 pb-16">
+                <div className="flex items-center justify-between mb-2">
+                    <h2 className="text-xl font-bold text-slate-200">Prediction Arena</h2>
+                    <Link href="/education/arena" className="text-xs text-[#ffaa00] hover:text-[#ffaa00]/80 font-semibold transition-colors">
+                        Enter Arena &rarr;
+                    </Link>
+                </div>
+                <p className="text-sm text-slate-400 mb-6">
+                    Predict crypto price movements, compete on the leaderboard, and earn u2coin.
+                </p>
+                <div className="grid sm:grid-cols-3 gap-4">
+                    <div className="rounded-xl bg-[#ffaa00]/5 border border-[#ffaa00]/20 p-5 text-center">
+                        <div className="text-3xl mb-2">{"\uD83C\uDFAF"}</div>
+                        <div className="text-xl font-bold text-[#ffaa00]">4</div>
+                        <div className="text-xs text-slate-400">Active Predictions</div>
+                    </div>
+                    <div className="rounded-xl bg-[#00ff88]/5 border border-[#00ff88]/20 p-5 text-center">
+                        <div className="text-3xl mb-2">{"\uD83C\uDFC6"}</div>
+                        <div className="text-xl font-bold text-[#00ff88]">Live</div>
+                        <div className="text-xs text-slate-400">Leaderboard</div>
+                    </div>
+                    <Link href="/education/wallet" className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-5 text-center hover:bg-white/[0.05] transition-colors group">
+                        <div className="text-3xl mb-2">{"\uD83E\uDE99"}</div>
+                        <div className="text-xl font-bold text-white group-hover:text-[#ffaa00] transition-colors">u2coin</div>
+                        <div className="text-xs text-slate-400">Wallet &rarr;</div>
+                    </Link>
+                </div>
+            </section>
+
             {/* Membership CTA */}
             <section className="border-t border-white/[0.06] bg-gradient-to-b from-transparent to-slate-900/50">
                 <div className="max-w-6xl mx-auto px-6 py-14">

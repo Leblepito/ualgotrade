@@ -1,0 +1,53 @@
+"use client";
+
+import { useState } from "react";
+import { Navbar } from "@/components/layout/Navbar";
+import LessonCard from "@/components/education/academy/LessonCard";
+
+const LESSONS = [
+  { slug: "correlation-matrix", icon: "\uD83D\uDCCA", title: "Correlation Matrix", difficulty: "intermediate" as const, xpReward: 150, completed: false },
+  { slug: "risk-reward", icon: "\u2696\uFE0F", title: "Risk & Reward", difficulty: "beginner" as const, xpReward: 100, completed: false },
+  { slug: "probability", icon: "\uD83C\uDFB2", title: "Probability & EV", difficulty: "intermediate" as const, xpReward: 200, completed: false },
+  { slug: "volatility", icon: "\uD83C\uDF0A", title: "Volatility & ATR", difficulty: "beginner" as const, xpReward: 120, completed: false },
+  { slug: "portfolio", icon: "\uD83D\uDCBC", title: "Portfolio Theory", difficulty: "advanced" as const, xpReward: 250, completed: false },
+];
+
+export default function AcademyPage() {
+  const [completedCount] = useState(0);
+  const progressPct = (completedCount / LESSONS.length) * 100;
+
+  return (
+    <main className="min-h-screen bg-slate-950 text-white">
+      <Navbar />
+      <section className="max-w-5xl mx-auto px-6 py-12">
+        <div className="mb-8">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00f0ff]/10 border border-[#00f0ff]/20 text-[#00f0ff] text-xs font-semibold mb-4">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
+            Trading Math Academy
+          </div>
+          <h1 className="text-3xl font-bold text-white mb-2">Trading Math Academy</h1>
+          <p className="text-slate-400 text-sm mb-6">
+            Master the mathematical foundations of trading: correlation, risk management, probability, volatility, and portfolio optimization.
+          </p>
+
+          <div className="flex items-center gap-3 mb-2">
+            <span className="text-xs text-slate-400">Progress</span>
+            <span className="text-xs font-bold text-[#00f0ff]">{completedCount}/{LESSONS.length}</span>
+          </div>
+          <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden mb-8">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#00f0ff] to-[#0080ff] transition-all duration-500"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {LESSONS.map((lesson) => (
+            <LessonCard key={lesson.slug} {...lesson} />
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+}
