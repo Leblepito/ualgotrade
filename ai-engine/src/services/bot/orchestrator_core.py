@@ -245,12 +245,17 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
     # ── State Persistence ───────────────────────────────────────────────
 
     async def _write_state_file(self, state_data: dict):
-        """Write state dict to disk using aiofiles (non-blocking)."""
+        """Write state dict to disk using aiofiles (non-blocking), sync fallback if unavailable."""
         try:
-            import aiofiles
             content = json.dumps(state_data, indent=2)
-            async with aiofiles.open(STATE_FILE, "w") as f:
-                await f.write(content)
+            try:
+                import aiofiles
+                async with aiofiles.open(STATE_FILE, "w") as f:
+                    await f.write(content)
+            except ImportError:
+                # aiofiles not installed — fallback to sync write
+                with open(STATE_FILE, "w") as f:
+                    f.write(content)
             logger.debug("State saved to %s", STATE_FILE)
         except (OSError, IOError) as e:
             logger.error("Failed to save state (IO error): %s", e)
