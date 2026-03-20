@@ -72,8 +72,9 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
 
     # COWORK-main Bridge (ireska.com/world 3D visualization)
+    # Auto-enabled when COWORK URL is set; always on for local dev (localhost:8888)
     cowork_bridge_url: str = "http://localhost:8888"
-    cowork_bridge_enabled: bool = False
+    cowork_bridge_enabled: bool = True
 
     model_config = {"env_prefix": "U2ALGO_", "env_file": ".env"}
 
