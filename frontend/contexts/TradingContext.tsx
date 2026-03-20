@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import type { BotStatus, WalletPosition, SealedOrderData } from "@/app/bot/bot-types";
+import type { BotStatus, WalletPosition, SealedOrderData } from "@/app/(platform)/bot/bot-types";
 
 interface TradingContextValue {
   selectedSymbol: string;

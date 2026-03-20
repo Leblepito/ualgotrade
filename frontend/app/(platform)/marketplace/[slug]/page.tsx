@@ -2,6 +2,7 @@
 
 import { useState, useEffect, use } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/Footer";
 import { apiBaseUrl } from "@/lib/publicEnv";
@@ -270,7 +271,7 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
               {/* Preview image */}
               {item.previewImage && (
                 <div className="rounded-xl overflow-hidden border" style={{ borderColor: "var(--u2-border-subtle)" }}>
-                  <img src={item.previewImage} alt={`${item.name} preview`} className="w-full object-cover" />
+                  <Image src={item.previewImage} alt={`${item.name} preview`} width={960} height={540} className="w-full object-cover" unoptimized />
                 </div>
               )}
 

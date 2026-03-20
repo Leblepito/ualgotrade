@@ -12,8 +12,24 @@ import { Footer } from "@/components/Footer";
 import type { TradingSignal } from "@/types/swarm";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/Tabs";
 import { Switch } from "@/components/ui/switch";
-import { FinancialChart, type EnabledIndicators } from "@/components/FinancialChart";
+import dynamic from "next/dynamic";
+import type { EnabledIndicators } from "@/components/FinancialChart";
 import { PositionInfoBar } from "@/components/PositionInfoBar";
+
+const FinancialChart = dynamic(
+  () => import("@/components/FinancialChart").then((mod) => mod.FinancialChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex items-center justify-center h-full bg-[var(--u2-surface-overlay)] rounded-lg">
+        <div className="flex flex-col items-center gap-2">
+          <div className="h-6 w-6 border-2 border-[#00f0ff]/40 border-t-[#00f0ff] rounded-full animate-spin" />
+          <span className="text-[10px] text-[var(--u2-text-muted)] font-display">Loading chart...</span>
+        </div>
+      </div>
+    ),
+  }
+);
 import { useTradingContext } from "@/contexts/TradingContext";
 import type { ClosedTrade } from "@/components/chart/TradeHistoryOverlay";
 import { PortfolioSummaryBar } from "@/components/PortfolioSummaryBar";

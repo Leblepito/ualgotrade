@@ -11,8 +11,11 @@ from src.core.message_bus import MessageBus
 
 @pytest.fixture(autouse=True)
 def _bypass_auth(monkeypatch):
-    """Disable X-Internal-Secret middleware for all tests."""
+    """Disable X-Internal-Secret middleware and set dummy API keys for all tests."""
     monkeypatch.setenv("AI_ENGINE_SECRET", "")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-dummy-key-for-testing")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-dummy")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
 
 
 @pytest.fixture

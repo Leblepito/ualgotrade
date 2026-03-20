@@ -1,6 +1,7 @@
 """WebSocket endpoint — streams real-time agent events to the .NET backend."""
 
 import asyncio
+import hmac
 import json
 import logging
 from datetime import datetime, timezone
@@ -74,8 +75,11 @@ async def ws_events(ws: WebSocket, secret: str = Query(default="")):
     verify the internal secret via query param instead of X-Internal-Secret.
     """
     expected = settings.ai_engine_secret
-    if expected and secret != expected:
-        logger.warning("WebSocket auth failed — invalid or missing secret")
+    if expected and not hmac.compare_digest(secret, expected):
+        client_host = ws.client.host if ws.client else "unknown"
+        logger.warning(
+            "WebSocket auth failed — invalid or missing secret from %s", client_host
+        )
         await ws.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 

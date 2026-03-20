@@ -403,7 +403,7 @@ export default function SignalsPage() {
             </div>
             {botStatus.pending_orders && botStatus.pending_orders.length > 0 && (
               <div className="mt-2 pt-2 border-t border-white/[0.04] space-y-1">
-                {botStatus.pending_orders.map((p) => (
+                {botStatus.pending_orders.map((p: { order_id: number; direction: string; symbol: string; entry_price: number; setup_type: string }) => (
                   <div key={p.order_id} className="flex items-center gap-2 text-[10px] font-mono-nums">
                     <span className="text-[#ffaa00]/60">PENDING</span>
                     <span className={`font-bold ${p.direction === "LONG" ? "text-[#00ff88]" : "text-[#ff3366]"}`}>{p.direction}</span>

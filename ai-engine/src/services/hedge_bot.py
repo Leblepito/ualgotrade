@@ -185,13 +185,14 @@ class HedgeBot:
         # Start scanning loop
         self._scan_task = asyncio.create_task(self._scan_loop())
 
-        # Save config for auto-restart on deploy/crash
+        # Save config for auto-restart on deploy/crash (async I/O)
         try:
+            import aiofiles
             config_path = os.getenv("BOT_CONFIG_FILE", "/tmp/bot_last_config.json")
             saved = {}
             if os.path.exists(config_path):
-                with open(config_path) as f:
-                    saved = json.load(f)
+                async with aiofiles.open(config_path) as f:
+                    saved = json.loads(await f.read())
             saved["hedge"] = {
                 "symbols": self.config.symbols,
                 "leverage": self.config.leverage,
@@ -201,8 +202,8 @@ class HedgeBot:
                 "position_pct": self.config.position_pct,
                 "max_risk_pct": self.config.max_risk_pct,
             }
-            with open(config_path, "w") as f:
-                json.dump(saved, f)
+            async with aiofiles.open(config_path, "w") as f:
+                await f.write(json.dumps(saved))
             logger.info("Hedge Bot config saved for auto-restart")
         except Exception as e:
             logger.warning("Failed to save hedge config: %s", e)

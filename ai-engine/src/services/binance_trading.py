@@ -217,6 +217,11 @@ class BinanceTradingClient:
                         info["min_notional"] = float(f.get("minNotional", 10))
                 break
 
+        # Evict oldest entry if cache exceeds max size (prevent unbounded growth)
+        _MAX_EXCHANGE_INFO_CACHE = 200
+        if len(self._exchange_info_cache) >= _MAX_EXCHANGE_INFO_CACHE:
+            oldest_key = next(iter(self._exchange_info_cache))
+            del self._exchange_info_cache[oldest_key]
         self._exchange_info_cache[symbol] = info
         return info
 

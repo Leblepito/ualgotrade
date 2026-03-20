@@ -1,17 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import "react-grid-layout/css/styles.css";
-import "react-resizable/css/styles.css";
 import { getSiteOrigin, getSiteUrl, OG_IMAGE_PATH, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 import { I18nProvider } from "@/lib/i18n/context";
-import { ExpertChatWrapper } from "@/components/ExpertChatWrapper";
-import { SwarmProvider } from "@/contexts/SwarmWebSocketContext";
-import { TradingProvider } from "@/contexts/TradingContext";
-import { SignalNotificationTray } from "@/components/SignalNotificationTray";
-import { OnboardingWizard } from "@/components/OnboardingWizard";
+import { ConditionalExpertChat } from "@/components/ConditionalExpertChat";
+import { ConditionalOnboarding } from "@/components/ConditionalOnboarding";
 import { NotificationBanner } from "@/components/NotificationBanner";
-import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { JetBrains_Mono, Outfit } from "next/font/google";
 import { cn } from "@/lib/utils";
 import MobileNav from "@/components/layout/MobileNav";
@@ -204,20 +198,14 @@ export default function RootLayout({
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }} />
         <I18nProvider>
-          <SwarmProvider>
-            <TradingProvider>
-              <DemoModeBanner />
-              <main id="main-content">
-                {children}
-              </main>
-              <SignalNotificationTray />
-              <ExpertChatWrapper />
-              <OnboardingWizard />
-              <NotificationBanner />
-            </TradingProvider>
-          </SwarmProvider>
+          <main id="main-content">
+            {children}
+          </main>
+          <ConditionalExpertChat />
+          <ConditionalOnboarding />
+          <NotificationBanner />
+          <MobileNav />
         </I18nProvider>
-        <MobileNav />
       </body>
     </html>
   );

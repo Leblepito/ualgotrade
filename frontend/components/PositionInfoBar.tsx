@@ -1,6 +1,6 @@
 "use client";
 
-import type { SealedOrderData } from "@/app/bot/bot-types";
+import type { SealedOrderData } from "@/app/(platform)/bot/bot-types";
 
 interface PositionInfoBarProps {
   seals: SealedOrderData[];

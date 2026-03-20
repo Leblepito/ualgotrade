@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Bot, LineChart, Settings } from "lucide-react";
+import { BarChart3, Bot, LineChart, Signal, Settings } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const items = [
-  { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-  { href: "/bot", icon: Bot, label: "Botlar" },
-  { href: "/analysis", icon: LineChart, label: "Analiz" },
-  { href: "/settings", icon: Settings, label: "Ayarlar" },
+  { href: "/indicators", icon: BarChart3, label: "Indicators" },
+  { href: "/signals", icon: Signal, label: "Signals" },
+  { href: "/bot", icon: Bot, label: "Bot" },
+  { href: "/analysis", icon: LineChart, label: "Analysis" },
+  { href: "/settings", icon: Settings, label: "Settings" },
 ];
 
 export default function MobileNav() {

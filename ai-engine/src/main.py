@@ -1,5 +1,6 @@
 """uKeyTr AI Engine — FastAPI entry point."""
 
+import hmac
 import json
 import logging
 import os
@@ -9,7 +10,10 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from starlette.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request as StarletteRequest
+from starlette.responses import JSONResponse, Response
+from starlette.types import ASGIApp
 
 from src.observability import setup_structlog, setup_sentry, setup_prometheus
 setup_structlog()
@@ -236,15 +240,49 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins.split(","),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+    allow_headers=["content-type", "x-internal-secret", "authorization", "sentry-trace", "baggage"],
 )
+
+
+# Request body size limit — 1 MB
+_MAX_BODY_SIZE = 1_048_576  # 1 MB
+
+
+class RequestBodySizeLimitMiddleware(BaseHTTPMiddleware):
+    """Reject requests whose body exceeds _MAX_BODY_SIZE bytes."""
+
+    async def dispatch(self, request: StarletteRequest, call_next):
+        content_length = request.headers.get("content-length")
+        if content_length:
+            try:
+                cl = int(content_length)
+            except (ValueError, TypeError):
+                return JSONResponse(
+                    status_code=400,
+                    content={"detail": "Invalid Content-Length header."},
+                )
+            if cl > _MAX_BODY_SIZE:
+                return JSONResponse(
+                    status_code=413,
+                    content={"detail": "Request body too large. Maximum size is 1 MB."},
+                )
+        return await call_next(request)
+
+
+app.add_middleware(RequestBodySizeLimitMiddleware)
 
 @app.middleware("http")
 async def verify_internal_secret(request: Request, call_next):
     """Reject requests without valid X-Internal-Secret header."""
-    exempt_paths = {"/health", "/", "/docs", "/openapi.json", "/redoc"}
+    # OpenAPI docs are only reachable in debug/development mode
+    docs_paths = {"/docs", "/openapi.json", "/redoc"}
+    always_exempt = {"/health", "/"}
+    exempt_paths = always_exempt | (docs_paths if settings.debug else set())
+
     if request.url.path in exempt_paths:
+        # In production, docs_paths are NOT in exempt_paths,
+        # so they fall through to the auth check and get 401.
         return await call_next(request)
     # WebSocket upgrades bypass HTTP middleware — auth is enforced inside
     # each WS endpoint handler via query-param secret verification.
@@ -252,7 +290,8 @@ async def verify_internal_secret(request: Request, call_next):
     if request.headers.get("upgrade", "").lower() == "websocket":
         return await call_next(request)
     expected = settings.ai_engine_secret
-    if expected and request.headers.get("X-Internal-Secret") != expected:
+    incoming = request.headers.get("X-Internal-Secret", "")
+    if expected and not hmac.compare_digest(incoming, expected):
         return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
     return await call_next(request)
 

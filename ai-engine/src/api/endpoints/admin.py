@@ -1,5 +1,9 @@
 """Admin endpoints — kill switch + agent weight management."""
 
+import logging
+import time
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
@@ -7,7 +11,39 @@ from src.agents.risk_sentinel import risk_sentinel
 from src.api.rate_limit import limiter
 from src.core.decision_engine import decision_engine
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
+
+# ── Simple TTL cache for read-heavy endpoints ────────────────────
+_CACHE_TTL = 60.0  # seconds
+_cache: dict[str, dict] = {}
+
+
+def _get_cached(key: str) -> dict | None:
+    entry = _cache.get(key)
+    if entry and time.time() - entry["ts"] < _CACHE_TTL:
+        return entry["data"]
+    return None
+
+
+def _set_cached(key: str, data: dict) -> None:
+    _cache[key] = {"data": data, "ts": time.time()}
+
+
+def _invalidate_cache(key: str) -> None:
+    _cache.pop(key, None)
+
+
+def _audit(action: str, request: Request, **extra) -> None:
+    """Emit a structured audit log entry for admin state-changing operations."""
+    client_host = request.client.host if request.client else "unknown"
+    logger.info(
+        "AUDIT action=%s client=%s timestamp=%s %s",
+        action,
+        client_host,
+        datetime.now(timezone.utc).isoformat(),
+        " ".join(f"{k}={v}" for k, v in extra.items()),
+    )
 
 
 # ── Agent weight management ───────────────────────────────────────
@@ -20,11 +56,16 @@ class WeightUpdate(BaseModel):
 
 @router.get("/agent-weights")
 async def get_agent_weights():
-    """Return current agent consensus weights."""
-    return {
+    """Return current agent consensus weights (cached 60s)."""
+    cached = _get_cached("agent-weights")
+    if cached:
+        return cached
+    result = {
         "weights": decision_engine.active_weights,
         "source": "database" if decision_engine._active_weights else "defaults",
     }
+    _set_cached("agent-weights", result)
+    return result
 
 
 @router.post("/agent-weights")
@@ -33,7 +74,9 @@ async def update_agent_weight(request: Request, body: WeightUpdate):
     """Update a single agent's consensus weight."""
     if body.weight < 0 or body.weight > 1:
         return {"error": "Weight must be between 0 and 1"}
+    _audit("agent_weight_update", request, agent=body.agent_name, weight=body.weight)
     await decision_engine.update_weight(body.agent_name, body.weight)
+    _invalidate_cache("agent-weights")
     return {"status": "updated", "agent": body.agent_name, "weight": body.weight}
 
 
@@ -63,6 +106,7 @@ async def get_feedback_status():
 @limiter.limit("3/minute")
 async def apply_recommendations(request: Request):
     """Run Quant Lab optimization and return recommendations."""
+    _audit("apply_recommendations", request)
     from src.agents.quant_lab import quant_lab
     result = await quant_lab.run_optimization()
     return {
@@ -129,6 +173,7 @@ async def deactivate_kill_switch(request: Request):
     """Deactivate the kill switch."""
     if not risk_sentinel.kill_switch_active:
         return {"status": "already_inactive"}
+    _audit("kill_switch_deactivate", request)
     await risk_sentinel.deactivate_kill_switch(operator="admin_api")
     return {"status": "deactivated"}
 
@@ -137,5 +182,6 @@ async def deactivate_kill_switch(request: Request):
 @limiter.limit("5/minute")
 async def activate_kill_switch(request: Request):
     """Manually activate the kill switch."""
+    _audit("kill_switch_activate", request)
     await risk_sentinel._activate_kill_switch(reason="Manual activation via admin API")
     return {"status": "activated"}

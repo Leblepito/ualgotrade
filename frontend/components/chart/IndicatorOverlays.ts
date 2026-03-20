@@ -1,8 +1,8 @@
 import type { IChartApi, ISeriesApi, Time } from "lightweight-charts";
 import type { DrawingState } from "@/lib/drawings";
 import { renderDrawings } from "@/lib/drawings";
-import type { TradeSetupData } from "@/components/FundingMsbSetupPanel";
-import type { ScanZone } from "@/app/analysis/page";
+import type { TradeSetupData } from "@/components/funding/FundingMsbSetupPanel";
+import type { ScanZone } from "@/app/(platform)/analysis/page";
 
 // ── API response types ──
 

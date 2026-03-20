@@ -7,7 +7,7 @@ Modules:
     state.py          — Dataclasses, config, persistence
     notifier.py       — Telegram alert builders
     order_placer.py   — SL/TP placement, TP plan, cleanup
-    position_manager.py — Close, partial close, PnL
+    position_mgmt.py   — Close, partial close, PnL (mixin)
     executor.py       — Trade opening, manual trades, DCA
     reconciler.py     — Positions vs orders reconciliation
     scanner.py        — EW+SMC setup scanning, signals
