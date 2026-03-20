@@ -1,6 +1,7 @@
 """Admin endpoints — kill switch + agent weight management."""
 
 import logging
+import time
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Request
@@ -12,6 +13,25 @@ from src.core.decision_engine import decision_engine
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+# ── Simple TTL cache for read-heavy endpoints ────────────────────
+_CACHE_TTL = 60.0  # seconds
+_cache: dict[str, dict] = {}
+
+
+def _get_cached(key: str) -> dict | None:
+    entry = _cache.get(key)
+    if entry and time.time() - entry["ts"] < _CACHE_TTL:
+        return entry["data"]
+    return None
+
+
+def _set_cached(key: str, data: dict) -> None:
+    _cache[key] = {"data": data, "ts": time.time()}
+
+
+def _invalidate_cache(key: str) -> None:
+    _cache.pop(key, None)
 
 
 def _audit(action: str, request: Request, **extra) -> None:
@@ -36,11 +56,16 @@ class WeightUpdate(BaseModel):
 
 @router.get("/agent-weights")
 async def get_agent_weights():
-    """Return current agent consensus weights."""
-    return {
+    """Return current agent consensus weights (cached 60s)."""
+    cached = _get_cached("agent-weights")
+    if cached:
+        return cached
+    result = {
         "weights": decision_engine.active_weights,
         "source": "database" if decision_engine._active_weights else "defaults",
     }
+    _set_cached("agent-weights", result)
+    return result
 
 
 @router.post("/agent-weights")
@@ -51,6 +76,7 @@ async def update_agent_weight(request: Request, body: WeightUpdate):
         return {"error": "Weight must be between 0 and 1"}
     _audit("agent_weight_update", request, agent=body.agent_name, weight=body.weight)
     await decision_engine.update_weight(body.agent_name, body.weight)
+    _invalidate_cache("agent-weights")
     return {"status": "updated", "agent": body.agent_name, "weight": body.weight}
 
 
