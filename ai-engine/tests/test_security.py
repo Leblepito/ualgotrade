@@ -88,8 +88,7 @@ async def test_post_agent_weight_missing_name(test_client):
         "/admin/agent-weights",
         json={"weight": 0.5},
     )
-    # Should either return 422 (validation) or 200 with error
-    assert response.status_code in (200, 422)
+    assert response.status_code == 422
 
 
 @pytest.mark.asyncio
@@ -174,9 +173,8 @@ async def test_unknown_route_returns_404(test_client):
 
 
 def test_hmac_compare_digest_used_in_main():
-    """Verify hmac module is imported in main.py for timing-safe comparison."""
-    import importlib
+    """Verify main.py uses hmac.compare_digest for secret comparison."""
     import inspect
-    # Just verify we can import hmac — it's a stdlib module
-    import hmac
-    assert hasattr(hmac, "compare_digest")
+    from src.main import verify_internal_secret
+    source = inspect.getsource(verify_internal_secret)
+    assert "hmac.compare_digest" in source, "Auth middleware must use hmac.compare_digest"

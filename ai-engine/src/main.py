@@ -254,11 +254,19 @@ class RequestBodySizeLimitMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: StarletteRequest, call_next):
         content_length = request.headers.get("content-length")
-        if content_length and int(content_length) > _MAX_BODY_SIZE:
-            return JSONResponse(
-                status_code=413,
-                content={"detail": "Request body too large. Maximum size is 1 MB."},
-            )
+        if content_length:
+            try:
+                cl = int(content_length)
+            except (ValueError, TypeError):
+                return JSONResponse(
+                    status_code=400,
+                    content={"detail": "Invalid Content-Length header."},
+                )
+            if cl > _MAX_BODY_SIZE:
+                return JSONResponse(
+                    status_code=413,
+                    content={"detail": "Request body too large. Maximum size is 1 MB."},
+                )
         return await call_next(request)
 
 
@@ -273,9 +281,8 @@ async def verify_internal_secret(request: Request, call_next):
     exempt_paths = always_exempt | (docs_paths if settings.debug else set())
 
     if request.url.path in exempt_paths:
-        # In production, block docs paths outright
-        if not settings.debug and request.url.path in docs_paths:
-            return JSONResponse(status_code=404, content={"detail": "Not found"})
+        # In production, docs_paths are NOT in exempt_paths,
+        # so they fall through to the auth check and get 401.
         return await call_next(request)
     # WebSocket upgrades bypass HTTP middleware — auth is enforced inside
     # each WS endpoint handler via query-param secret verification.

@@ -352,7 +352,7 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             }
             try:
                 loop = asyncio.get_running_loop()
-                loop.create_task(self._write_state_file(state_data))
+                self._state_save_task = loop.create_task(self._write_state_file(state_data))
             except RuntimeError:
                 # No running event loop (e.g. called from sync test context) — use sync fallback
                 with open(STATE_FILE, "w") as f:
