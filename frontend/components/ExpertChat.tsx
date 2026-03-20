@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { getAccessToken } from "@/lib/auth";
 import { apiBaseUrl } from "@/lib/publicEnv";
 import { useI18n } from "@/lib/i18n/context";
+import { ChatShell, type ChatMessage } from "@/components/chat/ChatShell";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -11,13 +12,6 @@ import { useI18n } from "@/lib/i18n/context";
 
 type AgeGroup = "kids" | "teens" | "adults";
 type TradingStyle = "scalper" | "swing" | "position";
-
-interface Message {
-  role: "user" | "assistant";
-  content: string;
-  agent?: string;
-  timestamp: Date;
-}
 
 interface ExpertChatProps {
   defaultAgeGroup?: AgeGroup;
@@ -208,13 +202,11 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [ageGroup, setAgeGroup] = useState<AgeGroup>(defaultAgeGroup);
   const [tradingStyle, setTradingStyle] = useState<TradingStyle>("swing");
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPrompts, setShowPrompts] = useState(true);
   const [guestQuestionUsed, setGuestQuestionUsed] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const isGuest = typeof window !== "undefined" ? !getAccessToken() : true;
   const mentor = MENTORS[ageGroup];
@@ -251,19 +243,14 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
   const handlePromptSelect = useCallback((template: string) => {
     setInput(template);
     setShowPrompts(false);
-    setTimeout(() => inputRef.current?.focus(), 50);
   }, []);
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
 
   const sendMessage = useCallback(async () => {
     if (!input.trim() || loading) return;
     // Block if guest already used their free question
     if (isGuest && guestQuestionUsed) return;
 
-    const userMsg: Message = { role: "user", content: input.trim(), timestamp: new Date() };
+    const userMsg: ChatMessage = { role: "user", content: input.trim(), timestamp: new Date() };
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setLoading(true);
@@ -336,13 +323,6 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
     }
   }, [input, loading, ageGroup, tradingStyle, mentorName, isGuest, guestQuestionUsed, t]);
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
-    }
-  };
-
   if (!isOpen) {
     return (
       <button
@@ -355,135 +335,102 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
     );
   }
 
-  return (
-    <div className={`fixed bottom-6 right-6 z-50 w-96 max-h-[600px] flex flex-col rounded-lg border border-white/[0.06] bg-[#0d1117] shadow-2xl ${className}`}>
-      {/* Header */}
-      <div className="border-b border-white/[0.06] bg-[#0d1117] rounded-t-lg">
-        <div className="flex items-center justify-between px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">{mentor.emoji}</span>
-            <div>
-              <div className="text-sm font-bold text-white">{mentorName}</div>
-              <div className="text-[10px] text-slate-400">
-                {ageGroup === "adults" ? `${styleInfo.emoji} ${t(styleInfo.labelKey)} ${t("chat_style_trader")}` : t("chat_ai_mentor")}
-              </div>
+  /* ---- Header ---- */
+  const headerNode = (
+    <div className="border-b border-white/[0.06] bg-[#0d1117] rounded-t-lg">
+      <div className="flex items-center justify-between px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <span className="text-xl">{mentor.emoji}</span>
+          <div>
+            <div className="text-sm font-bold text-white">{mentorName}</div>
+            <div className="text-[10px] text-slate-400">
+              {ageGroup === "adults" ? `${styleInfo.emoji} ${t(styleInfo.labelKey)} ${t("chat_style_trader")}` : t("chat_ai_mentor")}
             </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <select
-              value={ageGroup}
-              onChange={(e) => setAgeGroup(e.target.value as AgeGroup)}
-              aria-label="Select age group"
-              className="text-[10px] bg-white/[0.02] border border-white/[0.06] rounded px-2 py-1 text-slate-400 outline-none"
-            >
-              <option value="kids">{t("chat_age_kids")}</option>
-              <option value="teens">{t("chat_age_teens")}</option>
-              <option value="adults">{t("chat_age_pro")}</option>
-            </select>
-            <button
-              onClick={() => setIsOpen(false)}
-              className="text-slate-400 hover:text-white transition-colors"
-            >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
           </div>
         </div>
-        {/* Trading Style Selector — only for adults */}
-        {ageGroup === "adults" && (
-          <div className="flex gap-1 px-3 pb-2">
-            {(Object.keys(TRADING_STYLES) as TradingStyle[]).map((style) => {
-              const s = TRADING_STYLES[style];
-              const active = tradingStyle === style;
-              return (
-                <button
-                  key={style}
-                  onClick={() => { setTradingStyle(style); setShowPrompts(true); }}
-                  aria-label={`Select ${style} trading style`}
-                  aria-pressed={tradingStyle === style}
-                  className={`flex-1 rounded-lg px-2 py-1.5 text-center transition-all ${
-                    active
-                      ? `bg-gradient-to-r ${s.color} text-white shadow-lg shadow-${style === "scalper" ? "red" : style === "swing" ? "cyan" : "emerald"}-500/20`
-                      : "bg-white/[0.02] text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
-                  }`}
-                >
-                  <div className="text-xs font-semibold">{s.emoji} {t(s.labelKey)}</div>
-                  <div className="text-[9px] opacity-70">{s.desc}</div>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          <select
+            value={ageGroup}
+            onChange={(e) => setAgeGroup(e.target.value as AgeGroup)}
+            aria-label="Select age group"
+            className="text-[10px] bg-white/[0.02] border border-white/[0.06] rounded px-2 py-1 text-slate-400 outline-none"
+          >
+            <option value="kids">{t("chat_age_kids")}</option>
+            <option value="teens">{t("chat_age_teens")}</option>
+            <option value="adults">{t("chat_age_pro")}</option>
+          </select>
+          <button
+            onClick={() => setIsOpen(false)}
+            className="text-slate-400 hover:text-white transition-colors"
+          >
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
       </div>
+      {/* Trading Style Selector — only for adults */}
+      {ageGroup === "adults" && (
+        <div className="flex gap-1 px-3 pb-2">
+          {(Object.keys(TRADING_STYLES) as TradingStyle[]).map((style) => {
+            const s = TRADING_STYLES[style];
+            const active = tradingStyle === style;
+            return (
+              <button
+                key={style}
+                onClick={() => { setTradingStyle(style); setShowPrompts(true); }}
+                aria-label={`Select ${style} trading style`}
+                aria-pressed={tradingStyle === style}
+                className={`flex-1 rounded-lg px-2 py-1.5 text-center transition-all ${
+                  active
+                    ? `bg-gradient-to-r ${s.color} text-white shadow-lg shadow-${style === "scalper" ? "red" : style === "swing" ? "cyan" : "emerald"}-500/20`
+                    : "bg-white/[0.02] text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
+                }`}
+              >
+                <div className="text-xs font-semibold">{s.emoji} {t(s.labelKey)}</div>
+                <div className="text-[9px] opacity-70">{s.desc}</div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 max-h-[400px]">
-        {messages.map((msg, i) => (
-          <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-            <div
-              className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${
-                msg.role === "user"
-                  ? "bg-[#00f0ff]/20 text-[#00f0ff]/90 rounded-br-md"
-                  : "bg-white/[0.02] text-slate-200 rounded-bl-md"
-              }`}
-            >
-              {msg.role === "assistant" && msg.agent && (
-                <div className="text-[10px] text-[#00f0ff] font-semibold mb-1">{msg.agent}</div>
-              )}
-              <div className="whitespace-pre-wrap">{msg.content}</div>
-              <div className="text-[9px] text-slate-600 mt-1">
-                {msg.timestamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-              </div>
-            </div>
+  /* ---- Below-messages: prompts + disclaimer + guest banner ---- */
+  const belowMessagesNode = (
+    <>
+      {showPrompts && messages.length <= 1 && (
+        <div className="px-4 pb-2">
+          <p className="text-[10px] text-slate-400 mb-2 text-center">
+            {ageGroup === "adults"
+              ? t("chat_prompt_hint_adults")
+              : ageGroup === "teens"
+              ? t("chat_prompt_hint_teens")
+              : t("chat_prompt_hint_kids")}
+          </p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {getPromptTemplates(ageGroup, tradingStyle).map((pt, idx) => (
+              <button
+                key={idx}
+                onClick={() => handlePromptSelect(pt.template)}
+                className="flex flex-col items-start gap-0.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-left hover:bg-[#00f0ff]/10 hover:border-[#00f0ff]/30 transition-all group"
+              >
+                <span className="text-base">{pt.emoji}</span>
+                <span className="text-[11px] font-medium text-white group-hover:text-[#00f0ff]">
+                  {t(pt.labelKey)}
+                </span>
+              </button>
+            ))}
           </div>
-        ))}
-        {showPrompts && messages.length <= 1 && (
-          <div className="px-1 pb-2">
-            <p className="text-[10px] text-slate-400 mb-2 text-center">
-              {ageGroup === "adults"
-                ? t("chat_prompt_hint_adults")
-                : ageGroup === "teens"
-                ? t("chat_prompt_hint_teens")
-                : t("chat_prompt_hint_kids")}
-            </p>
-            <div className="grid grid-cols-2 gap-1.5">
-              {getPromptTemplates(ageGroup, tradingStyle).map((pt, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handlePromptSelect(pt.template)}
-                  className="flex flex-col items-start gap-0.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-left hover:bg-[#00f0ff]/10 hover:border-[#00f0ff]/30 transition-all group"
-                >
-                  <span className="text-base">{pt.emoji}</span>
-                  <span className="text-[11px] font-medium text-white group-hover:text-[#00f0ff]">
-                    {t(pt.labelKey)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {loading && (
-          <div className="flex justify-start">
-            <div className="bg-white/[0.02] rounded-lg rounded-bl-md px-4 py-3">
-              <div className="flex items-center gap-1">
-                <div className="w-2 h-2 rounded-full bg-[#00f0ff] animate-bounce" style={{ animationDelay: "0ms" }} />
-                <div className="w-2 h-2 rounded-full bg-[#00f0ff] animate-bounce" style={{ animationDelay: "150ms" }} />
-                <div className="w-2 h-2 rounded-full bg-[#00f0ff] animate-bounce" style={{ animationDelay: "300ms" }} />
-              </div>
-            </div>
-          </div>
-        )}
-        <div ref={messagesEndRef} />
-      </div>
-
+        </div>
+      )}
       {/* Disclaimer */}
       <div className="px-4 py-1">
         <p className="text-[9px] text-slate-600 text-center">
           {t("chat_disclaimer")}
         </p>
       </div>
-
       {/* Guest Limit Banner */}
       {isGuest && guestQuestionUsed && (
         <div className="px-4 py-3 bg-gradient-to-r from-amber-500/10 to-orange-500/10 border-t border-amber-500/20">
@@ -503,57 +450,56 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
           </div>
         </div>
       )}
+    </>
+  );
 
-      {/* Input */}
-      <div className="px-3 py-3 border-t border-white/[0.06]">
-        {isGuest && guestQuestionUsed ? (
-          <div className="flex items-center justify-center gap-2 py-1">
-            <span className="text-xs text-slate-600">{t("chat_guest_more_questions")}</span>
-            <a
-              href="/auth"
-              className="text-xs font-semibold text-[#00f0ff] hover:text-[#00f0ff]/80 underline underline-offset-2"
-            >
-              {t("chat_guest_join")} &rarr;
-            </a>
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center gap-2">
-              <input
-                ref={inputRef}
-                type="text"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={isGuest ? t("chat_guest_placeholder") : t(mentor.placeholderKey)}
-                aria-label="Chat message input"
-                className="flex-1 bg-white/[0.02] border border-white/[0.06] rounded-lg px-4 py-2.5 text-sm text-white placeholder-slate-600 outline-none focus:border-[#00f0ff]/30"
-                disabled={loading}
-              />
-              <button
-                onClick={sendMessage}
-                disabled={loading || !input.trim()}
-                aria-label="Send message"
-                className="rounded-lg bg-[#00f0ff] p-2.5 text-white hover:bg-[#00f0ff]/80 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                </svg>
-              </button>
-            </div>
-            {input.includes("[COIN]") && (
-              <p className="text-[9px] text-[#ffaa00] mt-1 px-1">
-                {t("chat_coin_hint")}
-              </p>
-            )}
-            {isGuest && !guestQuestionUsed && (
-              <p className="text-[9px] text-[#00ff88] mt-1 px-1 text-center">
-                {t("chat_guest_free_remaining")}
-              </p>
-            )}
-          </>
-        )}
+  /* ---- Input override for guest-limited state ---- */
+  const inputOverrideNode = isGuest && guestQuestionUsed ? (
+    <div className="px-3 py-3 border-t border-white/[0.06]">
+      <div className="flex items-center justify-center gap-2 py-1">
+        <span className="text-xs text-slate-600">{t("chat_guest_more_questions")}</span>
+        <a
+          href="/auth"
+          className="text-xs font-semibold text-[#00f0ff] hover:text-[#00f0ff]/80 underline underline-offset-2"
+        >
+          {t("chat_guest_join")} &rarr;
+        </a>
       </div>
     </div>
+  ) : undefined;
+
+  /* ---- Below-input hints ---- */
+  const belowInputNode = (
+    <>
+      {input.includes("[COIN]") && (
+        <p className="text-[9px] text-[#ffaa00] mt-1 px-1">
+          {t("chat_coin_hint")}
+        </p>
+      )}
+      {isGuest && !guestQuestionUsed && (
+        <p className="text-[9px] text-[#00ff88] mt-1 px-1 text-center">
+          {t("chat_guest_free_remaining")}
+        </p>
+      )}
+    </>
+  );
+
+  return (
+    <ChatShell
+      open={isOpen}
+      messages={messages}
+      input={input}
+      onInputChange={setInput}
+      onSend={sendMessage}
+      loading={loading}
+      placeholder={isGuest ? t("chat_guest_placeholder") : t(mentor.placeholderKey)}
+      inputDisabled={isGuest && guestQuestionUsed}
+      header={headerNode}
+      belowMessages={belowMessagesNode}
+      belowInput={belowInputNode}
+      inputOverride={inputOverrideNode}
+      panelClassName={`fixed bottom-6 right-6 z-50 w-96 max-h-[600px] rounded-lg border border-white/[0.06] bg-[#0d1117] shadow-2xl ${className}`}
+      messagesMaxHeight="400px"
+    />
   );
 };

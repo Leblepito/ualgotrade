@@ -21,7 +21,7 @@ const PAGES = [
 
   // Blog and content
   { path: "/blog", changeFrequency: "daily" as const, priority: 0.85 },
-  { path: "/blognews", changeFrequency: "weekly" as const, priority: 0.7 },
+  { path: "/how-it-works", changeFrequency: "weekly" as const, priority: 0.7 },
 
   // Education
   { path: "/education", changeFrequency: "weekly" as const, priority: 0.75 },

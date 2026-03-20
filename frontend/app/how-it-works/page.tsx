@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     description: "5 AI agents scanning crypto markets 24/7. Elliott Wave, SMC, Order Blocks auto-detected.",
   },
   alternates: {
-    canonical: "/blognews",
+    canonical: "/how-it-works",
   },
 };
 

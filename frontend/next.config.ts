@@ -62,6 +62,12 @@ const nextConfig: NextConfig = {
                 destination: "https://ualgotrade.com/:path*",
                 permanent: true,
             },
+            // Renamed page: /blognews → /how-it-works
+            {
+                source: "/blognews",
+                destination: "/how-it-works",
+                permanent: true,
+            },
         ];
     },
     webpack: (config) => {

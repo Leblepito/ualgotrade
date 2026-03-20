@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  LineSeries,
   type IChartApi,
   type ISeriesApi,
   type IPriceLine,
@@ -9,33 +8,25 @@ import {
 } from "lightweight-charts";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
-import type { SealedOrderData } from "@/app/bot/bot-types";
-import type { ScanZone } from "@/app/analysis/page";
+import type { SealedOrderData } from "@/app/(platform)/bot/bot-types";
+import type { ScanZone } from "@/app/(platform)/analysis/page";
 import { addPositionOverlay, removePositionOverlay } from "./chart/PositionOverlay";
 import { applyTradeHistoryOverlay, type ClosedTrade } from "./chart/TradeHistoryOverlay";
 import type { IndicatorParameters } from "@/types/indicators";
 import type { DrawingTool } from "@/components/DrawingToolbar";
-import { type Drawing, type DrawingState, generateDrawingId, nextDrawingColor, createDrawingState } from "@/lib/drawings";
-import { fetcher } from "@/lib/fetcher";
-import type { TradeSetupData } from "@/components/FundingMsbSetupPanel";
-import { mapVolumeData } from "@/components/indicators/volume";
-import { computeSMA, computeEMA } from "@/components/indicators/moving-average";
-import { computeRSI } from "@/components/indicators/rsi";
-import { computeBollingerBands } from "@/components/indicators/bollinger";
+import { type DrawingState, createDrawingState } from "@/lib/drawings";
+import type { Drawing } from "@/lib/drawings";
+import type { TradeSetupData } from "@/components/funding/FundingMsbSetupPanel";
 import { useKlineWebSocket, type KlineUpdate } from "@/components/chart/useWebSocket";
 import PositionInfoCard from "./chart/PositionInfoCard";
 
 import {
-  type SupportResistanceResponse,
-  type MarketStructureResponse,
-  type ElliottWaveResponse,
   drawIndicatorOverlays,
   unixSecondsAsTime,
   timeAsUnixSeconds,
 } from "@/components/chart/IndicatorOverlays";
 import { ChartControls, type OHLCData } from "@/components/chart/ChartControls";
 import {
-  type CandleDto,
   type MappedCandle,
   createChartSetup,
   mapCandles,
@@ -44,6 +35,8 @@ import {
   CANDLE_POLL_MS,
   PRICE_POLL_MS,
 } from "@/components/chart/ChartCore";
+import { useIndicators } from "@/components/chart/useIndicators";
+import { useDrawings } from "@/components/chart/useDrawings";
 
 export type IndicatorId = string;
 export type EnabledIndicators = Record<IndicatorId, boolean>;
@@ -65,13 +58,6 @@ interface FinancialChartProps {
 }
 
 export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval, enabledIndicators, indicatorParams = {}, activeTool = "cursor", drawingState, onDrawingComplete, onChartReady, onCandleTimesReady, activeSetup, sealedOrders, tradeHistory, scanZones }) => {
-  const drawingStateRef = useRef<DrawingState>(drawingState ?? createDrawingState());
-  const activeToolRef = useRef(activeTool);
-  // eslint-disable-next-line react-hooks/immutability
-  activeToolRef.current = activeTool;
-  // eslint-disable-next-line react-hooks/immutability
-  if (drawingState) drawingStateRef.current = drawingState;
-  const tempDrawingRef = useRef<Drawing | null>(null);
   const drawingCanvasRef = useRef<HTMLCanvasElement>(null);
   const chartHostRef = useRef<HTMLDivElement>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -99,11 +85,6 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
   const hasMoreHistoryRef = useRef(true);
   const lastFetchedKeyRef = useRef<string>("");
 
-
-  const srRef = useRef<SupportResistanceResponse | null>(null);
-  const msRef = useRef<MarketStructureResponse | null>(null);
-  const ewRef = useRef<ElliottWaveResponse | null>(null);
-
   const indicatorFetchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const enabledIndicatorsRef = useRef(enabledIndicators);
@@ -129,197 +110,11 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
   // eslint-disable-next-line react-hooks/immutability
   intervalRef.current = interval;
 
-  const fetchIndicatorsShared = useCallback(async (
-    signal: AbortSignal,
-    limit: number,
-    clearFirst: boolean,
-    onCancelled: () => boolean
-  ) => {
-    const currentEnabled = enabledIndicatorsRef.current;
-    const currentParams = indicatorParamsRef.current;
-    const sym = symbolRef.current;
-    const int = intervalRef.current;
-
-    if (clearFirst) {
-      srRef.current = null;
-      msRef.current = null;
-      ewRef.current = null;
-    }
-
-    const tasks: Array<Promise<void>> = [];
-
-    if (currentEnabled["support-resistance"]) {
-      const srParams = currentParams["support-resistance"] ?? {};
-      const atrLength = srParams.atrLength ?? 50;
-      const multiplicativeFactor = srParams.multiplicativeFactor ?? 8;
-      const extendLast = srParams.extendLast ?? 6;
-      tasks.push(
-        fetcher<SupportResistanceResponse>(
-          `/api/Indicators/support-resistance/${sym}?interval=${encodeURIComponent(int)}&extendLast=${extendLast}&atrLength=${atrLength}&multiplicativeFactor=${multiplicativeFactor}&limit=${limit}`,
-          { signal }
-        ).then((data) => {
-          if (!onCancelled()) srRef.current = data;
-        }).catch(() => { })
-      );
-    }
-
-    if (currentEnabled["market-structure"]) {
-      const msParams = currentParams["market-structure"] ?? {};
-      const zigZagLength = msParams.zigZagLength ?? 7;
-      const fibFactor = msParams.fibFactor ?? 0.33;
-      tasks.push(
-        fetcher<MarketStructureResponse>(
-          `/api/Indicators/market-structure/${sym}?timeframe=${encodeURIComponent(int)}&limit=${limit}&zigZagLength=${zigZagLength}&fibFactor=${fibFactor}`,
-          { signal }
-        ).then((data) => {
-          if (!onCancelled()) msRef.current = data;
-        }).catch(() => { })
-      );
-    }
-
-    if (currentEnabled["elliott-wave"]) {
-      const ewParams = currentParams["elliott-wave"] ?? {};
-      const length1 = ewParams.length1 ?? 4;
-      const length2 = ewParams.length2 ?? 8;
-      const length3 = ewParams.length3 ?? 16;
-      const useLength1 = ewParams.useLength1 ?? true;
-      const useLength2 = ewParams.useLength2 ?? true;
-      const useLength3 = ewParams.useLength3 ?? false;
-      tasks.push(
-        fetcher<ElliottWaveResponse>(
-          `/api/Indicators/elliott-wave/${sym}?timeframe=${encodeURIComponent(int)}&limit=${Math.max(limit, 1000)}&length1=${length1}&length2=${length2}&length3=${length3}&useLength1=${useLength1}&useLength2=${useLength2}&useLength3=${useLength3}`,
-          { signal }
-        ).then((data) => {
-          if (!onCancelled()) {
-            ewRef.current = data;
-          }
-        }).catch((e) => { console.warn("[EW] Fetch failed:", e); })
-      );
-    }
-
-    await Promise.allSettled(tasks);
-  }, []);
-
-  const updateFrontendIndicators = useCallback(() => {
-    const chart = chartRef.current;
-    if (!chart) return;
-
-    // Remove old indicator series
-    for (const s of indicatorSeriesRef.current) {
-      try { chart.removeSeries(s); } catch { /* already removed */ }
-    }
-    indicatorSeriesRef.current = [];
-
-    const candles = allCandlesRef.current;
-    if (candles.length < 2) return;
-
-    const closes = candles.map((c) => c.close);
-    const times = candles.map((c) => c.time);
-    const currentEnabled = enabledIndicatorsRef.current;
-    const currentParams = indicatorParamsRef.current;
-
-    // Volume data
-    const volumeSeries = volumeSeriesRef.current;
-    if (volumeSeries) {
-      const volData = mapVolumeData(candles.map((c) => ({
-        time: timeAsUnixSeconds(c.time),
-        open: c.open,
-        close: c.close,
-        volume: c.volume,
-      })));
-      volumeSeries.setData(volData.map((v) => ({ time: unixSecondsAsTime(v.time), value: v.value, color: v.color })));
-    }
-
-    // Moving Average
-    if (currentEnabled["moving-average"]) {
-      const maParams = currentParams["moving-average"] ?? {};
-      const period = (maParams.period as number) ?? 20;
-      const maType = (maParams.maType as string) ?? "SMA";
-      const maData = maType === "EMA" ? computeEMA(closes, period) : computeSMA(closes, period);
-      const maSeries = chart.addSeries(LineSeries, {
-        color: "#f59e0b",
-        lineWidth: 2,
-        priceScaleId: "right",
-        lastValueVisible: false,
-        priceLineVisible: false,
-      });
-      const maSeriesData = maData
-        .map((v, i) => (v !== null ? { time: times[i], value: v } : null))
-        .filter(Boolean) as { time: Time; value: number }[];
-      maSeries.setData(maSeriesData);
-      indicatorSeriesRef.current.push(maSeries);
-    }
-
-    // Bollinger Bands
-    if (currentEnabled["bollinger-bands"]) {
-      const bbParams = currentParams["bollinger-bands"] ?? {};
-      const period = (bbParams.period as number) ?? 20;
-      const stdDev = (bbParams.stdDev as number) ?? 2;
-      const bb = computeBollingerBands(closes, period, stdDev);
-
-      const upperSeries = chart.addSeries(LineSeries, {
-        color: "rgba(239,68,68,0.6)",
-        lineWidth: 1,
-        priceScaleId: "right",
-        lastValueVisible: false,
-        priceLineVisible: false,
-      });
-      const middleSeries = chart.addSeries(LineSeries, {
-        color: "rgba(255,255,255,0.4)",
-        lineWidth: 1,
-        priceScaleId: "right",
-        lastValueVisible: false,
-        priceLineVisible: false,
-      });
-      const lowerSeries = chart.addSeries(LineSeries, {
-        color: "rgba(34,197,94,0.6)",
-        lineWidth: 1,
-        priceScaleId: "right",
-        lastValueVisible: false,
-        priceLineVisible: false,
-      });
-
-      const mkData = (arr: (number | null)[]) =>
-        arr
-          .map((v, i) => (v !== null ? { time: times[i], value: v } : null))
-          .filter(Boolean) as { time: Time; value: number }[];
-
-      upperSeries.setData(mkData(bb.upper));
-      middleSeries.setData(mkData(bb.middle));
-      lowerSeries.setData(mkData(bb.lower));
-      indicatorSeriesRef.current.push(upperSeries, middleSeries, lowerSeries);
-    }
-
-    // RSI
-    if (currentEnabled["rsi"]) {
-      const rsiParams = currentParams["rsi"] ?? {};
-      const period = (rsiParams.period as number) ?? 14;
-      const rsiData = computeRSI(closes, period);
-
-      const rsiSeries = chart.addSeries(LineSeries, {
-        color: "#8b5cf6",
-        lineWidth: 2,
-        priceScaleId: "rsi",
-        lastValueVisible: false,
-        priceLineVisible: false,
-      });
-      chart.priceScale("rsi").applyOptions({
-        scaleMargins: { top: 0.8, bottom: 0 },
-        autoScale: true,
-      });
-
-      const rsiSeriesData = rsiData
-        .map((v, i) => (v !== null ? { time: times[i], value: v } : null))
-        .filter(Boolean) as { time: Time; value: number }[];
-      rsiSeries.setData(rsiSeriesData);
-
-      // Add overbought/oversold reference lines
-      rsiSeries.createPriceLine({ price: 70, color: "rgba(239,68,68,0.4)", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "" });
-      rsiSeries.createPriceLine({ price: 30, color: "rgba(34,197,94,0.4)", lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "" });
-
-      indicatorSeriesRef.current.push(rsiSeries);
-    }
-  }, []);
+  // ── Extracted hooks ──
+  const { srRef, msRef, ewRef, fetchIndicatorsShared, updateFrontendIndicators } = useIndicators(
+    chartRef, volumeSeriesRef, indicatorSeriesRef, allCandlesRef,
+    enabledIndicatorsRef, indicatorParamsRef, symbolRef, intervalRef,
+  );
 
   const toOhlcData = (candle: { open: number; high: number; low: number; close: number } | null): OHLCData => {
     if (!candle) return null;
@@ -375,7 +170,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       },
       { ctx, width, height, dpr },
     );
-  }, []);
+  }, [srRef, msRef, ewRef]);
 
   const scheduleDraw = useCallback(() => {
     if (rafRef.current !== null) return;
@@ -385,6 +180,13 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     });
   }, [drawOverlay]);
 
+  // Drawing hooks (uses scheduleDraw)
+  const { drawingStateRef, tempDrawingRef, handleDrawingMouseDown, handleDrawingMouseMove, handleDrawingMouseUp } = useDrawings(
+    chartRef, candleSeriesRef, drawingCanvasRef,
+    activeTool, drawingState, onDrawingComplete, scheduleDraw,
+  );
+
+  // ── Chart initialization ──
   useEffect(() => {
     if (!chartHostRef.current) return;
 
@@ -478,6 +280,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     };
   }, [scheduleDraw]);
 
+  // ── Sealed orders overlay ──
   useEffect(() => {
     const series = candleSeriesRef.current;
     if (!series) return;
@@ -508,13 +311,14 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     };
   }, [sealedOrders]);
 
-  // Trade history markers overlay
+  // ── Trade history markers overlay ──
   useEffect(() => {
     if (!candleSeriesRef.current || !tradeHistory?.length) return;
     const cleanup = applyTradeHistoryOverlay(candleSeriesRef.current, tradeHistory);
     return () => { cleanup(); };
   }, [tradeHistory]);
 
+  // ── Data fetching + polling ──
   useEffect(() => {
     const chart = chartRef.current;
     const candleSeries = candleSeriesRef.current;
@@ -734,8 +538,9 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       if (pricePollId) clearInterval(pricePollId);
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(onVisibleLogicalRangeChange);
     };
-  }, [symbol, interval, scheduleDraw, fetchIndicatorsShared, updateFrontendIndicators]);
+  }, [symbol, interval, scheduleDraw, fetchIndicatorsShared, updateFrontendIndicators, srRef, msRef, ewRef]);
 
+  // ── Indicator settings change ──
   useEffect(() => {
     const chart = chartRef.current;
     const candleSeries = candleSeriesRef.current;
@@ -772,7 +577,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
     };
   }, [enabledIndicators, indicatorParams, symbol, interval, scheduleDraw, fetchIndicatorsShared, updateFrontendIndicators]);
 
-  // WebSocket live updates
+  // ── WebSocket live updates ──
   const handleKlineUpdate = useCallback((kline: KlineUpdate) => {
     const candleSeries = candleSeriesRef.current;
     const volumeSeries = volumeSeriesRef.current;
@@ -828,79 +633,6 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
   useEffect(() => {
     setWsConnected(wsIsConnected);
   }, [wsIsConnected]);
-
-  const handleDrawingMouseDown = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
-    const tool = activeToolRef.current;
-    if (tool === "cursor" || !tool) return;
-
-    const chart = chartRef.current;
-    const candleSeries = candleSeriesRef.current;
-    if (!chart || !candleSeries) return;
-
-    const canvas = drawingCanvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    const timeScale = chart.timeScale();
-    const time = timeScale.coordinateToTime(x);
-    const price = candleSeries.coordinateToPrice(y);
-    if (time == null || price == null) return;
-
-    const color = nextDrawingColor();
-    const point = { price: Number(price), time: Number(time) };
-
-    if (tool === "horizontal_line") {
-      const drawing: Drawing = {
-        id: generateDrawingId(),
-        type: "horizontal_line",
-        color,
-        points: [point],
-        price: Number(price),
-      };
-      onDrawingComplete?.(drawing);
-      scheduleDraw();
-      return;
-    }
-
-    tempDrawingRef.current = {
-      id: generateDrawingId(),
-      type: tool as Drawing["type"],
-      color,
-      points: [point, point],
-    };
-    scheduleDraw();
-  }, [onDrawingComplete, scheduleDraw]);
-
-  const handleDrawingMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!tempDrawingRef.current) return;
-    const chart = chartRef.current;
-    const candleSeries = candleSeriesRef.current;
-    if (!chart || !candleSeries) return;
-
-    const canvas = drawingCanvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    const timeScale = chart.timeScale();
-    const time = timeScale.coordinateToTime(x);
-    const price = candleSeries.coordinateToPrice(y);
-    if (time == null || price == null) return;
-
-    tempDrawingRef.current.points[1] = { price: Number(price), time: Number(time) };
-    scheduleDraw();
-  }, [scheduleDraw]);
-
-  const handleDrawingMouseUp = useCallback(() => {
-    if (!tempDrawingRef.current) return;
-    const drawing = tempDrawingRef.current;
-    tempDrawingRef.current = null;
-    onDrawingComplete?.(drawing);
-    scheduleDraw();
-  }, [onDrawingComplete, scheduleDraw]);
 
   return (
     <div className="w-full h-full relative">
