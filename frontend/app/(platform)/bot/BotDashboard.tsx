@@ -189,7 +189,7 @@ export default function BotDashboard() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
-    const iv = setInterval(refresh, 10_000);
+    const iv = setInterval(refresh, 3_000);
     return () => clearInterval(iv);
   }, [refresh]);
 

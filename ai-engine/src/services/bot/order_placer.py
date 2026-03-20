@@ -43,6 +43,7 @@ class OrderPlacer:
         self._symbol_locks: dict[str, asyncio.Lock] = {}
         self._seal_guard = seal_guard
         self._reconciliation = reconciliation
+        self._last_order_replace: dict[str, float] = {}  # cooldown tracker per symbol
 
     def get_symbol_lock(self, symbol: str) -> asyncio.Lock:
         """Get or create a per-symbol asyncio.Lock for order operations."""
@@ -131,6 +132,8 @@ class OrderPlacer:
 
     # ── Order Placement ────────────────────────────────────────────
 
+    _ORDER_REPLACE_COOLDOWN = 60.0
+
     async def replace_orders_for_trade(
         self, trade, position_qty: float,
         sl_side: str, pos_side: str | None, info: dict, now: float,
@@ -148,6 +151,17 @@ class OrderPlacer:
                 if self._reconciliation:
                     await self._reconciliation.reconcile_single(trade_id)
                 return
+
+        # Cooldown: prevent multiple replacements within 60 seconds
+        import time as _time
+        _last = self._last_order_replace.get(trade.symbol, 0.0)
+        if _time.time() - _last < self._ORDER_REPLACE_COOLDOWN:
+            logger.debug(
+                "COOLDOWN: %s — skipping order replacement (last=%.0fs ago)",
+                trade.symbol, _time.time() - _last,
+            )
+            return
+        self._last_order_replace[trade.symbol] = _time.time()
 
         async with self.get_symbol_lock(trade.symbol):
             min_notional = info.get("min_notional", 5.0)

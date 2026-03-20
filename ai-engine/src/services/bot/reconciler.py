@@ -51,7 +51,7 @@ class OrderReconciler:
         self._funding_rates = funding_rates if funding_rates is not None else {}
         self._wallet_cache_ref = wallet_cache_ref or [None]
         self._wallet_last_fetch_ref = wallet_last_fetch_ref or [0.0]
-        self._seal_guard = None
+        self._seal_guard = None  # Set externally after construction
 
     # ── Public entry point ─────────────────────────────────────────
 

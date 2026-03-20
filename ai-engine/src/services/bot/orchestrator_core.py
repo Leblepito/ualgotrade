@@ -96,6 +96,7 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
         self._last_hedge_time: dict[str, float] = {}
         self._wave_contexts: dict = {}  # symbol -> wave context for hedge analysis
         self._user_stream = None
+        self._last_order_replace: dict[str, float] = {}  # cooldown tracker per symbol
 
         if self.config.mode == BotMode.LIVE:
             from src.services.binance_trading import BinanceTradingClient
@@ -988,6 +989,8 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             logger.error("[reanalyze] Data error %s %s: %s", trade.symbol, tf, e)
             return False
 
+    _ORDER_REPLACE_COOLDOWN = 60.0  # seconds
+
     async def _replace_orders_for_trade(
         self, trade: ActiveTrade, position_qty: float,
         sl_side: str, pos_side: str | None, info: dict, now: float,
@@ -1001,6 +1004,17 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                 if hasattr(self, '_reconciliation_service') and self._reconciliation_service:
                     await self._reconciliation_service.reconcile_single(trade_id)
                 return
+
+        # Cooldown: prevent multiple replacements within 60 seconds
+        import time as _time
+        _last = self._last_order_replace.get(trade.symbol, 0.0)
+        if _time.time() - _last < self._ORDER_REPLACE_COOLDOWN:
+            logger.debug(
+                "COOLDOWN: %s — skipping order replacement (last=%.0fs ago)",
+                trade.symbol, _time.time() - _last,
+            )
+            return
+        self._last_order_replace[trade.symbol] = _time.time()
 
         async with self._get_symbol_lock(trade.symbol):
             min_notional = info.get("min_notional", 5.0)

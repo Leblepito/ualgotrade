@@ -29,7 +29,7 @@ export function TradingProvider({ children }: { children: ReactNode }) {
   const [botStatus, setBotStatus] = useState<BotStatus | null>(null);
   const [sealedOrders, setSealedOrders] = useState<SealedOrderData[] | null>(null);
 
-  // Bot status polling (single source, 15s)
+  // Bot status polling (single source, 3s for near-real-time)
   useEffect(() => {
     const fetchBot = async () => {
       try {
@@ -39,11 +39,11 @@ export function TradingProvider({ children }: { children: ReactNode }) {
       } catch { /* silent */ }
     };
     fetchBot();
-    const iv = setInterval(fetchBot, 15_000);
+    const iv = setInterval(fetchBot, 3_000);
     return () => clearInterval(iv);
   }, []);
 
-  // Sealed orders (per symbol, 15s)
+  // Sealed orders (per symbol, 5s)
   useEffect(() => {
     if (!selectedSymbol) return;
     const fetchSealed = async () => {
@@ -59,7 +59,7 @@ export function TradingProvider({ children }: { children: ReactNode }) {
       } catch { setSealedOrders(null); }
     };
     fetchSealed();
-    const iv = setInterval(fetchSealed, 15_000);
+    const iv = setInterval(fetchSealed, 5_000);
     return () => clearInterval(iv);
   }, [selectedSymbol]);
 
