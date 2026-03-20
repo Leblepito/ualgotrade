@@ -556,7 +556,11 @@ class BinanceTradingClient:
                     error_body = f"code={ej.get('code')} msg={ej.get('msg')}"
                 except Exception:
                     pass
-                logger.warning("Algo cancel failed %s %s: %s", symbol, order_id, error_body)
+                # -2011 = already cancelled/filled — benign, log at debug
+                if "2011" in str(error_body):
+                    logger.debug("Algo cancel skipped %s %s (already done): %s", symbol, order_id, error_body)
+                else:
+                    logger.warning("Algo cancel failed %s %s: %s", symbol, order_id, error_body)
         except Exception as e:
             logger.warning("Algo cancel exception %s %s: %s", symbol, order_id, e)
 
