@@ -705,8 +705,13 @@ class BinanceTradingClient:
                     headers=self._headers(),
                 )
                 if r.is_success:
-                    logger.info("Cancelled all regular orders for %s", symbol)
-                    cancelled += 1
+                    data = r.json() if r.content else []
+                    count = len(data) if isinstance(data, list) else 1
+                    if count > 0:
+                        logger.info("Cancelled %d regular orders for %s", count, symbol)
+                    else:
+                        logger.debug("No regular orders to cancel for %s", symbol)
+                    cancelled += count
         except Exception as e:
             logger.warning("allOpenOrders cancel failed for %s: %s", symbol, e)
 

@@ -121,6 +121,11 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
 
         self._order_placer = OrderPlacer(self._trading_client) if self._trading_client else None
 
+        # UNIFIED symbol locks — shared between orchestrator, order_placer, reconciliation
+        # This prevents race conditions where multiple loops cancel/place orders simultaneously
+        if self._order_placer is not None:
+            self._order_placer._symbol_locks = self._symbol_locks  # share same dict
+
         # Order Seal system
         from src.services.db import db_pool
         self._seal_guard = OrderSealGuard(db_pool)
@@ -830,11 +835,12 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             active_symbols = {p["symbol"] for p in (positions or []) if abs(float(p.get("position_amt", 0))) > 0}
 
             for symbol in active_symbols:
-                try:
-                    await self._trading_client.cancel_all_symbol_orders(symbol)
-                    logger.info("[reset_orders] Cancelled all orders for %s", symbol)
-                except (ConnectionError, TimeoutError, OSError, ValueError) as e:
-                    logger.warning("[reset_orders] Cancel failed for %s: %s", symbol, e)
+                async with self._get_symbol_lock(symbol):
+                    try:
+                        await self._trading_client.cancel_all_symbol_orders(symbol)
+                        logger.info("[reset_orders] Cancelled all orders for %s", symbol)
+                    except (ConnectionError, TimeoutError, OSError, ValueError) as e:
+                        logger.warning("[reset_orders] Cancel failed for %s: %s", symbol, e)
 
             await asyncio.sleep(1)
 
@@ -1759,13 +1765,14 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                         sl_side = "SELL" if setup["direction"] == "LONG" else "BUY"
                         pos_side_val = trade.position_side or None
 
-                        try:
-                            cancelled = await self._trading_client.cancel_all_symbol_orders(symbol)
-                            if cancelled:
-                                logger.info("Cancelled %d existing orders on %s before placing SL/TP",
-                                            cancelled, symbol)
-                        except (ConnectionError, TimeoutError, OSError, ValueError):
-                            pass
+                        async with self._get_symbol_lock(symbol):
+                            try:
+                                cancelled = await self._trading_client.cancel_all_symbol_orders(symbol)
+                                if cancelled:
+                                    logger.info("Cancelled %d existing orders on %s before placing SL/TP",
+                                                cancelled, symbol)
+                            except (ConnectionError, TimeoutError, OSError, ValueError):
+                                pass
 
                         _now = time.time()
                         try:

@@ -631,12 +631,13 @@ class LifecycleMixin:
                 for symbol, orders in all_orders.items():
                     if not orders or symbol in position_symbols:
                         continue
-                    try:
-                        c = await self._trading_client.cancel_all_symbol_orders(symbol)
-                        if c:
-                            logger.info("[reconcile] Cancelled %d orphan orders for %s", c, symbol)
-                    except (ConnectionError, TimeoutError, OSError, ValueError):
-                        pass
+                    async with self._get_symbol_lock(symbol):
+                        try:
+                            c = await self._trading_client.cancel_all_symbol_orders(symbol)
+                            if c:
+                                logger.info("[reconcile] Cancelled %d orphan orders for %s", c, symbol)
+                        except (ConnectionError, TimeoutError, OSError, ValueError):
+                            pass
 
                 stale = [t for t in self.state.active_trades
                          if t.status == "open" and t.symbol not in position_symbols]
