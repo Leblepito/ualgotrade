@@ -61,8 +61,10 @@ class CoworkBridge:
         if not self._enabled or not self._client:
             return
         try:
+            # Support both /api/external/event (localhost) and /external/event (ireska proxy)
+            event_path = "/external/event" if "/cowork-api" in self._url else "/api/external/event"
             await self._client.post(
-                f"{self._url}/api/external/event",
+                f"{self._url}{event_path}",
                 json={
                     "source": "u2algo",
                     "event_type": event_type,
