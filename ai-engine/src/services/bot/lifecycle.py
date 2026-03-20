@@ -356,12 +356,16 @@ class LifecycleMixin:
     # ── SL/TP Reconciliation Loop ───────────────────────────────────────
 
     async def _verify_sl_tp_loop(self):
-        """Pure reconciliation: POSITIONS vs OPEN ORDERS every 15s."""
+        """Pure reconciliation: POSITIONS vs OPEN ORDERS every 60s.
+
+        Reduced from 15s to 60s to prevent race conditions with
+        ReconciliationService (30s) and order cooldown (60s).
+        """
         from src.services.bot.state import BotMode
         from src.services.bot.order_placer import classify_orders
         from src.services.telegram_notifier import send_alert
 
-        await asyncio.sleep(15)
+        await asyncio.sleep(60)
 
         while self.state.is_running:
             try:
@@ -659,7 +663,7 @@ class LifecycleMixin:
                 logger.error("Reconcile loop error: %s", e)
 
             ws_connected = self._user_stream and self._user_stream._running
-            sleep_time = 60 if ws_connected else 3
+            sleep_time = 60 if ws_connected else 30  # min 30s to prevent order spam
             await asyncio.sleep(sleep_time)
 
     # ── Pending Order Management ────────────────────────────────────────
