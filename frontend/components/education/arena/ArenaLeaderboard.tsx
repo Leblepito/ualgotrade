@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Trophy } from "lucide-react";
 
 interface LeaderboardEntry {
@@ -12,18 +12,21 @@ interface LeaderboardEntry {
   winRate: number;
 }
 
-const SAMPLE_DATA: LeaderboardEntry[] = [
-  { rank: 1, username: "CryptoWizard", totalBets: 142, wins: 89, netProfit: 4520, winRate: 62.7 },
-  { rank: 2, username: "MoonTrader", totalBets: 98, wins: 58, netProfit: 3210, winRate: 59.2 },
-  { rank: 3, username: "AlphaHunter", totalBets: 76, wins: 48, netProfit: 2890, winRate: 63.2 },
-  { rank: 4, username: "DiamondHands", totalBets: 120, wins: 65, netProfit: 1750, winRate: 54.2 },
-  { rank: 5, username: "WaveRider", totalBets: 55, wins: 32, netProfit: 1200, winRate: 58.2 },
-];
-
 type Period = "week" | "month";
 
 export default function ArenaLeaderboard() {
   const [period, setPeriod] = useState<Period>("week");
+  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    fetch(`/api/education/leaderboard?period=${period}&limit=10`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => setEntries(Array.isArray(data) ? data : []))
+      .catch(() => setEntries([]))
+      .finally(() => setLoading(false));
+  }, [period]);
 
   return (
     <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
@@ -47,31 +50,41 @@ export default function ArenaLeaderboard() {
         </div>
       </div>
 
-      <div className="divide-y divide-white/[0.04]">
-        {SAMPLE_DATA.map((entry) => (
-          <div key={entry.rank} className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.02] transition-colors">
-            <div className="w-6 text-center shrink-0">
-              {entry.rank <= 3 ? (
-                <Trophy className={`w-4 h-4 mx-auto ${entry.rank === 1 ? "text-yellow-400" : entry.rank === 2 ? "text-slate-300" : "text-amber-600"}`} strokeWidth={1.5} />
-              ) : (
-                <span className="text-xs font-bold text-slate-600">#{entry.rank}</span>
-              )}
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-semibold text-white truncate">{entry.username}</div>
-              <div className="text-[10px] text-slate-500">
-                {entry.totalBets} bets | {entry.wins} wins
+      {loading ? (
+        <div className="py-10 text-center text-sm text-slate-500">Loading...</div>
+      ) : entries.length === 0 ? (
+        <div className="py-10 text-center">
+          <Trophy className="w-6 h-6 text-slate-700 mx-auto mb-2" strokeWidth={1.5} />
+          <p className="text-sm text-slate-500">No traders on the board yet.</p>
+          <p className="text-xs text-slate-600 mt-1">Be the first to earn u2coin!</p>
+        </div>
+      ) : (
+        <div className="divide-y divide-white/[0.04]">
+          {entries.map((entry) => (
+            <div key={entry.rank} className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.02] transition-colors">
+              <div className="w-6 text-center shrink-0">
+                {entry.rank <= 3 ? (
+                  <Trophy className={`w-4 h-4 mx-auto ${entry.rank === 1 ? "text-yellow-400" : entry.rank === 2 ? "text-slate-300" : "text-amber-600"}`} strokeWidth={1.5} />
+                ) : (
+                  <span className="text-xs font-bold text-slate-600">#{entry.rank}</span>
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-semibold text-white truncate">{entry.username}</div>
+                <div className="text-[10px] text-slate-500">
+                  {entry.totalBets} bets | {entry.wins} wins
+                </div>
+              </div>
+              <div className="text-right shrink-0">
+                <div className={`text-sm font-bold ${entry.netProfit >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                  {entry.netProfit >= 0 ? "+" : ""}{entry.netProfit.toLocaleString()}
+                </div>
+                <div className="text-[10px] text-slate-500">{entry.winRate}%</div>
               </div>
             </div>
-            <div className="text-right shrink-0">
-              <div className={`text-sm font-bold ${entry.netProfit >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                {entry.netProfit >= 0 ? "+" : ""}{entry.netProfit.toLocaleString()}
-              </div>
-              <div className="text-[10px] text-slate-500">{entry.winRate}%</div>
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

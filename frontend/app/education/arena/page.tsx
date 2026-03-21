@@ -17,19 +17,22 @@ const INITIAL_PREDICTIONS = [
   { id: "4", coinSymbol: "XRP", question: "Will XRP reach $3 by end of month?", yesOdds: 28, noOdds: 72, poolSize: 3100, durationMs: 10 * 24 * 60 * 60 * 1000, endTime: 0 },
 ];
 
-const MY_BETS = [
-  { won: true, amount: 250, coinSymbol: "BTC", question: "BTC above $95k by Friday?" },
-  { won: false, amount: 100, coinSymbol: "ETH", question: "ETH breaks $3,800 today?" },
-];
+// MY_BETS loaded from API — empty until user places bets
 
 export default function ArenaPage() {
   const [activeBet, setActiveBet] = useState<{ id: string; side: "yes" | "no" } | null>(null);
   const [predictions, setPredictions] = useState(INITIAL_PREDICTIONS);
+  const [myBets, setMyBets] = useState<{ won: boolean; amount: number; coinSymbol: string; question: string }[]>([]);
   const { data: coinData } = useCoinBalance();
   const { t } = useI18n();
 
   useEffect(() => {
     setPredictions(prev => prev.map(p => ({ ...p, endTime: Date.now() + p.durationMs })));
+    // Load user's recent bets from API
+    fetch("/api/education/my-bets?limit=4")
+      .then(r => r.ok ? r.json() : [])
+      .then(data => setMyBets(Array.isArray(data) ? data : []))
+      .catch(() => {});
   }, []);
 
   const handleBet = (id: string, side: "yes" | "no") => {
@@ -82,11 +85,17 @@ export default function ArenaPage() {
             {/* My Bets */}
             <div>
               <h2 className="text-lg font-bold text-white mb-3">My Recent Bets</h2>
-              <div className="grid sm:grid-cols-2 gap-3">
-                {MY_BETS.map((bet, i) => (
-                  <BetResult key={i} {...bet} />
-                ))}
-              </div>
+              {myBets.length === 0 ? (
+                <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-6 text-center">
+                  <p className="text-sm text-slate-500">No bets yet. Place your first prediction above!</p>
+                </div>
+              ) : (
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {myBets.map((bet, i) => (
+                    <BetResult key={i} {...bet} />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
