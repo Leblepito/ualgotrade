@@ -2,78 +2,28 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import dynamic from "next/dynamic";
 import { Navbar } from "@/components/layout/Navbar";
 const Footer = dynamic(() => import("@/components/Footer").then(m => m.Footer), { ssr: true });
 import { useI18n } from "@/lib/i18n/context";
-import { Button } from "@/components/ui/Button";
+import {
+  Activity, BarChart3, Bot, BrainCircuit, ChartCandlestick,
+  GraduationCap, Lock, Radio, Shield, Zap, ArrowRight,
+  TrendingUp, Target, Layers, Clock, Globe,
+} from "lucide-react";
 
 /* ================================================================
-   CONSTANTS
+   REDUCED MOTION CHECK
    ================================================================ */
 
 const REDUCED_MOTION =
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ================================================================
-   u²Algo LOGO COMPONENT — Mathematical identity mark
+   SCROLL REVEAL — IntersectionObserver fade-in
    ================================================================ */
 
-function U2AlgoLogo({ className = "", size = 48 }: { className?: string; size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 512 512"
-      fill="none"
-      className={className}
-      aria-label="u2Algo logo"
-    >
-      <defs>
-        <linearGradient id="logo-grad" x1="120" y1="120" x2="400" y2="400" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#0EA5E9" />
-          <stop offset="0.5" stopColor="#6366F1" />
-          <stop offset="1" stopColor="#7C3AED" />
-        </linearGradient>
-      </defs>
-      <text
-        x="118" y="310"
-        fontFamily="system-ui, sans-serif"
-        fontSize="200" fontWeight="300"
-        fill="url(#logo-grad)"
-      >u</text>
-      <text
-        x="280" y="205"
-        fontFamily="system-ui, sans-serif"
-        fontSize="90" fontWeight="700"
-        fill="url(#logo-grad)"
-      >2</text>
-      <line x1="345" y1="180" x2="380" y2="140" stroke="#0EA5E9" strokeWidth="3" strokeLinecap="round" opacity="0.7" />
-      <circle cx="380" cy="140" r="4" fill="#0EA5E9" opacity="0.9" />
-    </svg>
-  );
-}
-
-/* ================================================================
-   LOGOTYPE — u²Algo text mark
-   ================================================================ */
-
-function U2AlgoLogotype({ className = "" }: { className?: string }) {
-  return (
-    <span className={`font-display inline-flex items-baseline ${className}`}>
-      <span className="font-light">u</span>
-      <sup className="font-bold text-[0.6em] -ml-0.5 relative -top-[0.4em]">2</sup>
-      <span className="font-bold tracking-tight">Algo</span>
-    </span>
-  );
-}
-
-/* ================================================================
-   FADE-IN SECTION — scroll-triggered reveal
-   ================================================================ */
-
-function FadeInSection({ children, className = "", delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
+function Reveal({ children, className = "", delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
   const [visible, setVisible] = useState(REDUCED_MOTION);
 
   const observeRef = useCallback((node: HTMLDivElement | null) => {
@@ -88,7 +38,7 @@ function FadeInSection({ children, className = "", delay = 0 }: { children: Reac
   return (
     <div
       ref={observeRef}
-      className={`transition-all duration-1000 ease-out ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"} ${className}`}
+      className={`transition-all duration-700 ease-out ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"} ${className}`}
       style={{ transitionDelay: `${delay}ms` }}
     >
       {children}
@@ -97,10 +47,10 @@ function FadeInSection({ children, className = "", delay = 0 }: { children: Reac
 }
 
 /* ================================================================
-   ANIMATED COUNTER — count-up on scroll
+   STAT COUNTER — count-up on scroll
    ================================================================ */
 
-function AnimatedStat({ value, label, suffix = "" }: { value: number; label: string; suffix?: string }) {
+function Stat({ value, suffix = "", label }: { value: number; suffix?: string; label: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [display, setDisplay] = useState(0);
   const hasAnimated = useRef(false);
@@ -112,11 +62,10 @@ function AnimatedStat({ value, label, suffix = "" }: { value: number; label: str
       ([entry]) => {
         if (entry.isIntersecting && !hasAnimated.current) {
           hasAnimated.current = true;
-          const duration = 1400;
+          const duration = 1200;
           const start = performance.now();
           const tick = (now: number) => {
-            const elapsed = now - start;
-            const progress = Math.min(elapsed / duration, 1);
+            const progress = Math.min((now - start) / duration, 1);
             const eased = 1 - Math.pow(1 - progress, 3);
             setDisplay(Math.round(value * eased));
             if (progress < 1) requestAnimationFrame(tick);
@@ -131,309 +80,48 @@ function AnimatedStat({ value, label, suffix = "" }: { value: number; label: str
   }, [value]);
 
   return (
-    <div ref={ref} className="text-center group">
-      <div className="text-4xl sm:text-5xl font-display font-bold bg-clip-text text-transparent bg-gradient-to-b from-white to-white/60">
+    <div ref={ref} className="text-center">
+      <div className="text-3xl sm:text-4xl font-display font-bold text-white/90 tabular-nums">
         {display}{suffix}
       </div>
-      <div className="text-[11px] text-white/30 mt-2 uppercase tracking-[0.2em] font-display">{label}</div>
+      <div className="text-[11px] text-white/30 mt-1.5 uppercase tracking-[0.15em]">{label}</div>
     </div>
   );
 }
 
 /* ================================================================
-   HERO FORMULA — animated u² · log(u²)
-   ================================================================ */
-
-function HeroFormula() {
-  return (
-    <div className="inline-flex items-center gap-1 px-5 py-2 rounded-full border border-white/[0.08] bg-white/[0.02] backdrop-blur-sm">
-      <span className="font-mono text-sm text-white/40">f(x) = </span>
-      <span className="font-display text-sm">
-        <span className="text-sky-400 font-light">u</span>
-        <sup className="text-sky-400 font-bold text-[0.7em]">2</sup>
-      </span>
-      <span className="font-mono text-sm text-white/20 mx-1">·</span>
-      <span className="font-mono text-sm text-indigo-400">log</span>
-      <span className="font-mono text-sm text-white/30">(</span>
-      <span className="font-display text-sm text-violet-400 font-bold">algo</span>
-      <span className="font-mono text-sm text-white/30">)</span>
-    </div>
-  );
-}
-
-/* ================================================================
-   AGENT ORBIT — circular agent indicators
-   ================================================================ */
-
-function AgentOrbit() {
-  const agents = [
-    { name: "AlphaScout", color: "#0EA5E9", angle: 0 },
-    { name: "TrendPulse", color: "#6366F1", angle: 72 },
-    { name: "SMC Engine", color: "#7C3AED", angle: 144 },
-    { name: "Elliott AI", color: "#34D399", angle: 216 },
-    { name: "RiskSentinel", color: "#F59E0B", angle: 288 },
-  ];
-
-  return (
-    <div className="relative w-[280px] h-[280px] sm:w-[360px] sm:h-[360px] mx-auto mt-12" aria-hidden="true">
-      {/* Orbit rings */}
-      <div className="absolute inset-0 rounded-full border border-white/[0.04]" />
-      <div className="absolute inset-6 rounded-full border border-white/[0.03]" />
-      <div className="absolute inset-12 rounded-full border border-white/[0.02]" />
-
-      {/* Center logo */}
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-sky-500/20 to-violet-500/20 border border-white/[0.08] flex items-center justify-center backdrop-blur-sm">
-          <U2AlgoLogotype className="text-xl sm:text-2xl text-white" />
-        </div>
-      </div>
-
-      {/* Agent nodes */}
-      {agents.map((agent, i) => {
-        const radius = 120;
-        const smRadius = 155;
-        const rad = (agent.angle * Math.PI) / 180;
-        return (
-          <div
-            key={agent.name}
-            className="absolute hidden sm:flex flex-col items-center gap-1"
-            style={{
-              left: `calc(50% + ${Math.cos(rad) * smRadius}px - 28px)`,
-              top: `calc(50% + ${Math.sin(rad) * smRadius}px - 16px)`,
-              animation: `fade-in 0.6s ease-out ${0.3 + i * 0.12}s both`,
-            }}
-          >
-            <div
-              className="w-3 h-3 rounded-full animate-live-dot"
-              style={{ backgroundColor: agent.color, animationDelay: `${i * 0.4}s` }}
-            />
-            <span className="text-[9px] text-white/30 font-display font-medium whitespace-nowrap">{agent.name}</span>
-          </div>
-        );
-      })}
-
-      {/* Mobile: simple dots */}
-      <div className="flex sm:hidden items-center justify-center gap-3 absolute -bottom-8 left-0 right-0">
-        {agents.map((agent, i) => (
-          <div
-            key={agent.name}
-            className="w-2.5 h-2.5 rounded-full animate-live-dot"
-            style={{ backgroundColor: agent.color, animationDelay: `${i * 0.3}s` }}
-          />
-        ))}
-      </div>
-
-      {/* Connecting lines (decorative) */}
-      <svg className="absolute inset-0 w-full h-full hidden sm:block" viewBox="0 0 360 360">
-        <defs>
-          <radialGradient id="orbit-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#6366F1" stopOpacity="0.08" />
-            <stop offset="100%" stopColor="#6366F1" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <circle cx="180" cy="180" r="140" fill="url(#orbit-glow)" />
-      </svg>
-    </div>
-  );
-}
-
-/* ================================================================
-   FEATURE CARD — glass morphism with icon
-   ================================================================ */
-
-function FeatureCard({
-  icon,
-  title,
-  desc,
-  gradient,
-  delay = 0,
-}: {
-  icon: string;
-  title: string;
-  desc: string;
-  gradient: string;
-  delay?: number;
-}) {
-  return (
-    <FadeInSection delay={delay}>
-      <div className="group relative h-full rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 sm:p-7 hover:border-white/[0.12] transition-all duration-500 hover:-translate-y-1">
-        {/* Hover glow */}
-        <div className={`absolute inset-0 rounded-2xl bg-gradient-to-br ${gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none`} />
-
-        <div className="relative">
-          <div className="text-3xl mb-4">{icon}</div>
-          <h3 className="text-base font-bold text-white/90 mb-2 font-display">{title}</h3>
-          <p className="text-[13px] text-white/40 leading-relaxed">{desc}</p>
-        </div>
-      </div>
-    </FadeInSection>
-  );
-}
-
-/* ================================================================
-   STEP CARD — How it works
-   ================================================================ */
-
-function StepCard({
-  step,
-  title,
-  desc,
-  icon,
-  delay = 0,
-}: {
-  step: string;
-  title: string;
-  desc: string;
-  icon: string;
-  delay?: number;
-}) {
-  return (
-    <FadeInSection delay={delay}>
-      <div className="relative text-center group">
-        <div className="text-4xl mb-5 transition-transform duration-500 group-hover:scale-110">{icon}</div>
-        <div className="inline-flex items-center gap-1.5 mb-3">
-          <span className="w-5 h-px bg-gradient-to-r from-transparent to-sky-500/40" />
-          <span className="text-[10px] font-display font-bold text-sky-400/60 tracking-[0.25em] uppercase">{step}</span>
-          <span className="w-5 h-px bg-gradient-to-l from-transparent to-sky-500/40" />
-        </div>
-        <h3 className="text-base font-bold text-white/90 mb-2 font-display">{title}</h3>
-        <p className="text-[13px] text-white/40 leading-relaxed max-w-xs mx-auto">{desc}</p>
-      </div>
-    </FadeInSection>
-  );
-}
-
-/* ================================================================
-   TESTIMONIAL — review card
-   ================================================================ */
-
-function TestimonialCard({
-  quote,
-  name,
-  role,
-  accent,
-}: {
-  quote: string;
-  name: string;
-  role: string;
-  accent: string;
-}) {
-  return (
-    <div className="snap-center min-w-[85vw] sm:min-w-[70vw] md:min-w-0 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 sm:p-7 hover:border-white/[0.1] transition-all duration-300">
-      {/* Stars */}
-      <div className="flex gap-0.5 mb-4">
-        {Array.from({ length: 5 }).map((_, j) => (
-          <svg key={j} className="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
-            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-          </svg>
-        ))}
-      </div>
-      <p className="text-sm text-white/50 leading-relaxed mb-5">&ldquo;{quote}&rdquo;</p>
-      <div className="flex items-center gap-3">
-        <div
-          className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white/90"
-          style={{ background: `${accent}25`, border: `1px solid ${accent}40` }}
-        >
-          {name[0]}
-        </div>
-        <div>
-          <div className="text-sm font-display font-semibold text-white/80">{name}</div>
-          <div className="text-[11px] text-white/30">{role}</div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ================================================================
-   ANIMATED BACKGROUND — abstract mesh gradient
-   ================================================================ */
-
-function HeroBackground() {
-  return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
-      {/* Primary orb */}
-      <div
-        className="absolute top-[-20%] left-[10%] w-[600px] h-[600px] rounded-full opacity-[0.07]"
-        style={{ background: "radial-gradient(circle, #0EA5E9, transparent 70%)", animation: "float-slow 20s ease-in-out infinite" }}
-      />
-      {/* Secondary orb */}
-      <div
-        className="absolute top-[10%] right-[-10%] w-[500px] h-[500px] rounded-full opacity-[0.05]"
-        style={{ background: "radial-gradient(circle, #7C3AED, transparent 70%)", animation: "float-slow 25s ease-in-out infinite reverse" }}
-      />
-      {/* Grid overlay */}
-      <div
-        className="absolute inset-0 opacity-[0.015]"
-        style={{
-          backgroundImage: `linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)`,
-          backgroundSize: "60px 60px",
-        }}
-      />
-      {/* Noise texture */}
-      <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E\")" }} />
-
-      <style>{`
-        @keyframes float-slow {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          33% { transform: translate(30px, -20px) scale(1.05); }
-          66% { transform: translate(-20px, 15px) scale(0.95); }
-        }
-      `}</style>
-    </div>
-  );
-}
-
-/* ================================================================
-   LANDING PAGE
-   ================================================================ */
-
-/* ================================================================
-   PRICING CARD — compact preview
+   PRICING CARD
    ================================================================ */
 
 function PricingCard({
-  name,
-  price,
-  desc,
-  features,
-  cta,
-  href,
-  highlighted,
-  badge,
+  name, price, desc, features, cta, href, highlighted, badge,
 }: {
-  name: string;
-  price: string;
-  desc: string;
-  features: string[];
-  cta: string;
-  href: string;
-  highlighted?: boolean;
-  badge?: string;
+  name: string; price: string; desc: string; features: string[];
+  cta: string; href: string; highlighted?: boolean; badge?: string;
 }) {
   return (
-    <FadeInSection>
-      <div className={`relative h-full rounded-2xl border p-6 sm:p-7 flex flex-col transition-all duration-300 hover:-translate-y-1 ${
+    <Reveal>
+      <div className={`relative h-full rounded-2xl border p-6 sm:p-7 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${
         highlighted
-          ? "border-sky-500/30 bg-gradient-to-b from-sky-500/[0.07] to-transparent"
-          : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.1]"
+          ? "border-cyan-500/25 bg-gradient-to-b from-cyan-500/[0.06] to-transparent shadow-lg shadow-cyan-500/5"
+          : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.12]"
       }`}>
         {highlighted && (
-          <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-[10px] font-bold bg-gradient-to-r from-sky-500 to-indigo-500 text-white tracking-wide font-display shadow-lg shadow-sky-500/20">
+          <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-[10px] font-bold bg-gradient-to-r from-cyan-500 to-blue-500 text-white tracking-wide font-display shadow-lg shadow-cyan-500/20">
             {badge || "Most Popular"}
           </div>
         )}
         <div className="mb-5">
-          <div className="text-xs font-bold text-white/35 uppercase tracking-[0.2em] font-display mb-2">{name}</div>
+          <div className="text-xs font-bold text-white/30 uppercase tracking-[0.15em] font-display mb-2">{name}</div>
           <div className="flex items-baseline gap-1 mb-2">
             <span className="text-3xl font-bold text-white/90 font-display">{price}</span>
-            {price !== "Free" && <span className="text-xs text-white/30">/mo</span>}
+            {price !== "Free" && <span className="text-xs text-white/25">/mo</span>}
           </div>
-          <p className="text-[13px] text-white/35 leading-relaxed">{desc}</p>
+          <p className="text-[13px] text-white/30 leading-relaxed">{desc}</p>
         </div>
         <ul className="space-y-2.5 flex-1 mb-6">
           {features.map((f, i) => (
-            <li key={i} className="flex items-start gap-2 text-[13px] text-white/50">
+            <li key={i} className="flex items-start gap-2 text-[13px] text-white/45">
               <span className="text-emerald-400 mt-0.5 shrink-0 font-bold">&#10003;</span>
               {f}
             </li>
@@ -442,16 +130,20 @@ function PricingCard({
         <Link href={href}>
           <button className={`w-full py-2.5 rounded-xl text-sm font-bold font-display transition-all ${
             highlighted
-              ? "bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white shadow-lg shadow-sky-500/20"
-              : "border border-white/[0.08] hover:border-white/[0.16] text-white/60 hover:text-white/90"
+              ? "bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-white shadow-lg shadow-cyan-500/15"
+              : "border border-white/[0.08] hover:border-white/[0.16] text-white/50 hover:text-white/80"
           }`}>
             {cta}
           </button>
         </Link>
       </div>
-    </FadeInSection>
+    </Reveal>
   );
 }
+
+/* ================================================================
+   LANDING PAGE
+   ================================================================ */
 
 export default function Home() {
   const { t } = useI18n();
@@ -470,385 +162,334 @@ export default function Home() {
     return () => observer.disconnect();
   }, [handleHeroObserver]);
 
-  const features = [
-    { icon: "🧠", title: t("land_feat_swarm"), desc: t("land_feat_swarm_desc"), gradient: "from-sky-500/[0.06] to-transparent" },
-    { icon: "📐", title: t("land_feat_smc"), desc: t("land_feat_smc_desc"), gradient: "from-indigo-500/[0.06] to-transparent" },
-    { icon: "🌊", title: t("land_feat_elliott"), desc: t("land_feat_elliott_desc"), gradient: "from-emerald-500/[0.06] to-transparent" },
-    { icon: "🔬", title: t("land_feat_backtest"), desc: t("land_feat_backtest_desc"), gradient: "from-amber-500/[0.06] to-transparent" },
-    { icon: "🎓", title: t("land_feat_edu"), desc: t("land_feat_edu_desc"), gradient: "from-violet-500/[0.06] to-transparent" },
-    { icon: "⚡", title: t("land_feat_chat"), desc: t("land_feat_chat_desc"), gradient: "from-rose-500/[0.06] to-transparent" },
-  ];
-
   return (
     <div className="min-h-screen flex flex-col" style={{ background: "#050510" }}>
       <Navbar />
 
       {/* ═══════ HERO ═══════ */}
-      <section ref={heroRef} className="relative flex flex-col items-center justify-center px-4 pt-24 pb-20 sm:pt-32 sm:pb-28 overflow-hidden">
-        <HeroBackground />
-
-        <div className="relative z-10 text-center max-w-4xl mx-auto">
-          {/* Badge row */}
-          <FadeInSection>
-            <div className="flex flex-wrap items-center justify-center gap-3 mb-4">
-              <HeroFormula />
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-display">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Live AI Analysis
-              </span>
-            </div>
-          </FadeInSection>
-
-          {/* Headline — stronger, more specific */}
-          <FadeInSection delay={100}>
-            <h1 className="mt-6 text-[2.75rem] sm:text-6xl lg:text-7xl font-display font-bold leading-[1.05] tracking-tight">
-              <span className="text-white/95">Stop Guessing.</span>
-              <br />
-              <span className="bg-clip-text text-transparent bg-gradient-to-r from-sky-400 via-indigo-400 to-violet-400">
-                Let AI Find the Edge.
-              </span>
-            </h1>
-          </FadeInSection>
-
-          {/* Stronger subtitle with specifics */}
-          <FadeInSection delay={200}>
-            <p className="mt-6 text-base sm:text-lg text-white/40 max-w-2xl mx-auto leading-relaxed font-light">
-              5 specialized AI agents scan crypto charts 24/7 — detecting Order Blocks, Elliott Waves, and SMC setups so you get exact entry, stop-loss, and target levels.
-            </p>
-          </FadeInSection>
-
-          {/* Trust micro-signals */}
-          <FadeInSection delay={280}>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-white/25">
-              <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />No credit card required</span>
-              <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-sky-400" />Free plan available</span>
-              <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-violet-400" />6 languages supported</span>
-            </div>
-          </FadeInSection>
-
-          {/* Agent Orbit */}
-          <AgentOrbit />
-
-          {/* CTAs */}
-          <FadeInSection delay={400}>
-            <div className="mt-14 flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link href="/auth">
-                <button className="group px-8 py-3.5 bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-bold rounded-xl transition-all text-sm font-display hover:scale-105 shadow-lg shadow-sky-500/20 hover:shadow-sky-500/30">
-                  {t("land_cta_start")}
-                  <span className="inline-block ml-2 transition-transform group-hover:translate-x-0.5">&rarr;</span>
-                </button>
-              </Link>
-              <Link href="/indicators">
-                <button className="px-8 py-3.5 border border-white/[0.08] hover:border-white/[0.16] text-white/70 hover:text-white/90 font-medium rounded-xl transition-all text-sm font-display hover:bg-white/[0.03]">
-                  {t("land_cta_demo")}
-                </button>
-              </Link>
-            </div>
-          </FadeInSection>
+      <section
+        ref={heroRef}
+        className="relative flex items-center justify-center px-4 pt-28 pb-24 sm:pt-36 sm:pb-32 overflow-hidden min-h-[85vh]"
+      >
+        {/* Background: radial gradient + grid + noise */}
+        <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
+          <div className="absolute top-[-30%] left-[20%] w-[800px] h-[800px] rounded-full opacity-[0.06]"
+            style={{ background: "radial-gradient(circle, #06B6D4, transparent 65%)" }} />
+          <div className="absolute bottom-[-20%] right-[10%] w-[600px] h-[600px] rounded-full opacity-[0.04]"
+            style={{ background: "radial-gradient(circle, #3B82F6, transparent 65%)" }} />
+          <div className="absolute inset-0 opacity-[0.012]"
+            style={{ backgroundImage: "linear-gradient(rgba(255,255,255,0.4) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.4) 1px, transparent 1px)", backgroundSize: "48px 48px" }} />
         </div>
-      </section>
 
-      {/* ═══════ STATS ═══════ */}
-      <section className="relative py-16 border-y border-white/[0.04]" style={{ background: "rgba(255,255,255,0.01)" }}>
-        <div className="max-w-5xl mx-auto px-4 grid grid-cols-2 sm:grid-cols-4 gap-8 sm:gap-12">
-          <AnimatedStat value={5} label={t("land_stat_agents")} />
-          <AnimatedStat value={50} suffix="+" label={t("land_stat_indicators")} />
-          <AnimatedStat value={24} suffix="/7" label={t("land_stat_analysis")} />
-          <AnimatedStat value={6} label={t("land_stat_languages")} />
-        </div>
-      </section>
+        <div className="relative z-10 max-w-6xl mx-auto grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+          {/* Left: Text */}
+          <div>
+            <Reveal>
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-medium bg-cyan-500/8 text-cyan-400/80 border border-cyan-500/15 mb-6">
+                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
+                Multi-agent AI analysis, live 24/7
+              </div>
+            </Reveal>
 
-      {/* ═══════ FEATURES ═══════ */}
-      <section aria-label="Features" className="py-24 px-4">
-        <div className="max-w-6xl mx-auto">
-          <FadeInSection>
-            <div className="text-center mb-16">
-              <span className="text-[10px] font-display font-bold text-sky-400/50 tracking-[0.3em] uppercase block mb-3">
-                Features
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-display font-bold text-white/90 tracking-tight">
-                {t("land_features_title")}
-              </h2>
-              <p className="mt-4 text-white/30 max-w-2xl mx-auto text-sm leading-relaxed">
-                {t("land_features_sub")}
-              </p>
-            </div>
-          </FadeInSection>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {features.map((f, i) => (
-              <FeatureCard key={i} {...f} delay={i * 80} />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════ PARTNERS / TECH STACK ═══════ */}
-      <section aria-label="Partners" className="py-10 border-y border-white/[0.04]">
-        <div className="max-w-5xl mx-auto px-4">
-          <p className="text-[10px] font-display font-bold text-white/20 tracking-[0.3em] uppercase text-center mb-6">
-            Built on trusted infrastructure
-          </p>
-          <div className="flex items-center justify-center flex-wrap gap-x-10 gap-y-4 text-sm text-white/30 font-display">
-            <span className="flex items-center gap-2">
-              <span className="text-[#F0B90B] font-bold">Binance</span>
-              <span className="text-white/[0.08] text-xs">Exchange API</span>
-            </span>
-            <span className="w-px h-4 bg-white/[0.06]" aria-hidden="true" />
-            <span className="flex items-center gap-2">
-              <span className="font-bold bg-clip-text text-transparent bg-gradient-to-r from-sky-400 to-indigo-400">Claude AI</span>
-              <span className="text-white/[0.08] text-xs">by Anthropic</span>
-            </span>
-            <span className="w-px h-4 bg-white/[0.06]" aria-hidden="true" />
-            <span className="flex items-center gap-2">
-              <span className="text-emerald-400 font-bold">WebSocket</span>
-              <span className="text-white/[0.08] text-xs">Real-time feeds</span>
-            </span>
-            <span className="w-px h-4 bg-white/[0.06]" aria-hidden="true" />
-            <span className="flex items-center gap-2">
-              <span className="text-violet-400 font-bold">Next.js 15</span>
-              <span className="text-white/[0.08] text-xs">Frontend</span>
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════ HOW IT WORKS ═══════ */}
-      <section aria-label="How it works" className="py-24 px-4" style={{ background: "rgba(255,255,255,0.008)" }}>
-        <div className="max-w-5xl mx-auto">
-          <FadeInSection>
-            <div className="text-center mb-16">
-              <span className="text-[10px] font-display font-bold text-indigo-400/50 tracking-[0.3em] uppercase block mb-3">
-                Process
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-display font-bold text-white/90 tracking-tight">
-                {t("land_how_title")}
-              </h2>
-              <p className="mt-4 text-white/30 max-w-xl mx-auto text-sm leading-relaxed">
-                From raw market data to precise trade signals in seconds.
-              </p>
-            </div>
-          </FadeInSection>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-12 relative">
-            {/* Connector line */}
-            <div className="hidden sm:block absolute top-8 left-[20%] right-[20%] h-px bg-gradient-to-r from-sky-500/20 via-indigo-500/20 to-violet-500/20" aria-hidden="true" />
-
-            <StepCard step={t("land_step") + " 01"} icon="📡" title={t("land_how_1")} desc={t("land_how_1_desc")} delay={0} />
-            <StepCard step={t("land_step") + " 02"} icon="🧠" title={t("land_how_2")} desc={t("land_how_2_desc")} delay={150} />
-            <StepCard step={t("land_step") + " 03"} icon="🎯" title={t("land_how_3")} desc={t("land_how_3_desc")} delay={300} />
-          </div>
-
-          {/* Quick feature bullets below steps */}
-          <FadeInSection delay={400}>
-            <div className="mt-14 flex flex-wrap items-center justify-center gap-4">
-              {[
-                "Exact entry & stop-loss levels",
-                "Confluence scoring",
-                "Risk:Reward ratios",
-                "Multi-timeframe analysis",
-                "6-language support",
-              ].map((item) => (
-                <span key={item} className="flex items-center gap-2 text-xs text-white/35 bg-white/[0.03] border border-white/[0.05] px-3 py-1.5 rounded-full font-display">
-                  <span className="text-emerald-400 font-bold">&#10003;</span>
-                  {item}
+            <Reveal delay={80}>
+              <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-display font-bold leading-[1.08] tracking-tight">
+                <span className="text-white">5 AI Agents.</span>
+                <br />
+                <span className="text-white">One Consensus</span>
+                <br />
+                <span className="bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-400">
+                  Signal.
                 </span>
-              ))}
+              </h1>
+            </Reveal>
+
+            <Reveal delay={160}>
+              <p className="mt-6 text-[15px] sm:text-base text-white/40 max-w-lg leading-relaxed">
+                Order Blocks. Elliott Waves. SMC setups. Five specialized agents scan crypto markets around the clock and vote on every signal — so you get exact entry, stop-loss, and target levels with confluence scoring.
+              </p>
+            </Reveal>
+
+            <Reveal delay={220}>
+              <div className="mt-5 flex items-center gap-4 text-xs text-white/25">
+                <span className="flex items-center gap-1.5">
+                  <Lock className="w-3 h-3" /> No card required
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Globe className="w-3 h-3" /> 6 languages
+                </span>
+              </div>
+            </Reveal>
+
+            <Reveal delay={300}>
+              <div className="mt-8 flex flex-col sm:flex-row items-start gap-3">
+                <Link href="/auth">
+                  <button className="group px-7 py-3 bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-white font-bold rounded-xl transition-all text-sm font-display hover:scale-[1.02] shadow-lg shadow-cyan-500/15 flex items-center gap-2">
+                    {t("land_cta_start")}
+                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+                  </button>
+                </Link>
+                <Link href="/indicators">
+                  <button className="px-7 py-3 border border-white/[0.08] hover:border-white/[0.15] text-white/60 hover:text-white/80 font-medium rounded-xl transition-all text-sm font-display">
+                    {t("land_cta_demo")}
+                  </button>
+                </Link>
+              </div>
+            </Reveal>
+          </div>
+
+          {/* Right: Terminal mockup */}
+          <Reveal delay={200}>
+            <div className="relative hidden lg:block">
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] backdrop-blur-sm p-1 shadow-2xl shadow-black/40">
+                {/* Terminal header */}
+                <div className="flex items-center gap-2 px-4 py-2.5 border-b border-white/[0.06]">
+                  <div className="flex gap-1.5">
+                    <div className="w-2.5 h-2.5 rounded-full bg-white/[0.08]" />
+                    <div className="w-2.5 h-2.5 rounded-full bg-white/[0.08]" />
+                    <div className="w-2.5 h-2.5 rounded-full bg-white/[0.08]" />
+                  </div>
+                  <span className="text-[10px] text-white/20 font-mono ml-2">u2algo-signal-engine</span>
+                </div>
+                {/* Terminal body */}
+                <div className="p-5 font-mono text-[12px] leading-relaxed space-y-1.5">
+                  <div className="text-white/20">
+                    <span className="text-cyan-400/60">$</span> scanning BTCUSDT 4h...
+                  </div>
+                  <div className="text-white/30">
+                    <span className="text-emerald-400/70">[AlphaScout]</span> Order Block detected @ $67,420
+                  </div>
+                  <div className="text-white/30">
+                    <span className="text-blue-400/70">[ElliottAI]</span> Wave 3 extension — target $71,200
+                  </div>
+                  <div className="text-white/30">
+                    <span className="text-violet-400/70">[SMCEngine]</span> FVG fill confirmed, bullish bias
+                  </div>
+                  <div className="text-white/30">
+                    <span className="text-amber-400/70">[RiskSentinel]</span> R:R 3.2 — approved
+                  </div>
+                  <div className="mt-3 pt-3 border-t border-white/[0.06]">
+                    <span className="text-emerald-400">CONSENSUS: BUY</span>
+                    <span className="text-white/25 ml-2">4/5 agents agree</span>
+                  </div>
+                  <div className="text-white/20">
+                    Entry: <span className="text-white/50">$67,420</span> | SL: <span className="text-rose-400/60">$65,800</span> | TP: <span className="text-emerald-400/60">$71,200</span>
+                  </div>
+                  <div className="text-white/15 mt-1">
+                    Confluence: <span className="text-cyan-400/50">87%</span> | Updated 2s ago
+                  </div>
+                </div>
+              </div>
+              {/* Glow behind terminal */}
+              <div className="absolute -inset-8 -z-10 rounded-3xl opacity-[0.04]"
+                style={{ background: "radial-gradient(circle, #06B6D4, transparent 60%)" }} />
             </div>
-          </FadeInSection>
+          </Reveal>
         </div>
       </section>
 
-      {/* ═══════ TRUST / SOCIAL PROOF ═══════ */}
-      <section aria-label="Social proof" className="py-24 px-4">
-        <div className="max-w-5xl mx-auto">
-          <FadeInSection>
-            <div className="text-center mb-16">
-              <span className="text-[10px] font-display font-bold text-violet-400/50 tracking-[0.3em] uppercase block mb-3">
-                Trust
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-display font-bold text-white/90 tracking-tight">
-                {t("land_trust_title")}
-              </h2>
-              <p className="text-white/30 mt-4 max-w-2xl mx-auto text-sm">{t("land_trust_sub")}</p>
-            </div>
-          </FadeInSection>
+      {/* ═══════ STATS BAR ═══════ */}
+      <section className="relative py-12 border-y border-white/[0.04]" style={{ background: "rgba(255,255,255,0.008)" }}>
+        <div className="max-w-4xl mx-auto px-4 grid grid-cols-2 sm:grid-cols-4 gap-8">
+          <Stat value={5} label="AI Agents" />
+          <Stat value={50} suffix="+" label="Indicators" />
+          <Stat value={24} suffix="/7" label="Market Coverage" />
+          <Stat value={6} label="Languages" />
+        </div>
+      </section>
 
-          {/* Trust badges */}
-          <FadeInSection delay={100}>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-16">
-              {[
-                { icon: "🔒", label: t("land_trust_secure"), desc: t("land_trust_secure_desc"), color: "#0EA5E9" },
-                { icon: "⚡", label: t("land_trust_realtime"), desc: t("land_trust_realtime_desc"), color: "#6366F1" },
-                { icon: "🌍", label: t("land_trust_global"), desc: t("land_trust_global_desc"), color: "#34D399" },
-                { icon: "🛡️", label: t("land_trust_risk"), desc: t("land_trust_risk_desc"), color: "#F59E0B" },
-              ].map((b, i) => (
-                <div
-                  key={i}
-                  className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-5 text-center hover:border-white/[0.1] transition-all duration-300 group"
-                >
-                  <div className="text-2xl sm:text-3xl mb-3 transition-transform duration-300 group-hover:scale-110">{b.icon}</div>
-                  <div className="text-xs font-display font-bold text-white/80 mb-1">{b.label}</div>
-                  <div className="text-[10px] text-white/30">{b.desc}</div>
+      {/* ═══════ FEATURES — Bento Grid ═══════ */}
+      <section className="py-24 px-4">
+        <div className="max-w-6xl mx-auto">
+          <Reveal>
+            <h2 className="text-3xl sm:text-4xl font-display font-bold text-white/90 tracking-tight text-center">
+              Built for Precision Trading
+            </h2>
+            <p className="mt-4 text-white/30 max-w-2xl mx-auto text-sm leading-relaxed text-center mb-14">
+              Professional-grade tools powered by multi-agent AI. Every feature designed for signal accuracy, not feature count.
+            </p>
+          </Reveal>
+
+          {/* Bento Grid — asymmetric */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {/* Large card — spans 2 cols */}
+            <Reveal className="sm:col-span-2">
+              <div className="group relative h-full rounded-2xl border border-white/[0.06] bg-white/[0.02] p-7 hover:border-white/[0.12] transition-all duration-300 hover:shadow-lg hover:shadow-cyan-500/5">
+                <BrainCircuit className="w-8 h-8 text-cyan-400/70 mb-4" strokeWidth={1.5} />
+                <h3 className="text-lg font-bold text-white/90 mb-2 font-display">{t("land_feat_swarm")}</h3>
+                <p className="text-[13px] text-white/35 leading-relaxed max-w-md">{t("land_feat_swarm_desc")}</p>
+              </div>
+            </Reveal>
+
+            <Reveal delay={80}>
+              <div className="group relative h-full rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 hover:border-white/[0.12] transition-all duration-300 hover:shadow-lg hover:shadow-blue-500/5">
+                <Layers className="w-6 h-6 text-blue-400/70 mb-3" strokeWidth={1.5} />
+                <h3 className="text-base font-bold text-white/90 mb-2 font-display">{t("land_feat_smc")}</h3>
+                <p className="text-[13px] text-white/35 leading-relaxed">{t("land_feat_smc_desc")}</p>
+              </div>
+            </Reveal>
+
+            <Reveal delay={120}>
+              <div className="group relative h-full rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 hover:border-white/[0.12] transition-all duration-300 hover:shadow-lg hover:shadow-emerald-500/5">
+                <Activity className="w-6 h-6 text-emerald-400/70 mb-3" strokeWidth={1.5} />
+                <h3 className="text-base font-bold text-white/90 mb-2 font-display">{t("land_feat_elliott")}</h3>
+                <p className="text-[13px] text-white/35 leading-relaxed">{t("land_feat_elliott_desc")}</p>
+              </div>
+            </Reveal>
+
+            <Reveal delay={160}>
+              <div className="group relative h-full rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 hover:border-white/[0.12] transition-all duration-300 hover:shadow-lg hover:shadow-amber-500/5">
+                <BarChart3 className="w-6 h-6 text-amber-400/70 mb-3" strokeWidth={1.5} />
+                <h3 className="text-base font-bold text-white/90 mb-2 font-display">{t("land_feat_backtest")}</h3>
+                <p className="text-[13px] text-white/35 leading-relaxed">{t("land_feat_backtest_desc")}</p>
+              </div>
+            </Reveal>
+
+            {/* Large card — spans 2 cols */}
+            <Reveal delay={200} className="sm:col-span-2">
+              <div className="group relative h-full rounded-2xl border border-white/[0.06] bg-white/[0.02] p-7 hover:border-white/[0.12] transition-all duration-300 hover:shadow-lg hover:shadow-violet-500/5">
+                <div className="flex items-start gap-5">
+                  <div className="flex-1">
+                    <GraduationCap className="w-8 h-8 text-violet-400/70 mb-4" strokeWidth={1.5} />
+                    <h3 className="text-lg font-bold text-white/90 mb-2 font-display">{t("land_feat_edu")}</h3>
+                    <p className="text-[13px] text-white/35 leading-relaxed">{t("land_feat_edu_desc")}</p>
+                  </div>
+                  <div className="hidden sm:block flex-1">
+                    <Bot className="w-8 h-8 text-rose-400/70 mb-4" strokeWidth={1.5} />
+                    <h3 className="text-lg font-bold text-white/90 mb-2 font-display">{t("land_feat_chat")}</h3>
+                    <p className="text-[13px] text-white/35 leading-relaxed">{t("land_feat_chat_desc")}</p>
+                  </div>
                 </div>
-              ))}
-            </div>
-          </FadeInSection>
-
-          {/* Testimonials */}
-          <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-4 md:grid md:grid-cols-3 md:overflow-visible md:snap-none md:pb-0 scrollbar-hide">
-            <TestimonialCard
-              quote={t("land_testimonial_1")}
-              name="Alex K."
-              role={t("land_testimonial_1_role")}
-              accent="#0EA5E9"
-            />
-            <TestimonialCard
-              quote={t("land_testimonial_2")}
-              name="Mehmet Y."
-              role={t("land_testimonial_2_role")}
-              accent="#6366F1"
-            />
-            <TestimonialCard
-              quote={t("land_testimonial_3")}
-              name="Sarah L."
-              role={t("land_testimonial_3_role")}
-              accent="#7C3AED"
-            />
+              </div>
+            </Reveal>
           </div>
         </div>
       </section>
 
-      {/* ═══════ PRICING PREVIEW ═══════ */}
-      <section aria-label="Pricing" className="py-24 px-4" style={{ background: "rgba(255,255,255,0.008)" }}>
+      {/* ═══════ PROCESS — Horizontal Timeline ═══════ */}
+      <section className="py-20 px-4 border-y border-white/[0.04]" style={{ background: "rgba(255,255,255,0.005)" }}>
         <div className="max-w-5xl mx-auto">
-          <FadeInSection>
-            <div className="text-center mb-14">
-              <span className="text-[10px] font-display font-bold text-amber-400/50 tracking-[0.3em] uppercase block mb-3">
-                Pricing
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-display font-bold text-white/90 tracking-tight">
-                Start Free. Scale When Ready.
-              </h2>
-              <p className="mt-4 text-white/30 max-w-2xl mx-auto text-sm leading-relaxed">
-                No lock-in, no tricks. Upgrade or downgrade anytime.
-              </p>
+          <Reveal>
+            <h2 className="text-2xl sm:text-3xl font-display font-bold text-white/90 tracking-tight text-center mb-14">
+              From Raw Data to Entry Level in Seconds
+            </h2>
+          </Reveal>
+
+          <div className="relative">
+            {/* Horizontal connector */}
+            <div className="hidden sm:block absolute top-6 left-[15%] right-[15%] h-px bg-gradient-to-r from-cyan-500/20 via-blue-500/20 to-violet-500/20" aria-hidden="true" />
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-10 sm:gap-6">
+              {[
+                { icon: Radio, num: "01", title: t("land_how_1"), desc: t("land_how_1_desc"), color: "text-cyan-400/70" },
+                { icon: BrainCircuit, num: "02", title: t("land_how_2"), desc: t("land_how_2_desc"), color: "text-blue-400/70" },
+                { icon: Target, num: "03", title: t("land_how_3"), desc: t("land_how_3_desc"), color: "text-violet-400/70" },
+              ].map((step, i) => (
+                <Reveal key={step.num} delay={i * 100}>
+                  <div className="text-center">
+                    <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-white/[0.04] border border-white/[0.06] mb-4">
+                      <step.icon className={`w-5 h-5 ${step.color}`} strokeWidth={1.5} />
+                    </div>
+                    <div className="text-[10px] font-mono text-white/20 mb-2 tracking-wider">{step.num}</div>
+                    <h3 className="text-sm font-bold text-white/85 mb-2 font-display">{step.title}</h3>
+                    <p className="text-[13px] text-white/30 leading-relaxed max-w-xs mx-auto">{step.desc}</p>
+                  </div>
+                </Reveal>
+              ))}
             </div>
-          </FadeInSection>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════ TRUST METRICS (replaces fake testimonials) ═══════ */}
+      <section className="py-20 px-4">
+        <div className="max-w-5xl mx-auto">
+          <Reveal>
+            <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-8 sm:p-10">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
+                {[
+                  { icon: Shield, label: "Bank-grade encryption", desc: "AES-256 for API keys", color: "text-cyan-400/70" },
+                  { icon: Zap, label: "Real-time signals", desc: "Sub-second WebSocket feeds", color: "text-amber-400/70" },
+                  { icon: Globe, label: "6 languages", desc: "EN, TR, TH, AR, RU, ZH", color: "text-emerald-400/70" },
+                  { icon: Clock, label: "24/7 scanning", desc: "No downtime, no gaps", color: "text-violet-400/70" },
+                ].map((item, i) => (
+                  <Reveal key={i} delay={i * 60}>
+                    <div className="text-center">
+                      <item.icon className={`w-5 h-5 ${item.color} mx-auto mb-3`} strokeWidth={1.5} />
+                      <div className="text-xs font-display font-bold text-white/75 mb-1">{item.label}</div>
+                      <div className="text-[10px] text-white/25">{item.desc}</div>
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ═══════ PRICING ═══════ */}
+      <section className="py-24 px-4" style={{ background: "rgba(255,255,255,0.005)" }}>
+        <div className="max-w-5xl mx-auto">
+          <Reveal>
+            <h2 className="text-3xl sm:text-4xl font-display font-bold text-white/90 tracking-tight text-center">
+              Start Free. Scale When Ready.
+            </h2>
+            <p className="mt-4 text-white/30 max-w-xl mx-auto text-sm leading-relaxed text-center mb-14">
+              No lock-in, no tricks. Upgrade or downgrade anytime.
+            </p>
+          </Reveal>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
             <PricingCard
-              name="Free"
-              price="Free"
-              desc="Perfect for learning the platform"
-              features={[
-                "Basic crypto indicators",
-                "Support & resistance levels",
-                "1-hour delayed signals",
-                "Education hub access",
-                "5 backtests/month",
-              ]}
-              cta="Get Started Free"
-              href="/auth/register"
+              name="Free" price="Free" desc="Learn the platform"
+              features={["Basic crypto indicators", "Support & resistance levels", "1-hour delayed signals", "Education hub access", "5 backtests/month"]}
+              cta="Get Started Free" href="/auth/register"
             />
             <PricingCard
-              name="Pro"
-              price="$39.99"
-              desc="For active traders who need precision"
-              features={[
-                "All Free features",
-                "Order Blocks & Breaker Blocks",
-                "Elliott Wave auto-count",
-                "5-min delayed signals",
-                "20 backtests/day",
-                "AI Expert Chat",
-              ]}
-              cta="Start Pro Trial"
-              href="/auth/register?plan=pro"
-              highlighted
-              badge="Most Popular"
+              name="Pro" price="$39.99" desc="For active traders"
+              features={["All Free features", "Order Blocks & Breaker Blocks", "Elliott Wave auto-count", "5-min delayed signals", "20 backtests/day", "AI Expert Chat"]}
+              cta="Start Pro Trial" href="/auth/register?plan=pro" highlighted badge="Most Popular"
             />
             <PricingCard
-              name="Premium"
-              price="$59.99"
-              desc="Real-time signals for serious traders"
-              features={[
-                "All Pro features",
-                "Real-time AI signals",
-                "Bot trading automation",
-                "50 backtests/day",
-                "Priority support",
-                "API access",
-              ]}
-              cta="Go Premium"
-              href="/auth/register?plan=premium"
+              name="Premium" price="$59.99" desc="Real-time + bot trading"
+              features={["All Pro features", "Real-time AI signals", "Bot trading automation", "50 backtests/day", "Priority support", "API access"]}
+              cta="Go Premium" href="/auth/register?plan=premium"
             />
           </div>
 
-          <FadeInSection delay={200}>
+          <Reveal delay={200}>
             <p className="text-center text-xs text-white/20 mt-6">
               All plans include a 7-day free trial. Cancel anytime.{" "}
-              <Link href="/pricing" className="text-sky-400/60 hover:text-sky-400 transition-colors underline">
-                See full comparison
+              <Link href="/pricing" className="text-cyan-400/50 hover:text-cyan-400 transition-colors underline">
+                Full comparison
               </Link>
             </p>
-          </FadeInSection>
+          </Reveal>
         </div>
       </section>
 
       {/* ═══════ FINAL CTA ═══════ */}
-      <section aria-label="Call to action" className="relative py-24 px-4 overflow-hidden">
-        {/* Background glow */}
+      <section className="relative py-24 px-4 overflow-hidden">
         <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full opacity-[0.04]" style={{ background: "radial-gradient(circle, #6366F1, transparent 70%)" }} />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full opacity-[0.03]"
+            style={{ background: "radial-gradient(circle, #06B6D4, transparent 60%)" }} />
         </div>
 
-        <FadeInSection>
-          <div className="relative z-10 max-w-3xl mx-auto text-center">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest bg-violet-500/10 text-violet-400 border border-violet-500/20 font-display mb-6">
-              <span className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse" />
-              Join the community
-            </div>
+        <Reveal>
+          <div className="relative z-10 max-w-2xl mx-auto text-center">
             <h2 className="text-3xl sm:text-4xl font-display font-bold text-white/90 tracking-tight mb-5">
               {t("land_cta_title")}
             </h2>
-            <p className="text-white/30 mb-10 text-base max-w-xl mx-auto leading-relaxed">
+            <p className="text-white/30 mb-8 text-sm max-w-lg mx-auto leading-relaxed">
               {t("land_cta_sub")}
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link href="/auth">
-                <button className="group px-10 py-4 bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-bold rounded-xl transition-all text-sm font-display hover:scale-105 shadow-lg shadow-indigo-500/20">
-                  {t("land_cta_start")}
-                  <span className="inline-block ml-2 transition-transform group-hover:translate-x-0.5">&rarr;</span>
-                </button>
-              </Link>
-              <Link href="/pricing">
-                <button className="px-10 py-4 border border-white/[0.08] hover:border-white/[0.16] text-white/70 hover:text-white/90 font-medium rounded-xl transition-all text-sm font-display hover:bg-white/[0.03]">
-                  {t("land_cta_pricing")}
-                </button>
-              </Link>
-            </div>
-            {/* Social follow row */}
-            <div className="mt-10 flex items-center justify-center gap-4">
-              <span className="text-xs text-white/20">Follow for signals:</span>
-              {[
-                { href: "https://x.com/u2algo", label: "X", color: "hover:text-sky-400" },
-                { href: "https://instagram.com/u2algo", label: "Instagram", color: "hover:text-pink-400" },
-                { href: "https://facebook.com/u2algo", label: "Facebook", color: "hover:text-indigo-400" },
-              ].map((s) => (
-                <a
-                  key={s.label}
-                  href={s.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`text-xs font-medium text-white/25 ${s.color} transition-colors`}
-                >
-                  {s.label}
-                </a>
-              ))}
-            </div>
+            <Link href="/auth">
+              <button className="group px-8 py-3.5 bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-white font-bold rounded-xl transition-all text-sm font-display hover:scale-[1.02] shadow-lg shadow-cyan-500/15 flex items-center gap-2 mx-auto">
+                {t("land_cta_start")}
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+              </button>
+            </Link>
           </div>
-        </FadeInSection>
+        </Reveal>
       </section>
 
       <Footer />
@@ -860,8 +501,8 @@ export default function Home() {
           style={{ backgroundColor: "rgba(5, 5, 16, 0.92)", paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
         >
           <Link href="/auth" className="block">
-            <button className="w-full px-6 py-3 bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-bold rounded-xl transition-all text-sm font-display">
-              {t("land_cta_start")} &rarr;
+            <button className="w-full px-6 py-3 bg-gradient-to-r from-cyan-500 to-blue-500 text-white font-bold rounded-xl text-sm font-display flex items-center justify-center gap-2">
+              {t("land_cta_start")} <ArrowRight className="w-4 h-4" />
             </button>
           </Link>
         </div>
