@@ -399,7 +399,7 @@ export default function BlogNewsPage() {
               style={{ color: "var(--u2-text-secondary)" }}
             >
               Ham piyasa verilerinden kullanıma hazır sinyale kadar beş aşamalı AI
-              pipeline'ımız nasıl çalışır.
+              pipeline&apos;ımız nasıl çalışır.
             </p>
           </div>
 
@@ -573,7 +573,7 @@ export default function BlogNewsPage() {
               className="text-sm mt-2"
               style={{ color: "var(--u2-text-secondary)" }}
             >
-              u2Algo'nun her modülünün size nasıl katkı sağladığını keşfedin.
+              u2Algo&apos;nun her modülünün size nasıl katkı sağladığını keşfedin.
             </p>
           </div>
 

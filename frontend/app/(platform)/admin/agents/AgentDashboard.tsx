@@ -477,6 +477,7 @@ export function AgentDashboard() {
         if (res.ok) {
           const data = await res.json();
           const agentList = Array.isArray(data.agents) ? data.agents : [];
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           setAgents(agentList.map((a: any) => {
             const colors = AGENT_COLORS[a.name] ?? AGENT_COLORS[a.agent_name] ?? {
               color: "#64748b", colorMuted: "rgba(100,116,139,0.12)", glowColor: "rgba(100,116,139,0.4)", icon: "◆", nameTr: a.name ?? "Agent",
@@ -497,6 +498,7 @@ export function AgentDashboard() {
             };
           }));
           const taskList = Array.isArray(data.tasks) ? data.tasks : [];
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           setTasks(taskList.map((t: any) => ({
             id: String(t.id),
             subject: t.subject || t.title || "Task",
@@ -504,6 +506,7 @@ export function AgentDashboard() {
             owner: t.owner || t.agent_name,
           })));
           const activityList = Array.isArray(data.activity) ? data.activity : [];
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           setActivity(activityList.map((e: any) => ({
             id: String(e.id ?? Math.random()),
             agentId: e.agent_id || e.agentId || "",

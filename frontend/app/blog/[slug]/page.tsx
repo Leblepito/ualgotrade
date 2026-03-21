@@ -302,7 +302,7 @@ export default async function BlogPostPage({ params }: Props) {
                 Ready to Trade Smarter?
               </h3>
               <p className="text-white/40 text-sm mb-6 max-w-sm mx-auto leading-relaxed">
-                Put this knowledge to work. u2Algo's AI swarm detects the patterns automatically so you can focus on execution.
+                Put this knowledge to work. u2Algo&apos;s AI swarm detects the patterns automatically so you can focus on execution.
               </p>
               <div className="flex gap-3 justify-center flex-wrap">
                 <Link

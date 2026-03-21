@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/Footer";
 import { BacktestSettings } from "@/components/BacktestSettings";
@@ -10,7 +10,6 @@ import { DEFAULT_FORM_STATE, formStateToRequest } from "@/types/backtest";
 import { postAuthed } from "@/lib/auth";
 import { useUser } from "@/hooks/useUser";
 import { UpgradeModal } from "@/components/UpgradeModal";
-import { apiBaseUrl } from "@/lib/publicEnv";
 
 interface CompareEntry {
   label: string;

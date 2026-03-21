@@ -152,6 +152,7 @@ export default function AdminDashboardPage() {
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [activity, setActivity] = useState<any[]>([]);
 
   useEffect(() => {
@@ -329,7 +330,8 @@ export default function AdminDashboardPage() {
           <div className="space-y-2">
             {activity.length === 0 ? (
               <p className="text-xs text-center py-4" style={{ color: "var(--u2-text-muted)" }}>No recent activity</p>
-            ) : activity.map((entry: any, i: number) => {
+            ) : // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            activity.map((entry: any, i: number) => {
               const actionColor = entry.action?.includes("login") ? "#00f0ff"
                 : entry.action?.includes("payment") || entry.action?.includes("subscription") ? "#ffaa00"
                 : entry.action?.includes("ban") || entry.action?.includes("error") ? "#ff3366"

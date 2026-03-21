@@ -27,6 +27,7 @@ export default function ArenaPage() {
   const { t } = useI18n();
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydration-safe: must run client-side only
     setPredictions(prev => prev.map(p => ({ ...p, endTime: Date.now() + p.durationMs })));
     // Load user's recent bets from API
     fetch("/api/education/my-bets?limit=4")
