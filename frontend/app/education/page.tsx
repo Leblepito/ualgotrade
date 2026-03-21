@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { getXP, getLevelInfo, getLevelProgress, LEVELS } from "@/lib/game-engine";
 import { useUser } from "@/hooks/useUser";
+import { Bird, BarChart3, Zap, Gamepad2, ShoppingBag, TrendingUp, FlaskConical, GraduationCap, Trophy, Scale, Dice5, Waves, Briefcase, Target, Coins, Bot, Users, BookOpen, Flame, Sprout, BookText, Layers } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /*  Age Group Tracks                                                    */
@@ -14,7 +15,7 @@ const AGE_TRACKS = [
     {
         id: "kids",
         href: "/education/kids",
-        emoji: "🦉",
+        trackIcon: "kids",
         title: "Explorer Track",
         ageRange: "Ages 7-12",
         mentor: "Grandmaster Owl",
@@ -40,7 +41,7 @@ const AGE_TRACKS = [
     {
         id: "teens",
         href: "/education/school",
-        emoji: "📊",
+        trackIcon: "teens",
         title: "Trader Track",
         ageRange: "Ages 13-17",
         mentor: "Coach Alpha",
@@ -67,7 +68,7 @@ const AGE_TRACKS = [
     {
         id: "adults",
         href: "/education/school",
-        emoji: "⚡",
+        trackIcon: "adults",
         title: "Investor Track",
         ageRange: "Ages 18+",
         mentor: "u2Algo Expert",
@@ -106,7 +107,7 @@ const DIFFICULTIES = [
 const ACTIVITIES = [
     {
         href: "/education/games",
-        emoji: "🎮",
+        actIcon: "games",
         title: "Trading Games",
         description: "Candle Quiz, Entry Sniper, Order Block Hunt, Wave Counter, Risk Roulette",
         badge: "7 Games",
@@ -117,7 +118,7 @@ const ACTIVITIES = [
     },
     {
         href: "/marketplace",
-        emoji: "🛒",
+        actIcon: "store",
         title: "Indicator Store",
         description: "Purchase SMC, Elliott Wave, and confluence indicators for live chart testing",
         badge: "7+ Indicators",
@@ -128,7 +129,7 @@ const ACTIVITIES = [
     },
     {
         href: "/indicators",
-        emoji: "📈",
+        actIcon: "charts",
         title: "Live Charts",
         description: "Test purchased indicators on real-time charts with drawing tools and alerts",
         badge: "Real-time",
@@ -139,7 +140,7 @@ const ACTIVITIES = [
     },
     {
         href: "/backtest",
-        emoji: "🔬",
+        actIcon: "backtest",
         title: "Backtesting Lab",
         description: "Test strategies on historical data with detailed performance metrics",
         badge: "Pro+",
@@ -150,13 +151,22 @@ const ACTIVITIES = [
     },
 ];
 
+const STAT_ICONS: Record<string, React.ReactNode> = {
+    "Age Tracks": <Users className="w-4 h-4 text-cyan-400" strokeWidth={1.5} />,
+    "Lessons": <BookOpen className="w-4 h-4 text-blue-400" strokeWidth={1.5} />,
+    "Mini-Games": <Gamepad2 className="w-4 h-4 text-violet-400" strokeWidth={1.5} />,
+    "Indicators": <BarChart3 className="w-4 h-4 text-emerald-400" strokeWidth={1.5} />,
+    "AI Mentors": <Bot className="w-4 h-4 text-amber-400" strokeWidth={1.5} />,
+    "AI Analysis": <Zap className="w-4 h-4 text-rose-400" strokeWidth={1.5} />,
+};
+
 const stats = [
-    { value: "3", label: "Age Tracks", icon: "👥" },
-    { value: "50+", label: "Lessons", icon: "📚" },
-    { value: "7", label: "Mini-Games", icon: "🎮" },
-    { value: "7+", label: "Indicators", icon: "📊" },
-    { value: "3", label: "AI Mentors", icon: "🤖" },
-    { value: "24/7", label: "AI Analysis", icon: "⚡" },
+    { value: "3", label: "Age Tracks" },
+    { value: "50+", label: "Lessons" },
+    { value: "7", label: "Mini-Games" },
+    { value: "7+", label: "Indicators" },
+    { value: "3", label: "AI Mentors" },
+    { value: "24/7", label: "AI Analysis" },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -183,9 +193,9 @@ function ContinueSection({ xp }: { xp: number }) {
     const nextLevel = LEVELS.find((l) => l.level === levelInfo.level + 1);
 
     const recentGames = [
-        { name: "Block Master", href: "/education/games/block-master", emoji: "🧱", lastScore: "Round 4" },
-        { name: "Bollinger Storm", href: "/education/games/bollinger-storm", emoji: "⚡", lastScore: "Score 300" },
-        { name: "Market Pac-Man", href: "/education/games/market-pacman", emoji: "🟡", lastScore: "Best: 1240" },
+        { name: "Block Master", href: "/education/games/block-master", gIcon: "blocks", lastScore: "Round 4" },
+        { name: "Bollinger Storm", href: "/education/games/bollinger-storm", gIcon: "storm", lastScore: "Score 300" },
+        { name: "Market Pac-Man", href: "/education/games/market-pacman", gIcon: "pacman", lastScore: "Best: 1240" },
     ];
 
     if (xp === 0) return null;
@@ -198,7 +208,7 @@ function ContinueSection({ xp }: { xp: number }) {
                     <div className="flex-1">
                         <div className="flex items-center gap-3 mb-3">
                             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-violet-500/20 border border-cyan-500/30 flex items-center justify-center text-xl">
-                                {levelInfo.level === 1 ? "🌱" : levelInfo.level === 2 ? "📘" : levelInfo.level === 3 ? "⚡" : levelInfo.level === 4 ? "🔥" : "🏆"}
+                                {levelInfo.level <= 1 ? <Sprout className="w-5 h-5 text-emerald-400" strokeWidth={1.5} /> : levelInfo.level === 2 ? <BookText className="w-5 h-5 text-blue-400" strokeWidth={1.5} /> : levelInfo.level === 3 ? <Zap className="w-5 h-5 text-amber-400" strokeWidth={1.5} /> : levelInfo.level === 4 ? <Flame className="w-5 h-5 text-orange-400" strokeWidth={1.5} /> : <Trophy className="w-5 h-5 text-yellow-400" strokeWidth={1.5} />}
                             </div>
                             <div>
                                 <div className="text-base font-bold text-white">Continue Your Journey</div>
@@ -230,7 +240,11 @@ function ContinueSection({ xp }: { xp: number }) {
                                 href={g.href}
                                 className="flex flex-col items-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:border-cyan-500/30 transition-all px-4 py-3 group"
                             >
-                                <span className="text-2xl group-hover:scale-110 transition-transform">{g.emoji}</span>
+                                <div className="group-hover:scale-110 transition-transform">
+                                  {g.gIcon === "blocks" ? <Layers className="w-5 h-5 text-cyan-400" strokeWidth={1.5} /> :
+                                   g.gIcon === "storm" ? <Zap className="w-5 h-5 text-amber-400" strokeWidth={1.5} /> :
+                                   <Target className="w-5 h-5 text-yellow-400" strokeWidth={1.5} />}
+                                </div>
                                 <span className="text-[10px] font-semibold text-slate-300 whitespace-nowrap">{g.name}</span>
                                 <span className="text-[10px] text-slate-600">{g.lastScore}</span>
                             </Link>
@@ -239,7 +253,7 @@ function ContinueSection({ xp }: { xp: number }) {
                             href="/education/games"
                             className="flex flex-col items-center gap-1.5 rounded-xl border border-violet-500/20 bg-violet-500/5 hover:bg-violet-500/10 hover:border-violet-400/40 transition-all px-4 py-3 group"
                         >
-                            <span className="text-2xl group-hover:scale-110 transition-transform">🎮</span>
+                            <div className="group-hover:scale-110 transition-transform"><Gamepad2 className="w-5 h-5 text-violet-400" strokeWidth={1.5} /></div>
                             <span className="text-[10px] font-semibold text-violet-300 whitespace-nowrap">All Games</span>
                             <span className="text-[10px] text-slate-600">7 total</span>
                         </Link>
@@ -299,7 +313,7 @@ function ProgressLeaderboard() {
         { key: "adults" as const, label: "Adults" },
     ];
 
-    const levelEmoji = levelInfo.level === 1 ? "🌱" : levelInfo.level === 2 ? "📘" : levelInfo.level === 3 ? "⚡" : levelInfo.level === 4 ? "🔥" : "🏆";
+    const levelIcon = levelInfo.level <= 1 ? <Sprout className="w-6 h-6 text-emerald-400" strokeWidth={1.5} /> : levelInfo.level === 2 ? <BookText className="w-6 h-6 text-blue-400" strokeWidth={1.5} /> : levelInfo.level === 3 ? <Zap className="w-6 h-6 text-amber-400" strokeWidth={1.5} /> : levelInfo.level === 4 ? <Flame className="w-6 h-6 text-orange-400" strokeWidth={1.5} /> : <Trophy className="w-6 h-6 text-yellow-400" strokeWidth={1.5} />;
 
     return (
         <section className="max-w-6xl mx-auto px-6 pb-16">
@@ -312,7 +326,7 @@ function ProgressLeaderboard() {
                     {!mounted || !isLoggedIn ? (
                         <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 text-center">
                             <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-500/10 to-violet-500/10 border border-cyan-500/20 flex items-center justify-center text-3xl mx-auto mb-3">
-                                🎓
+                                <GraduationCap className="w-8 h-8 text-cyan-400" strokeWidth={1.5} />
                             </div>
                             <p className="text-sm text-slate-400 mb-4">Sign in to track your progress and appear on the leaderboard.</p>
                             <Link
@@ -327,7 +341,7 @@ function ProgressLeaderboard() {
                             {/* Level badge */}
                             <div className="flex items-center gap-3 mb-5">
                                 <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-violet-500/20 border border-cyan-500/30 flex items-center justify-center text-2xl shadow-lg shadow-cyan-500/10">
-                                    {levelEmoji}
+                                    {levelIcon}
                                 </div>
                                 <div>
                                     <div className="text-lg font-bold text-white">{levelInfo.title}</div>
@@ -439,7 +453,7 @@ function ProgressLeaderboard() {
                             </div>
                         ) : leaderboard.length === 0 ? (
                             <div className="py-12 text-center">
-                                <div className="text-4xl mb-3">🏆</div>
+                                <div className="mb-3 flex justify-center"><Trophy className="w-8 h-8 text-slate-600" strokeWidth={1.5} /></div>
                                 <p className="text-sm text-slate-500">No traders on the board yet.</p>
                                 <p className="text-xs text-slate-600 mt-1">Be the first to earn XP!</p>
                             </div>
@@ -456,9 +470,9 @@ function ProgressLeaderboard() {
                                     >
                                         {/* Rank */}
                                         <div className="w-7 text-center shrink-0">
-                                            {i === 0 ? <span className="text-amber-400 text-base">🥇</span> :
-                                             i === 1 ? <span className="text-slate-300 text-base">🥈</span> :
-                                             i === 2 ? <span className="text-amber-600 text-base">🥉</span> :
+                                            {i === 0 ? <Trophy className="w-4 h-4 text-yellow-400 mx-auto" strokeWidth={1.5} /> :
+                                             i === 1 ? <Trophy className="w-4 h-4 text-slate-300 mx-auto" strokeWidth={1.5} /> :
+                                             i === 2 ? <Trophy className="w-4 h-4 text-amber-600 mx-auto" strokeWidth={1.5} /> :
                                              <span className="text-xs font-bold text-slate-600">#{entry.rank}</span>}
                                         </div>
 
@@ -480,7 +494,7 @@ function ProgressLeaderboard() {
                                         {/* Streak */}
                                         {entry.streakDays > 0 && (
                                             <div className="text-xs text-orange-400 font-medium shrink-0">
-                                                🔥{entry.streakDays}
+                                                <Flame className="w-3 h-3 inline" strokeWidth={2} />{entry.streakDays}
                                             </div>
                                         )}
 
@@ -558,7 +572,7 @@ export default function EducationPage() {
                     <div className="mt-10 grid grid-cols-3 sm:grid-cols-6 gap-3 max-w-2xl mx-auto">
                         {stats.map((s) => (
                             <div key={s.label} className="bg-white/[0.02] border border-white/[0.06] rounded-xl py-3 px-2 hover:bg-white/[0.04] hover:border-white/[0.10] transition-all group">
-                                <div className="text-lg mb-0.5 group-hover:scale-110 transition-transform">{s.icon}</div>
+                                <div className="mb-1.5">{STAT_ICONS[s.label]}</div>
                                 <div className="text-xl font-bold text-white">{s.value}</div>
                                 <div className="text-[10px] text-slate-400">{s.label}</div>
                             </div>
@@ -624,7 +638,11 @@ export default function EducationPage() {
                             <div className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-white/[0.02]" />
 
                             <div className="flex items-start justify-between mb-4">
-                                <span className="text-4xl group-hover:scale-110 transition-transform duration-300">{t.emoji}</span>
+                                <div className="w-10 h-10 rounded-xl bg-white/[0.06] flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                  {t.trackIcon === "kids" ? <Bird className="w-5 h-5 text-emerald-400" strokeWidth={1.5} /> :
+                   t.trackIcon === "teens" ? <BarChart3 className="w-5 h-5 text-blue-400" strokeWidth={1.5} /> :
+                   <Zap className="w-5 h-5 text-amber-400" strokeWidth={1.5} />}
+                </div>
                                 <div className="flex flex-col items-end gap-1.5">
                                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${t.badge} ${t.badgeHover} transition-colors`}>
                                         {t.plan}
@@ -692,7 +710,12 @@ export default function EducationPage() {
                             className={`group flex flex-col rounded-2xl border ${a.border} ${a.hoverBorder} bg-gradient-to-br ${a.color} p-5 hover:scale-[1.02] hover:shadow-xl ${a.glow} transition-all duration-300`}
                         >
                             <div className="flex items-center justify-between mb-3">
-                                <span className="text-3xl group-hover:scale-110 transition-transform duration-300">{a.emoji}</span>
+                                <div className="w-8 h-8 rounded-lg bg-white/[0.06] flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                                  {a.actIcon === "games" ? <Gamepad2 className="w-4 h-4 text-violet-400" strokeWidth={1.5} /> :
+                                   a.actIcon === "store" ? <ShoppingBag className="w-4 h-4 text-rose-400" strokeWidth={1.5} /> :
+                                   a.actIcon === "charts" ? <TrendingUp className="w-4 h-4 text-cyan-400" strokeWidth={1.5} /> :
+                                   <FlaskConical className="w-4 h-4 text-teal-400" strokeWidth={1.5} />}
+                                </div>
                                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-slate-300 font-medium">
                                     {a.badge}
                                 </span>
@@ -726,18 +749,18 @@ export default function EducationPage() {
                 </p>
                 <div className="grid sm:grid-cols-3 lg:grid-cols-5 gap-3">
                     {[
-                        { slug: "correlation-matrix", icon: "\uD83D\uDCCA", title: "Correlation", xp: 150 },
-                        { slug: "risk-reward", icon: "\u2696\uFE0F", title: "Risk & Reward", xp: 100 },
-                        { slug: "probability", icon: "\uD83C\uDFB2", title: "Probability", xp: 200 },
-                        { slug: "volatility", icon: "\uD83C\uDF0A", title: "Volatility", xp: 120 },
-                        { slug: "portfolio", icon: "\uD83D\uDCBC", title: "Portfolio", xp: 250 },
+                        { slug: "correlation-matrix", Icon: BarChart3, color: "text-cyan-400", title: "Correlation", xp: 150 },
+                        { slug: "risk-reward", Icon: Scale, color: "text-emerald-400", title: "Risk & Reward", xp: 100 },
+                        { slug: "probability", Icon: Dice5, color: "text-blue-400", title: "Probability", xp: 200 },
+                        { slug: "volatility", Icon: Waves, color: "text-amber-400", title: "Volatility", xp: 120 },
+                        { slug: "portfolio", Icon: Briefcase, color: "text-violet-400", title: "Portfolio", xp: 250 },
                     ].map((l) => (
                         <Link
                             key={l.slug}
                             href={`/education/academy/${l.slug}`}
                             className="group flex flex-col items-center rounded-xl bg-white/[0.03] border border-white/[0.06] p-4 hover:bg-white/[0.05] hover:border-white/[0.12] transition-all"
                         >
-                            <span className="text-2xl mb-2 group-hover:scale-110 transition-transform">{l.icon}</span>
+                            <div className="mb-2 group-hover:scale-110 transition-transform"><l.Icon className={`w-5 h-5 ${l.color}`} strokeWidth={1.5} /></div>
                             <span className="text-xs font-semibold text-white mb-1">{l.title}</span>
                             <span className="text-[10px] text-[#00f0ff]">+{l.xp} XP</span>
                         </Link>
@@ -758,17 +781,17 @@ export default function EducationPage() {
                 </p>
                 <div className="grid sm:grid-cols-3 gap-4">
                     <div className="rounded-xl bg-[#ffaa00]/5 border border-[#ffaa00]/20 p-5 text-center">
-                        <div className="text-3xl mb-2">{"\uD83C\uDFAF"}</div>
+                        <div className="mb-2 flex justify-center"><Target className="w-6 h-6 text-[#ffaa00]" strokeWidth={1.5} /></div>
                         <div className="text-xl font-bold text-[#ffaa00]">4</div>
                         <div className="text-xs text-slate-400">Active Predictions</div>
                     </div>
                     <div className="rounded-xl bg-[#00ff88]/5 border border-[#00ff88]/20 p-5 text-center">
-                        <div className="text-3xl mb-2">{"\uD83C\uDFC6"}</div>
+                        <div className="mb-2 flex justify-center"><Trophy className="w-6 h-6 text-[#00ff88]" strokeWidth={1.5} /></div>
                         <div className="text-xl font-bold text-[#00ff88]">Live</div>
                         <div className="text-xs text-slate-400">Leaderboard</div>
                     </div>
                     <Link href="/education/wallet" className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-5 text-center hover:bg-white/[0.05] transition-colors group">
-                        <div className="text-3xl mb-2">{"\uD83E\uDE99"}</div>
+                        <div className="mb-2 flex justify-center"><Coins className="w-6 h-6 text-white group-hover:text-[#ffaa00] transition-colors" strokeWidth={1.5} /></div>
                         <div className="text-xl font-bold text-white group-hover:text-[#ffaa00] transition-colors">u2coin</div>
                         <div className="text-xs text-slate-400">Wallet &rarr;</div>
                     </Link>
@@ -783,7 +806,7 @@ export default function EducationPage() {
                             backgroundImage: "radial-gradient(circle at 50% 0%, #00f0ff, transparent 70%)"
                         }} />
                         <h3 className="text-xl font-bold text-white mb-3">
-                            Unlock Your Full Trading Potential
+                            Go Pro: Real-Time Signals + Advanced Analysis
                         </h3>
                         <p className="text-sm text-slate-400 max-w-xl mx-auto mb-6">
                             Free members get basic lessons and S/R indicator. Upgrade to Pro or Premium

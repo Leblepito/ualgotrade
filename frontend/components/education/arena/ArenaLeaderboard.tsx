@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Trophy } from "lucide-react";
 
 interface LeaderboardEntry {
   rank: number;
@@ -51,7 +52,7 @@ export default function ArenaLeaderboard() {
           <div key={entry.rank} className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.02] transition-colors">
             <div className="w-6 text-center shrink-0">
               {entry.rank <= 3 ? (
-                <span className="text-sm">{entry.rank === 1 ? "\uD83E\uDD47" : entry.rank === 2 ? "\uD83E\uDD48" : "\uD83E\uDD49"}</span>
+                <Trophy className={`w-4 h-4 mx-auto ${entry.rank === 1 ? "text-yellow-400" : entry.rank === 2 ? "text-slate-300" : "text-amber-600"}`} strokeWidth={1.5} />
               ) : (
                 <span className="text-xs font-bold text-slate-600">#{entry.rank}</span>
               )}

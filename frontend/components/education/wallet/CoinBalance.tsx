@@ -1,5 +1,7 @@
 "use client";
 
+import { Coins } from "lucide-react";
+
 interface CoinBalanceProps {
   balance: number;
   totalEarned: number;
@@ -9,7 +11,7 @@ interface CoinBalanceProps {
 export default function CoinBalance({ balance, totalEarned, totalSpent }: CoinBalanceProps) {
   return (
     <div className="rounded-2xl bg-gradient-to-r from-[#ffaa00]/10 via-amber-900/10 to-orange-900/10 border border-[#ffaa00]/20 p-8 text-center">
-      <div className="text-4xl mb-2">&#x1FA99;</div>
+      <div className="mb-2 flex justify-center"><Coins className="w-10 h-10 text-[#ffaa00]" strokeWidth={1.5} /></div>
       <div className="text-4xl font-bold text-[#ffaa00] tabular-nums mb-1">
         {balance.toLocaleString()}
       </div>

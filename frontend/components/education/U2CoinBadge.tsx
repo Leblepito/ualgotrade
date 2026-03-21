@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Coins } from "lucide-react";
 
 interface U2CoinBadgeProps {
   userId: string;
@@ -30,7 +31,7 @@ export default function U2CoinBadge({ userId, className = "" }: U2CoinBadgeProps
     <div
       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#ffaa00]/10 border border-[#ffaa00]/20 ${className}`}
     >
-      <span className="text-sm">&#x1FA99;</span>
+      <Coins className="w-4 h-4 text-[#ffaa00]" strokeWidth={1.5} />
       <span className="text-sm font-bold text-[#ffaa00] tabular-nums">
         {balance !== null ? balance.toLocaleString() : "---"}
       </span>

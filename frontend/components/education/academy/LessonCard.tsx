@@ -4,7 +4,7 @@ import Link from "next/link";
 
 interface LessonCardProps {
   slug: string;
-  icon: string;
+  icon: React.ReactNode;
   title: string;
   difficulty: "beginner" | "intermediate" | "advanced";
   xpReward: number;
@@ -28,7 +28,7 @@ export default function LessonCard({ slug, icon, title, difficulty, xpReward, co
           <span className="text-[#00ff88] text-xs font-bold">&#10003;</span>
         </div>
       )}
-      <div className="text-3xl mb-3 group-hover:scale-110 transition-transform">{icon}</div>
+      <div className="mb-3 group-hover:scale-110 transition-transform">{icon}</div>
       <h3 className="text-sm font-bold text-white mb-2">{title}</h3>
       <div className="flex items-center gap-2 mt-auto">
         <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${DIFFICULTY_STYLES[difficulty]}`}>

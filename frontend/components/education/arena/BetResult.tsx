@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckCircle2, XCircle } from "lucide-react";
+
 interface BetResultProps {
   won: boolean;
   amount: number;
@@ -16,7 +18,9 @@ export default function BetResult({ won, amount, coinSymbol, question }: BetResu
           : "bg-[#ff3366]/5 border-[#ff3366]/20 shadow-lg shadow-[#ff3366]/5"
       }`}
     >
-      <div className="text-3xl mb-2">{won ? "\uD83C\uDF89" : "\uD83D\uDE15"}</div>
+      <div className="mb-2 flex justify-center">
+        {won ? <CheckCircle2 className="w-8 h-8 text-[#00ff88]" strokeWidth={1.5} /> : <XCircle className="w-8 h-8 text-[#ff3366]" strokeWidth={1.5} />}
+      </div>
       <div className={`text-lg font-bold ${won ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
         {won ? "You Won!" : "You Lost"}
       </div>

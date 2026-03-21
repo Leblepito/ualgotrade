@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import LessonCard from "@/components/education/academy/LessonCard";
+import { BarChart3, Scale, Dice5, Waves, Briefcase } from "lucide-react";
 
 const LESSONS = [
-  { slug: "correlation-matrix", icon: "\uD83D\uDCCA", title: "Correlation Matrix", difficulty: "intermediate" as const, xpReward: 150, completed: false },
-  { slug: "risk-reward", icon: "\u2696\uFE0F", title: "Risk & Reward", difficulty: "beginner" as const, xpReward: 100, completed: false },
-  { slug: "probability", icon: "\uD83C\uDFB2", title: "Probability & EV", difficulty: "intermediate" as const, xpReward: 200, completed: false },
-  { slug: "volatility", icon: "\uD83C\uDF0A", title: "Volatility & ATR", difficulty: "beginner" as const, xpReward: 120, completed: false },
-  { slug: "portfolio", icon: "\uD83D\uDCBC", title: "Portfolio Theory", difficulty: "advanced" as const, xpReward: 250, completed: false },
+  { slug: "correlation-matrix", icon: <BarChart3 className="w-5 h-5 text-cyan-400" strokeWidth={1.5} />, title: "Correlation Matrix", difficulty: "intermediate" as const, xpReward: 150, completed: false },
+  { slug: "risk-reward", icon: <Scale className="w-5 h-5 text-emerald-400" strokeWidth={1.5} />, title: "Risk & Reward", difficulty: "beginner" as const, xpReward: 100, completed: false },
+  { slug: "probability", icon: <Dice5 className="w-5 h-5 text-blue-400" strokeWidth={1.5} />, title: "Probability & EV", difficulty: "intermediate" as const, xpReward: 200, completed: false },
+  { slug: "volatility", icon: <Waves className="w-5 h-5 text-amber-400" strokeWidth={1.5} />, title: "Volatility & ATR", difficulty: "beginner" as const, xpReward: 120, completed: false },
+  { slug: "portfolio", icon: <Briefcase className="w-5 h-5 text-violet-400" strokeWidth={1.5} />, title: "Portfolio Theory", difficulty: "advanced" as const, xpReward: 250, completed: false },
 ];
 
 export default function AcademyPage() {
