@@ -107,10 +107,13 @@ export default function RiskSettings({ settings, onChange, isPaper, onBack, onDe
         </div>
       </div>
 
-      {/* Warning */}
-      <div className="rounded-xl bg-[#ffaa00]/5 border border-[#ffaa00]/15 p-4">
+      {/* Warnings */}
+      <div className="rounded-xl bg-[#ffaa00]/5 border border-[#ffaa00]/15 p-4 space-y-2">
         <p className="text-xs text-[#ffaa00]">
           ⚠️ First 7 days: Testnet/Paper trade is MANDATORY. Live trading will be unlocked after 7 days of successful paper trading.
+        </p>
+        <p className="text-xs text-[#ffaa00]/70">
+          Automated trading carries risk of financial loss. Only trade with funds you can afford to lose.
         </p>
       </div>
 

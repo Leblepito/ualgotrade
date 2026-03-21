@@ -9,12 +9,12 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/api/", "/health"],
+        disallow: ["/api/", "/health", "/settings/", "/admin/", "/strategies/*/deploy/"],
       },
       {
         userAgent: "Googlebot",
         allow: "/",
-        disallow: ["/api/", "/health"],
+        disallow: ["/api/", "/health", "/settings/", "/admin/", "/strategies/*/deploy/"],
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,

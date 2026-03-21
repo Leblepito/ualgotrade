@@ -254,6 +254,13 @@ export default function StrategyBuilderClient() {
             {backtestResult && <BacktestResultsPanel backtestResult={backtestResult} />}
           </div>
         </div>
+
+        {/* Legal Disclaimer */}
+        <div className="mt-8 rounded-xl bg-[#ffaa00]/5 border border-[#ffaa00]/10 p-4 text-center">
+          <p className="text-xs text-[#ffaa00]/70">
+            AI-generated strategies are not investment advice. Past performance does not guarantee future results. Always do your own research.
+          </p>
+        </div>
       </main>
     </>
   );

@@ -25,6 +25,17 @@ const PAGES = [
 
   // Education
   { path: "/education", changeFrequency: "weekly" as const, priority: 0.75 },
+  { path: "/education/academy", changeFrequency: "weekly" as const, priority: 0.7 },
+  { path: "/education/academy/correlation-matrix", changeFrequency: "monthly" as const, priority: 0.6 },
+  { path: "/education/academy/risk-reward", changeFrequency: "monthly" as const, priority: 0.6 },
+  { path: "/education/academy/probability", changeFrequency: "monthly" as const, priority: 0.6 },
+  { path: "/education/academy/volatility", changeFrequency: "monthly" as const, priority: 0.6 },
+  { path: "/education/academy/portfolio", changeFrequency: "monthly" as const, priority: 0.6 },
+  { path: "/education/arena", changeFrequency: "daily" as const, priority: 0.65 },
+  { path: "/education/games", changeFrequency: "weekly" as const, priority: 0.6 },
+
+  // Strategies
+  { path: "/strategies", changeFrequency: "daily" as const, priority: 0.8 },
 
   // Legal — low priority
   { path: "/privacy-policy", changeFrequency: "yearly" as const, priority: 0.2 },
