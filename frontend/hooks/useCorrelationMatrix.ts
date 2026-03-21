@@ -43,15 +43,21 @@ function pearson(a: number[], b: number[]): number {
   return num / den;
 }
 
-/** Compute full NxN correlation matrix */
+/** Convert price series to log-returns for proper correlation */
+function logReturns(prices: number[]): number[] {
+  return prices.slice(1).map((p, i) => Math.log(p / prices[i]));
+}
+
+/** Compute full NxN correlation matrix using log-returns */
 function computeCorrelationMatrix(priceData: number[][]): number[][] {
-  const n = priceData.length;
+  const returns = priceData.map(logReturns);
+  const n = returns.length;
   const matrix: number[][] = Array.from({ length: n }, () => Array(n).fill(0));
 
   for (let i = 0; i < n; i++) {
     matrix[i][i] = 1.0;
     for (let j = i + 1; j < n; j++) {
-      const r = pearson(priceData[i], priceData[j]);
+      const r = pearson(returns[i], returns[j]);
       matrix[i][j] = r;
       matrix[j][i] = r;
     }

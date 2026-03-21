@@ -15,7 +15,6 @@ export default function MathFormula({ formula, label, displayMode = true }: Math
       return katex.renderToString(formula, {
         displayMode,
         throwOnError: false,
-        trust: true,
       });
     } catch {
       return null;

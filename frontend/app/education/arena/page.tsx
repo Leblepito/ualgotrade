@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/lib/i18n/context";
 import { Navbar } from "@/components/layout/Navbar";
 import PredictionCard from "@/components/education/arena/PredictionCard";
 import BetSlip from "@/components/education/arena/BetSlip";
 import ArenaLeaderboard from "@/components/education/arena/ArenaLeaderboard";
 import BetResult from "@/components/education/arena/BetResult";
 import RateLimitBadge from "@/components/shared/RateLimitBadge";
+import { useCoinBalance } from "@/hooks/useCoinBalance";
 
 const SAMPLE_PREDICTIONS = [
   {
@@ -54,6 +56,8 @@ const MY_BETS = [
 
 export default function ArenaPage() {
   const [activeBet, setActiveBet] = useState<{ id: string; side: "yes" | "no" } | null>(null);
+  const { data: coinData } = useCoinBalance();
+  const { t } = useI18n();
 
   const handleBet = (id: string, side: "yes" | "no") => {
     setActiveBet({ id, side });
@@ -96,7 +100,7 @@ export default function ArenaPage() {
               <BetSlip
                 side={activeBet.side}
                 odds={activeBet.side === "yes" ? prediction.yesOdds : prediction.noOdds}
-                balance={5000}
+                balance={coinData?.balance ?? 0}
                 onConfirm={() => setActiveBet(null)}
                 onCancel={() => setActiveBet(null)}
               />
@@ -122,7 +126,7 @@ export default function ArenaPage() {
         {/* Legal Disclaimer */}
         <div className="mt-12 rounded-xl bg-[#ffaa00]/5 border border-[#ffaa00]/10 p-4 text-center">
           <p className="text-xs text-[#ffaa00]/70">
-            u2coin tamamen sanal bir oyun paras&#305;d&#305;r. Ger&#231;ek para de&#287;eri yoktur. Bu bir yat&#305;r&#305;m veya bahis platformu de&#287;ildir.
+            {t("arena_disclaimer")}
           </p>
         </div>
       </section>

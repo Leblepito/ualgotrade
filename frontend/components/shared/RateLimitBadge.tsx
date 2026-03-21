@@ -29,7 +29,7 @@ export default function RateLimitBadge({ used, total, action }: RateLimitBadgePr
       }`}
     >
       <span>
-        Free plan: {remaining}/{total} {action} remaining today
+        {t("rate_limit_remaining").replace("{remaining}", String(remaining)).replace("{total}", String(total))}
       </span>
       {isLimited && (
         <Link
