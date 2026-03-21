@@ -79,3 +79,7 @@ curl http://localhost:3335/health            # Health check
 | Academy | /education/academy/*, /education/arena/*, /education/wallet | education-games |
 | Marketing | /, /blog, /how-it-works, /swarm | marketing-seo |
 | UI | All components, layout, design system | frontend-ui |
+
+## Skills
+- **u2algo-feature-builder**: Mimari, pattern, scaffold. Her kod yazarken oku.
+- **u2algo-gya**: GYA kalite dongusu. Her faz basinda otomatik uygula.
