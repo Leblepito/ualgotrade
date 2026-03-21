@@ -12,7 +12,8 @@ import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/co
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/Button";
-import { Menu, X, LogOut, Settings, User, Bell, ShieldCheck } from "lucide-react";
+import { Menu, X, LogOut, Settings, User, Bell, ShieldCheck, Coins } from "lucide-react";
+import { useCoinBalance } from "@/hooks/useCoinBalance";
 
 /* ------------------------------------------------------------------ */
 /*  Language Switcher Dropdown                                          */
@@ -158,6 +159,7 @@ export const Navbar = () => {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [user, setUser] = useState<{ displayName: string | null; email: string | null; isAdmin: boolean } | null>(null);
     const [signingOut, setSigningOut] = useState(false);
+    const { data: coinData } = useCoinBalance();
 
     const fetchUser = useCallback(async () => {
         if (!getAccessToken()) {
@@ -317,6 +319,21 @@ export const Navbar = () => {
 
                         {user ? (
                             <>
+                                {/* u2coin badge */}
+                                {coinData && (
+                                    <Link
+                                        href="/education/wallet"
+                                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors hover:bg-[#ffaa00]/10 hover:border-[#ffaa00]/30"
+                                        style={{ borderColor: 'var(--u2-border-default)' }}
+                                        title="u2coin Wallet"
+                                    >
+                                        <Coins className="w-4 h-4 text-[#ffaa00]" />
+                                        <span className="text-sm font-bold text-[#ffaa00]">
+                                            {coinData.balance.toLocaleString()}
+                                        </span>
+                                    </Link>
+                                )}
+
                                 {/* Notification bell */}
                                 <button
                                     type="button"
@@ -447,6 +464,16 @@ export const Navbar = () => {
 
                                 {user ? (
                                     <>
+                                        {coinData && (
+                                            <Link
+                                                href="/education/wallet"
+                                                onClick={() => setMobileMenuOpen(false)}
+                                                className="flex items-center gap-2 px-4 py-2.5 mx-2 rounded-lg border border-[#ffaa00]/20 bg-[#ffaa00]/5"
+                                            >
+                                                <Coins className="w-4 h-4 text-[#ffaa00]" />
+                                                <span className="text-sm font-bold text-[#ffaa00]">{coinData.balance.toLocaleString()} u2coin</span>
+                                            </Link>
+                                        )}
                                         <Link
                                             href="/settings"
                                             onClick={() => setMobileMenuOpen(false)}

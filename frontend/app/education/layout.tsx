@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "katex/dist/katex.min.css";
 import DailyChallenge from "@/components/education/DailyChallenge";
 import EducationNav from "@/components/education/EducationNav";
 

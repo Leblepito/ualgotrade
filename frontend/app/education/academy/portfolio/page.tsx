@@ -32,8 +32,8 @@ export default function PortfolioLesson() {
             <p className="text-sm text-slate-400 mb-3">
               Harry Markowitz showed that by combining assets with different correlations, you can achieve better risk-adjusted returns than holding any single asset.
             </p>
-            <MathFormula label="Portfolio Return" formula="E(Rp) = w1*E(R1) + w2*E(R2) + ... + wn*E(Rn)" />
-            <MathFormula label="Portfolio Risk (2 assets)" formula="Sigma_p = sqrt(w1^2*s1^2 + w2^2*s2^2 + 2*w1*w2*s1*s2*rho)" />
+            <MathFormula label="Portfolio Return" formula="E(R_p) = \sum_{i=1}^{n} w_i \cdot E(R_i)" />
+            <MathFormula label="Portfolio Variance" formula="\sigma_p^2 = \mathbf{w}^T \Sigma \mathbf{w}" />
           </div>
 
           <div>

@@ -32,7 +32,7 @@ export default function ProbabilityLesson() {
             <p className="text-sm text-slate-400 mb-3">
               EV tells you how much you expect to make per trade over the long run. A positive EV system will be profitable given enough trades.
             </p>
-            <MathFormula label="Expected Value" formula="EV = (Win Rate x Avg Win) - (Loss Rate x Avg Loss)" />
+            <MathFormula label="Expected Value" formula="EV = (W \times \bar{W}) - (L \times \bar{L})" />
           </div>
 
           <div>

@@ -34,7 +34,7 @@ export default function CorrelationMatrixLesson() {
               <li><span className="text-white font-bold">0.0</span> = No correlation (independent movement)</li>
               <li><span className="text-[#ff3366] font-bold">-1.0</span> = Perfect negative correlation (move opposite)</li>
             </ul>
-            <MathFormula label="Pearson Correlation" formula="r = Cov(X,Y) / (StdDev(X) x StdDev(Y))" />
+            <MathFormula label="Pearson Correlation" formula="\rho = \frac{\text{Cov}(X,Y)}{\sigma_X \cdot \sigma_Y}" />
           </div>
 
           <div>

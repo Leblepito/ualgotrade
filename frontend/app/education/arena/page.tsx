@@ -6,6 +6,7 @@ import PredictionCard from "@/components/education/arena/PredictionCard";
 import BetSlip from "@/components/education/arena/BetSlip";
 import ArenaLeaderboard from "@/components/education/arena/ArenaLeaderboard";
 import BetResult from "@/components/education/arena/BetResult";
+import RateLimitBadge from "@/components/shared/RateLimitBadge";
 
 const SAMPLE_PREDICTIONS = [
   {
@@ -75,6 +76,9 @@ export default function ArenaPage() {
           <p className="text-slate-400 text-sm">
             Predict crypto price movements and compete with other traders using u2coin. No real money involved.
           </p>
+          <div className="mt-3">
+            <RateLimitBadge used={1} total={3} action="predictions" />
+          </div>
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">

@@ -8,6 +8,9 @@ const NAV_ITEMS = [
     { href: "/education/school", label: "School", icon: "📊", exact: false },
     { href: "/education/kids", label: "Kids", icon: "🦉", exact: false },
     { href: "/education/games", label: "Games", icon: "🎮", exact: false },
+    { href: "/education/academy", label: "Academy", icon: "📐", exact: false },
+    { href: "/education/arena", label: "Arena", icon: "🏟", exact: false },
+    { href: "/education/wallet", label: "Wallet", icon: "🪙", exact: false },
 ];
 
 export default function EducationNav() {

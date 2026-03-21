@@ -32,8 +32,8 @@ export default function VolatilityLesson() {
             <p className="text-sm text-slate-400 mb-3">
               ATR measures the average range (high - low) of candles over a period. It tells you how much an asset typically moves, helping you size positions and set stops appropriately.
             </p>
-            <MathFormula label="True Range" formula="TR = max(High - Low, |High - Prev Close|, |Low - Prev Close|)" />
-            <MathFormula label="ATR" formula="ATR(14) = SMA of TR over 14 periods" />
+            <MathFormula label="Bollinger Bands" formula="BB = SMA \pm k\sigma" />
+            <MathFormula label="True Range" formula="TR = \max(H - L,\; |H - C_{prev}|,\; |L - C_{prev}|)" />
           </div>
 
           <div>

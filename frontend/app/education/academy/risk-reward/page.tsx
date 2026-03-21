@@ -32,8 +32,8 @@ export default function RiskRewardLesson() {
             <p className="text-sm text-slate-400 mb-3">
               Never risk more than 2% of your account on a single trade. This ensures you can survive a losing streak and stay in the game.
             </p>
-            <MathFormula label="Position Size" formula="Position Size = (Account x Risk%) / |Entry - Stop Loss|" />
-            <MathFormula label="Risk:Reward Ratio" formula="R:R = |Take Profit - Entry| / |Entry - Stop Loss|" />
+            <MathFormula label="Position Size" formula="\text{Size} = \frac{\text{Account} \times \text{Risk\%}}{|\text{Entry} - \text{SL}|}" />
+            <MathFormula label="Kelly Criterion" formula="Kelly\% = W - \frac{1-W}{R}" />
           </div>
 
           <div>

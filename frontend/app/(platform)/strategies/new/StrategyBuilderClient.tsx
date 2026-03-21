@@ -10,6 +10,33 @@ import { useUser } from "@/hooks/useUser";
 
 const FREE_DAILY_LIMIT = 3;
 
+const STRATEGY_TEMPLATES = [
+  {
+    name: "RSI Mean Reversion",
+    level: "Beginner",
+    prompt: "RSI 30 altına düşünce al, 70 üstüne çıkınca sat. 4h timeframe, BTCUSDT.",
+    color: "text-[#00ff88]",
+  },
+  {
+    name: "EMA Cross",
+    level: "Intermediate",
+    prompt: "EMA 21 ve EMA 55 cross olduğunda al/sat. Stop-loss ATR 1.5x. 1h timeframe, ETHUSDT.",
+    color: "text-[#00f0ff]",
+  },
+  {
+    name: "Bollinger Band Squeeze",
+    level: "Advanced",
+    prompt: "BB sıkışma sonrası breakout'ta al. Volume önceki 10 bar ortalamasının 2 katı olmalı. 4h BTCUSDT.",
+    color: "text-[#ffaa00]",
+  },
+  {
+    name: "SMC Order Block",
+    level: "Pro",
+    prompt: "Order block tespit edildiğinde ve FVG oluştuğunda al. Liquidity sweep sonrası giriş. 15m SOLUSDT.",
+    color: "text-[#ff3366]",
+  },
+];
+
 export default function StrategyBuilderClient() {
   const { planCode } = useUser();
   const isFree = planCode === "free";
@@ -150,6 +177,33 @@ export default function StrategyBuilderClient() {
             </p>
           )}
         </div>
+
+        {/* Strategy Templates — shown when no messages yet */}
+        {messages.length === 0 && (
+          <div className="mb-6">
+            <h2 className="text-sm font-bold text-slate-400 mb-3">Popular Templates</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {STRATEGY_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.name}
+                  type="button"
+                  onClick={() => handleSendMessage(tpl.prompt)}
+                  className="text-left rounded-xl bg-white/[0.03] border border-white/[0.06] p-4 hover:bg-white/[0.06] hover:border-white/[0.12] transition-all group"
+                >
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className={`text-sm font-bold ${tpl.color}`}>{tpl.name}</span>
+                  </div>
+                  <span className="inline-block text-[10px] px-2 py-0.5 rounded-full bg-white/[0.06] text-slate-400 mb-2">
+                    {tpl.level}
+                  </span>
+                  <p className="text-xs text-slate-500 line-clamp-2 group-hover:text-slate-300 transition-colors">
+                    {tpl.prompt}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Two-column layout */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
