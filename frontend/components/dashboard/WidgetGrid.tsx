@@ -1,7 +1,7 @@
 "use client";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 // react-grid-layout v2: proper named exports
 import { ResponsiveGridLayout, verticalCompactor, useContainerWidth, type LayoutItem, type Layout } from "react-grid-layout";
 import { Button } from "@/components/ui/Button";
@@ -18,26 +18,19 @@ import { WIDGET_REGISTRY, WIDGET_COMPONENTS, DEFAULT_LAYOUT } from "./WidgetRegi
 const STORAGE_KEY = "u2algo-dashboard-layout";
 const WIDGETS_KEY = "u2algo-dashboard-widgets";
 
-function loadLayout(): LayoutItem[] {
-  if (typeof window === "undefined") return [...DEFAULT_LAYOUT];
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [...DEFAULT_LAYOUT];
-  } catch { return [...DEFAULT_LAYOUT]; }
-}
-
-function loadWidgets(): string[] {
-  if (typeof window === "undefined") return DEFAULT_LAYOUT.map((l) => l.i);
-  try {
-    const saved = localStorage.getItem(WIDGETS_KEY);
-    return saved ? JSON.parse(saved) : DEFAULT_LAYOUT.map((l) => l.i);
-  } catch { return DEFAULT_LAYOUT.map((l) => l.i); }
-}
-
 export default function WidgetGrid() {
   const { width, containerRef } = useContainerWidth();
-  const [layouts, setLayouts] = useState<LayoutItem[]>(loadLayout);
-  const [activeWidgets, setActiveWidgets] = useState<string[]>(loadWidgets);
+  const [layouts, setLayouts] = useState<LayoutItem[]>([...DEFAULT_LAYOUT]);
+  const [activeWidgets, setActiveWidgets] = useState<string[]>(DEFAULT_LAYOUT.map((l) => l.i));
+
+  useEffect(() => {
+    try {
+      const savedLayout = localStorage.getItem(STORAGE_KEY);
+      if (savedLayout) setLayouts(JSON.parse(savedLayout));
+      const savedWidgets = localStorage.getItem(WIDGETS_KEY);
+      if (savedWidgets) setActiveWidgets(JSON.parse(savedWidgets));
+    } catch { /* use defaults */ }
+  }, []);
   const [minimized, setMinimized] = useState<Set<string>>(new Set());
 
   const onLayoutChange = useCallback((layout: Layout) => {

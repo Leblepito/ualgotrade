@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useI18n } from "@/lib/i18n/context";
 import { Navbar } from "@/components/layout/Navbar";
 import PredictionCard from "@/components/education/arena/PredictionCard";
@@ -10,43 +10,11 @@ import BetResult from "@/components/education/arena/BetResult";
 import RateLimitBadge from "@/components/shared/RateLimitBadge";
 import { useCoinBalance } from "@/hooks/useCoinBalance";
 
-const SAMPLE_PREDICTIONS = [
-  {
-    id: "1",
-    coinSymbol: "BTC",
-    question: "Will BTC be above $100,000 by end of this week?",
-    yesOdds: 62,
-    noOdds: 38,
-    poolSize: 12500,
-    endTime: Date.now() + 3 * 60 * 60 * 1000,
-  },
-  {
-    id: "2",
-    coinSymbol: "ETH",
-    question: "Will ETH break $4,000 in the next 24 hours?",
-    yesOdds: 45,
-    noOdds: 55,
-    poolSize: 8200,
-    endTime: Date.now() + 24 * 60 * 60 * 1000,
-  },
-  {
-    id: "3",
-    coinSymbol: "SOL",
-    question: "Will SOL outperform BTC this week?",
-    yesOdds: 55,
-    noOdds: 45,
-    poolSize: 5400,
-    endTime: Date.now() + 5 * 24 * 60 * 60 * 1000,
-  },
-  {
-    id: "4",
-    coinSymbol: "XRP",
-    question: "Will XRP reach $3 by end of month?",
-    yesOdds: 28,
-    noOdds: 72,
-    poolSize: 3100,
-    endTime: Date.now() + 10 * 24 * 60 * 60 * 1000,
-  },
+const INITIAL_PREDICTIONS = [
+  { id: "1", coinSymbol: "BTC", question: "Will BTC be above $100,000 by end of this week?", yesOdds: 62, noOdds: 38, poolSize: 12500, durationMs: 3 * 60 * 60 * 1000, endTime: 0 },
+  { id: "2", coinSymbol: "ETH", question: "Will ETH break $4,000 in the next 24 hours?", yesOdds: 45, noOdds: 55, poolSize: 8200, durationMs: 24 * 60 * 60 * 1000, endTime: 0 },
+  { id: "3", coinSymbol: "SOL", question: "Will SOL outperform BTC this week?", yesOdds: 55, noOdds: 45, poolSize: 5400, durationMs: 5 * 24 * 60 * 60 * 1000, endTime: 0 },
+  { id: "4", coinSymbol: "XRP", question: "Will XRP reach $3 by end of month?", yesOdds: 28, noOdds: 72, poolSize: 3100, durationMs: 10 * 24 * 60 * 60 * 1000, endTime: 0 },
 ];
 
 const MY_BETS = [
@@ -56,15 +24,20 @@ const MY_BETS = [
 
 export default function ArenaPage() {
   const [activeBet, setActiveBet] = useState<{ id: string; side: "yes" | "no" } | null>(null);
+  const [predictions, setPredictions] = useState(INITIAL_PREDICTIONS);
   const { data: coinData } = useCoinBalance();
   const { t } = useI18n();
+
+  useEffect(() => {
+    setPredictions(prev => prev.map(p => ({ ...p, endTime: Date.now() + p.durationMs })));
+  }, []);
 
   const handleBet = (id: string, side: "yes" | "no") => {
     setActiveBet({ id, side });
   };
 
   const prediction = activeBet
-    ? SAMPLE_PREDICTIONS.find((p) => p.id === activeBet.id)
+    ? predictions.find((p) => p.id === activeBet.id)
     : null;
 
   return (
@@ -90,7 +63,7 @@ export default function ArenaPage() {
           <div className="lg:col-span-2 space-y-6">
             <h2 className="text-lg font-bold text-white">Active Predictions</h2>
             <div className="grid sm:grid-cols-2 gap-4">
-              {SAMPLE_PREDICTIONS.map((pred) => (
+              {predictions.map((pred) => (
                 <PredictionCard key={pred.id} {...pred} onBet={handleBet} />
               ))}
             </div>

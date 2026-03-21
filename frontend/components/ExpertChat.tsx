@@ -208,18 +208,19 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
   const [showPrompts, setShowPrompts] = useState(true);
   const [guestQuestionUsed, setGuestQuestionUsed] = useState(false);
 
-  const isGuest = typeof window !== "undefined" ? !getAccessToken() : true;
+  const [isGuest, setIsGuest] = useState(true);
   const mentor = MENTORS[ageGroup];
   const mentorName = t(mentor.nameKey);
   const styleInfo = TRADING_STYLES[tradingStyle];
 
-  // Load guest question status from localStorage
+  // Determine guest status + load guest question from localStorage
   useEffect(() => {
-    if (isGuest && typeof window !== "undefined") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+    const guest = !getAccessToken();
+    setIsGuest(guest);
+    if (guest) {
       setGuestQuestionUsed(localStorage.getItem("u2algo_guest_q") === "1");
     }
-  }, [isGuest]);
+  }, []);
 
   // Add greeting when age group changes
   useEffect(() => {

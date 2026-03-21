@@ -9,7 +9,6 @@ const LS_RECENTS = "u2_indicator_recents";
 const MAX_RECENTS = 5;
 
 function readLS<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
   try {
     const raw = localStorage.getItem(key);
     return raw ? (JSON.parse(raw) as T) : fallback;
@@ -19,7 +18,6 @@ function readLS<T>(key: string, fallback: T): T {
 }
 
 function writeLS<T>(key: string, value: T): void {
-  if (typeof window === "undefined") return;
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
@@ -144,8 +142,13 @@ export function IndicatorPopup({
   const popupRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const [favorites, setFavorites] = useState<string[]>(() => readLS<string[]>(LS_FAVORITES, []));
-  const [recents, setRecents] = useState<string[]>(() => readLS<string[]>(LS_RECENTS, []));
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [recents, setRecents] = useState<string[]>([]);
+
+  useEffect(() => {
+    setFavorites(readLS<string[]>(LS_FAVORITES, []));
+    setRecents(readLS<string[]>(LS_RECENTS, []));
+  }, []);
 
   const toggleFavorite = useCallback((id: string, e: React.MouseEvent) => {
     e.stopPropagation();

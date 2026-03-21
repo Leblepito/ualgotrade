@@ -20,7 +20,6 @@ const RECENT_KEY = "u2algo-recent-symbols";
 const MAX_RECENT = 10;
 
 function loadFromStorage<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
   try {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
@@ -41,8 +40,13 @@ export const SymbolSelector: React.FC<SymbolSelectorProps> = ({ currentSymbol, o
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [allSymbols, setAllSymbols] = useState<string[]>([]);
-  const [favorites, setFavorites] = useState<string[]>(() => loadFromStorage(FAVORITES_KEY, DEFAULT_FAVORITES));
-  const [recent, setRecent] = useState<string[]>(() => loadFromStorage(RECENT_KEY, []));
+  const [favorites, setFavorites] = useState<string[]>(DEFAULT_FAVORITES);
+  const [recent, setRecent] = useState<string[]>([]);
+
+  useEffect(() => {
+    setFavorites(loadFromStorage(FAVORITES_KEY, DEFAULT_FAVORITES));
+    setRecent(loadFromStorage(RECENT_KEY, []));
+  }, []);
   const [loading, setLoading] = useState(false);
   const popupRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);

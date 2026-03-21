@@ -13,21 +13,20 @@ import {
 } from "lucide-react";
 
 /* ================================================================
-   REDUCED MOTION CHECK
-   ================================================================ */
-
-const REDUCED_MOTION =
-  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/* ================================================================
    SCROLL REVEAL — IntersectionObserver fade-in
    ================================================================ */
 
 function Reveal({ children, className = "", delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
-  const [visible, setVisible] = useState(REDUCED_MOTION);
+  const [visible, setVisible] = useState(false);
+  const reducedRef = useRef(false);
+
+  useEffect(() => {
+    reducedRef.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedRef.current) setVisible(true);
+  }, []);
 
   const observeRef = useCallback((node: HTMLDivElement | null) => {
-    if (!node || REDUCED_MOTION) return;
+    if (!node || reducedRef.current) return;
     const observer = new IntersectionObserver(
       ([entry]) => { if (entry.isIntersecting) { setVisible(true); observer.disconnect(); } },
       { threshold: 0.08 },
