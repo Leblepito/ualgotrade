@@ -1,6 +1,6 @@
-"""Execution pipeline API endpoints — order history and position status."""
+"""Execution pipeline API endpoints — order history, position status, emergency stop."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Query
 
 from src.services.db import db_pool
 
@@ -36,3 +36,39 @@ async def get_open_positions():
          "entry_price": t.entry_price, "quantity": t.quantity, "status": t.status}
         for t in _bot_instance.state.active_trades if t.status in ("open", "tp1_hit", "tp2_hit")
     ]}
+
+
+@router.post("/execution/emergency-stop")
+async def emergency_stop(
+    bot_id: str | None = Query(
+        default=None,
+        description="Bot ID to stop. Omit to stop ALL bots and close ALL positions.",
+    ),
+):
+    """Emergency shutdown endpoint.
+
+    - If ``bot_id`` is provided: stop that specific bot and cancel its orders.
+    - If ``bot_id`` is omitted: stop ALL running bots, close all positions, and
+      activate the kill switch (persists across restarts).
+
+    This endpoint should be protected by admin or bot-owner auth in production.
+    """
+    from src.services.risk_manager import RiskManager
+
+    risk = RiskManager()
+
+    try:
+        result = await risk.emergency_shutdown(bot_id=bot_id)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Emergency stop failed: {exc}",
+        ) from exc
+
+    return {
+        "status": "emergency_stop_executed",
+        "bot_id": bot_id,
+        "stopped_bots": result.get("stopped_bots", []),
+        "closed_positions": result.get("closed_positions", []),
+        "kill_switch_activated": bot_id is None,
+    }

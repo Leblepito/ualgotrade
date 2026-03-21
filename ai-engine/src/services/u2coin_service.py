@@ -12,11 +12,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, date, timezone
 from decimal import Decimal
 from typing import Optional
 
+import structlog
+
 logger = logging.getLogger(__name__)
+_slog = structlog.get_logger(__name__)
 
 # ---------------------------------------------------------------------------
 # In-memory fallback store (used when db_pool is in in-memory mode)
@@ -137,6 +140,18 @@ def _xp_to_u2coin(xp_amount: int) -> Decimal:
 
 class InsufficientFundsError(ValueError):
     """Raised when a debit would take the balance below zero."""
+
+
+class DailyBetLimitError(ValueError):
+    """Raised when a user has exceeded their daily prediction bet limit."""
+
+
+# Per-plan daily bet limits for the prediction arena
+_PLAN_BET_LIMITS: dict[str, int] = {
+    "free": 3,
+    "pro": 20,
+    "premium": 999_999,  # effectively unlimited
+}
 
 
 class U2CoinService:
@@ -269,6 +284,150 @@ class U2CoinService:
             "u2coin_awarded": float(coins),
             "new_balance": float(bal["balance"]),
         }
+
+    async def place_bet(
+        self,
+        user_id: str,
+        prediction_id: str,
+        side: str,
+        amount: int,
+        plan: str = "free",
+    ) -> dict:
+        """Atomically debit u2coin and record a prediction bet.
+
+        Steps:
+        1. Check plan limits (free:3/day, pro:20/day, premium:unlimited)
+        2. BEGIN TRANSACTION
+        3. SELECT balance FROM u2coin_balances WHERE user_id=$1 FOR UPDATE
+        4. If balance < amount → rollback, raise InsufficientFundsError
+        5. UPDATE u2coin_balances SET balance = balance - amount
+        6. INSERT INTO prediction_bets
+        7. UPDATE predictions SET pool column
+        8. INSERT INTO u2coin_transactions audit row
+        9. COMMIT
+        10. Return {"success": True, "new_balance": ..., "bet_id": ...}
+        """
+        import uuid as _uuid
+
+        side = side.lower()
+        if side not in ("yes", "no"):
+            raise ValueError(f"side must be 'yes' or 'no', got: {side!r}")
+        if amount <= 0:
+            raise ValueError("amount must be positive")
+
+        amt = Decimal(str(amount)).quantize(Decimal("0.01"))
+        db = self._get_db()
+
+        # --- Plan limit check ---
+        daily_limit = _PLAN_BET_LIMITS.get(plan, _PLAN_BET_LIMITS["free"])
+
+        if db.is_in_memory:
+            # In-memory daily count via transactions
+            today = date.today().isoformat()
+            today_bets = sum(
+                1 for t in _mem_store._transactions
+                if t["user_id"] == user_id
+                and t.get("source") == "prediction_bet"
+                and str(t["created_at"])[:10] == today
+            )
+            if today_bets >= daily_limit:
+                raise DailyBetLimitError(
+                    f"Daily bet limit reached for plan '{plan}': {daily_limit}/day"
+                )
+            # Delegate to in-memory debit
+            await _mem_store.debit(user_id, amt, "prediction_bet", prediction_id)
+            bet_id = str(_uuid.uuid4())
+            return {"success": True, "new_balance": None, "bet_id": bet_id}
+
+        # --- PostgreSQL atomic path ---
+        bet_id = str(_uuid.uuid4())
+
+        async with db.pool.acquire() as conn:
+            async with conn.transaction():
+                # Check daily bet count within transaction
+                today_count = await conn.fetchval(
+                    """SELECT COUNT(*) FROM u2coin_transactions
+                       WHERE user_id = $1
+                         AND source = 'prediction_bet'
+                         AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC')""",
+                    user_id,
+                )
+                if today_count >= daily_limit:
+                    raise DailyBetLimitError(
+                        f"Daily bet limit reached for plan '{plan}': {daily_limit}/day"
+                    )
+
+                # Lock balance row
+                bal_row = await conn.fetchrow(
+                    "SELECT balance FROM u2coin_balances WHERE user_id = $1 FOR UPDATE",
+                    user_id,
+                )
+                if bal_row is None:
+                    # Auto-create with default 1000
+                    await conn.execute(
+                        """INSERT INTO u2coin_balances (user_id, balance, total_earned, total_spent)
+                           VALUES ($1, 1000, 1000, 0)
+                           ON CONFLICT (user_id) DO NOTHING""",
+                        user_id,
+                    )
+                    bal_row = await conn.fetchrow(
+                        "SELECT balance FROM u2coin_balances WHERE user_id = $1 FOR UPDATE",
+                        user_id,
+                    )
+
+                current_balance = Decimal(str(bal_row["balance"])).quantize(Decimal("0.01"))
+                if current_balance < amt:
+                    raise InsufficientFundsError(
+                        f"Insufficient u2coin: balance={current_balance}, required={amt}"
+                    )
+
+                # Debit balance
+                new_bal_row = await conn.fetchrow(
+                    """UPDATE u2coin_balances
+                       SET balance = balance - $2,
+                           total_spent = total_spent + $2,
+                           updated_at = now()
+                       WHERE user_id = $1
+                       RETURNING balance""",
+                    user_id, float(amt),
+                )
+                new_balance = float(new_bal_row["balance"]) if new_bal_row else None
+
+                # Insert prediction bet
+                await conn.execute(
+                    """INSERT INTO prediction_bets
+                       (id, prediction_id, user_id, side, amount, odds_at_bet, status)
+                       VALUES ($1, $2, $3, $4, $5, 0.5, 'active')""",
+                    _uuid.UUID(bet_id),
+                    _uuid.UUID(prediction_id),
+                    user_id, side, float(amt),
+                )
+
+                # Update prediction pool
+                pool_col = "pool_yes" if side == "yes" else "pool_no"
+                await conn.execute(
+                    f"UPDATE predictions SET {pool_col} = {pool_col} + $2 WHERE id = $1",
+                    _uuid.UUID(prediction_id), float(amt),
+                )
+
+                # Audit transaction row
+                await conn.execute(
+                    """INSERT INTO u2coin_transactions
+                       (user_id, amount, source, reference_id, balance_after)
+                       VALUES ($1, $2, 'prediction_bet', $3, $4)""",
+                    user_id, -float(amt), _uuid.UUID(bet_id), new_balance,
+                )
+
+        _slog.info(
+            "place_bet_success",
+            user_id=user_id,
+            prediction_id=prediction_id,
+            side=side,
+            amount=float(amt),
+            new_balance=new_balance,
+            bet_id=bet_id,
+        )
+        return {"success": True, "new_balance": new_balance, "bet_id": bet_id}
 
     async def get_transactions(self, user_id: str, limit: int = 20) -> list[dict]:
         """Return recent transactions for a user."""

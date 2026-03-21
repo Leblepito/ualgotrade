@@ -201,3 +201,129 @@ async def send_position_update(trade: dict):
     lines.append(f"Current P&amp;L: {pnl_pct:+.1f}%")
 
     await send_alert("\n".join(lines))
+
+
+# ---------------------------------------------------------------------------
+#  Per-user notification methods (used by NotificationService)
+# ---------------------------------------------------------------------------
+
+
+async def send_to_chat(chat_id: str, message: str, parse_mode: str = "HTML") -> bool:
+    """Send *message* to a specific Telegram chat ID (user-scoped).
+
+    Gracefully falls back to plain text if the server rejects the parse mode.
+
+    Args:
+        chat_id:    The target Telegram chat / user ID.
+        message:    Text body to send.
+        parse_mode: "HTML" (default) or "Markdown".
+
+    Returns:
+        True if the message was delivered, False otherwise.
+    """
+    from src.config import settings  # local import to avoid circular deps at module load
+
+    bot_token = settings.telegram_bot_token
+    if not bot_token:
+        logger.debug("telegram_bot_token_not_configured")
+        return False
+
+    url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+    payload: dict = {"chat_id": chat_id, "text": message, "parse_mode": parse_mode}
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(url, json=payload)
+            if resp.status_code == 400:
+                # Markdown/HTML parse error — retry without formatting
+                payload["parse_mode"] = "HTML"
+                payload["text"] = (
+                    message.replace("*", "").replace("_", "").replace("`", "")
+                )
+                resp = await client.post(url, json=payload)
+            if resp.status_code not in (200, 204):
+                logger.warning(
+                    "telegram_chat_send_failed",
+                    chat_id=chat_id,
+                    status=resp.status_code,
+                )
+                return False
+            return True
+    except Exception as exc:
+        logger.error("telegram_chat_send_error", chat_id=chat_id, error=str(exc))
+        return False
+
+
+async def send_prediction_result(chat_id: str, data: dict) -> bool:
+    """Send a prediction arena result to a specific user chat.
+
+    Expected keys in data:
+        won (bool), question (str), result ('yes'/'no'), amount (int)
+
+    Args:
+        chat_id: Target Telegram chat ID.
+        data:    Prediction result payload.
+
+    Returns:
+        True if delivered successfully.
+    """
+    emoji = "🎉" if data.get("won") else "😕"
+    direction = "Won: +" if data.get("won") else "Lost: -"
+    result_word = "YES" if data.get("result") == "yes" else "NO"
+    message = (
+        f"{emoji} <b>Prediction resolved!</b>\n"
+        f"{data.get('question', '')}\n"
+        f"Result: <b>{result_word}</b>\n"
+        f"{direction}{data.get('amount', 0)} u2coin (sanal para)"
+    )
+    return await send_to_chat(chat_id, message)
+
+
+async def send_daily_summary(chat_id: str, data: dict) -> bool:
+    """Send a daily performance summary to a specific user chat.
+
+    Expected keys in data:
+        bot_pnl (float), bets_won (int), bets_total (int),
+        u2coin_balance (float), xp_earned (int)
+
+    Args:
+        chat_id: Target Telegram chat ID.
+        data:    Daily summary payload.
+
+    Returns:
+        True if delivered successfully.
+    """
+    bot_pnl = data.get("bot_pnl", 0.0)
+    pnl_icon = "✅" if bot_pnl >= 0 else "❌"
+    message = (
+        f"📊 <b>Daily Summary</b>\n"
+        f"{pnl_icon} Bot P&amp;L: <b>${bot_pnl:+,.2f}</b>\n"
+        f"Arena: {data.get('bets_won', 0)}/{data.get('bets_total', 0)} won\n"
+        f"u2coin: {data.get('u2coin_balance', 0):,.0f} (sanal para)\n"
+        f"XP: +{data.get('xp_earned', 0)}"
+    )
+    return await send_to_chat(chat_id, message)
+
+
+async def send_bot_status_change(chat_id: str, data: dict) -> bool:
+    """Send a bot started/stopped notification to a specific user chat.
+
+    Expected keys in data:
+        bot_name (str), status ('started' | 'stopped'), reason (str, optional)
+
+    Args:
+        chat_id: Target Telegram chat ID.
+        data:    Bot status change payload.
+
+    Returns:
+        True if delivered successfully.
+    """
+    status = data.get("status", "changed")
+    emoji = "🟢" if status == "started" else "🔴"
+    reason = data.get("reason", "")
+    reason_line = f"\nReason: {reason}" if reason else ""
+    message = (
+        f"{emoji} Bot <b>{data.get('bot_name', 'Unknown')}</b> "
+        f"{status.upper()}{reason_line}"
+    )
+    return await send_to_chat(chat_id, message)

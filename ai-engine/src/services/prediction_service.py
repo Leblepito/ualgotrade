@@ -20,8 +20,10 @@ from decimal import Decimal
 from typing import Optional
 
 import httpx
+import structlog
 
 logger = logging.getLogger(__name__)
+_slog = structlog.get_logger(__name__)
 
 PLATFORM_FEE = Decimal("0.05")   # 5 %
 PAYOUT_PCT = Decimal("0.95")     # 95 % of losing pool to winners
@@ -515,6 +517,185 @@ class PredictionService:
                        ELSE 0 END""",
                 bet["user_id"], won, profit,
             )
+
+
+    # ------------------------------------------------------------------
+    # resolve_expired_predictions — called by APScheduler every 60s
+    # ------------------------------------------------------------------
+
+    async def resolve_expired_predictions(self) -> None:
+        """Find all active predictions past their resolve_at time and resolve them.
+
+        For each expired prediction:
+        1. Fetch current Binance price
+        2. Determine winner (yes/no) based on price vs reference_price
+        3. Distribute pool using ATOMIC TRANSACTION with SELECT FOR UPDATE
+        4. Log results with structlog
+        """
+        db = self._db_pool()
+
+        if db.is_in_memory:
+            # In-memory fallback: gather expired open predictions
+            now = datetime.now(timezone.utc)
+            async with _mem_store._lock:
+                expired_ids = [
+                    pid for pid, p in _mem_store._predictions.items()
+                    if p["status"] == "open" and p["resolve_at"] <= now
+                ]
+            for pred_id in expired_ids:
+                try:
+                    await self.resolve_prediction(pred_id)
+                    _slog.info("auto_resolved_prediction", prediction_id=pred_id, mode="in_memory")
+                except Exception as exc:
+                    _slog.error("auto_resolve_failed", prediction_id=pred_id, error=str(exc))
+            return
+
+        # PostgreSQL path — find expired open predictions
+        try:
+            rows = await db.fetch(
+                """SELECT id FROM predictions
+                   WHERE status = 'active' AND resolve_at <= now()"""
+            )
+        except Exception as exc:
+            _slog.error("auto_resolve_query_failed", error=str(exc))
+            return
+
+        if not rows:
+            return
+
+        pred_ids = [str(r["id"]) for r in rows]
+        _slog.info("auto_resolve_found_expired", count=len(pred_ids))
+
+        for pred_id in pred_ids:
+            try:
+                await self._resolve_with_atomic_transaction(pred_id)
+            except Exception as exc:
+                _slog.error("auto_resolve_failed", prediction_id=pred_id, error=str(exc))
+
+    async def _resolve_with_atomic_transaction(self, prediction_id: str) -> None:
+        """Resolve a single prediction atomically using SELECT FOR UPDATE.
+
+        Uses asyncpg raw connection to guarantee transaction isolation.
+        """
+        db = self._db_pool()
+
+        # Fetch price before acquiring the lock to minimise lock duration
+        # We do a preliminary read to get the symbol
+        pred_row = await db.fetchrow(
+            "SELECT symbol, reference_price, status FROM predictions WHERE id = $1",
+            uuid.UUID(prediction_id),
+        )
+        if not pred_row:
+            _slog.warning("auto_resolve_not_found", prediction_id=prediction_id)
+            return
+        if pred_row["status"] != "active":
+            _slog.debug("auto_resolve_skip_non_active",
+                        prediction_id=prediction_id, status=pred_row["status"])
+            return
+
+        actual_price = await _get_binance_price(pred_row["symbol"])
+        if actual_price is None:
+            _slog.error("auto_resolve_price_fetch_failed",
+                        prediction_id=prediction_id, symbol=pred_row["symbol"])
+            return
+
+        ref = float(pred_row["reference_price"])
+        result = "yes" if actual_price >= ref else "no"
+
+        # Atomic transaction: lock the prediction row, update pools, pay winners
+        async with db.pool.acquire() as conn:
+            async with conn.transaction():
+                # Lock prediction row
+                locked = await conn.fetchrow(
+                    "SELECT * FROM predictions WHERE id = $1 FOR UPDATE",
+                    uuid.UUID(prediction_id),
+                )
+                if not locked or locked["status"] != "active":
+                    return  # Already resolved by another process
+
+                now = datetime.now(timezone.utc)
+
+                # Fetch all bets inside the transaction
+                bets = await conn.fetch(
+                    "SELECT * FROM prediction_bets WHERE prediction_id = $1",
+                    uuid.UUID(prediction_id),
+                )
+                bets = [dict(b) for b in bets]
+
+                winning_bets = [b for b in bets if b["side"] == result]
+                losing_bets = [b for b in bets if b["side"] != result]
+
+                pool_losing = sum(float(b["amount"]) for b in losing_bets)
+                pool_winning = sum(float(b["amount"]) for b in winning_bets)
+                distributable = pool_losing * float(PAYOUT_PCT)
+                fee_retained = pool_losing * float(PLATFORM_FEE)
+
+                from src.services.u2coin_service import u2coin_service
+                winners_paid = 0
+
+                if pool_winning > 0 and distributable > 0:
+                    for bet in winning_bets:
+                        stake = float(bet["amount"])
+                        share = (stake / pool_winning) * distributable
+                        payout = round(stake + share, 2)
+                        bet_id = str(bet["id"])
+
+                        await conn.execute(
+                            "UPDATE prediction_bets SET status='won', payout=$2 WHERE id=$1",
+                            uuid.UUID(bet_id), payout,
+                        )
+                        # Credit happens outside transaction row lock but within
+                        # the same DB connection context — u2coin has its own TX
+                        await u2coin_service.credit(
+                            bet["user_id"], payout,
+                            source="prediction_win", reference_id=bet_id,
+                        )
+                        winners_paid += 1
+                elif pool_winning == 0 and (pool_losing + pool_winning) > 0:
+                    # No winners — full refund
+                    for bet in bets:
+                        stake = float(bet["amount"])
+                        bet_id = str(bet["id"])
+                        await conn.execute(
+                            "UPDATE prediction_bets SET status='refunded', payout=$2 WHERE id=$1",
+                            uuid.UUID(bet_id), stake,
+                        )
+                        await u2coin_service.credit(
+                            bet["user_id"], stake,
+                            source="prediction_refund", reference_id=bet_id,
+                        )
+                    fee_retained = 0.0
+
+                # Mark losers
+                for bet in losing_bets:
+                    await conn.execute(
+                        "UPDATE prediction_bets SET status='lost' WHERE id=$1",
+                        uuid.UUID(str(bet["id"])),
+                    )
+
+                # Resolve prediction row
+                await conn.execute(
+                    """UPDATE predictions
+                       SET status='resolved', result=$2, actual_price=$3, resolved_at=$4
+                       WHERE id=$1""",
+                    uuid.UUID(prediction_id), result, actual_price, now,
+                )
+
+        # Update leaderboard outside transaction (non-critical)
+        try:
+            await self._update_leaderboard(bets, result)
+        except Exception as exc:
+            _slog.warning("leaderboard_update_failed",
+                          prediction_id=prediction_id, error=str(exc))
+
+        _slog.info(
+            "prediction_auto_resolved",
+            prediction_id=prediction_id,
+            result=result,
+            actual_price=actual_price,
+            winners_paid=winners_paid,
+            fee_retained=round(fee_retained, 2),
+        )
 
 
 prediction_service = PredictionService()

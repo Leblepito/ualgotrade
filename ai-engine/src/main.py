@@ -20,7 +20,7 @@ setup_structlog()
 setup_sentry()
 
 from src.agents.risk_sentinel import risk_sentinel
-from src.api.rate_limit import limiter
+from src.api.rate_limit import limiter, daily_limiter
 from src.api.router import api_router
 from src.config import settings
 from src.services.db import db_pool
@@ -271,6 +271,29 @@ class RequestBodySizeLimitMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(RequestBodySizeLimitMiddleware)
+
+
+class RateLimitHeaderMiddleware(BaseHTTPMiddleware):
+    """Inject X-RateLimit-Remaining into responses when the endpoint sets
+    `request.state.rate_limit_remaining` and `request.state.rate_limit_total`.
+
+    Endpoints that use DailyRateLimiter should set these on request.state so
+    the client can see how many requests remain in their daily quota.
+    """
+
+    async def dispatch(self, request: StarletteRequest, call_next) -> Response:
+        response = await call_next(request)
+        remaining = getattr(request.state, "rate_limit_remaining", None)
+        total = getattr(request.state, "rate_limit_total", None)
+        if remaining is not None:
+            response.headers["X-RateLimit-Remaining"] = str(remaining)
+        if total is not None:
+            response.headers["X-RateLimit-Limit"] = str(total)
+        return response
+
+
+app.add_middleware(RateLimitHeaderMiddleware)
+
 
 @app.middleware("http")
 async def verify_internal_secret(request: Request, call_next):
