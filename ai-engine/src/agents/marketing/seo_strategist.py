@@ -4,7 +4,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from openai import OpenAI
+import os
 
 logger = logging.getLogger("agent.seo_strategist")
 
@@ -46,10 +46,19 @@ class SEOStrategistAgent:
     """Generates weekly content plans and SEO briefs for u2Algo."""
 
     def __init__(self):
-        self.client = OpenAI()
+        self.client = None
         self.model = "gpt-4.1-mini"
         self.name = "seo_strategist"
         self.version = "1.0.0"
+
+    def _get_client(self):
+        if self.client is None:
+            api_key = os.environ.get("OPENAI_API_KEY", "")
+            if not api_key:
+                return None
+            from openai import OpenAI
+            self.client = OpenAI(api_key=api_key)
+        return self.client
 
     async def generate_weekly_plan(
         self,
@@ -90,7 +99,7 @@ Return a JSON object with this exact structure:
 
         logger.info(f"Generating weekly content plan: {num_articles} articles, locale={target_locale}")
 
-        response = self.client.chat.completions.create(
+        response = self._get_client().chat.completions.create(
             model=self.model,
             max_tokens=4096,
             messages=[
@@ -129,7 +138,7 @@ Return a JSON object:
   "content_recommendations": ["..."]
 }}"""
 
-        response = self.client.chat.completions.create(
+        response = self._get_client().chat.completions.create(
             model=self.model,
             max_tokens=2048,
             messages=[
@@ -164,7 +173,7 @@ Rules:
 - Description: 150-160 characters, include CTA
 - Keywords: 5-8 relevant terms"""
 
-        response = self.client.chat.completions.create(
+        response = self._get_client().chat.completions.create(
             model=self.model,
             max_tokens=512,
             messages=[

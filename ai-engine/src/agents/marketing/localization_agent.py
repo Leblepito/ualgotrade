@@ -4,7 +4,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from openai import OpenAI
+import os
 
 logger = logging.getLogger("agent.localization_agent")
 
@@ -45,10 +45,19 @@ class LocalizationAgent:
     """Translates and localizes content into supported languages."""
 
     def __init__(self):
-        self.client = OpenAI()
+        self.client = None
         self.model = "gpt-4.1-mini"
         self.name = "localization_agent"
         self.version = "1.0.0"
+
+    def _get_client(self):
+        if self.client is None:
+            api_key = os.environ.get("OPENAI_API_KEY", "")
+            if not api_key:
+                return None
+            from openai import OpenAI
+            self.client = OpenAI(api_key=api_key)
+        return self.client
 
     async def translate_article(
         self,
@@ -86,7 +95,7 @@ Return ONLY the translated MDX content, starting with the frontmatter (---) bloc
 
         logger.info(f"Translating article '{article.get('title')}' to {target_locale}")
 
-        response = self.client.chat.completions.create(
+        response = self._get_client().chat.completions.create(
             model=self.model,
             max_tokens=8192,
             messages=[
@@ -158,7 +167,7 @@ Return JSON:
   "keywords": ["...", "..."]
 }}"""
 
-        response = self.client.chat.completions.create(
+        response = self._get_client().chat.completions.create(
             model=self.model,
             max_tokens=512,
             messages=[

@@ -5,7 +5,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from openai import OpenAI
+import os
 
 logger = logging.getLogger("agent.content_creator")
 
@@ -41,10 +41,19 @@ class ContentCreatorAgent:
     """Creates SEO-optimized articles, blog posts, and social media content."""
 
     def __init__(self):
-        self.client = OpenAI()
+        self.client = None
         self.model = "gpt-4.1-mini"
         self.name = "content_creator"
         self.version = "1.0.0"
+
+    def _get_client(self):
+        if self.client is None:
+            api_key = os.environ.get("OPENAI_API_KEY", "")
+            if not api_key:
+                return None
+            from openai import OpenAI
+            self.client = OpenAI(api_key=api_key)
+        return self.client
 
     async def write_article(
         self,
@@ -87,7 +96,7 @@ Return ONLY the MDX content, starting with the frontmatter (---) block."""
 
         logger.info(f"Writing article: '{brief.get('title')}' in {locale}")
 
-        response = self.client.chat.completions.create(
+        response = self._get_client().chat.completions.create(
             model=self.model,
             max_tokens=8192,
             messages=[
@@ -137,7 +146,7 @@ Requirements:
 Return a JSON array of strings, one per post:
 ["Post 1 text...", "Post 2 text...", ...]"""
 
-        response = self.client.chat.completions.create(
+        response = self._get_client().chat.completions.create(
             model=self.model,
             max_tokens=2048,
             messages=[
@@ -184,7 +193,7 @@ Newsletter should:
 - End with a CTA to upgrade to Pro
 - Use clean, mobile-friendly HTML"""
 
-        response = self.client.chat.completions.create(
+        response = self._get_client().chat.completions.create(
             model=self.model,
             max_tokens=4096,
             messages=[

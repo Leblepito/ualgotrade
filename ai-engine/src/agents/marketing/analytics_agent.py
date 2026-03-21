@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from openai import OpenAI
+import os
 
 logger = logging.getLogger("agent.analytics_agent")
 
@@ -31,10 +31,21 @@ class AnalyticsAgent:
     """Analyzes content performance and recommends optimizations."""
 
     def __init__(self):
-        self.client = OpenAI()
+        self.client = None
         self.model = "gpt-4.1-mini"
         self.name = "analytics_agent"
         self.version = "1.0.0"
+
+    def _get_client(self):
+        """Lazy-init OpenAI client — only when actually needed."""
+        if self.client is None:
+            api_key = os.environ.get("OPENAI_API_KEY", "")
+            if not api_key:
+                logger.warning("OPENAI_API_KEY not set — analytics agent disabled")
+                return None
+            from openai import OpenAI
+            self.client = OpenAI(api_key=api_key)
+        return self.client
 
     async def analyze_content_performance(
         self,
@@ -99,7 +110,10 @@ Return JSON:
   "overall_health_score": 0
 }}"""
 
-        response = self.client.chat.completions.create(
+        client = self._get_client()
+        if client is None:
+            return {"error": "OpenAI API key not configured", "recommendations": []}
+        response = client.chat.completions.create(
             model=self.model,
             max_tokens=4096,
             messages=[
@@ -154,7 +168,10 @@ Return JSON:
   "quick_wins": ["..."]
 }}"""
 
-        response = self.client.chat.completions.create(
+        client = self._get_client()
+        if client is None:
+            return {"error": "OpenAI API key not configured", "recommendations": []}
+        response = client.chat.completions.create(
             model=self.model,
             max_tokens=4096,
             messages=[

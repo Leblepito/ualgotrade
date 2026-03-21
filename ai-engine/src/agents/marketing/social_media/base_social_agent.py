@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
-from openai import OpenAI
+import os
 
 logger = logging.getLogger("agent.social_media.base")
 
@@ -112,12 +112,21 @@ class BaseSocialAgent:
     """Base class for all platform-specific social media agents."""
 
     def __init__(self, platform: Platform):
-        self.client = OpenAI()
+        self.client = None
         self.model = "gpt-4.1-mini"
         self.platform = platform
         self.name = f"social_agent_{platform.value}"
         self.version = "1.0.0"
         self.brand_context = U2ALGO_BRAND_CONTEXT
+
+    def _get_client(self):
+        if self.client is None:
+            api_key = os.environ.get("OPENAI_API_KEY", "")
+            if not api_key:
+                return None
+            from openai import OpenAI
+            self.client = OpenAI(api_key=api_key)
+        return self.client
 
     def _parse_json_response(self, text: str) -> Any:
         """Safely parse JSON from LLM response."""
@@ -144,5 +153,5 @@ class BaseSocialAgent:
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
 
-        response = self.client.chat.completions.create(**kwargs)
+        response = self._get_client().chat.completions.create(**kwargs)
         return response.choices[0].message.content
