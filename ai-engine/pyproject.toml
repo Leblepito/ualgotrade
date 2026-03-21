@@ -27,6 +27,7 @@ dependencies = [
     "anthropic>=0.25.0",
     "aiofiles>=24.1.0",
     "RestrictedPython>=7.1",
+    "cryptography>=44.0",
 ]
 
 [project.optional-dependencies]
