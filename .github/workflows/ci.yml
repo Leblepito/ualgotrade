@@ -49,6 +49,35 @@ jobs:
       - name: Syntax check
         run: python -c "import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('ai-engine/src').rglob('*.py')]"
 
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secret pattern scan
+        run: |
+          echo "Scanning for hardcoded secrets..."
+          PATTERNS='AKIA[0-9A-Z]{16}|sk-[a-zA-Z0-9]{20,}|-----BEGIN (RSA |EC )?PRIVATE KEY|password\s*=\s*["\x27][^"\x27]{8,}'
+          if grep -rEn "$PATTERNS" --include='*.ts' --include='*.tsx' --include='*.py' --include='*.cs' --include='*.json' \
+            --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=bin --exclude-dir=obj \
+            --exclude='*.lock' --exclude='package-lock.json' . ; then
+            echo "::error::Potential secrets found in source code!"
+            exit 1
+          fi
+          echo "No secrets detected."
+      - name: Check for .env commits
+        run: |
+          if git diff --cached --name-only 2>/dev/null | grep -E '\.env($|\.)' ; then
+            echo "::error::.env file should not be committed!"
+            exit 1
+          fi
+          echo "No .env files in staging."
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Frontend dependency audit
+        run: cd frontend && npm audit --audit-level=critical || true
+        continue-on-error: true
+
   test-e2e:
     runs-on: ubuntu-latest
     needs: build-frontend
@@ -75,7 +104,7 @@ jobs:
           retention-days: 7
 
   deploy:
-    needs: [build-backend, build-frontend, build-ai-engine, test-e2e]
+    needs: [build-backend, build-frontend, build-ai-engine, test-e2e, security-scan]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
