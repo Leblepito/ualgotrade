@@ -14,6 +14,7 @@ Note: Funding rate arbitrage signals are handled separately by the arbitrage bot
 """
 
 import logging
+import os
 import time
 from collections import defaultdict
 from dataclasses import dataclass
@@ -58,8 +59,8 @@ def resolve_hedge_conflicts(signals: list) -> list:
 class HedgeCooldownTracker:
     """Prevents rapid-fire hedge triggers on the same symbol."""
 
-    def __init__(self, cooldown_seconds: int = 60):
-        self._cooldown = cooldown_seconds
+    def __init__(self, cooldown_seconds: int | None = None):
+        self._cooldown = cooldown_seconds or int(os.getenv("HEDGE_COOLDOWN_SECONDS", "300"))
         self._last_trigger: dict[str, float] = {}
 
     def can_trigger(self, symbol: str) -> bool:
