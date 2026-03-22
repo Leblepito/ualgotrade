@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const labels: Record<string, string> = {
@@ -22,7 +23,7 @@ export default function Breadcrumbs() {
 
   return (
     <nav className="flex items-center gap-1.5 text-sm text-muted-foreground mb-4">
-      <a href="/" className="hover:text-foreground transition-colors">Ana Sayfa</a>
+      <Link href="/" className="hover:text-foreground transition-colors">Ana Sayfa</Link>
       {segments.map((seg, i) => (
         <span key={seg} className="flex items-center gap-1.5">
           <span>/</span>

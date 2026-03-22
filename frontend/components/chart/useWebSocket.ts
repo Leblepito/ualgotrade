@@ -19,6 +19,8 @@ export function useKlineWebSocket(
   const [connected, setConnected] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const retriesRef = useRef(0);
+  const reconnectTimer = useRef<number>(0);
+  const connectRef = useRef<() => void>(() => {});
   const maxRetries = 3;
   const onUpdateRef = useRef(onUpdate);
   onUpdateRef.current = onUpdate;
@@ -55,12 +57,14 @@ export function useKlineWebSocket(
       if (retriesRef.current < maxRetries) {
         const delay = Math.pow(3, retriesRef.current) * 1000;
         retriesRef.current++;
-        setTimeout(connect, delay);
+        reconnectTimer.current = window.setTimeout(() => connectRef.current(), delay);
       }
     };
     ws.onerror = () => ws.close();
     wsRef.current = ws;
   }, [symbol, interval]);
+
+  connectRef.current = connect;
 
   useEffect(() => {
     connect();

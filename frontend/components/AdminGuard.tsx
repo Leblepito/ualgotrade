@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/hooks/useUser";
 import { Navbar } from "@/components/layout/Navbar";
@@ -49,12 +50,12 @@ export function AdminGuard({ children }: AdminGuardProps) {
             </div>
             <h2 className="text-xl font-bold font-display mb-2">{t("admin_access_denied_title")}</h2>
             <p className="text-sm text-slate-400 mb-6">{t("admin_access_denied_desc")}</p>
-            <a
+            <Link
               href="/"
               className="inline-flex items-center gap-2 px-6 py-2.5 bg-white/[0.04] border border-white/[0.06] text-sm font-medium text-slate-300 rounded-lg hover:bg-white/[0.08] transition-colors"
             >
               {t("admin_go_home")}
-            </a>
+            </Link>
           </div>
         </div>
       </div>
