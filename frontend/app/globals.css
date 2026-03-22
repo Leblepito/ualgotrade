@@ -27,6 +27,12 @@
   --u2-accent: #a855f7;
   --u2-accent-muted: rgba(168, 85, 247, 0.1);
 
+  /* CLAUDE.md Design System — exact brand colors */
+  --u2-cyan: #00f0ff;
+  --u2-green: #00ff88;
+  --u2-red: #ff3366;
+  --u2-yellow: #ffaa00;
+
   /* Status */
   --u2-success: #34d399;
   --u2-success-bg: rgba(52, 211, 153, 0.1);
