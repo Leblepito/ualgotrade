@@ -56,6 +56,56 @@ You are an expert debugger specializing in algorithmic trading bots for the u2Al
 5. **Fix:** Minimal, targeted change
 6. **Verify:** How to confirm the fix works
 
+## Hedge-Specific Debug Patterns
+
+From `docs/superpowers/specs/2026-03-15-defensive-hedge-system-design.md`:
+
+### Hedge Reduce SL/TP Desync (Module 1)
+- Symptom: After partial close, SL/TP quantities don't match remaining position
+- Where: `order_placer.py` — `update_sl_tp_after_reduce()`
+- Fix: Recalculate SL/TP quantity based on current position size after any reduce
+
+### Hedge Cancel Wrong positionSide (Module 2)
+- Symptom: Cancelling LONG SL also cancels SHORT SL
+- Where: `order_placer.py` — cancel logic
+- Fix: Filter by positionSide before cancel: `o.positionSide == target_side`
+
+### Hedge Action Not Handled (Module 3)
+- Symptom: Scanner produces `action="hedge"` but executor ignores it
+- Where: `executor.py` — action dispatch
+- Fix: Add "hedge" case to action handler, route to hedge coordinator
+
+### Hedge Lifecycle Undefined (Module 4)
+- Symptom: Hedge position opened but never managed (no SL/TP, no monitoring)
+- Where: `lifecycle.py` + `orchestrator.py`
+- Fix: Hedge positions must follow same lifecycle as primary: open → monitor → reduce → close
+
+## Order Seal Debugging
+
+From `docs/superpowers/specs/2026-03-19-order-seal-reconciliation-design.md`:
+
+- Symptom: Orders placed multiple times for same position
+- Check: `order_seal` flag in position state — is it set after first placement?
+- Check: Reconciler respects seal — does it skip sealed positions?
+- Fix: Set `order_seal = True` immediately after successful order placement
+
+## Common Issues (Extended)
+
+### Hedge Position Mismatch
+- Exchange shows hedge position, bot state doesn't track it
+- Usually caused by: `live_pos_map` keyed by symbol only (missing positionSide)
+- Fix: Key must be `(symbol, positionSide)` tuple
+
+### Fibonacci Range Miscalculation
+- Fib levels don't match expected values
+- Usually caused by: wrong swing high/low detection or inverted calculation
+- Check: `ai-engine/src/indicators/` for fib implementation
+
+### Cooperative Autonomy State Conflicts
+- EW-SMC and Hedge bot disagree on position state
+- Usually caused by: shared state not properly synchronized via message bus
+- Check: `ai-engine/src/core/message_bus.py` for publish/subscribe consistency
+
 ## Memory
 Save debugging insights:
 - Root causes of bugs you find

@@ -56,7 +56,18 @@ Plan subagent ile:
 6. Guvenlik riski var mi? (user input, API key, kod execution)
 ```
 
-### 1.4 Agent Teams (gerekiyorsa)
+### 1.4 Blueprint Lookup
+
+```
+Before starting work, check docs/superpowers/ for a matching spec/plan:
+1. Read .claude/skills/u2algo-feature-builder/references/blueprint-index.md
+2. If spec exists, read it for architecture context and constraints
+3. If plan exists, use its chunk structure for task breakdown
+4. Note any cross-blueprint dependencies (Depends On column)
+5. If no blueprint exists, proceed with standard feature-builder scaffolds
+```
+
+### 1.5 Agent Teams (gerekiyorsa)
 ```
 Paralel calisma gerekiyorsa:
 1. Her teammate'e NET dosya sinirlari ver
@@ -105,6 +116,25 @@ Her yeni user input icin:
 - LLM uretilen kod sandbox'ta mi calisiyor?
 ```
 
+### 2.5 Trading Invariant Check
+
+```
+Trading ile ilgili HER degisiklikte 13 invariant'i dogrula:
+1. Her pozisyona TAM 1 SL + max 2 TP — duplicate YASAK
+2. Position size <= %2 risk per trade
+3. Max 10 trade/gun
+4. Max %25 per asset exposure
+5. Kill switch %15 drawdown'da tetiklenir
+6. Hedge mode: LONG/SHORT bagimsiz track
+7. TP1 fill → SL breakeven'a tasi
+8. Reconciler ASLA mevcut order'i yeniden olusturmaz
+9. live_pos_map key: (symbol, positionSide) tuple — sadece symbol YASAK
+10. Hedge cooldown: 5 dakika ayni symbol'e hedge YASAK
+11. Hedge pozisyon sayisi <= max_hedge_positions (default 3)
+12. Order seal: bir kez yerlestirilen order tekrar yerlestirilmez
+13. Cancel operations positionSide-aware olmali
+```
+
 ---
 
 ## ASAMA 3: FAZ SONU KONTROL
@@ -148,12 +178,24 @@ Gerekiyorsa kontrol et:
 
 ### 3.5 Commit
 ```bash
-# Aciklayici commit mesaji
-git add -A
+# Aciklayici commit mesaji — degisen dosyalari tek tek ekle, git add -A KULLANMA
+git add <degisen-dosyalar>
 git commit -m "Faz X: [Ne yapildi] -- GYA verified"
 ```
 
-### 3.6 Deploy Oncesi (production push yapilacaksa)
+### 3.6 Bot Safety Verification (bot degisikligi varsa)
+
+```
+Bot kodu degistiyse u2algo-bot-safety skill checklist'ini uygula:
+- Kill switch DB persistence dogrula
+- Order deduplication dogrula
+- Position reconciliation dogrula
+- WebSocket health dogrula
+- Exchange config dogrula
+- Tek FAIL bile varsa deploy YAPMA
+```
+
+### 3.7 Deploy Oncesi (production push yapilacaksa)
 ```
 FULL CHECKLIST:
 - [ ] npm run build -> 0 error

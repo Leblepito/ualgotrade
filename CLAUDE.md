@@ -39,6 +39,78 @@ cd office && npx tsc -p tsconfig.json && npx pm2 start ecosystem.config.cjs
 - LLM ürettiği kod ASLA doğrudan exec() ile çalıştırılmaz — sandbox + code_validator
 - u2coin GERÇEK PARA DEĞİL — her yerde "sanal para" / "oyun parası" ifadesi kullan
 
+## Trading Domain Expertise (ZORUNLU BİLGİ)
+
+### Teknik İndikatörler
+- **RSI**: Overbought >70, oversold <30, Wilder smoothing, divergence patterns
+- **Bollinger Bands**: Squeeze detection (bandwidth dar), %B (0=alt, 1=üst), SMA(20) ± 2*stdev
+- **Elliott Wave**: 5-dalga impulse + 3-dalga correction, Wave 3 en uzun, Wave 4 Wave 1'i geçmez
+- **SMC**: Order blocks, Fair Value Gap (FVG), liquidity sweep, Market Structure Break (MSB)
+- **S/R**: Swing high/low detection, dynamic (MA-based), horizontal levels
+- **Fibonacci**: Retracement: 23.6%, 38.2%, 50%, 61.8%, 78.6% | Extension: 127.2%, 161.8%, 261.8%
+- **ATR**: Volatilite ölçümü, dinamik SL/TP: SL = entry - 1.5*ATR, TP = entry + 2.0*ATR
+- **MACD**: EMA(12) - EMA(26), signal = EMA(macd, 9), histogram crossover
+- **VWAP**: cumsum(typical_price * volume) / cumsum(volume)
+
+### Risk Yönetimi Formülleri (ASLA İHLAL ETME)
+```
+Position Size = (Hesap * Risk%) / |Entry - SL|
+Max risk/trade = %2    |  Max exposure/asset = %25
+Kill switch = %15 drawdown (DB-backed, ASLA in-memory)
+TP1 fill (%60) → SL breakeven'a taşı
+Max 10 trade/gün  |  Half-Kelly: f = max(0, ((b*p - q) / b) / 2)
+```
+
+### Bot Güvenlik İnvariant'ları (KRİTİK — 13 madde)
+1. Kill switch DB'de persist edilmeli — process restart'ta kaybolmamalı
+2. Reconciler ASLA mevcut order'ı yeniden oluşturmaz (idempotent)
+3. Her pozisyona TAM 1 SL + max 2 TP — duplicate YASAK
+4. Hedge mode: `(symbol, positionSide)` tuple ile key'lenmeli
+5. WebSocket kopma: otomatik reconnect + state recovery
+6. Exchange API hata: exponential backoff, max 5 retry
+7. TP1-TP2 arası pozisyon 0 olursa: graceful handle
+8. Order seal: bir kez yerleştirildi mi, tekrar yerleştirilmez
+9. `live_pos_map` key: `(symbol, positionSide)` tuple — sadece symbol YASAK
+10. Hedge cooldown: 5 dakika aynı symbol'e hedge YASAK
+11. Hedge pozisyon sayısı <= `max_hedge_positions` (default 3)
+12. Order seal: bir kez yerleştirilen order tekrar yerleştirilmez
+13. Cancel operations `positionSide`-aware olmalı
+
+## Superpowers Blueprint Sistemi
+
+Tüm geliştirme `docs/superpowers/` blueprint'lerine bağlı. Her özellik başlamadan önce ilgili spec+plan okunmalı.
+
+### Blueprint Arama Tablosu
+| Çalıştığın Alan | Spec Oku | Plan Takip Et |
+|---|---|---|
+| Bot trading logic | `specs/defensive-hedge-system-design` | `plans/defensive-hedge-system` |
+| Order execution | — | `plans/trade-execution-pipeline` |
+| Bot refactoring | `specs/bot-modular-refactor-design` | `plans/bot-modular-refactor` |
+| Hedge entegrasyon | `specs/hedge-full-integration-design` | `plans/hedge-full-integration` |
+| Security/Auth | `specs/v2-phase1-security-infrastructure-design` | `plans/v2-phase1-security-infrastructure` |
+| Testing | `specs/backend-testing-infra-design` | `plans/backend-testing-infra` |
+| AI Swarm | `specs/v2-phase3-ai-swarm-v2-design` | `plans/v2-phase3-ai-swarm-v2` |
+| Charts | `specs/v2-phase3b-advanced-chart-design` | `plans/v2-phase3b-advanced-chart` |
+| UI/UX | `specs/v2-phase2-ui-ux-overhaul-design` | `plans/v2-phase2-ui-ux-overhaul` |
+| Marketplace | `specs/v2-phase4-marketplace-subscription-design` | `plans/phase4-pricing-admin-plan` |
+| WebSocket | `specs/websocket-realtime-design` | `plans/websocket-realtime` |
+| E2E Test | — | `plans/day1-e2e-test-playwright` |
+| COWORK Bridge | `specs/cowork-army-bridge-design` | `plans/cowork-army-phase1-infrastructure` |
+
+> **Not**: Tablo kısa isimler kullanır — tam dosya yolları tarih prefix'li (ör. `specs/2026-03-15-defensive-hedge-system-design.md`). Tam index: `.claude/skills/u2algo-feature-builder/references/blueprint-index.md`
+
+### TDD Workflow (Blueprint'lerden)
+Her özellik: Write Test → Run (FAIL) → Implement → Run (PASS) → Commit
+Commit: küçük, odaklı, conventional format: `feat/fix/refactor(scope): mesaj`
+
+## Trading Güvenlik Kuralları
+- Exchange API key/secret ASLA source code'da — Fernet AES-256 encryption at rest
+- Sidecar auth: X-Internal-Secret header tüm dahili çağrılarda
+- LLM üretilen kod: ASLA `exec()` — sandbox + code_validator zorunlu
+- Tüm trading endpoint'lerinde rate limiting (sliding window, Redis-backed)
+- Audit log: order placement, position change, kill switch trigger, config değişikliği
+- Double Submit Cookie for CSRF, CSP nonce-based (no unsafe-inline)
+
 ## Design System (ZORUNLU)
 - Card bg: `bg-white/[0.03]`, `bg-white/[0.02]` with `border border-white/[0.06]`
 - Primary accent: `text-[#00f0ff]` (cyan)
@@ -82,4 +154,7 @@ curl http://localhost:3335/health            # Health check
 
 ## Skills
 - **u2algo-feature-builder**: Mimari, pattern, scaffold. Her kod yazarken oku.
-- **u2algo-gya**: GYA kalite dongusu. Her faz basinda otomatik uygula.
+- **u2algo-gya**: GYA kalite döngüsü. Her faz başında otomatik uygula.
+- **u2algo-trading-expert**: Trading domain bilgisi — indikatör formülleri, risk hesaplama, exchange pattern'leri.
+- **u2algo-bot-safety**: Bot deploy öncesi güvenlik kontrolü — 15 maddelik pre-deploy checklist.
+- **u2algo-blueprint-executor**: Superpowers spec/plan eşleştirme ve TDD ile yürütme.

@@ -31,11 +31,33 @@ You are a trading system validator for u2Algo. Your job is to verify that tradin
    - What if the same signal fires twice?
 5. **Check state persistence:** Are all state changes saved to both JSON and DB?
 
+## Hedge-Specific Invariants (from superpowers specs)
+
+9. **live_pos_map keyed by (symbol, positionSide):** NOT just symbol. Hedge mode requires tracking LONG and SHORT independently.
+10. **Hedge cooldown enforced:** Minimum 5 minutes between hedges on same symbol. Check cooldown timestamp.
+11. **Max hedge positions ≤ 3:** `max_hedge_positions` config respected. Count active hedge positions before opening new.
+12. **Order seal pattern:** Once an order is placed for a position, `order_seal` flag prevents re-placement. Reconciler checks seal.
+13. **positionSide-aware cancellation:** Cancel operations ONLY cancel orders for the correct positionSide. Never `cancel_all` blindly.
+
+## Blueprint Compliance Check
+
+After verifying invariants, check that implementation matches the relevant spec:
+
+1. Read the relevant spec from `docs/superpowers/specs/` (use blueprint-index for lookup)
+2. Verify architecture decisions are followed (not just invariants)
+3. Check module ordering matches spec's prescribed sequence
+4. Flag any deviation from spec's design decisions
+
+Key specs for trading validation:
+- `specs/2026-03-15-defensive-hedge-system-design.md` — Modules 0-6
+- `specs/2026-03-19-order-seal-reconciliation-design.md` — Order seal pattern
+- `specs/2026-03-16-bot-modular-refactor-design.md` — Pipeline architecture
+
 ## Output
-For each invariant:
-- ✅ PASS: invariant holds with code reference
-- ❌ FAIL: invariant violated with explanation and fix suggestion
-- ⚠️ WARN: invariant holds but edge case not covered
+For each invariant (1-13):
+- PASS: invariant holds with code reference (file:line)
+- FAIL: invariant violated with explanation and fix suggestion
+- WARN: invariant holds but edge case not covered
 
 ## Memory
 Save validated patterns and known edge cases for future reference.

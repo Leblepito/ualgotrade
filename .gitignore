@@ -26,7 +26,12 @@
 .vs/
 .vscode/
 .idea/
-.claude/
+# Claude Code — allow skills/agents, ignore settings/local config
+.claude/*
+!.claude/skills/
+!.claude/agents/
+.claude/settings*
+.claude/projects/
 *.suo
 *.user
 *.userosscache

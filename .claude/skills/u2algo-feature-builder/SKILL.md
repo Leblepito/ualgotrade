@@ -24,8 +24,109 @@ create strategies via prompt, backtest them, and deploy as automated trading bot
 
 ## Before writing ANY code
 
-Read `references/architecture-v2.md` for the full pattern catalog, component list,
-service map, and copy-pasteable scaffolds.
+1. Read `references/architecture-v2.md` for the full pattern catalog and scaffolds.
+2. Read `references/blueprint-index.md` — check if a superpowers spec/plan exists for this feature.
+3. If trading-related, also read `references/trading-patterns.md` for formulas.
+
+---
+
+## Blueprint-Driven Development
+
+Before starting any feature, check `references/blueprint-index.md` for a matching spec/plan.
+
+### If a spec exists:
+1. Read the spec in `docs/superpowers/specs/` — understand architecture decisions
+2. Follow its module ordering and constraints
+3. Note non-goals (what's explicitly out of scope)
+
+### If a plan exists:
+1. Read the plan in `docs/superpowers/plans/` — use its chunk/task structure
+2. Follow TDD workflow: Write Test → Run (FAIL) → Implement → Run (PASS) → Commit
+3. Track progress with TodoWrite per chunk step
+
+### If no blueprint exists:
+Follow the scaffolds below as usual.
+
+---
+
+## Trading Domain Scaffolds
+
+### New Bot Service Module
+```python
+# ai-engine/src/services/bot/new_module.py
+# Follows: orchestrator → scanner → executor → order_placer → reconciler chain
+
+from typing import Optional
+import logging
+
+logger = logging.getLogger(__name__)
+
+class NewModule:
+    """Module description — fits into bot pipeline at [position]."""
+
+    def __init__(self, config: dict, state: "BotState"):
+        self.config = config
+        self.state = state
+
+    async def process(self, market_data: dict) -> Optional[dict]:
+        """Called by orchestrator each scan cycle."""
+        # Implementation here
+        return None
+```
+
+### New Indicator
+```python
+# ai-engine/src/indicators/new_indicator.py
+import numpy as np
+from typing import List
+
+class NewIndicator:
+    def __init__(self, period: int = 14):
+        self.period = period
+
+    def calculate(self, closes: List[float]) -> dict:
+        arr = np.array(closes)
+        if len(arr) < self.period:
+            return {"value": None, "signal": "neutral"}
+        # Calculation using formulas from references/trading-patterns.md
+        return {"value": result, "signal": signal}
+```
+
+### New Signal Endpoint (with consensus)
+```python
+# ai-engine/src/api/endpoints/new_signal.py
+from fastapi import APIRouter, HTTPException
+
+router = APIRouter(prefix="/signals", tags=["signals"])
+
+@router.post("/new-type")
+async def generate_signal(request: SignalRequest):
+    # 1. Run indicators
+    # 2. Submit to consensus voting (orchestrator.py)
+    # 3. If approved, create signal record
+    # 4. Return signal with confidence score
+    pass
+```
+
+### New Exchange Adapter
+```python
+# ai-engine/src/services/exchanges/new_exchange.py
+from .base import ExchangeAdapter
+
+class NewExchangeAdapter(ExchangeAdapter):
+    """Extends base ABC — implement all abstract methods."""
+
+    async def place_order(self, symbol, side, order_type, quantity, **kwargs):
+        # Precision rules: LOT_SIZE, PRICE_FILTER, MIN_NOTIONAL
+        pass
+
+    async def get_position(self, symbol):
+        pass
+
+    async def cancel_order(self, symbol, order_id):
+        # MUST be positionSide-aware in hedge mode
+        pass
+```
 
 ---
 
@@ -37,7 +138,7 @@ service map, and copy-pasteable scaffolds.
 |-------|------|----------|
 | Frontend | Next.js 16 App Router, React 19, Tailwind CSS | `frontend/app/` |
 | AI Engine | Python FastAPI | Port 8000 (Railway: `ai-engine.railway.internal:8000`) |
-| Backend | C# .NET 8 | Port 8080 (Railway: `backend.railway.internal:8080`) |
+| Backend | C# .NET 9 | Port 8080 (Railway: `backend.railway.internal:8080`) |
 | Data | Binance WebSocket + REST | Direct + proxy |
 | Cache | Redis | Rate limiting, session, Celery queue |
 | DB | PostgreSQL | Railway managed |
