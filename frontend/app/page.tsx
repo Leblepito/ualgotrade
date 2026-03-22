@@ -6,6 +6,10 @@ import dynamic from "next/dynamic";
 import { Navbar } from "@/components/layout/Navbar";
 const Footer = dynamic(() => import("@/components/Footer").then(m => m.Footer), { ssr: true });
 import { useI18n } from "@/lib/i18n/context";
+import { Testimonials } from "@/components/landing/Testimonials";
+import { RiskDisclaimer } from "@/components/landing/RiskDisclaimer";
+import { FAQ } from "@/components/landing/FAQ";
+import { NewsletterCapture } from "@/components/landing/NewsletterCapture";
 import {
   Activity, BarChart3, Bot, BrainCircuit, ChartCandlestick,
   GraduationCap, Lock, Radio, Shield, Zap, ArrowRight,
@@ -296,6 +300,9 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ═══════ TESTIMONIALS ═══════ */}
+      <Testimonials />
+
       {/* ═══════ FEATURES — Bento Grid ═══════ */}
       <section className="py-24 px-4">
         <div className="max-w-6xl mx-auto">
@@ -425,6 +432,9 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ═══════ RISK DISCLAIMER ═══════ */}
+      <RiskDisclaimer />
+
       {/* ═══════ PRICING ═══════ */}
       <section className="py-24 px-4" style={{ background: "rgba(255,255,255,0.005)" }}>
         <div className="max-w-5xl mx-auto">
@@ -465,6 +475,12 @@ export default function Home() {
           </Reveal>
         </div>
       </section>
+
+      {/* ═══════ FAQ ═══════ */}
+      <FAQ />
+
+      {/* ═══════ NEWSLETTER ═══════ */}
+      <NewsletterCapture />
 
       {/* ═══════ FINAL CTA ═══════ */}
       <section className="relative py-24 px-4 overflow-hidden">
