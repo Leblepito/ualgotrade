@@ -9,6 +9,8 @@ import { NotificationBanner } from "@/components/NotificationBanner";
 import { JetBrains_Mono, Outfit } from "next/font/google";
 import { cn } from "@/lib/utils";
 import MobileNav from "@/components/layout/MobileNav";
+import { AnalyticsLoader } from "@/components/AnalyticsLoader";
+import { CookieConsent } from "@/components/CookieConsent";
 
 const inter = localFont({
   src: "./fonts/inter-var.woff2",
@@ -205,6 +207,8 @@ export default function RootLayout({
           <ConditionalOnboarding />
           <NotificationBanner />
           <MobileNav />
+          <AnalyticsLoader />
+          <CookieConsent />
         </I18nProvider>
       </body>
     </html>

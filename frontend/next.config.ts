@@ -34,11 +34,11 @@ const nextConfig: NextConfig = {
                         key: "Content-Security-Policy",
                         value: [
                             "default-src 'self'",
-                            `script-src 'self'${isDev ? " 'unsafe-eval'" : ""} 'unsafe-inline' https://js.stripe.com https://*.sentry.io`,
+                            `script-src 'self'${isDev ? " 'unsafe-eval'" : ""} 'unsafe-inline' https://js.stripe.com https://*.sentry.io https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms`,
                             "style-src 'self' 'unsafe-inline'",
                             "img-src 'self' data: https: blob:",
                             "font-src 'self' data:",
-                            "connect-src 'self' ws://localhost:* wss://*.u2algo.com https://*.u2algo.com https://*.sentry.io https://*.ingest.sentry.io https://api.stripe.com https://api.binance.com https://api1.binance.com https://api2.binance.com https://api3.binance.com https://api4.binance.com https://fapi.binance.com https://dapi.binance.com https://data-api.binance.vision https://testnet.binance.vision https://testnet.binancefuture.com wss://stream.binance.com wss://stream.binance.com:9443 wss://fstream.binance.com wss://dstream.binance.com wss://testnet.binance.vision",
+                            "connect-src 'self' ws://localhost:* wss://*.u2algo.com https://*.u2algo.com https://*.sentry.io https://*.ingest.sentry.io https://api.stripe.com https://api.binance.com https://api1.binance.com https://api2.binance.com https://api3.binance.com https://api4.binance.com https://fapi.binance.com https://dapi.binance.com https://data-api.binance.vision https://testnet.binance.vision https://testnet.binancefuture.com wss://stream.binance.com wss://stream.binance.com:9443 wss://fstream.binance.com wss://dstream.binance.com wss://testnet.binance.vision https://www.google-analytics.com https://region1.google-analytics.com https://www.clarity.ms",
                             "frame-src https://js.stripe.com",
                             "frame-ancestors 'none'",
                         ].join("; "),
