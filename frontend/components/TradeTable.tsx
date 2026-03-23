@@ -112,7 +112,7 @@ export function TradeTable({ trades }: TradeTableProps) {
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-white/[0.06]">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm" role="table" aria-label="Backtest trades" aria-rowcount={sortedTrades.length}>
           <thead>
             <tr className="bg-white/[0.02] border-b border-white/[0.06]">
               <th

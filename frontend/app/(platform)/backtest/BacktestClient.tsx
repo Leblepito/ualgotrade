@@ -327,7 +327,7 @@ function CompareTable({ entries }: { entries: CompareEntry[] }) {
         <p className="text-[10px] text-[var(--u2-text-muted)] mt-0.5">{withResults.length} strategies compared</p>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm" role="table" aria-label="Backtest comparison results">
           <thead>
             <tr className="border-b border-[var(--u2-border-subtle)]">
               <th className="text-left px-4 py-2.5 text-xs text-[var(--u2-text-muted)] font-medium font-display">Metric</th>
