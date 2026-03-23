@@ -446,6 +446,41 @@ public sealed class AdminController : ControllerBase
 
         return Ok(new { subscriptions = subs, page, size });
     }
+
+    /// <summary>Business metrics dashboard — key platform KPIs.</summary>
+    [HttpGet("metrics")]
+    public async Task<IActionResult> GetMetrics(CancellationToken ct)
+    {
+        await using var conn = await _ds.OpenConnectionAsync(ct);
+
+        async Task<long> Count(string sql)
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = sql;
+            var result = await cmd.ExecuteScalarAsync(ct);
+            return result is long l ? l : result is int i ? i : 0;
+        }
+
+        var usersTotal = await Count("SELECT COUNT(*) FROM app_user");
+        var usersActive7d = await Count("SELECT COUNT(*) FROM app_user WHERE last_login_at > NOW() - INTERVAL '7 days'");
+        var strategiesTotal = await Count("SELECT COUNT(*) FROM strategies");
+        var backtestsTotal = await Count("SELECT COUNT(*) FROM backtest_results");
+        var signalsToday = await Count("SELECT COUNT(*) FROM signals WHERE created_at > CURRENT_DATE");
+        var botsActive = await Count("SELECT COUNT(*) FROM bot_state WHERE status = 'running'");
+        var newsletterSubs = await Count("SELECT COUNT(*) FROM newsletter_subscribers WHERE unsubscribed_at IS NULL");
+
+        return Ok(new
+        {
+            users_total = usersTotal,
+            users_active_7d = usersActive7d,
+            strategies_total = strategiesTotal,
+            backtests_total = backtestsTotal,
+            signals_today = signalsToday,
+            bots_active = botsActive,
+            newsletter_subscribers = newsletterSubs,
+            timestamp = DateTime.UtcNow,
+        });
+    }
 }
 
 public sealed record GrantPremiumRequest(string Email);
