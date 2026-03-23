@@ -20,7 +20,10 @@ import {
 import BotStatusPanel, { KpiCard, KillSwitchBanner } from "./BotStatusPanel";
 import BotWalletPanel from "./BotWalletPanel";
 import BotTradeControls from "./BotTradeControls";
-import BotConfigPanel from "./BotConfigPanel";
+import dynamic from "next/dynamic";
+const BotConfigPanel = dynamic(() => import("./BotConfigPanel"), {
+  loading: () => <div className="animate-pulse bg-white/[0.03] rounded-xl h-96" />,
+});
 
 /* ================================================================== */
 /*  Skeleton loaders                                                     */

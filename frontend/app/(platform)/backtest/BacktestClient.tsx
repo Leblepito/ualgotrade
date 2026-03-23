@@ -4,7 +4,11 @@ import { useState, useCallback } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/Footer";
 import { BacktestSettings } from "@/components/BacktestSettings";
-import { BacktestResults } from "@/components/BacktestResults";
+import dynamic from "next/dynamic";
+const BacktestResults = dynamic(
+  () => import("@/components/BacktestResults").then((m) => m.BacktestResults),
+  { loading: () => <div className="animate-pulse bg-white/[0.03] rounded-xl h-64" /> },
+);
 import type { BacktestResult, BacktestFormState, IndicatorInfo } from "@/types/backtest";
 import { DEFAULT_FORM_STATE, formStateToRequest } from "@/types/backtest";
 import { postAuthed } from "@/lib/auth";
