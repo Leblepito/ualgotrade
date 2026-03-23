@@ -41,7 +41,6 @@ export function Testimonials() {
             {t("testimonials_title")}
           </h2>
           <p className="text-slate-400">
-            <span className="text-[#00f0ff] font-semibold">500+</span>{" "}
             {t("testimonials_subtitle")}
           </p>
         </div>

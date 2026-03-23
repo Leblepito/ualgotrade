@@ -10,6 +10,7 @@ import { Testimonials } from "@/components/landing/Testimonials";
 import { RiskDisclaimer } from "@/components/landing/RiskDisclaimer";
 import { FAQ } from "@/components/landing/FAQ";
 import { NewsletterCapture } from "@/components/landing/NewsletterCapture";
+import { TrustStrip } from "@/components/landing/TrustStrip";
 import {
   Activity, BarChart3, Bot, BrainCircuit, ChartCandlestick,
   GraduationCap, Lock, Radio, Shield, Zap, ArrowRight,
@@ -506,6 +507,9 @@ export default function Home() {
           </div>
         </Reveal>
       </section>
+
+      {/* ═══════ TRUST STRIP ═══════ */}
+      <TrustStrip />
 
       <Footer />
 

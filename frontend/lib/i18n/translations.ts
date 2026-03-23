@@ -367,7 +367,7 @@ export const translations = {
 
     // Landing Quick Wins — Testimonials
     testimonials_title: 'Trusted by Traders Worldwide',
-    testimonials_subtitle: 'active traders and growing',
+    testimonials_subtitle: 'A growing community of traders worldwide',
 
     // Landing Quick Wins — FAQ
     faq_title: 'Frequently Asked Questions',
@@ -737,7 +737,7 @@ export const translations = {
     cookie_decline: 'Reddet',
     risk_disclaimer: 'Trading önemli kayıp riski taşır. Geçmiş performans gelecekteki sonuçları garanti etmez. AI üretilen sinyaller yalnızca bilgi amaçlıdır ve yatırım tavsiyesi niteliği taşımaz. Kaybetmeyi göze alamayacağınızdan fazlasını asla yatırmayın.',
     testimonials_title: 'Dünya Genelinde Trader\'lar Güveniyor',
-    testimonials_subtitle: 'aktif trader ve büyümeye devam ediyor',
+    testimonials_subtitle: 'D\u00FCnya genelinde b\u00FCy\u00FCyen bir trader toplulu\u011Fu',
     faq_title: 'Sıkça Sorulan Sorular',
     faq_q1: 'u2Algo nedir?',
     faq_a1: 'u2Algo, piyasaları eş zamanlı analiz eden ve konsensüs ile sinyal üreten 5 AI ajanına sahip bir kripto analiz platformudur.',
@@ -1041,7 +1041,7 @@ export const translations = {
     cookie_decline: 'ปฏิเสธ',
     risk_disclaimer: 'การเทรดมีความเสี่ยงสูงต่อการขาดทุน ผลการดำเนินงานในอดีตไม่ได้รับประกันผลในอนาคต สัญญาณที่สร้างโดย AI มีไว้เพื่อการให้ข้อมูลเท่านั้น อย่าลงทุนเกินกว่าที่คุณยอมรับการสูญเสียได้',
     testimonials_title: 'ได้รับความไว้วางใจจากเทรดเดอร์ทั่วโลก',
-    testimonials_subtitle: 'เทรดเดอร์ที่ใช้งานอยู่และเติบโต',
+    testimonials_subtitle: 'ชุมชนเทรดเดอร์ที่เติบโตทั่วโลก',
     faq_title: 'คำถามที่พบบ่อย',
     faq_q1: 'u2Algo คืออะไร?',
     faq_a1: 'u2Algo เป็นแพลตฟอร์มวิเคราะห์คริปโตที่ขับเคลื่อนด้วย AI โดยมี 5 เอเจนต์วิเคราะห์ตลาดพร้อมกันและโหวตสัญญาณผ่านการลงคะแนน',
@@ -1345,7 +1345,7 @@ export const translations = {
     cookie_decline: 'رفض',
     risk_disclaimer: 'ينطوي التداول على مخاطر كبيرة للخسارة. الأداء السابق لا يضمن النتائج المستقبلية. إشارات الذكاء الاصطناعي لأغراض إعلامية فقط. لا تستثمر أكثر مما يمكنك تحمل خسارته.',
     testimonials_title: 'موثوق به من المتداولين حول العالم',
-    testimonials_subtitle: 'متداول نشط وفي نمو',
+    testimonials_subtitle: 'مجتمع متداولين متنامٍ حول العالم',
     faq_title: 'الأسئلة الشائعة',
     faq_q1: 'ما هو u2Algo؟',
     faq_a1: 'u2Algo هو منصة تحليل كريبتو مدعومة بالذكاء الاصطناعي مع 5 وكلاء يحللون الأسواق ويصوتون على الإشارات بالإجماع.',
@@ -1649,7 +1649,7 @@ export const translations = {
     cookie_decline: 'Отклонить',
     risk_disclaimer: 'Торговля связана со значительным риском убытков. Прошлые результаты не гарантируют будущих. AI-сигналы носят информационный характер. Не инвестируйте больше, чем можете позволить потерять.',
     testimonials_title: 'Доверие трейдеров по всему миру',
-    testimonials_subtitle: 'активных трейдеров и растём',
+    testimonials_subtitle: 'Растущее сообщество трейдеров по всему миру',
     faq_title: 'Часто задаваемые вопросы',
     faq_q1: 'Что такое u2Algo?',
     faq_a1: 'u2Algo — это платформа анализа криптовалют на базе AI с 5 агентами, которые анализируют рынки и голосуют за сигналы.',
@@ -1953,7 +1953,7 @@ export const translations = {
     cookie_decline: '拒绝',
     risk_disclaimer: '交易涉及重大损失风险。过去的表现不保证未来的结果。AI生成的信号仅供参考，不构成财务建议。切勿投资超出您承受能力的资金。',
     testimonials_title: '受到全球交易者信赖',
-    testimonials_subtitle: '活跃交易者并且持续增长',
+    testimonials_subtitle: '全球不断壮大的交易者社区',
     faq_title: '常见问题',
     faq_q1: '什么是u2Algo？',
     faq_a1: 'u2Algo是一个AI驱动的加密货币分析平台，拥有5个代理同时分析市场并通过共识投票信号。',
