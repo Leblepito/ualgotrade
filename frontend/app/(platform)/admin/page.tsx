@@ -154,6 +154,21 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [activity, setActivity] = useState<any[]>([]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [metrics, setMetrics] = useState<any>(null);
+
+  // Fetch business metrics (auto-refresh every 60s)
+  useEffect(() => {
+    const load = () => {
+      fetch(`${API_BASE}/api/admin/metrics`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => { if (data) setMetrics(data); })
+        .catch(() => {});
+    };
+    load();
+    const iv = setInterval(load, 60_000);
+    return () => clearInterval(iv);
+  }, []);
 
   useEffect(() => {
     fetch(`${API_BASE}/api/admin/stats`, { credentials: "include" })
@@ -355,6 +370,25 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Business Metrics (from /api/admin/metrics, auto-refresh 60s) */}
+      {metrics && (
+        <div className="mb-8">
+          <h2 className="text-xs font-semibold uppercase tracking-wider mb-4" style={{ color: "var(--u2-text-muted)" }}>
+            Business Metrics
+          </h2>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard label="Strategies" value={metrics.strategies_total ?? 0} accent="#00f0ff"
+              icon={<svg className="w-4 h-4 text-[#00f0ff]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>} />
+            <StatCard label="Backtests" value={metrics.backtests_total ?? 0} accent="#a855f7"
+              icon={<svg className="w-4 h-4 text-[#a855f7]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg>} />
+            <StatCard label="Signals Today" value={metrics.signals_today ?? 0} accent="#00ff88"
+              icon={<svg className="w-4 h-4 text-[#00ff88]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9.348 14.651a3.75 3.75 0 010-5.303m5.304 0a3.75 3.75 0 010 5.303m-7.425 2.122a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.808-3.808-9.98 0-13.789m13.788 0c3.808 3.808 3.808 9.981 0 13.79M12 12h.008v.007H12V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" /></svg>} />
+            <StatCard label="Newsletter Subs" value={metrics.newsletter_subscribers ?? 0} accent="#ffaa00"
+              icon={<svg className="w-4 h-4 text-[#ffaa00]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" /></svg>} />
+          </div>
+        </div>
+      )}
 
       {/* Quick Links */}
       <div>
