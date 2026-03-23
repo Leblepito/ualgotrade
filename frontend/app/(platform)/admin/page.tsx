@@ -202,7 +202,7 @@ export default function AdminDashboardPage() {
         <h1 className="text-2xl font-bold font-display mb-1" style={{ color: "var(--u2-text-primary)" }}>
           {t("admin_dashboard_title")}
         </h1>
-        <p className="text-sm" style={{ color: "var(--u2-text-muted)" }}>
+        <p className="text-sm" suppressHydrationWarning style={{ color: "var(--u2-text-muted)" }}>
           Platform health overview — {new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
         </p>
       </div>
