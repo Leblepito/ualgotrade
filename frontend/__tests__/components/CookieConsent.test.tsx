@@ -69,4 +69,53 @@ describe("CookieConsent", () => {
     expect(dispatchSpy).toHaveBeenCalledWith(expect.any(Event));
     dispatchSpy.mockRestore();
   });
+
+  describe("focus trap", () => {
+    it("Tab on last button cycles focus to first button", () => {
+      render(<CookieConsent />);
+      const buttons = screen.getAllByRole("button");
+      const firstBtn = buttons[0];
+      const lastBtn = buttons[buttons.length - 1];
+
+      // Focus last button
+      lastBtn.focus();
+      expect(document.activeElement).toBe(lastBtn);
+
+      // Press Tab (no shift) while on last button — should cycle to first
+      fireEvent.keyDown(document, { key: "Tab", shiftKey: false });
+      expect(document.activeElement).toBe(firstBtn);
+    });
+
+    it("Shift+Tab on first button cycles focus to last button", () => {
+      render(<CookieConsent />);
+      const buttons = screen.getAllByRole("button");
+      const firstBtn = buttons[0];
+      const lastBtn = buttons[buttons.length - 1];
+
+      // Focus first button
+      firstBtn.focus();
+      expect(document.activeElement).toBe(firstBtn);
+
+      // Press Shift+Tab while on first button — should cycle to last
+      fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+      expect(document.activeElement).toBe(lastBtn);
+    });
+
+    it("non-Tab key does not affect focus", () => {
+      render(<CookieConsent />);
+      const buttons = screen.getAllByRole("button");
+      const firstBtn = buttons[0];
+
+      firstBtn.focus();
+      fireEvent.keyDown(document, { key: "Enter" });
+      // Focus should remain on the first button
+      expect(document.activeElement).toBe(firstBtn);
+    });
+  });
+
+  it("does not render when consent is 'declined' in localStorage", () => {
+    localStorage.setItem("u2algo_cookie_consent", "declined");
+    render(<CookieConsent />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });

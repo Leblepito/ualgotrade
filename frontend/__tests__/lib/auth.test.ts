@@ -15,6 +15,10 @@ import {
   signOut,
   postJson,
   getJson,
+  patchJson,
+  refreshAccessToken,
+  validate2FA,
+  validateBackupCode,
 } from "@/lib/auth";
 
 // ---------- helpers ----------
@@ -215,5 +219,144 @@ describe("getJson", () => {
       .mockReturnValueOnce(mockFetchResponse(401, {}, false));
 
     await expect(getJson("/api/data")).rejects.toThrow("Unauthorized");
+  });
+});
+
+// ---------- patchJson ----------
+
+describe("patchJson", () => {
+  it("returns parsed JSON on success", async () => {
+    const body = { updated: true };
+    (global.fetch as jest.Mock).mockReturnValue(mockFetchResponse(200, body));
+
+    const result = await patchJson("/api/resource/1", { name: "new" });
+
+    expect(result).toEqual(body);
+    const [url, opts] = (global.fetch as jest.Mock).mock.calls[0];
+    expect(url).toBe("/api/resource/1");
+    expect(opts.method).toBe("PATCH");
+  });
+
+  it("retries after 401 if refresh succeeds", async () => {
+    const successBody = { patched: true };
+
+    (global.fetch as jest.Mock)
+      .mockReturnValueOnce(mockFetchResponse(401, {}, false))
+      .mockReturnValueOnce(mockFetchResponse(200, {}, true))
+      .mockReturnValueOnce(mockFetchResponse(200, successBody, true));
+
+    const result = await patchJson("/api/resource/1", { name: "new" });
+
+    expect(result).toEqual(successBody);
+    expect(global.fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("throws with error message from response body", async () => {
+    (global.fetch as jest.Mock).mockReturnValue(
+      mockFetchResponse(422, { error: "Validation failed" }, false),
+    );
+
+    await expect(patchJson("/api/resource/1", {})).rejects.toThrow("Validation failed");
+  });
+});
+
+// ---------- refreshAccessToken ----------
+
+describe("refreshAccessToken", () => {
+  it("returns AuthResult and sets token on success", async () => {
+    const authResult = {
+      userId: "u1",
+      email: "a@b.com",
+      displayName: "Test",
+      roles: [],
+    };
+    (global.fetch as jest.Mock).mockReturnValue(mockFetchResponse(200, authResult));
+
+    const result = await refreshAccessToken();
+
+    expect(result).toEqual(authResult);
+    expect(sessionStorage.getItem("fp_signed_in")).toBe("1");
+  });
+
+  it("throws on failure", async () => {
+    (global.fetch as jest.Mock).mockReturnValue(
+      mockFetchResponse(401, { error: "Token expired" }, false),
+    );
+
+    await expect(refreshAccessToken()).rejects.toThrow("Token expired");
+  });
+});
+
+// ---------- validate2FA ----------
+
+describe("validate2FA", () => {
+  it("sets token and dispatches auth-change on success", async () => {
+    const data = { userId: "u1", email: "a@b.com" };
+    (global.fetch as jest.Mock).mockReturnValue(mockFetchResponse(200, data));
+
+    const handler = jest.fn();
+    window.addEventListener("auth-change", handler);
+
+    const result = await validate2FA("tmp-token", "123456");
+
+    expect(result).toEqual(data);
+    expect(sessionStorage.getItem("fp_signed_in")).toBe("1");
+    // setAccessToken dispatches once, then validate2FA dispatches again
+    expect(handler).toHaveBeenCalled();
+
+    window.removeEventListener("auth-change", handler);
+  });
+
+  it("throws error on failure", async () => {
+    (global.fetch as jest.Mock).mockReturnValue(
+      mockFetchResponse(400, { error: "Wrong code" }, false),
+    );
+
+    await expect(validate2FA("tmp-token", "000000")).rejects.toThrow("Wrong code");
+  });
+});
+
+// ---------- validateBackupCode ----------
+
+describe("validateBackupCode", () => {
+  it("sets token and dispatches auth-change on success", async () => {
+    const data = { userId: "u1", email: "a@b.com" };
+    (global.fetch as jest.Mock).mockReturnValue(mockFetchResponse(200, data));
+
+    const result = await validateBackupCode("tmp-token", "backup-abc");
+
+    expect(result).toEqual(data);
+    expect(sessionStorage.getItem("fp_signed_in")).toBe("1");
+  });
+});
+
+// ---------- postJson non-401 error branches ----------
+
+describe("postJson error branches", () => {
+  it("throws generic message when error response has no JSON body", async () => {
+    // Return a response where .json() rejects (no parseable body)
+    (global.fetch as jest.Mock).mockReturnValue(
+      Promise.resolve({
+        ok: false,
+        status: 500,
+        json: () => Promise.reject(new Error("not json")),
+      } as unknown as Response),
+    );
+
+    await expect(postJson("/api/fail", {})).rejects.toThrow("Request failed: 500");
+  });
+});
+
+// ---------- tryRefresh network error ----------
+
+describe("tryRefresh network error (via postJson 401 path)", () => {
+  it("throws Unauthorized when refresh fetch throws network error", async () => {
+    (global.fetch as jest.Mock)
+      // First call: original request returns 401
+      .mockReturnValueOnce(mockFetchResponse(401, {}, false))
+      // Second call: refresh throws network error
+      .mockReturnValueOnce(Promise.reject(new Error("Network error")));
+
+    await expect(postJson("/api/test", {})).rejects.toThrow("Unauthorized");
   });
 });

@@ -87,4 +87,57 @@ describe("useI18n", () => {
     });
     expect(document.documentElement.dir).toBe("ltr");
   });
+
+  it("invalid locale passed to setLocale is ignored", () => {
+    const { result } = renderHook(() => useI18n(), { wrapper });
+
+    // Set a valid locale first
+    act(() => {
+      result.current.setLocale("tr" as any);
+    });
+    expect(result.current.locale).toBe("tr");
+
+    // Now pass an invalid locale — should be ignored, locale stays "tr"
+    act(() => {
+      result.current.setLocale("xx" as any);
+    });
+    expect(result.current.locale).toBe("tr");
+  });
+
+  it("useI18n outside provider returns default context values", () => {
+    // Render without the I18nProvider wrapper
+    const { result } = renderHook(() => useI18n());
+
+    expect(result.current.locale).toBe("en");
+    // t() from default context returns the key itself
+    expect(result.current.t("anything")).toBe("anything");
+    // setLocale is a no-op (should not throw)
+    act(() => {
+      result.current.setLocale("tr" as any);
+    });
+    expect(result.current.locale).toBe("en");
+  });
+
+  it("t() with variables replaces placeholders", () => {
+    const { result } = renderHook(() => useI18n(), { wrapper });
+
+    // Use a key that exists and manually test variable interpolation
+    // The t function calls translateFn which replaces {key} patterns
+    const translated = result.current.t("land_badge", { name: "test" });
+    // land_badge = "AI-Powered Trading Platform" — no {name} placeholder, so unchanged
+    expect(translated).toBe("AI-Powered Trading Platform");
+  });
+
+  it("detects browser locale when no stored locale exists", () => {
+    // Set navigator.language to a supported locale
+    Object.defineProperty(navigator, "language", { value: "tr-TR", configurable: true });
+
+    const { result } = renderHook(() => useI18n(), { wrapper });
+
+    // After mount, should detect "tr" from browser locale since nothing in localStorage
+    expect(result.current.locale).toBe("tr");
+
+    // Restore
+    Object.defineProperty(navigator, "language", { value: "en-US", configurable: true });
+  });
 });

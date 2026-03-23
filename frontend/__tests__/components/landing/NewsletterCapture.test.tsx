@@ -101,4 +101,62 @@ describe("NewsletterCapture", () => {
     expect(screen.getByText("newsletter_title")).toBeInTheDocument();
     expect(screen.getByText("newsletter_subtitle")).toBeInTheDocument();
   });
+
+  it("server error (500) shows generic error message", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => ({ error: "internal" }),
+    });
+
+    render(<NewsletterCapture />);
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "fail@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "newsletter_submit" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("newsletter_error_invalid")).toBeInTheDocument();
+    });
+  });
+
+  it("empty email (whitespace only) does not submit", async () => {
+    render(<NewsletterCapture />);
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "   " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "newsletter_submit" }));
+
+    // fetch should not have been called since trim() yields empty string
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("loading state shows '...' text on button", async () => {
+    // Never resolve fetch so we stay in loading state
+    mockFetch.mockReturnValueOnce(new Promise(() => {}));
+
+    render(<NewsletterCapture />);
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "load@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "newsletter_submit" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button")).toHaveTextContent("...");
+    });
+  });
+
+  it("network error shows generic error message", async () => {
+    mockFetch.mockRejectedValueOnce(new Error("Network failure"));
+
+    render(<NewsletterCapture />);
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "net@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "newsletter_submit" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("newsletter_error_invalid")).toBeInTheDocument();
+    });
+  });
 });
