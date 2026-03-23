@@ -128,6 +128,70 @@ public sealed class ResendEmailService : IEmailService
         await SendAsync(payload, ct);
     }
 
+    public async Task SendChurnPreventionAsync(string toEmail, string displayName, DateTime lastLogin, CancellationToken ct = default)
+    {
+        var name = string.IsNullOrWhiteSpace(displayName) ? "Trader" : displayName;
+        var days = (int)(DateTime.UtcNow - lastLogin).TotalDays;
+
+        var payload = new
+        {
+            from = $"{_options.FromName} <{_options.FromEmail}>",
+            to = new[] { toEmail },
+            subject = "We miss you at u2Algo",
+            html = $"""
+                    <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;">
+                      <h2 style="color:#00f0ff;">Hey {System.Net.WebUtility.HtmlEncode(name)}, we miss you!</h2>
+                      <p style="color:#333;line-height:1.6;">
+                        It's been {days} days since your last visit. While you were away, our AI agents have been busy analyzing markets.
+                      </p>
+                      <div style="margin:20px 0;">
+                        <a href="{_options.BaseUrl}/signals"
+                           style="display:inline-block;padding:12px 24px;background:#2563eb;color:#fff;border-radius:6px;text-decoration:none;font-weight:600;">
+                          See What You Missed
+                        </a>
+                      </div>
+                      <p style="font-size:13px;color:#666;">
+                        Your account and all your strategies are still safe and waiting for you.
+                      </p>
+                    </div>
+                    """
+        };
+
+        await SendAsync(payload, ct);
+    }
+
+    public async Task SendTrialReminderAsync(string toEmail, string displayName, int daysLeft, CancellationToken ct = default)
+    {
+        var name = string.IsNullOrWhiteSpace(displayName) ? "Trader" : displayName;
+        var urgency = daysLeft <= 1 ? "expires tomorrow" : $"expires in {daysLeft} days";
+
+        var payload = new
+        {
+            from = $"{_options.FromName} <{_options.FromEmail}>",
+            to = new[] { toEmail },
+            subject = $"Your u2Algo plan {urgency}",
+            html = $"""
+                    <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;">
+                      <h2 style="color:#ffaa00;">{System.Net.WebUtility.HtmlEncode(name)}, your plan {urgency}</h2>
+                      <p style="color:#333;line-height:1.6;">
+                        Your current subscription is ending soon. Renew to keep access to Pro/Premium features.
+                      </p>
+                      <div style="margin:20px 0;">
+                        <a href="{_options.BaseUrl}/pricing"
+                           style="display:inline-block;padding:12px 24px;background:#2563eb;color:#fff;border-radius:6px;text-decoration:none;font-weight:600;">
+                          Renew Now
+                        </a>
+                      </div>
+                      <p style="font-size:13px;color:#666;">
+                        After expiry, your account will revert to the Free plan. Your data and strategies will be preserved.
+                      </p>
+                    </div>
+                    """
+        };
+
+        await SendAsync(payload, ct);
+    }
+
     private async Task SendAsync(object payload, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(_options.ApiKey))

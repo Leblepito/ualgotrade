@@ -207,6 +207,7 @@ builder.Services.AddHostedService<FinancePlatform.API.Services.AdminSeedService>
 builder.Services.AddSingleton<FinancePlatform.API.Services.WalletService>();
 builder.Services.AddHostedService<FinancePlatform.API.Services.PredictionSettlementService>();
 builder.Services.AddHostedService<FinancePlatform.API.Services.BotBetSettlementService>();
+builder.Services.AddHostedService<FinancePlatform.API.Services.EmailDripService>();
 
 // Encryption Service — AES-256-GCM for sensitive data (e.g., TOTP secrets)
 var masterKey = builder.Configuration["Encryption:MasterKey"]
