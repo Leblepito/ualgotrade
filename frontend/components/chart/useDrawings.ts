@@ -17,9 +17,9 @@ export function useDrawings(
 ) {
   const drawingStateRef = useRef<DrawingState>(drawingState ?? createDrawingState());
   const activeToolRef = useRef(activeTool);
-  // eslint-disable-next-line react-hooks/immutability
+   
   activeToolRef.current = activeTool;
-  // eslint-disable-next-line react-hooks/immutability
+   
   if (drawingState) drawingStateRef.current = drawingState;
   const tempDrawingRef = useRef<Drawing | null>(null);
 

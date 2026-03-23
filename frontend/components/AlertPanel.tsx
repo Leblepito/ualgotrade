@@ -107,7 +107,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
     useEffect(() => {
         if (typeof window === "undefined") return;
         const joined = window.localStorage.getItem("ukeytr_telegram_joined");
-        // eslint-disable-next-line react-hooks/set-state-in-effect
+         
         setTelegramReady(joined === "1");
     }, []);
 

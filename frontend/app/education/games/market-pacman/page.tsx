@@ -110,7 +110,7 @@ export default function MarketPacManPage() {
     frameCounter: 0,
   });
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+   
   const initGame = useCallback((fullReset = false) => {
     const st = engine.current;
 

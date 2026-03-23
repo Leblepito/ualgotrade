@@ -21,7 +21,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
     }
   }, []);
 
-  // eslint-disable-next-line react-hooks/immutability
+   
   const toggle = useCallback(() => {
     setDark((d) => {
       const next = !d;

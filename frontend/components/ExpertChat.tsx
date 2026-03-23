@@ -228,7 +228,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
     const guestNote = isGuest && !guestQuestionUsed
       ? "\n\n\uD83C\uDF81 " + t("chat_guest_free_note")
       : "";
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+     
     setMessages([
       {
         role: "assistant",
@@ -237,7 +237,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
         timestamp: new Date(),
       },
     ]);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+     
     setShowPrompts(true);
   }, [ageGroup, isGuest, guestQuestionUsed, t]);
 

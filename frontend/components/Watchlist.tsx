@@ -30,7 +30,7 @@ export function Watchlist({ onSelect, className = "" }: WatchlistProps) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setWatchlist(saved);
     } catch {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+       
       setWatchlist([]);
     }
   }, []);

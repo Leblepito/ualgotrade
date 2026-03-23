@@ -104,7 +104,7 @@ export default function BotDashboard() {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+     
     fetchSwarmSignals();
     signalPollRef.current = setInterval(fetchSwarmSignals, isWsConnected ? 30_000 : 15_000);
     return () => { if (signalPollRef.current) clearInterval(signalPollRef.current); };
@@ -190,7 +190,7 @@ export default function BotDashboard() {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+     
     refresh();
     const iv = setInterval(refresh, 3_000);
     return () => clearInterval(iv);

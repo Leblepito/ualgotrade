@@ -28,7 +28,7 @@ function TickerItem({ ticker }: TickerItemProps) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setFlash("up");
     } else if (ticker.price < prevPriceRef.current) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+       
       setFlash("down");
     }
     prevPriceRef.current = ticker.price;
