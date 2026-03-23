@@ -1,5 +1,7 @@
 # u2ALGO — AI-Powered Algorithmic Trading Platform
 
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js) ![.NET](https://img.shields.io/badge/.NET-9.0-purple?logo=dotnet) ![Python](https://img.shields.io/badge/Python-3.12-blue?logo=python) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-blue?logo=postgresql) ![Railway](https://img.shields.io/badge/Railway-deployed-green?logo=railway) ![Tests](https://img.shields.io/badge/tests-258%20unit%20%2B%2014%20E2E-brightgreen)
+
 A polyglot monorepo combining a .NET trading backend, Next.js frontend, Python AI agent swarm, automated trading bots, and a mobile app for algorithmic cryptocurrency trading.
 
 ## Architecture
@@ -37,7 +39,7 @@ PostgreSQL    Python AI Engine (internal)
 | **cockpit** | Next.js 15 | 3003 | Admin/operations dashboard |
 | **mobile** | React Native (Expo) | — | iOS & Android trading app |
 | **bots** | Python | — | Automated trading bots (arbitrage, EW-SMC, hedge) |
-| **PostgreSQL** | PostgreSQL 15+ | 5432 | Shared database (27 migrations) |
+| **PostgreSQL** | PostgreSQL 15+ | 5432 | Shared database (52 migrations) |
 
 ## Quick Start
 
@@ -120,7 +122,7 @@ u2Algo/
 │   │   ├── pricing/        → Subscription plans
 │   │   ├── signals/        → Signal feed
 │   │   └── swarm/          → AI swarm dashboard
-│   ├── components/         → 47 UI components
+│   ├── components/         → 135+ UI components
 │   ├── contexts/           → React contexts
 │   ├── hooks/              → Custom hooks
 │   ├── lib/                → Utilities (auth, fetcher, schemas, etc.)
@@ -142,12 +144,33 @@ u2Algo/
 │   ├── arbitrage-bot/      → Cross-exchange arbitrage
 │   ├── ew-smc-trader/      → Elliott Wave + SMC strategy
 │   └── hedge-bot/          → Hedging strategy
-├── database/postgres/      → 27 PostgreSQL migration files
+├── database/postgres/      → 52 PostgreSQL migration files
 ├── agents/                 → Agent specification docs
 ├── docs/                   → Architecture & deployment docs
 ├── scripts/                → Setup and utility scripts
 ├── docker-compose.yml      → 7-service orchestration
 └── deploy.sh               → Railway deployment automation
+```
+
+## Available Scripts
+
+```bash
+# Frontend
+cd frontend && npm run dev       # Development server (port 3000)
+cd frontend && npm run build     # Production build
+cd frontend && npm run lint      # ESLint check
+cd frontend && npx jest          # Unit tests (258 tests)
+cd frontend && npx playwright test  # E2E tests (14 specs)
+cd frontend && ANALYZE=true npm run build  # Bundle analysis
+
+# Backend
+cd backend && dotnet run --project src/FinancePlatform.API  # Dev server (port 8080)
+cd backend && dotnet build       # Build check
+cd backend && dotnet test        # Unit tests
+
+# AI Engine
+cd ai-engine && uvicorn src.main:app --reload  # Dev server (port 8000)
+cd ai-engine && python -m pytest               # Unit tests (40 test files)
 ```
 
 ## AI Agent Swarm
@@ -207,7 +230,7 @@ The platform uses a hierarchical multi-agent system with consensus voting:
 - Lesson progress tracking
 
 ### Platform
-- Multi-language support (next-intl)
+- Multi-language support (6 languages: EN, TR, TH, AR, RU, ZH)
 - Dark/light theme
 - Mobile app (iOS & Android)
 - WebSocket real-time updates
