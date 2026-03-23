@@ -261,14 +261,14 @@ public sealed class AdminController : ControllerBase
         cmd.CommandText = @"
             SELECT
                 (SELECT COUNT(*) FROM app_user WHERE status != 'deleted') AS total_users,
-                (SELECT COUNT(*) FROM subscription WHERE status = 'active') AS active_subscriptions,
+                (SELECT COUNT(*) FROM user_subscription WHERE status = 'active') AS active_subscriptions,
                 (SELECT COUNT(*) FROM app_user WHERE created_at >= now() - INTERVAL '24 hours' AND status != 'deleted') AS daily_signups,
                 (SELECT COUNT(*) FROM app_user WHERE is_banned = true) AS banned_users,
-                (SELECT COUNT(*) FROM app_user u LEFT JOIN subscription s ON s.user_id = u.id AND s.status = 'active' WHERE COALESCE(s.plan_code, 'free') = 'free' AND u.status != 'deleted') AS free_count,
-                (SELECT COUNT(*) FROM subscription WHERE status = 'active' AND plan_code = 'pro') AS pro_count,
-                (SELECT COUNT(*) FROM subscription WHERE status = 'active' AND plan_code = 'premium') AS premium_count,
-                (SELECT COUNT(*) FROM subscription WHERE status = 'active' AND plan_code = 'pro' AND provider != 'admin_grant') AS pro_paid,
-                (SELECT COUNT(*) FROM subscription WHERE status = 'active' AND plan_code = 'premium' AND provider != 'admin_grant') AS premium_paid";
+                (SELECT COUNT(*) FROM app_user u LEFT JOIN user_subscription s ON s.user_id = u.id AND s.status = 'active' WHERE COALESCE(s.plan_code, 'free') = 'free' AND u.status != 'deleted') AS free_count,
+                (SELECT COUNT(*) FROM user_subscription WHERE status = 'active' AND plan_code = 'pro') AS pro_count,
+                (SELECT COUNT(*) FROM user_subscription WHERE status = 'active' AND plan_code = 'premium') AS premium_count,
+                (SELECT COUNT(*) FROM user_subscription WHERE status = 'active' AND plan_code = 'pro' AND provider != 'admin_grant') AS pro_paid,
+                (SELECT COUNT(*) FROM user_subscription WHERE status = 'active' AND plan_code = 'premium' AND provider != 'admin_grant') AS premium_paid";
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         if (!await reader.ReadAsync(ct))
@@ -416,8 +416,8 @@ public sealed class AdminController : ControllerBase
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = $@"
             SELECT u.id, u.email, s.plan_code, s.status, s.provider,
-                   s.period_start, s.period_end, s.created_at
-            FROM subscription s
+                   s.current_period_start, s.current_period_end, s.created_at
+            FROM user_subscription s
             JOIN app_user u ON u.id = s.user_id
             {where}
             ORDER BY s.created_at DESC
@@ -437,7 +437,7 @@ public sealed class AdminController : ControllerBase
                 email = reader.GetString(1),
                 planCode = reader.GetString(2),
                 status = reader.GetString(3),
-                provider = reader.GetString(4),
+                provider = reader.IsDBNull(4) ? null : reader.GetString(4),
                 periodStart = reader.IsDBNull(5) ? (DateTime?)null : reader.GetDateTime(5),
                 periodEnd = reader.IsDBNull(6) ? (DateTime?)null : reader.GetDateTime(6),
                 createdAt = reader.GetDateTime(7),
@@ -455,10 +455,14 @@ public sealed class AdminController : ControllerBase
 
         async Task<long> Count(string sql)
         {
-            await using var cmd = conn.CreateCommand();
-            cmd.CommandText = sql;
-            var result = await cmd.ExecuteScalarAsync(ct);
-            return result is long l ? l : result is int i ? i : 0;
+            try
+            {
+                await using var cmd = conn.CreateCommand();
+                cmd.CommandText = sql;
+                var result = await cmd.ExecuteScalarAsync(ct);
+                return result is long l ? l : result is int i ? i : 0;
+            }
+            catch { return 0; } // Table may not exist yet
         }
 
         var usersTotal = await Count("SELECT COUNT(*) FROM app_user");

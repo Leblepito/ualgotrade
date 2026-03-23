@@ -883,7 +883,7 @@ public class PostgresAuthRepository : IAuthRepository
 
     public async Task<string?> GetSubscriptionEndAsync(Guid userId, CancellationToken ct)
     {
-        const string sql = "SELECT current_period_end FROM subscription WHERE user_id = @uid AND status = 'active' LIMIT 1";
+        const string sql = "SELECT current_period_end FROM user_subscription WHERE user_id = @uid AND status = 'active' LIMIT 1";
         await using var conn = await _db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("uid", userId);
