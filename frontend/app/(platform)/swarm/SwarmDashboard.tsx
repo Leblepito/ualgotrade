@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { fetcher, postApi } from "@/lib/fetcher";
 import { Navbar } from "@/components/layout/Navbar";
 import { AgentStatusCard as AgentStatusCardLegacy } from "@/components/AgentStatusCard";
 import { AgentStatusCard } from "@/components/swarm/AgentStatusCard";
@@ -348,13 +349,13 @@ export default function SwarmDashboard() {
   // Fetch all REST data
   const fetchRestData = useCallback(async () => {
     const [statusRes, signalsRes, botRes] = await Promise.allSettled([
-      fetch("/api/swarm?action=status").then((r) => r.ok ? r.json() : null),
-      fetch("/api/swarm?action=signals&limit=20").then((r) => r.ok ? r.json() : null),
-      fetch("/api/swarm?action=bot-status").then((r) => r.ok ? r.json() : null),
+      fetcher<SwarmStatus>("/api/swarm?action=status").catch(() => null),
+      fetcher<{ signals: TradingSignal[] }>("/api/swarm?action=signals&limit=20").catch(() => null),
+      fetcher<Record<string, unknown>>("/api/swarm?action=bot-status").catch(() => null),
     ]);
 
     if (statusRes.status === "fulfilled" && statusRes.value) {
-      setRestSwarmStatus(statusRes.value as SwarmStatus);
+      setRestSwarmStatus(statusRes.value);
     }
 
     if (signalsRes.status === "fulfilled" && signalsRes.value?.signals) {
@@ -362,10 +363,10 @@ export default function SwarmDashboard() {
     }
 
     if (botRes.status === "fulfilled" && botRes.value) {
-      const bot = botRes.value;
+      const bot = botRes.value as Record<string, number | null>;
       setPortfolio({
         date: new Date().toISOString(),
-        total_value: bot.portfolio_usdt + (bot.total_pnl || 0),
+        total_value: (bot.portfolio_usdt ?? 0) + (bot.total_pnl || 0),
         total_pnl: bot.total_pnl || 0,
         total_pnl_pct: bot.total_pnl_pct || 0,
         win_rate: bot.win_rate != null ? bot.win_rate / 100 : null,
@@ -392,14 +393,8 @@ export default function SwarmDashboard() {
   const handleScan = async () => {
     setScanning(true);
     try {
-      const res = await fetch("/api/swarm?action=scan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ symbols: ["BTCUSDT", "ETHUSDT"] }),
-      });
-      if (res.ok) {
-        setTimeout(fetchRestData, 1500);
-      }
+      await postApi("/api/swarm?action=scan", { symbols: ["BTCUSDT", "ETHUSDT"] });
+      setTimeout(fetchRestData, 1500);
     } catch (err) {
       console.error("Scan failed:", err);
     } finally {
@@ -445,8 +440,7 @@ export default function SwarmDashboard() {
 
   useEffect(() => {
     if (!latestApprovedSignal?.id) return;
-    fetch(`/api/swarm?action=consensus&signal_id=${latestApprovedSignal.id}`)
-      .then(r => r.ok ? r.json() : null)
+    fetcher<{ votes?: Array<{ agent: string; vote: "approve" | "reject" | "abstain"; confidence: number }> }>(`/api/swarm?action=consensus&signal_id=${latestApprovedSignal.id}`)
       .then(data => {
         if (data) setConsensusData(data);
       })

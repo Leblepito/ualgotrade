@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useMemo, useEffect } from "react";
+import { fetcher } from "@/lib/fetcher";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { LiveTickerBar } from "@/components/LiveTickerBar";
@@ -116,11 +117,8 @@ export default function AnalysisPage() {
     if (!selectedSymbol) return;
     const fetchHistory = async () => {
       try {
-        const res = await fetch(`/api/bot?action=trade-history&symbol=${selectedSymbol}&limit=20`);
-        if (res.ok) {
-          const data = await res.json();
-          setTradeHistory(data);
-        }
+        const data = await fetcher<ClosedTrade[]>(`/api/bot?action=trade-history&symbol=${selectedSymbol}&limit=20`);
+        setTradeHistory(data);
       } catch { /* silent */ }
     };
     fetchHistory();
@@ -141,8 +139,7 @@ export default function AnalysisPage() {
 
       await Promise.all(TIMEFRAMES.map(async (tf) => {
         try {
-          const res = await fetch(`/api/bot?action=scan&symbol=${selectedSymbol}&timeframe=${tf}`);
-          const data = await res.json();
+          const data = await fetcher<{ setups?: ScanSetup[] }>(`/api/bot?action=scan&symbol=${selectedSymbol}&timeframe=${tf}`);
           setMultiTfResults((prev) => ({
             ...prev,
             [tf]: {
@@ -164,8 +161,7 @@ export default function AnalysisPage() {
       setScanResults([]);
       setScanError(null);
       try {
-        const res = await fetch(`/api/bot?action=scan&symbol=${selectedSymbol}&timeframe=${selectedTf}`);
-        const data = await res.json();
+        const data = await fetcher<{ setups?: ScanSetup[] }>(`/api/bot?action=scan&symbol=${selectedSymbol}&timeframe=${selectedTf}`);
         if (data.setups && data.setups.length > 0) {
           setScanResults(data.setups);
         } else {

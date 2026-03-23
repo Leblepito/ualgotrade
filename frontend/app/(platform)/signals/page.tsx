@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { fetcher, postApi } from "@/lib/fetcher";
 import { Navbar } from "@/components/layout/Navbar";
 import { SignalFeed } from "@/components/SignalFeed";
 import { LiveTickerBar } from "@/components/LiveTickerBar";
@@ -79,9 +80,7 @@ export default function SignalsPage() {
   // REST fallback
   const fetchSignals = useCallback(async () => {
     try {
-      const res = await fetch("/api/swarm?action=signals&limit=50");
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await fetcher<{ signals: TradingSignal[] }>("/api/swarm?action=signals&limit=50");
       if (data.signals && Array.isArray(data.signals)) setRestSignals(data.signals);
     } catch { /* keep existing */ }
   }, []);
@@ -98,23 +97,15 @@ export default function SignalsPage() {
     setScanning(true);
     setScanResult(null);
     try {
-      const res = await fetch("/api/swarm?action=scan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          symbols: selectedSymbols.map((s) => s.endsWith("USDT") ? s : `${s}USDT`),
-          timeframes: selectedTimeframes,
-        }),
+      const data = await postApi<{ scanned?: number }>("/api/swarm?action=scan", {
+        symbols: selectedSymbols.map((s) => s.endsWith("USDT") ? s : `${s}USDT`),
+        timeframes: selectedTimeframes,
       });
-      const data = await res.json();
-      if (res.ok) {
-        setScanResult(`Scan complete — ${data.scanned || 0} symbols analyzed`);
-        setTimeout(fetchSignals, 1500);
-      } else {
-        setScanResult(`Scan failed: ${data.error || "unknown error"}`);
-      }
-    } catch {
-      setScanResult("AI Engine unreachable");
+      setScanResult(`Scan complete — ${data.scanned || 0} symbols analyzed`);
+      setTimeout(fetchSignals, 1500);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "unknown error";
+      setScanResult(msg === "Session expired" ? "AI Engine unreachable" : `Scan failed: ${msg}`);
     } finally {
       setScanning(false);
     }
