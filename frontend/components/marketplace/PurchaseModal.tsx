@@ -1,11 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { postApi } from "@/lib/fetcher";
 import { useCoinBalance } from "@/hooks/useCoinBalance";
 import { Button } from "@/components/ui/Button";
-
-const API_BASE = apiBaseUrl();
 
 interface PurchaseModalProps {
   isOpen: boolean;
@@ -53,14 +51,7 @@ export function PurchaseModal({
     setLoadingState("coin");
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/marketplace/purchase-with-coins`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ indicatorSlug: itemSlug }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Purchase failed");
+      await postApi("/api/marketplace/purchase-with-coins", { indicatorSlug: itemSlug });
       onSuccess();
       onClose();
     } catch (err) {
@@ -74,14 +65,7 @@ export function PurchaseModal({
     setLoadingState("card");
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/stripe/checkout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ itemSlug, itemType: category }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Checkout failed");
+      const data = await postApi<{ url?: string }>("/api/stripe/checkout", { itemSlug, itemType: category });
       if (data.url) window.location.href = data.url;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Checkout failed");

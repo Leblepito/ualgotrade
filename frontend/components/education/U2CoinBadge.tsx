@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Coins } from "lucide-react";
+import { fetcher } from "@/lib/fetcher";
 
 interface U2CoinBadgeProps {
   userId: string;
@@ -15,11 +16,8 @@ export default function U2CoinBadge({ userId, className = "" }: U2CoinBadgeProps
     if (!userId) return;
     const fetchBalance = async () => {
       try {
-        const res = await fetch(`/api/u2coin?action=balance&userId=${encodeURIComponent(userId)}`);
-        if (res.ok) {
-          const data = await res.json();
-          setBalance(data.balance ?? 0);
-        }
+        const data = await fetcher<{ balance?: number }>(`/api/u2coin?action=balance&userId=${encodeURIComponent(userId)}`);
+        setBalance(data.balance ?? 0);
       } catch {
         /* silent */
       }

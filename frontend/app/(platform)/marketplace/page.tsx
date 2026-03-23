@@ -3,8 +3,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
-import { apiBaseUrl } from "@/lib/publicEnv";
 import { Footer } from "@/components/Footer";
+import { fetcher } from "@/lib/fetcher";
 import { useUser } from "@/hooks/useUser";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -206,8 +206,6 @@ function categoryLabel(cat: string): string {
 /*  Component                                                           */
 /* ------------------------------------------------------------------ */
 
-const API_BASE = apiBaseUrl();
-
 export default function MarketplacePage() {
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [searchRaw, setSearchRaw] = useState("");
@@ -235,11 +233,8 @@ export default function MarketplacePage() {
   const fetchIndicators = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/marketplace/indicators`, { credentials: "include" });
-      if (res.ok) {
-        const data = await res.json();
-        setIndicators(data);
-      }
+      const data = await fetcher<MarketplaceItem[]>("/api/marketplace/indicators");
+      setIndicators(data);
     } catch {
       setIndicators([]);
     } finally {

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { getAccessToken } from "@/lib/auth";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { postApi, ApiError } from "@/lib/fetcher";
 import { useI18n } from "@/lib/i18n/context";
 import { ChatShell, type ChatMessage } from "@/components/chat/ChatShell";
 
@@ -188,7 +188,6 @@ const MENTORS: Record<AgeGroup, { nameKey: string; emoji: string; greetingKey: s
 /*  API                                                                 */
 /* ------------------------------------------------------------------ */
 
-const API_BASE = apiBaseUrl();
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                           */
@@ -258,35 +257,11 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
     setShowPrompts(false);
 
     try {
-      const res = await fetch(`${API_BASE}/api/ai/expert`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: userMsg.content, ageGroup, tradingStyle }),
-        credentials: "include",
+      const data = await postApi<{ reply?: string; agent?: string; isGuestRestricted?: boolean }>("/api/ai/expert", {
+        message: userMsg.content,
+        ageGroup,
+        tradingStyle,
       });
-
-      // Handle 429 — guest limit reached
-      if (res.status === 429) {
-        const err429 = await res.json().catch(() => null);
-        if (isGuest) {
-          localStorage.setItem("u2algo_guest_q", "1");
-          setGuestQuestionUsed(true);
-        }
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: "assistant",
-            content: err429?.message || t("chat_guest_limit_fallback"),
-            agent: "u2Algo Guide",
-            timestamp: new Date(),
-          },
-        ]);
-        return;
-      }
-
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-      const data = await res.json();
 
       // If guest got a successful response, mark their question as used
       if (isGuest) {
@@ -310,6 +285,24 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
         setGuestQuestionUsed(true);
       }
     } catch (err) {
+      // Handle 429 — guest limit reached
+      if (err instanceof ApiError && err.status === 429) {
+        if (isGuest) {
+          localStorage.setItem("u2algo_guest_q", "1");
+          setGuestQuestionUsed(true);
+        }
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            content: err.message || t("chat_guest_limit_fallback"),
+            agent: "u2Algo Guide",
+            timestamp: new Date(),
+          },
+        ]);
+        return;
+      }
+
       setMessages((prev) => [
         ...prev,
         {

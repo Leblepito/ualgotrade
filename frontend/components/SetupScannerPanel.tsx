@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useTradingContext } from "@/contexts/TradingContext";
+import { fetcher } from "@/lib/fetcher";
 
 interface Setup {
   setup_type: string;
@@ -32,14 +33,11 @@ export function SetupScannerPanel({ symbol: symbolProp, timeframe: timeframeProp
   const scan = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(
+      const data = await fetcher<{ setups?: Setup[] }>(
         `/api/bot?action=scan&symbol=${symbol}&timeframe=${timeframe}`
       );
-      if (res.ok) {
-        const data = await res.json();
-        setSetups(data.setups || []);
-        setLastScan(new Date().toLocaleTimeString());
-      }
+      setSetups(data.setups || []);
+      setLastScan(new Date().toLocaleTimeString());
     } catch { /* silent */ }
     setLoading(false);
   }, [symbol, timeframe]);

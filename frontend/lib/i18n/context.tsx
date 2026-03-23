@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { LOCALES, DEFAULT_LOCALE, isRTL, type Locale } from "./locales";
 import { t as translateFn, type TranslationKey } from "./translations";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { patchApi } from "@/lib/fetcher";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                               */
@@ -114,13 +114,5 @@ export function useI18n() {
 async function syncLocaleWithBackend(locale: Locale): Promise<void> {
   if (typeof window === "undefined") return;
 
-  const base = apiBaseUrl();
-  await fetch(`${base}/api/account/language`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ language: locale }),
-    credentials: "include",
-  });
+  await patchApi("/api/account/language", { language: locale });
 }

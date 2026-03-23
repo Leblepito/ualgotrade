@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { ChatShell, type ChatMessage } from "@/components/chat/ChatShell";
+import { postApi } from "@/lib/fetcher";
 import React from "react";
 
 /* ------------------------------------------------------------------ */
@@ -77,15 +78,13 @@ export default function DrWaveChat({
         ? `[Context: ${pageContext}]\n\n${text.trim()}`
         : text.trim();
 
-      const res = await fetch("/api/dr-wave", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: fullMessage }),
-      });
-
-      const content = res.ok
-        ? (await res.json()).result || "Dr. Wave is thinking..."
-        : "Dr. Wave is resting right now. Please try again soon.";
+      let content: string;
+      try {
+        const data = await postApi<{ result?: string }>("/api/dr-wave", { message: fullMessage });
+        content = data.result || "Dr. Wave is thinking...";
+      } catch {
+        content = "Dr. Wave is resting right now. Please try again soon.";
+      }
 
       const assistantMsg: ChatMessage = {
         role: "assistant",

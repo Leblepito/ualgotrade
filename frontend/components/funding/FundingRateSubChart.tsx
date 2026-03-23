@@ -9,7 +9,7 @@ import {
   type Time,
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { fetcher } from "@/lib/fetcher";
 
 interface FundingRateSubChartProps {
   symbol: string;
@@ -288,18 +288,11 @@ export default function FundingRateSubChart({
 
         try {
           if (isInitial && attempt === 0) setDataLoading(true);
-          const base = apiBaseUrl();
           const normalizedSymbol = symbol.replace(/USDT$/, "").replace(/BUSD$/, "") + "USDT";
-          const res = await fetch(
-            `${base}/api/FundingRate/btc/history?symbol=${normalizedSymbol}&limit=200`,
-            { signal: ac.signal, cache: "no-store" },
+          const data = await fetcher<FundingRateHistoryItem[]>(
+            `/api/FundingRate/btc/history?symbol=${normalizedSymbol}&limit=200`,
+            { signal: ac.signal },
           );
-          if (cancelled) return;
-          if (!res.ok) {
-            lastError = `Funding rate API error: ${res.status}`;
-            continue; // retry
-          }
-          const data = (await res.json()) as FundingRateHistoryItem[];
           if (cancelled) return;
           if (!data.length) {
             setEmptyData(true);
@@ -338,10 +331,7 @@ export default function FundingRateSubChart({
 
     const fetchAggregated = async () => {
       try {
-        const base = apiBaseUrl();
-        const res = await fetch(`${base}/api/FundingRate/btc/debug`, { cache: "no-store" });
-        if (!res.ok || cancelled) return;
-        const json = (await res.json()) as DebugResponse;
+        const json = await fetcher<DebugResponse>("/api/FundingRate/btc/debug");
         if (cancelled) return;
         setAggregated(json.aggregated);
         setExchangeCount(json.current.count);

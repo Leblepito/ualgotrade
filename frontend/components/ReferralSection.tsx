@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useI18n } from "@/lib/i18n/context";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { fetcher, postApi } from "@/lib/fetcher";
 import { Users, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
@@ -13,31 +13,20 @@ export function ReferralSection() {
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const base = apiBaseUrl();
-
   useEffect(() => {
-    fetch(`${base}/api/referral/stats`, { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
+    fetcher<{ code: string; referral_count: number; total_bonus_earned: number }>("/api/referral/stats")
       .then((data) => {
-        if (data) {
-          setCode(data.code);
-          setStats({ referral_count: data.referral_count, total_bonus_earned: data.total_bonus_earned });
-        }
+        setCode(data.code);
+        setStats({ referral_count: data.referral_count, total_bonus_earned: data.total_bonus_earned });
       })
       .catch(() => {});
-  }, [base]);
+  }, []);
 
   const generateCode = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${base}/api/referral/generate`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setCode(data.code);
-      }
+      const data = await postApi<{ code: string }>("/api/referral/generate", {});
+      setCode(data.code);
     } catch { /* silent */ }
     setLoading(false);
   };

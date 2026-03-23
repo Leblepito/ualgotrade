@@ -4,11 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/hooks/useUser";
-import { getAccessToken } from "@/lib/auth";
-import { apiBaseUrl } from "@/lib/publicEnv";
 import { Navbar } from "@/components/layout/Navbar";
-
-const API_BASE = apiBaseUrl();
+import { fetcher, patchApi, postApi } from "@/lib/fetcher";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -136,27 +133,20 @@ export default function NotificationsSettingsPage() {
 
   // Fetch saved preferences
   const fetchPrefs = useCallback(async () => {
-    const token = getAccessToken();
-    if (!token) return;
     try {
-      const res = await fetch(`${API_BASE}/api/account/notification-prefs`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const data = await fetcher<NotificationPrefs>("/api/account/notification-prefs");
+      setPrefs({
+        telegramChatId: data.telegramChatId ?? null,
+        discordWebhookUrl: data.discordWebhookUrl ?? null,
+        emailNotifications: data.emailNotifications ?? true,
+        notifyTradeExecuted: data.notifyTradeExecuted ?? true,
+        notifyPredictionResolved: data.notifyPredictionResolved ?? true,
+        notifyBotStatus: data.notifyBotStatus ?? true,
+        notifyDailySummary: data.notifyDailySummary ?? true,
+        notifyStrategyGenerated: data.notifyStrategyGenerated ?? false,
+        notifyEmergencyStop: data.notifyEmergencyStop ?? true,
       });
-      if (res.ok) {
-        const data = await res.json();
-        setPrefs({
-          telegramChatId: data.telegramChatId ?? null,
-          discordWebhookUrl: data.discordWebhookUrl ?? null,
-          emailNotifications: data.emailNotifications ?? true,
-          notifyTradeExecuted: data.notifyTradeExecuted ?? true,
-          notifyPredictionResolved: data.notifyPredictionResolved ?? true,
-          notifyBotStatus: data.notifyBotStatus ?? true,
-          notifyDailySummary: data.notifyDailySummary ?? true,
-          notifyStrategyGenerated: data.notifyStrategyGenerated ?? false,
-          notifyEmergencyStop: data.notifyEmergencyStop ?? true,
-        });
-        setDiscordInput(data.discordWebhookUrl ?? "");
-      }
+      setDiscordInput(data.discordWebhookUrl ?? "");
     } catch {
       // Silently fall back to defaults
     } finally {
@@ -171,8 +161,6 @@ export default function NotificationsSettingsPage() {
   }, [user, fetchPrefs]);
 
   const handleSave = async () => {
-    const token = getAccessToken();
-    if (!token) return;
     setSaving(true);
     setSaveMsg(null);
     try {
@@ -180,22 +168,11 @@ export default function NotificationsSettingsPage() {
         ...prefs,
         discordWebhookUrl: discordInput.trim() || null,
       };
-      const res = await fetch(`${API_BASE}/api/account/notification-prefs`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(body),
-      });
-      if (res.ok) {
-        setSaveMsg({ type: "ok", text: "Preferences saved." });
-        setPrefs((p) => ({ ...p, discordWebhookUrl: body.discordWebhookUrl }));
-      } else {
-        setSaveMsg({ type: "err", text: "Failed to save. Please try again." });
-      }
+      await patchApi("/api/account/notification-prefs", body);
+      setSaveMsg({ type: "ok", text: "Preferences saved." });
+      setPrefs((p) => ({ ...p, discordWebhookUrl: body.discordWebhookUrl }));
     } catch {
-      setSaveMsg({ type: "err", text: "Network error. Please try again." });
+      setSaveMsg({ type: "err", text: "Failed to save. Please try again." });
     } finally {
       setSaving(false);
     }
@@ -206,22 +183,10 @@ export default function NotificationsSettingsPage() {
     if (!webhook) return;
     setTestingDiscord(true);
     try {
-      const token = getAccessToken();
-      const res = await fetch(`${API_BASE}/api/account/notification-prefs/test-discord`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token ?? ""}`,
-        },
-        body: JSON.stringify({ webhookUrl: webhook }),
-      });
-      if (res.ok) {
-        setSaveMsg({ type: "ok", text: "Test message sent to Discord!" });
-      } else {
-        setSaveMsg({ type: "err", text: "Discord test failed. Check the webhook URL." });
-      }
+      await postApi("/api/account/notification-prefs/test-discord", { webhookUrl: webhook });
+      setSaveMsg({ type: "ok", text: "Test message sent to Discord!" });
     } catch {
-      setSaveMsg({ type: "err", text: "Could not reach Discord. Check the URL." });
+      setSaveMsg({ type: "err", text: "Discord test failed. Check the webhook URL." });
     } finally {
       setTestingDiscord(false);
     }

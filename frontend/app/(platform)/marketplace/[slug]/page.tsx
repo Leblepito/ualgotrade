@@ -5,8 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/Footer";
-import { apiBaseUrl } from "@/lib/publicEnv";
 import { useUser } from "@/hooks/useUser";
+import { fetcher, postApi, ApiError } from "@/lib/fetcher";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -72,8 +72,6 @@ function categoryStyle(cat: string): string {
   }
 }
 
-const API_BASE = apiBaseUrl();
-
 /* ------------------------------------------------------------------ */
 /*  Page Component                                                      */
 /* ------------------------------------------------------------------ */
@@ -99,16 +97,14 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
     const fetchItem = async () => {
       setLoading(true);
       try {
-        const res = await fetch(`${API_BASE}/api/marketplace/indicators/${slug}`, { credentials: "include" });
-        if (res.status === 404) { setNotFound(true); return; }
-        if (res.ok) {
-          const data = await res.json();
-          setItem(data);
+        const data = await fetcher<ItemDetail>(`/api/marketplace/indicators/${slug}`);
+        setItem(data);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
+          setNotFound(true);
         } else {
           setNotFound(true);
         }
-      } catch {
-        setNotFound(true);
       } finally {
         setLoading(false);
       }
@@ -122,19 +118,12 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
     if (item.isFree) {
       setPurchasing(true);
       try {
-        const res = await fetch(`${API_BASE}/api/marketplace/purchase`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ indicatorSlug: item.slug, paymentRef: "free" }),
-        });
-        if (!res.ok) {
-          const d = await res.json().catch(() => null);
-          throw new Error(d?.error || "Activation failed");
-        }
+        await postApi("/api/marketplace/purchase", { indicatorSlug: item.slug, paymentRef: "free" });
         setToast("Item activated!");
-        const refreshRes = await fetch(`${API_BASE}/api/marketplace/indicators/${slug}`, { credentials: "include" });
-        if (refreshRes.ok) setItem(await refreshRes.json());
+        try {
+          const refreshed = await fetcher<ItemDetail>(`/api/marketplace/indicators/${slug}`);
+          setItem(refreshed);
+        } catch { /* ignore refresh failure */ }
       } catch (err) {
         setToast(err instanceof Error ? err.message : "Activation failed");
       } finally {
@@ -147,21 +136,12 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
 
   const handleReviewSubmit = async (rating: number, comment: string) => {
     if (!item) return;
-    const res = await fetch(`${API_BASE}/api/marketplace/review`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ indicatorSlug: item.slug, rating, reviewText: comment }),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => null);
-      throw new Error(data?.error || "Failed to submit review");
-    }
+    await postApi("/api/marketplace/review", { indicatorSlug: item.slug, rating, reviewText: comment });
     setToast("Review submitted!");
     // Refresh reviews
     try {
-      const refreshRes = await fetch(`${API_BASE}/api/marketplace/indicators/${slug}`, { credentials: "include" });
-      if (refreshRes.ok) setItem(await refreshRes.json());
+      const refreshed = await fetcher<ItemDetail>(`/api/marketplace/indicators/${slug}`);
+      setItem(refreshed);
     } catch { /* ignore */ }
   };
 
@@ -442,8 +422,10 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
           category={item.category}
           onSuccess={async () => {
             setToast("Purchase complete!");
-            const refreshRes = await fetch(`${API_BASE}/api/marketplace/indicators/${slug}`, { credentials: "include" });
-            if (refreshRes.ok) setItem(await refreshRes.json());
+            try {
+              const refreshed = await fetcher<ItemDetail>(`/api/marketplace/indicators/${slug}`);
+              setItem(refreshed);
+            } catch { /* ignore refresh failure */ }
           }}
         />
       )}

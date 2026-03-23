@@ -7,6 +7,7 @@ import { getAccessToken, patchJson } from "@/lib/auth";
 import { useUser } from "@/hooks/useUser";
 import { useI18n } from "@/lib/i18n/context";
 import { apiBaseUrl } from "@/lib/publicEnv";
+import { fetcher, postApi, patchApi, deleteApi } from "@/lib/fetcher";
 import { LOCALES, LOCALE_FLAGS, LOCALE_NAMES, type Locale } from "@/lib/i18n/locales";
 import { Navbar } from "@/components/layout/Navbar";
 import { Input } from "@/components/ui/Input";
@@ -28,8 +29,6 @@ function PlanBadge({ plan }: { plan: string }) {
   const labels: Record<string, string> = { free: "Free", pro: "Pro", premium: "Premium" };
   return <Badge variant={variant}>{labels[key] || key}</Badge>;
 }
-
-const API_BASE = apiBaseUrl();
 
 interface NotifPrefs {
   emailSignals: boolean;
@@ -121,8 +120,8 @@ export default function SettingsPage() {
     if (!me) return;
     setNotifLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/account/notification-prefs`, { credentials: "include" });
-      if (res.ok) setNotifPrefs(await res.json());
+      const data = await fetcher<NotifPrefs>("/api/account/notification-prefs");
+      setNotifPrefs(data);
     } catch { /* ignore */ } finally {
       setNotifLoading(false);
     }
@@ -133,13 +132,7 @@ export default function SettingsPage() {
   const saveNotifPrefs = async () => {
     setNotifSaving(true);
     try {
-      const res = await fetch(`${API_BASE}/api/account/notification-prefs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(notifPrefs),
-      });
-      if (!res.ok) throw new Error();
+      await patchApi("/api/account/notification-prefs", notifPrefs);
       setSaveMsg(t("settings_saved"));
       setTimeout(() => setSaveMsg(null), 3000);
     } catch {
@@ -153,8 +146,8 @@ export default function SettingsPage() {
     if (!me) return;
     setSessionsLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/account/sessions`, { credentials: "include" });
-      if (res.ok) setSessions(await res.json());
+      const data = await fetcher<typeof sessions>("/api/account/sessions");
+      setSessions(data);
     } catch { /* ignore */ } finally {
       setSessionsLoading(false);
     }
@@ -167,14 +160,7 @@ export default function SettingsPage() {
     setPwSaving(true);
     setPwMsg(null);
     try {
-      const res = await fetch(`${API_BASE}/api/account/change-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to change password");
+      const data = await postApi<{ message?: string }>("/api/account/change-password", { currentPassword, newPassword });
       setPwMsg({ text: data.message || "Password changed successfully.", ok: true });
       setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
     } catch (err) {
@@ -187,7 +173,7 @@ export default function SettingsPage() {
   const handleRevokeSession = async (sessionId: string) => {
     setRevokingSession(sessionId);
     try {
-      await fetch(`${API_BASE}/api/account/sessions/${sessionId}`, { method: "DELETE", credentials: "include" });
+      await deleteApi(`/api/account/sessions/${sessionId}`);
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
     } catch { /* ignore */ } finally {
       setRevokingSession(null);

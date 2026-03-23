@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useI18n } from "@/lib/i18n/context";
 import { trackEvent } from "@/lib/analytics";
+import { postApi, ApiError } from "@/lib/fetcher";
 
 export function NewsletterCapture() {
   const { t, locale } = useI18n();
@@ -15,26 +16,19 @@ export function NewsletterCapture() {
     setStatus("loading");
 
     try {
-      const res = await fetch("/api/newsletter/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), locale }),
-      });
-
-      if (res.ok) {
-        setStatus("success");
-        setEmail("");
-        trackEvent("newsletter_subscribe");
-      } else {
-        await res.json();
-        setStatus("error");
-        if (res.status === 409) setErrorMsg(t("newsletter_error_exists"));
-        else if (res.status === 400) setErrorMsg(t("newsletter_error_invalid"));
-        else setErrorMsg(t("newsletter_error_invalid"));
-      }
-    } catch {
+      await postApi("/api/newsletter/subscribe", { email: email.trim(), locale });
+      setStatus("success");
+      setEmail("");
+      trackEvent("newsletter_subscribe");
+    } catch (err) {
       setStatus("error");
-      setErrorMsg(t("newsletter_error_invalid"));
+      if (err instanceof ApiError && err.status === 409) {
+        setErrorMsg(t("newsletter_error_exists"));
+      } else if (err instanceof ApiError && err.status === 400) {
+        setErrorMsg(t("newsletter_error_invalid"));
+      } else {
+        setErrorMsg(t("newsletter_error_invalid"));
+      }
     }
   };
 

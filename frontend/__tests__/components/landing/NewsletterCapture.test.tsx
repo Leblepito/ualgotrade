@@ -13,13 +13,21 @@ jest.mock("@/lib/analytics", () => ({
   trackEvent: jest.fn(),
 }));
 
-const mockFetch = jest.fn();
-beforeAll(() => {
-  global.fetch = mockFetch;
-});
+const mockPostApi = jest.fn();
+jest.mock("@/lib/fetcher", () => ({
+  postApi: (...args: unknown[]) => mockPostApi(...args),
+  ApiError: class extends Error {
+    status: number;
+    constructor(status: number, message: string) {
+      super(message);
+      this.status = status;
+      this.name = "ApiError";
+    }
+  },
+}));
 
 beforeEach(() => {
-  mockFetch.mockReset();
+  mockPostApi.mockReset();
 });
 
 describe("NewsletterCapture", () => {
@@ -31,12 +39,8 @@ describe("NewsletterCapture", () => {
     expect(screen.getByRole("button", { name: "newsletter_submit" })).toBeInTheDocument();
   });
 
-  it("submit with valid email calls fetch", async () => {
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({}),
-    });
+  it("submit with valid email calls postApi", async () => {
+    mockPostApi.mockResolvedValueOnce({ success: true });
 
     render(<NewsletterCapture />);
     const input = screen.getByRole("textbox");
@@ -46,20 +50,15 @@ describe("NewsletterCapture", () => {
     fireEvent.click(button);
 
     await waitFor(() => {
-      expect(mockFetch).toHaveBeenCalledWith("/api/newsletter/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: "test@example.com", locale: "en" }),
+      expect(mockPostApi).toHaveBeenCalledWith("/api/newsletter/subscribe", {
+        email: "test@example.com",
+        locale: "en",
       });
     });
   });
 
   it("success shows newsletter_success text", async () => {
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({}),
-    });
+    mockPostApi.mockResolvedValueOnce({ success: true });
 
     render(<NewsletterCapture />);
     fireEvent.change(screen.getByRole("textbox"), {
@@ -73,11 +72,8 @@ describe("NewsletterCapture", () => {
   });
 
   it("409 shows newsletter_error_exists text", async () => {
-    mockFetch.mockResolvedValueOnce({
-      ok: false,
-      status: 409,
-      json: async () => ({ error: "exists" }),
-    });
+    const { ApiError } = jest.requireMock("@/lib/fetcher");
+    mockPostApi.mockRejectedValueOnce(new ApiError(409, "Already subscribed"));
 
     render(<NewsletterCapture />);
     fireEvent.change(screen.getByRole("textbox"), {
@@ -103,11 +99,8 @@ describe("NewsletterCapture", () => {
   });
 
   it("server error (500) shows generic error message", async () => {
-    mockFetch.mockResolvedValueOnce({
-      ok: false,
-      status: 500,
-      json: async () => ({ error: "internal" }),
-    });
+    const { ApiError } = jest.requireMock("@/lib/fetcher");
+    mockPostApi.mockRejectedValueOnce(new ApiError(500, "internal"));
 
     render(<NewsletterCapture />);
     fireEvent.change(screen.getByRole("textbox"), {
@@ -127,13 +120,11 @@ describe("NewsletterCapture", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "newsletter_submit" }));
 
-    // fetch should not have been called since trim() yields empty string
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(mockPostApi).not.toHaveBeenCalled();
   });
 
   it("loading state shows '...' text on button", async () => {
-    // Never resolve fetch so we stay in loading state
-    mockFetch.mockReturnValueOnce(new Promise(() => {}));
+    mockPostApi.mockReturnValueOnce(new Promise(() => {}));
 
     render(<NewsletterCapture />);
     fireEvent.change(screen.getByRole("textbox"), {
@@ -147,7 +138,7 @@ describe("NewsletterCapture", () => {
   });
 
   it("network error shows generic error message", async () => {
-    mockFetch.mockRejectedValueOnce(new Error("Network failure"));
+    mockPostApi.mockRejectedValueOnce(new Error("Network failure"));
 
     render(<NewsletterCapture />);
     fireEvent.change(screen.getByRole("textbox"), {

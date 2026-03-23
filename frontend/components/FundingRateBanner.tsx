@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useUser } from "@/hooks/useUser";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { fetcher } from "@/lib/fetcher";
 
 function formatFundingRate(value: number): string {
   const sign = value >= 0 ? "+" : "";
@@ -33,9 +33,7 @@ export function FundingRateBanner() {
 
     const fetchFunding = async () => {
       try {
-        const res = await fetch(`${apiBaseUrl()}/api/FundingRate/btc`, { cache: "no-store", signal: AbortSignal.timeout(12000) });
-        if (!res.ok) throw new Error(`${res.status}`);
-        const data = await res.json() as { current: number; predicted: number; fetchedAt: number };
+        const data = await fetcher<{ current: number; predicted: number; fetchedAt: number }>("/api/FundingRate/btc", { signal: AbortSignal.timeout(12000) });
         if (!cancelled) {
           setState({ status: "success", current: data.current, predicted: data.predicted });
           attempt = 0;

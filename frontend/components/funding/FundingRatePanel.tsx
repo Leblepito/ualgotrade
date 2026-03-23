@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { fetcher } from "@/lib/fetcher";
 
 interface ExchangeRate {
   exchange: string;
@@ -66,21 +66,18 @@ export default function FundingRatePanel() {
 
   const fetchData = async () => {
     try {
-      const base = apiBaseUrl();
-      const res = await fetch(`${base}/api/FundingRate/btc/debug`, { signal: AbortSignal.timeout(15000) });
-      if (!res.ok) throw new Error("Failed to fetch");
-      const json = await res.json();
-       
+      const json = await fetcher<FundingData>("/api/FundingRate/btc/debug");
+
       setData(json);
-       
+
       setLastUpdate(new Date());
-       
+
       setError(null);
     } catch (err) {
-       
+
       setError("Failed to load funding rates");
     } finally {
-       
+
       setLoading(false);
     }
   };
