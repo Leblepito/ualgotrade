@@ -12,6 +12,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { ReferralSection } from "@/components/ReferralSection";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/Tabs";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import TwoFactorSetup from "@/components/TwoFactorSetup";
@@ -458,6 +459,9 @@ export default function SettingsPage() {
                   </div>
                 </div>
               </section>
+
+              {/* Referral — Invite Friends */}
+              <ReferralSection />
 
               {/* Danger zone */}
               <section>
