@@ -38,4 +38,5 @@ public interface IAuthRepository
     Task SaveBackupCodesAsync(Guid userId, IEnumerable<string> codeHashes, CancellationToken ct);
     Task<IReadOnlyList<(Guid id, string hash)>> GetUnusedBackupCodesAsync(Guid userId, CancellationToken ct);
     Task MarkBackupCodeUsedAsync(Guid codeId, CancellationToken ct);
+    Task<string?> GetSubscriptionEndAsync(Guid userId, CancellationToken ct);
 }

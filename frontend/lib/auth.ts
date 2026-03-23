@@ -22,6 +22,7 @@ export type MeResult = {
   maxIndicators: number;
   maxBacktestsPerDay: number;
   isEmailVerified?: boolean;
+  subscriptionEnd?: string;
 };
 
 const BASE = apiBaseUrl();

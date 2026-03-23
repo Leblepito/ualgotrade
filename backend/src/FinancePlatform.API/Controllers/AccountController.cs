@@ -38,6 +38,17 @@ public sealed class AccountController : ControllerBase
 
         var (planCode, maxIndicators, maxBacktestsPerDay) = await _repo.GetEntitlementAsync(userId, ct);
 
+        // Fetch subscription end date (if paid user)
+        string? subscriptionEnd = null;
+        if (planCode != "free")
+        {
+            try
+            {
+                subscriptionEnd = await _repo.GetSubscriptionEndAsync(userId, ct);
+            }
+            catch { /* non-fatal */ }
+        }
+
         return Ok(new
         {
             userId = sub ?? userId.ToString(),
@@ -46,7 +57,8 @@ public sealed class AccountController : ControllerBase
             roles,
             planCode,
             maxIndicators,
-            maxBacktestsPerDay
+            maxBacktestsPerDay,
+            subscriptionEnd
         });
     }
 

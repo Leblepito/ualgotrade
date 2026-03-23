@@ -403,6 +403,28 @@ export default function SettingsPage() {
                       <PlanBadge plan={me.planCode} />
                     </div>
 
+                    {/* Subscription expiry warning */}
+                    {me.subscriptionEnd && (() => {
+                      const end = new Date(me.subscriptionEnd!);
+                      const daysLeft = Math.ceil((end.getTime() - Date.now()) / 86400000);
+                      if (daysLeft <= 0) return (
+                        <div className="rounded-lg px-4 py-3 text-xs" style={{ background: "rgba(255,51,102,0.08)", border: "1px solid rgba(255,51,102,0.15)", color: "#ff3366" }}>
+                          {t("sub_expired")} <a href="/pricing" className="underline font-semibold">{t("sub_renew")}</a>
+                        </div>
+                      );
+                      if (daysLeft <= 3) return (
+                        <div className="rounded-lg px-4 py-3 text-xs" style={{ background: "rgba(255,51,102,0.06)", border: "1px solid rgba(255,51,102,0.12)", color: "#ff3366" }}>
+                          {t("sub_expiring_soon").replace("{days}", String(daysLeft))}
+                        </div>
+                      );
+                      if (daysLeft <= 7) return (
+                        <div className="rounded-lg px-4 py-3 text-xs" style={{ background: "rgba(255,170,0,0.06)", border: "1px solid rgba(255,170,0,0.12)", color: "#ffaa00" }}>
+                          {t("sub_expiring").replace("{days}", String(daysLeft))}
+                        </div>
+                      );
+                      return null;
+                    })()}
+
                     {/* Usage stats */}
                     <div className="grid grid-cols-3 gap-3">
                       {[
