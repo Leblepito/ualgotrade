@@ -1,12 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { fetcher } from "@/lib/fetcher";
 import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/Button";
 import type { AuditLogEntry } from "@/types/admin";
-
-const API_BASE = apiBaseUrl();
 
 /* ------------------------------------------------------------------ */
 /*  Severity / color config                                             */
@@ -100,9 +98,7 @@ export default function AdminAuditPage() {
     if (actionFilter) params.set("action", actionFilter);
 
     try {
-      const res = await fetch(`${API_BASE}/api/admin/audit-log?${params}`, { credentials: "include" });
-      if (!res.ok) throw new Error();
-      const data: AuditLogEntry[] = await res.json();
+      const data = await fetcher<AuditLogEntry[]>(`/api/admin/audit-log?${params}`);
       setEntries(data);
       setHasMore(data.length === 50);
     } catch {

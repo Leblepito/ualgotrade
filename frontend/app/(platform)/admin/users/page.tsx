@@ -1,14 +1,12 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { fetcher, postApi } from "@/lib/fetcher";
 import { useI18n } from "@/lib/i18n/context";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import type { AdminUser } from "@/types/admin";
-
-const API_BASE = apiBaseUrl();
 
 type PlanFilter = "all" | "free" | "pro" | "premium";
 type StatusFilter = "all" | "active" | "banned" | "unverified";
@@ -171,9 +169,7 @@ export default function AdminUsersPage() {
     if (statusFilter === "unverified") params.set("unverified", "true");
 
     try {
-      const res = await fetch(`${API_BASE}/api/admin/users?${params}`, { credentials: "include" });
-      if (!res.ok) throw new Error(`${res.status}`);
-      const data = await res.json();
+      const data = await fetcher<{ users: AdminUser[]; total: number; totalPages: number }>(`/api/admin/users?${params}`);
       setUsers(data.users);
       setTotal(data.total);
       setTotalPages(data.totalPages);
@@ -198,13 +194,7 @@ export default function AdminUsersPage() {
     if (!confirm(user.isBanned ? t("admin_confirm_unban") : t("admin_confirm_ban"))) return;
     setActionLoading(user.id);
     try {
-      const res = await fetch(`${API_BASE}/api/admin/users/${user.id}/ban`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ ban: !user.isBanned, reason: user.isBanned ? null : "Admin action" }),
-      });
-      if (!res.ok) throw new Error();
+      await postApi(`/api/admin/users/${user.id}/ban`, { ban: !user.isBanned, reason: user.isBanned ? null : "Admin action" });
       setToast({ msg: user.isBanned ? "User unbanned." : "User banned.", ok: true });
       fetchUsers();
       setSelectedUser(null);
@@ -218,13 +208,7 @@ export default function AdminUsersPage() {
   const handleGrantPremium = async (user: AdminUser) => {
     setActionLoading(`premium-${user.id}`);
     try {
-      const res = await fetch(`${API_BASE}/api/admin/grant-premium`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ email: user.email }),
-      });
-      if (!res.ok) throw new Error();
+      await postApi("/api/admin/grant-premium", { email: user.email });
       setToast({ msg: `Premium granted to ${user.email}`, ok: true });
       fetchUsers();
       setSelectedUser(null);

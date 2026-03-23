@@ -1,12 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { fetcher, postApi } from "@/lib/fetcher";
 import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
-
-const API_BASE = apiBaseUrl();
 
 interface ActiveBotSub {
   userId: string;
@@ -143,9 +141,7 @@ export default function AdminBotsPage() {
   const fetchBots = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/admin/bots?page=${page}&size=50`, { credentials: "include" });
-      if (!res.ok) throw new Error();
-      const data: ActiveBotSub[] = await res.json();
+      const data = await fetcher<ActiveBotSub[]>(`/api/admin/bots?page=${page}&size=50`);
       setBots(data);
       setHasMore(data.length === 50);
     } catch {
@@ -158,9 +154,7 @@ export default function AdminBotsPage() {
   const fetchKillSwitch = useCallback(async () => {
     setKsLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/admin/kill-switch`, { credentials: "include" });
-      if (!res.ok) throw new Error();
-      setKs(await res.json());
+      setKs(await fetcher<KillSwitchState>("/api/admin/kill-switch"));
     } catch {
       setKs(null);
     } finally {
@@ -188,13 +182,7 @@ export default function AdminBotsPage() {
     }
     setKsActing(true);
     try {
-      const res = await fetch(`${API_BASE}/api/admin/kill-switch`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ active: next, reason, level: next ? "red" : "green" }),
-      });
-      if (!res.ok) throw new Error();
+      await postApi("/api/admin/kill-switch", { active: next, reason, level: next ? "red" : "green" });
       setToast({
         msg: next ? "Kill switch ACTIVATED — all trading halted." : "Kill switch deactivated.",
         ok: !next,

@@ -2,11 +2,9 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { fetcher } from "@/lib/fetcher";
 import { useI18n } from "@/lib/i18n/context";
 import type { SystemStats } from "@/types/admin";
-
-const API_BASE = apiBaseUrl();
 
 function StatCard({
   label,
@@ -160,8 +158,7 @@ export default function AdminDashboardPage() {
   // Fetch business metrics (auto-refresh every 60s)
   useEffect(() => {
     const load = () => {
-      fetch(`${API_BASE}/api/admin/metrics`, { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : null))
+      fetcher("/api/admin/metrics")
         .then((data) => { if (data) setMetrics(data); })
         .catch(() => {});
     };
@@ -171,11 +168,7 @@ export default function AdminDashboardPage() {
   }, []);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/admin/stats`, { credentials: "include" })
-      .then((r) => {
-        if (!r.ok) throw new Error(`${r.status}`);
-        return r.json();
-      })
+    fetcher<SystemStats>("/api/admin/stats")
       .then((data) => setStats(data))
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
@@ -184,11 +177,9 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     const fetchActivity = async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/admin/audit-log?size=20`, { credentials: "include" });
-        if (res.ok) {
-          const data = await res.json();
-          setActivity(Array.isArray(data) ? data : data.entries ?? []);
-        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const data = await fetcher<any>("/api/admin/audit-log?size=20");
+        setActivity(Array.isArray(data) ? data : data.entries ?? []);
       } catch { /* silent */ }
     };
     fetchActivity();
@@ -221,7 +212,7 @@ export default function AdminDashboardPage() {
         <div className="rounded-xl border border-[#ff3366]/20 bg-[#ff3366]/5 px-4 py-3 text-sm text-[#ff3366] mb-6">
           Failed to load stats: {error}
           <button
-            onClick={() => { setError(null); setLoading(true); fetch(`${API_BASE}/api/admin/stats`, { credentials: "include" }).then(r => r.json()).then(setStats).catch(e => setError(e.message)).finally(() => setLoading(false)); }}
+            onClick={() => { setError(null); setLoading(true); fetcher<SystemStats>("/api/admin/stats").then(setStats).catch(e => setError(e.message)).finally(() => setLoading(false)); }}
             className="ml-3 underline opacity-70 hover:opacity-100"
           >
             Retry

@@ -1,13 +1,11 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { apiBaseUrl } from "@/lib/publicEnv";
+import { fetcher } from "@/lib/fetcher";
 import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import type { AdminSubscription } from "@/types/admin";
-
-const API_BASE = apiBaseUrl();
 
 const PROVIDER_META: Record<string, { color: string; label: string; bg: string }> = {
   stripe: { color: "#635bff", label: "Stripe", bg: "rgba(99,91,255,0.1)" },
@@ -39,9 +37,7 @@ export default function AdminPaymentsPage() {
     if (providerFilter) params.set("provider", providerFilter);
 
     try {
-      const res = await fetch(`${API_BASE}/api/admin/subscriptions?${params}`, { credentials: "include" });
-      if (!res.ok) throw new Error();
-      const data: { subscriptions: AdminSubscription[] } = await res.json();
+      const data = await fetcher<{ subscriptions: AdminSubscription[] }>(`/api/admin/subscriptions?${params}`);
       const list = data.subscriptions ?? [];
       setSubs(list);
       setHasMore(list.length === 50);
