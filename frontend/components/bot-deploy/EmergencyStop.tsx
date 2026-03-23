@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { postApi } from "@/lib/fetcher";
 
 interface EmergencyStopProps {
   botId: string;
@@ -14,7 +15,7 @@ export default function EmergencyStop({ botId, onStopped }: EmergencyStopProps) 
   const handleStop = async () => {
     setStopping(true);
     try {
-      await fetch(`/api/bot-deploy/bots/${botId}/stop`, { method: "POST" });
+      await postApi(`/api/bot-deploy/bots/${botId}/stop`, {});
       onStopped();
     } catch {
       // Error handling

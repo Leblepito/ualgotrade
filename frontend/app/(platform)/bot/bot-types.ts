@@ -1,4 +1,5 @@
 import type { TradingSignal } from "@/types/swarm";
+import { fetcher, postApi } from "@/lib/fetcher";
 
 /* ================================================================== */
 /*  Types                                                               */
@@ -329,9 +330,9 @@ async function fetchWithRetry(
 
 export async function fetchBotStatus(): Promise<BotStatus | null> {
   try {
-    const res = await fetchWithRetry("/api/bot?action=status");
-    if (!res.ok) return null;
-    return await res.json();
+    const data = await fetcher<BotStatus>("/api/bot?action=status");
+    _recordSuccess();
+    return data;
   } catch {
     _recordFailure();
     return null;
@@ -340,9 +341,8 @@ export async function fetchBotStatus(): Promise<BotStatus | null> {
 
 export async function fetchTrades(): Promise<Trade[]> {
   try {
-    const res = await fetchWithRetry("/api/bot?action=trades");
-    if (!res.ok) return [];
-    const data = await res.json();
+    const data = await fetcher<{ trades?: Trade[] }>("/api/bot?action=trades");
+    _recordSuccess();
     return data.trades || [];
   } catch {
     return [];
@@ -351,9 +351,9 @@ export async function fetchTrades(): Promise<Trade[]> {
 
 export async function fetchBalance(): Promise<BinanceBalance | null> {
   try {
-    const res = await fetchWithRetry("/api/bot?action=balance");
-    if (!res.ok) return null;
-    return await res.json();
+    const data = await fetcher<BinanceBalance>("/api/bot?action=balance");
+    _recordSuccess();
+    return data;
   } catch {
     return null;
   }
@@ -361,9 +361,9 @@ export async function fetchBalance(): Promise<BinanceBalance | null> {
 
 export async function fetchWallet(): Promise<WalletData | null> {
   try {
-    const res = await fetchWithRetry("/api/bot?action=wallet");
-    if (!res.ok) return null;
-    return await res.json();
+    const data = await fetcher<WalletData>("/api/bot?action=wallet");
+    _recordSuccess();
+    return data;
   } catch {
     return null;
   }
@@ -371,9 +371,8 @@ export async function fetchWallet(): Promise<WalletData | null> {
 
 export async function fetchOpenOrders(): Promise<PositionOrders[]> {
   try {
-    const res = await fetchWithRetry("/api/bot?action=open-orders");
-    if (!res.ok) return [];
-    const data = await res.json();
+    const data = await fetcher<{ orders?: PositionOrders[] }>("/api/bot?action=open-orders");
+    _recordSuccess();
     return data.orders || [];
   } catch {
     return [];
@@ -390,12 +389,8 @@ export interface StartBotConfig extends Record<string, unknown> {
 
 export async function startBot(config: StartBotConfig): Promise<boolean> {
   try {
-    const res = await fetch("/api/bot?action=start", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(config),
-    });
-    return res.ok;
+    await postApi("/api/bot?action=start", config);
+    return true;
   } catch {
     return false;
   }
@@ -403,13 +398,7 @@ export async function startBot(config: StartBotConfig): Promise<boolean> {
 
 export async function stopBot(): Promise<Record<string, unknown> | null> {
   try {
-    const res = await fetch("/api/bot?action=stop", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-    });
-    if (!res.ok) return null;
-    return await res.json();
+    return await postApi<Record<string, unknown>>("/api/bot?action=stop", {});
   } catch {
     return null;
   }
@@ -440,9 +429,7 @@ export async function scanSetups(
 
 export async function fetchConfig(): Promise<BotConfig | null> {
   try {
-    const res = await fetchWithRetry("/api/bot?action=config");
-    if (!res.ok) return null;
-    return await res.json();
+    return await fetcher<BotConfig>("/api/bot?action=config");
   } catch {
     return null;
   }
@@ -450,13 +437,7 @@ export async function fetchConfig(): Promise<BotConfig | null> {
 
 export async function updateConfig(updates: Partial<BotConfig>): Promise<BotConfig | null> {
   try {
-    const res = await fetch("/api/bot?action=config", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(updates),
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
+    const data = await postApi<{ config?: BotConfig }>("/api/bot?action=config", updates);
     return data.config || null;
   } catch {
     return null;

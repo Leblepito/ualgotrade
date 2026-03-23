@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { BotCard } from "./BotCard";
+import { fetcher, postApi } from "@/lib/fetcher";
 
 const BOTS = [
   {
@@ -45,9 +46,7 @@ export function BotGrid({ selectedBot, onSelect, isAdmin }: BotGridProps) {
 
   const fetchStatuses = useCallback(async () => {
     try {
-      const res = await fetch("/api/bot?action=list");
-      if (!res.ok) throw new Error(`${res.status}`);
-      const data = await res.json();
+      const data = await fetcher<{ bots?: BotStatus[] }>("/api/bot?action=list");
 
       const map: Record<string, BotStatus> = {};
       for (const bot of data.bots ?? []) {
@@ -78,11 +77,7 @@ export function BotGrid({ selectedBot, onSelect, isAdmin }: BotGridProps) {
   const handleToggle = async (botId: string, currentStatus: string) => {
     const action = currentStatus === "running" ? "stop" : "start";
     try {
-      await fetch(`/api/bot?action=${action}&botId=${botId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
+      await postApi(`/api/bot?action=${action}&botId=${botId}`, {});
       // Refresh statuses after toggle
       setTimeout(fetchStatuses, 1000);
     } catch {

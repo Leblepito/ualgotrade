@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { useUser } from "@/hooks/useUser";
+import { fetcher } from "@/lib/fetcher";
 import { BotGrid } from "@/components/BotGrid";
 import BotDashboard from "./BotDashboard";
 import HedgeBotDetail from "@/components/HedgeBotDetail";
@@ -27,8 +28,7 @@ function AIBotsTab() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/bot-deploy/bots")
-      .then((r) => r.ok ? r.json() : { bots: [] })
+    fetcher<{ bots?: AIBot[] }>("/api/bot-deploy/bots")
       .then((d) => setBots(d.bots || []))
       .catch(() => {})
       .finally(() => setLoading(false));

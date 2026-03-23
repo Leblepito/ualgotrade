@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { fetcher, postApi } from "@/lib/fetcher";
 
 /* ================================================================== */
 /*  Types                                                               */
@@ -54,9 +55,7 @@ interface HedgeBotStatus {
 
 async function fetchHedgeStatus(): Promise<HedgeBotStatus | null> {
   try {
-    const res = await fetch("/api/bot?action=status&botId=hedge");
-    if (!res.ok) return null;
-    return await res.json();
+    return await fetcher<HedgeBotStatus>("/api/bot?action=status&botId=hedge");
   } catch {
     return null;
   }
@@ -64,12 +63,8 @@ async function fetchHedgeStatus(): Promise<HedgeBotStatus | null> {
 
 async function startHedgeBot(): Promise<boolean> {
   try {
-    const res = await fetch("/api/bot?action=start&botId=hedge", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-    });
-    return res.ok;
+    await postApi("/api/bot?action=start&botId=hedge", {});
+    return true;
   } catch {
     return false;
   }
@@ -77,12 +72,8 @@ async function startHedgeBot(): Promise<boolean> {
 
 async function stopHedgeBot(): Promise<boolean> {
   try {
-    const res = await fetch("/api/bot?action=stop&botId=hedge", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-    });
-    return res.ok;
+    await postApi("/api/bot?action=stop&botId=hedge", {});
+    return true;
   } catch {
     return false;
   }

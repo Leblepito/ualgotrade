@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { fetcher, ApiError } from "@/lib/fetcher";
 import type { BotStatus, WalletPosition, SealedOrderData } from "@/app/(platform)/bot/bot-types";
 
 interface TradingContextValue {
@@ -33,10 +34,12 @@ export function TradingProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const fetchBot = async () => {
       try {
-        const res = await fetch("/api/bot?action=status");
-        if (res.status === 401) return; // not authenticated, skip
-        if (res.ok) setBotStatus(await res.json());
-      } catch { /* silent */ }
+        const data = await fetcher<BotStatus>("/api/bot?action=status");
+        setBotStatus(data);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return; // not authenticated, skip
+        /* silent */
+      }
     };
     fetchBot();
     const iv = setInterval(fetchBot, 3_000);
@@ -48,15 +51,12 @@ export function TradingProvider({ children }: { children: ReactNode }) {
     if (!selectedSymbol) return;
     const fetchSealed = async () => {
       try {
-        const res = await fetch(`/api/bot?action=sealed-orders&symbol=${selectedSymbol}`);
-        if (res.status === 401) return; // not authenticated, skip
-        if (res.ok) {
-          const data = await res.json();
-          setSealedOrders(data.seals?.length ? data.seals : null);
-        } else {
-          setSealedOrders(null);
-        }
-      } catch { setSealedOrders(null); }
+        const data = await fetcher<{ seals?: SealedOrderData[] }>(`/api/bot?action=sealed-orders&symbol=${selectedSymbol}`);
+        setSealedOrders(data.seals?.length ? data.seals : null);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return; // not authenticated, skip
+        setSealedOrders(null);
+      }
     };
     fetchSealed();
     const iv = setInterval(fetchSealed, 5_000);

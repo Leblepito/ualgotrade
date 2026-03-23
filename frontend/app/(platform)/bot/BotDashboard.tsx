@@ -9,6 +9,7 @@ import { useBinanceStream } from "@/hooks/useBinanceStream";
 import { LiveTickerBar } from "@/components/LiveTickerBar";
 import { FundingRateBanner } from "@/components/FundingRateBanner";
 import WSStatusIndicator from "@/components/WSStatusIndicator";
+import { fetcher, postApi } from "@/lib/fetcher";
 import type { TradingSignal } from "@/types/swarm";
 
 import type {
@@ -96,9 +97,7 @@ export default function BotDashboard() {
 
   const fetchSwarmSignals = useCallback(async () => {
     try {
-      const res = await fetch("/api/swarm?action=signals&limit=50");
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await fetcher<{ signals?: TradingSignal[] }>("/api/swarm?action=signals&limit=50");
       if (data.signals && Array.isArray(data.signals)) setRestSignals(data.signals);
     } catch { /* keep existing */ }
   }, []);
@@ -132,11 +131,7 @@ export default function BotDashboard() {
     }
     setModeSwitching(true);
     try {
-      await fetch("/api/bot?action=config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ binance_testnet: true }),
-      });
+      await postApi("/api/bot?action=config", { binance_testnet: true });
       await refresh();
     } catch (e) {
       setOrderResult(`Error switching to Demo mode: ${e}`);
@@ -149,11 +144,7 @@ export default function BotDashboard() {
     setLiveModeConfirmOpen(false);
     setModeSwitching(true);
     try {
-      await fetch("/api/bot?action=config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ binance_testnet: false }),
-      });
+      await postApi("/api/bot?action=config", { binance_testnet: false });
       await refresh();
     } catch (e) {
       setOrderResult(`Error switching to Live mode: ${e}`);
@@ -199,12 +190,7 @@ export default function BotDashboard() {
   const closePosition = async (symbol: string, positionSide: string) => {
     setClosingSymbol(symbol);
     try {
-      const res = await fetch("/api/bot?action=close-position", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ symbol, position_side: positionSide }),
-      });
-      const data = await res.json();
+      const data = await postApi<{ ok?: boolean; pnl_usdt?: number; detail?: string }>("/api/bot?action=close-position", { symbol, position_side: positionSide });
       if (data.ok) {
         setOrderResult(`Closed ${symbol} — P&L: $${data.pnl_usdt?.toFixed(2)}`);
       } else {
@@ -222,12 +208,7 @@ export default function BotDashboard() {
   const closePartial = async (symbol: string, positionSide: string, percent: number) => {
     setClosingSymbol(symbol);
     try {
-      const res = await fetch("/api/bot?action=close-partial", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ symbol, position_side: positionSide, percent }),
-      });
-      const data = await res.json();
+      const data = await postApi<{ ok?: boolean; remaining_quantity?: number; detail?: string }>("/api/bot?action=close-partial", { symbol, position_side: positionSide, percent });
       if (data.ok) {
         setOrderResult(`Closed ${percent}% of ${symbol} — remaining: ${data.remaining_quantity}`);
       } else {
@@ -254,12 +235,7 @@ export default function BotDashboard() {
       if (order.sl) body.stop_loss = parseFloat(order.sl);
       if (order.tp) body.take_profit = parseFloat(order.tp);
 
-      const res = await fetch("/api/bot?action=manual-order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
+      const data = await postApi<{ ok?: boolean; direction?: string; symbol?: string; entry_price?: number; quantity?: number; detail?: string; error?: string }>("/api/bot?action=manual-order", body);
       if (data.ok) {
         setOrderResult(`Order filled: ${data.direction} ${data.symbol} @ $${data.entry_price?.toFixed(2)} qty=${data.quantity}`);
         refresh();
@@ -401,11 +377,7 @@ export default function BotDashboard() {
                 isAdmin={isAdmin}
                 onDeactivate={async () => {
                   try {
-                    await fetch("/api/bot?action=kill_switch_deactivate", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ operator: user?.email ?? "admin" }),
-                    });
+                    await postApi("/api/bot?action=kill_switch_deactivate", { operator: user?.email ?? "admin" });
                     await refresh();
                   } catch (e) {
                     setOrderResult(`Error deactivating kill switch: ${e}`);

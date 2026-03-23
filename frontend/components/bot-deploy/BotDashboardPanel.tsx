@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import EmergencyStop from "./EmergencyStop";
 import ActivityLog from "./ActivityLog";
 import Link from "next/link";
+import { fetcher } from "@/lib/fetcher";
 
 interface BotDashboardPanelProps {
   botId: string;
@@ -71,19 +72,13 @@ export default function BotDashboardPanel({ botId, isPaper, strategyName }: BotD
 
   const fetchData = useCallback(async () => {
     try {
-      const [botRes, tradesRes] = await Promise.all([
-        fetch(`/api/bot-deploy/bots/${botId}`),
-        fetch(`/api/bot-deploy/bots/${botId}/trades?limit=20`),
+      const [botData, tradesData] = await Promise.all([
+        fetcher<BotStatus & { open_positions?: OpenPosition[] }>(`/api/bot-deploy/bots/${botId}`),
+        fetcher<{ trades?: Trade[] }>(`/api/bot-deploy/bots/${botId}/trades?limit=20`),
       ]);
-      if (botRes.ok) {
-        const data = await botRes.json();
-        setBot(data);
-        setPositions(data.open_positions || []);
-      }
-      if (tradesRes.ok) {
-        const data = await tradesRes.json();
-        setTrades(data.trades || []);
-      }
+      setBot(botData);
+      setPositions(botData.open_positions || []);
+      setTrades(tradesData.trades || []);
     } catch { /* retry on next interval */ }
     finally { setLoading(false); }
   }, [botId]);

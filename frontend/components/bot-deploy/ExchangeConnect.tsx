@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { postApi, ApiError } from "@/lib/fetcher";
 
 interface ExchangeConnectProps {
   onConnect: (connectionId: string | null, isPaper: boolean) => void;
@@ -26,32 +27,29 @@ export default function ExchangeConnect({ onConnect }: ExchangeConnectProps) {
     setTestResult(null);
 
     try {
-      const res = await fetch("/api/bot-deploy/exchange/connect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          api_key: apiKey,
-          api_secret: apiSecret,
-          is_testnet: isTestnet,
-          exchange: "binance",
-        }),
+      const data = await postApi<{
+        balance?: number;
+        permissions?: string[];
+        can_withdraw?: boolean;
+        connection_id?: string;
+      }>("/api/bot-deploy/exchange/connect", {
+        api_key: apiKey,
+        api_secret: apiSecret,
+        is_testnet: isTestnet,
+        exchange: "binance",
       });
-      const data = await res.json();
 
-      if (!res.ok) {
-        setTestResult({ success: false, error: data.detail || data.error || "Connection failed" });
-      } else {
-        setTestResult({
-          success: !data.can_withdraw,
-          balance: data.balance,
-          permissions: data.permissions,
-          canWithdraw: data.can_withdraw,
-          connectionId: data.connection_id,
-          error: data.can_withdraw ? "Remove withdraw permission for security. We will NOT save keys with withdraw access." : undefined,
-        });
-      }
-    } catch {
-      setTestResult({ success: false, error: "Network error. Please try again." });
+      setTestResult({
+        success: !data.can_withdraw,
+        balance: data.balance,
+        permissions: data.permissions,
+        canWithdraw: data.can_withdraw,
+        connectionId: data.connection_id,
+        error: data.can_withdraw ? "Remove withdraw permission for security. We will NOT save keys with withdraw access." : undefined,
+      });
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : "Network error. Please try again.";
+      setTestResult({ success: false, error: message });
     } finally {
       setTesting(false);
     }
