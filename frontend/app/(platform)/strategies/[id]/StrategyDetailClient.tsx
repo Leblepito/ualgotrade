@@ -9,6 +9,7 @@ import StrategyChat, { type ChatMessage } from "@/components/strategy/StrategyCh
 import StrategyCodePreview from "@/components/strategy/StrategyCodePreview";
 import StrategyParamEditor, { type ParameterDef } from "@/components/strategy/StrategyParamEditor";
 import BacktestResultsPanel, { type BacktestResult } from "@/components/strategy/BacktestResultsPanel";
+import { fetcher, postApi } from "@/lib/fetcher";
 
 interface StrategyDetail {
   id: string;
@@ -47,9 +48,9 @@ export default function StrategyDetailClient() {
     async function fetchStrategy() {
       try {
         setLoading(true);
-        const res = await fetch(`/api/strategies?id=${encodeURIComponent(strategyId)}`);
-        if (!res.ok) throw new Error(`Failed to load strategy: ${res.status}`);
-        const data = await res.json();
+        const data = await fetcher<StrategyDetail>(
+          `/api/strategies?id=${encodeURIComponent(strategyId)}`,
+        );
         setStrategy(data);
 
         // Hydrate state
@@ -94,18 +95,17 @@ export default function StrategyDetailClient() {
     setIsGenerating(true);
 
     try {
-      const res = await fetch("/api/strategies?action=generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: content,
-          strategy_id: strategyId,
-          conversation: messages.map((m) => ({ role: m.role, content: m.content })),
-        }),
+      const data = await postApi<{
+        message?: string;
+        explanation?: string;
+        python_code?: string;
+        js_code?: string;
+        parameters?: Record<string, ParameterDef>;
+      }>("/api/strategies?action=generate", {
+        prompt: content,
+        strategy_id: strategyId,
+        conversation: messages.map((m) => ({ role: m.role, content: m.content })),
       });
-
-      if (!res.ok) throw new Error(`Generation failed: ${res.status}`);
-      const data = await res.json();
 
       const aiMsg: ChatMessage = {
         id: `ai-${Date.now()}`,
@@ -119,7 +119,7 @@ export default function StrategyDetailClient() {
         setStrategy({ ...strategy, python_code: data.python_code, js_code: data.js_code || strategy.js_code });
       }
       if (data.parameters) {
-        setStrategy((prev) => prev ? { ...prev, parameters: data.parameters } : prev);
+        setStrategy((prev) => prev ? { ...prev, parameters: data.parameters! } : prev);
         const defaults: Record<string, number> = {};
         for (const [key, def] of Object.entries(data.parameters as Record<string, ParameterDef>)) {
           defaults[key] = def.default;
@@ -151,18 +151,11 @@ export default function StrategyDetailClient() {
     setBacktestResult(null);
 
     try {
-      const res = await fetch("/api/strategies?action=backtest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          strategy_id: strategyId,
-          python_code: strategy.python_code,
-          parameters: paramValues,
-        }),
+      const data = await postApi<BacktestResult>("/api/strategies?action=backtest", {
+        strategy_id: strategyId,
+        python_code: strategy.python_code,
+        parameters: paramValues,
       });
-
-      if (!res.ok) throw new Error(`Backtest failed: ${res.status}`);
-      const data = await res.json();
       setBacktestResult(data);
     } catch (e) {
       setMessages((prev) => [

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import StrategyCard, { type StrategyMeta } from "@/components/strategy/StrategyCard";
 import { useUser } from "@/hooks/useUser";
+import { fetcher, ApiError } from "@/lib/fetcher";
 
 export default function StrategiesClient() {
   const { user, isLoading: userLoading } = useUser();
@@ -19,18 +20,16 @@ export default function StrategiesClient() {
       try {
         setLoading(true);
         const userId = user?.userId || "anonymous";
-        const res = await fetch(`/api/strategies?user_id=${encodeURIComponent(userId)}`);
-        if (!res.ok) {
-          // If backend is not ready yet, show empty state
-          if (res.status === 503) {
-            setStrategies([]);
-            return;
-          }
-          throw new Error(`Failed to fetch strategies: ${res.status}`);
-        }
-        const data = await res.json();
+        const data = await fetcher<StrategyMeta[] | { strategies: StrategyMeta[] }>(
+          `/api/strategies?user_id=${encodeURIComponent(userId)}`,
+        );
         setStrategies(Array.isArray(data) ? data : data.strategies || []);
       } catch (e) {
+        // If backend is not ready yet, show empty state
+        if (e instanceof ApiError && e.status === 503) {
+          setStrategies([]);
+          return;
+        }
         setError(String(e));
         setStrategies([]);
       } finally {

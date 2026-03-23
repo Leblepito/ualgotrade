@@ -9,6 +9,7 @@ import ExchangeConnect from "@/components/bot-deploy/ExchangeConnect";
 import RiskSettings from "@/components/bot-deploy/RiskSettings";
 import BotDashboardPanel from "@/components/bot-deploy/BotDashboardPanel";
 import Link from "next/link";
+import { fetcher, postApi } from "@/lib/fetcher";
 
 type Step = "plan-check" | "exchange" | "risk" | "review" | "active";
 
@@ -38,26 +39,19 @@ export default function DeployClient() {
   }, [isPremium]);
 
   useEffect(() => {
-    fetch(`/api/strategies/${strategyId}`)
-      .then((r) => r.ok ? r.json() : null)
+    fetcher<{ name?: string }>(`/api/strategies/${strategyId}`)
       .then((d) => { if (d?.name) setStrategyName(d.name); })
       .catch(() => {});
   }, [strategyId]);
 
   const handleStartBot = async () => {
     try {
-      const res = await fetch("/api/bot-deploy/bots/start", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          strategy_id: strategyId,
-          connection_id: isPaper ? null : connectionId,
-          is_paper: isPaper,
-          ...riskSettings,
-        }),
+      const data = await postApi<{ bot_id: string }>("/api/bot-deploy/bots/start", {
+        strategy_id: strategyId,
+        connection_id: isPaper ? null : connectionId,
+        is_paper: isPaper,
+        ...riskSettings,
       });
-      if (!res.ok) throw new Error("Failed to start bot");
-      const data = await res.json();
       setBotId(data.bot_id);
       setStep("active");
     } catch {

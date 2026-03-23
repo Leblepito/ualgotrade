@@ -7,6 +7,7 @@ import StrategyCodePreview from "@/components/strategy/StrategyCodePreview";
 import StrategyParamEditor, { type ParameterDef } from "@/components/strategy/StrategyParamEditor";
 import BacktestResultsPanel, { type BacktestResult } from "@/components/strategy/BacktestResultsPanel";
 import { useUser } from "@/hooks/useUser";
+import { postApi } from "@/lib/fetcher";
 
 const FREE_DAILY_LIMIT = 3;
 
@@ -68,21 +69,18 @@ export default function StrategyBuilderClient() {
     setIsLoading(true);
 
     try {
-      const res = await fetch("/api/strategies?action=generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: content,
-          strategy_id: strategyId,
-          conversation: messages.map((m) => ({ role: m.role, content: m.content })),
-        }),
+      const data = await postApi<{
+        message?: string;
+        explanation?: string;
+        python_code?: string;
+        js_code?: string;
+        parameters?: Record<string, ParameterDef>;
+        strategy_id?: string;
+      }>("/api/strategies?action=generate", {
+        prompt: content,
+        strategy_id: strategyId,
+        conversation: messages.map((m) => ({ role: m.role, content: m.content })),
       });
-
-      if (!res.ok) {
-        throw new Error(`Generation failed: ${res.status}`);
-      }
-
-      const data = await res.json();
 
       const aiMsg: ChatMessage = {
         id: `ai-${Date.now()}`,
@@ -127,21 +125,11 @@ export default function StrategyBuilderClient() {
     setBacktestResult(null);
 
     try {
-      const res = await fetch("/api/strategies?action=backtest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          strategy_id: strategyId,
-          python_code: pythonCode,
-          parameters: paramValues,
-        }),
+      const data = await postApi<BacktestResult>("/api/strategies?action=backtest", {
+        strategy_id: strategyId,
+        python_code: pythonCode,
+        parameters: paramValues,
       });
-
-      if (!res.ok) {
-        throw new Error(`Backtest failed: ${res.status}`);
-      }
-
-      const data = await res.json();
       setBacktestResult(data);
     } catch (e) {
       const errMsg: ChatMessage = {
