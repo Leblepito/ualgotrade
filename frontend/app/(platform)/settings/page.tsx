@@ -426,11 +426,33 @@ export default function SettingsPage() {
                           </Button>
                         </Link>
                       ) : (
-                        <Link href="/pricing">
-                          <Button variant="outline" size="default">
-                            Plan Değiştir
+                        <>
+                          <Link href="/pricing">
+                            <Button variant="outline" size="default">
+                              Plan Değiştir
+                            </Button>
+                          </Link>
+                          <Button
+                            variant="outline"
+                            size="default"
+                            onClick={async () => {
+                              try {
+                                const base = apiBaseUrl();
+                                const res = await fetch(`${base}/api/stripe/portal`, {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  credentials: "include",
+                                });
+                                if (res.ok) {
+                                  const data = await res.json();
+                                  if (data.url) window.location.href = data.url;
+                                }
+                              } catch { /* silent */ }
+                            }}
+                          >
+                            {t("settings_manage_billing")}
                           </Button>
-                        </Link>
+                        </>
                       )}
                     </div>
                   </div>
