@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FinancePlatform.API.Auth;
 using FinancePlatform.API.Middleware;
+using FinancePlatform.API.Services;
 using FinancePlatform.Infrastructure.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +24,8 @@ public class AuthController : ControllerBase
     private readonly IAuthRepository _repo;
     private readonly ITwoFactorService _twoFactor;
     private readonly IEncryptionService _encryption;
+    private readonly IEmailService _emailService;
+    private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         IAuthService auth,
@@ -30,7 +33,9 @@ public class AuthController : ControllerBase
         JwtTokenService jwt,
         IAuthRepository repo,
         ITwoFactorService twoFactor,
-        IEncryptionService encryption)
+        IEncryptionService encryption,
+        IEmailService emailService,
+        ILogger<AuthController> logger)
     {
         _auth = auth;
         _options = options.Value;
@@ -38,6 +43,8 @@ public class AuthController : ControllerBase
         _repo = repo;
         _twoFactor = twoFactor;
         _encryption = encryption;
+        _emailService = emailService;
+        _logger = logger;
     }
 
     [HttpPost("signup")]
@@ -62,6 +69,10 @@ public class AuthController : ControllerBase
             AuthService.SetAccessTokenCookie(Response, result.AccessToken, TimeSpan.FromMinutes(15));
             var csrfToken = CsrfMiddleware.GenerateCsrfToken();
             CsrfMiddleware.SetCsrfCookie(Response, csrfToken);
+
+            // Send welcome email (non-blocking — failure must not break signup)
+            try { await _emailService.SendWelcomeAsync(result.Email, result.DisplayName ?? "", ct); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Welcome email failed for {Email}", result.Email); }
 
             return Ok(new
             {
