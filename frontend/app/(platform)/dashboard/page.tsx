@@ -1,4 +1,5 @@
 import WidgetGrid from "@/components/dashboard/WidgetGrid";
+import { FreeTierBanner } from "@/components/FreeTierBanner";
 import { createPageMetadata } from "@/lib/metadata";
 
 export const metadata = createPageMetadata({
@@ -9,5 +10,10 @@ export const metadata = createPageMetadata({
 export const dynamic = "force-dynamic";
 
 export default function DashboardPage() {
-  return <WidgetGrid />;
+  return (
+    <>
+      <FreeTierBanner />
+      <WidgetGrid />
+    </>
+  );
 }

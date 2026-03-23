@@ -348,6 +348,15 @@ export const translations = {
     rate_limit_remaining: '{remaining}/{total} remaining today',
     rate_limit_upgrade: 'Upgrade for unlimited access',
 
+    // Free Tier Banner
+    free_tier_info: 'Free plan: 3 strategies/day, 3 backtests/day',
+    free_tier_upgrade: 'Upgrade',
+
+    // Trust Strip
+    trust_encryption: '256-bit Encryption',
+    trust_binance: 'Binance Official API',
+    trust_no_card: 'No Credit Card Required',
+
     // Landing Quick Wins — Cookie Consent
     cookie_consent_text: 'We use cookies for analytics to improve your experience.',
     cookie_accept: 'Accept',
@@ -718,6 +727,11 @@ export const translations = {
     rate_limit_remaining: 'Bugün {remaining}/{total} hak kaldı',
     rate_limit_upgrade: 'Sınırsız erişim için yükseltin',
 
+    free_tier_info: 'Ücretsiz plan: Günde 3 strateji, 3 backtest',
+    free_tier_upgrade: 'Yükselt',
+    trust_encryption: '256-bit Şifreleme',
+    trust_binance: 'Binance Resmi API',
+    trust_no_card: 'Kredi Kartı Gerekmez',
     cookie_consent_text: 'Deneyiminizi iyileştirmek için analiz çerezleri kullanıyoruz.',
     cookie_accept: 'Kabul Et',
     cookie_decline: 'Reddet',
@@ -1017,7 +1031,12 @@ export const translations = {
     rate_limit_remaining: 'เหลือ {remaining}/{total} วันนี้',
     rate_limit_upgrade: 'อัปเกรดเพื่อเข้าถึงไม่จำกัด',
 
-    cookie_consent_text: 'เราใช้คุกกี้เพื่อการวิเคราะห์เพื่อปรับปรุงประสบการณ์ของคุณ',
+    free_tier_info: '\u0E41\u0E1C\u0E19\u0E1F\u0E23\u0E35: 3 \u0E01\u0E25\u0E22\u0E38\u0E17\u0E18\u0E4C/\u0E27\u0E31\u0E19, 3 \u0E41\u0E1A\u0E04\u0E40\u0E17\u0E2A\u0E15\u0E4C/\u0E27\u0E31\u0E19',
+    free_tier_upgrade: '\u0E2D\u0E31\u0E1B\u0E40\u0E01\u0E23\u0E14',
+    trust_encryption: '\u0E01\u0E32\u0E23\u0E40\u0E02\u0E49\u0E32\u0E23\u0E2B\u0E31\u0E2A 256 \u0E1A\u0E34\u0E15',
+    trust_binance: 'Binance API \u0E2D\u0E22\u0E48\u0E32\u0E07\u0E40\u0E1B\u0E47\u0E19\u0E17\u0E32\u0E07\u0E01\u0E32\u0E23',
+    trust_no_card: '\u0E44\u0E21\u0E48\u0E15\u0E49\u0E2D\u0E07\u0E43\u0E0A\u0E49\u0E1A\u0E31\u0E15\u0E23\u0E40\u0E04\u0E23\u0E14\u0E34\u0E15',
+    cookie_consent_text: '\u0E40\u0E23\u0E32\u0E43\u0E0A\u0E49\u0E04\u0E38\u0E01\u0E01\u0E35\u0E49\u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E01\u0E32\u0E23\u0E27\u0E34\u0E40\u0E04\u0E23\u0E32\u0E30\u0E2B\u0E4C\u0E40\u0E1E\u0E37\u0E48\u0E2D\u0E1B\u0E23\u0E31\u0E1A\u0E1B\u0E23\u0E38\u0E07\u0E1B\u0E23\u0E30\u0E2A\u0E1A\u0E01\u0E32\u0E23\u0E13\u0E4C\u0E02\u0E2D\u0E07\u0E04\u0E38\u0E13',
     cookie_accept: 'ยอมรับ',
     cookie_decline: 'ปฏิเสธ',
     risk_disclaimer: 'การเทรดมีความเสี่ยงสูงต่อการขาดทุน ผลการดำเนินงานในอดีตไม่ได้รับประกันผลในอนาคต สัญญาณที่สร้างโดย AI มีไว้เพื่อการให้ข้อมูลเท่านั้น อย่าลงทุนเกินกว่าที่คุณยอมรับการสูญเสียได้',
@@ -1316,7 +1335,12 @@ export const translations = {
     rate_limit_remaining: 'متبقي {remaining}/{total} اليوم',
     rate_limit_upgrade: 'قم بالترقية للوصول غير المحدود',
 
-    cookie_consent_text: 'نستخدم ملفات تعريف الارتباط للتحليلات لتحسين تجربتك.',
+    free_tier_info: '\u0627\u0644\u062E\u0637\u0629 \u0627\u0644\u0645\u062C\u0627\u0646\u064A\u0629: 3 \u0627\u0633\u062A\u0631\u0627\u062A\u064A\u062C\u064A\u0627\u062A/\u064A\u0648\u0645\u060C 3 \u0627\u062E\u062A\u0628\u0627\u0631\u0627\u062A/\u064A\u0648\u0645',
+    free_tier_upgrade: '\u062A\u0631\u0642\u064A\u0629',
+    trust_encryption: '\u062A\u0634\u0641\u064A\u0631 256 \u0628\u062A',
+    trust_binance: 'Binance API \u0627\u0644\u0631\u0633\u0645\u064A',
+    trust_no_card: '\u0644\u0627 \u062D\u0627\u062C\u0629 \u0644\u0628\u0637\u0627\u0642\u0629 \u0627\u0626\u062A\u0645\u0627\u0646',
+    cookie_consent_text: '\u0646\u0633\u062A\u062E\u062F\u0645 \u0645\u0644\u0641\u0627\u062A \u062A\u0639\u0631\u064A\u0641 \u0627\u0644\u0627\u0631\u062A\u0628\u0627\u0637 \u0644\u0644\u062A\u062D\u0644\u064A\u0644\u0627\u062A \u0644\u062A\u062D\u0633\u064A\u0646 \u062A\u062C\u0631\u0628\u062A\u0643.',
     cookie_accept: 'قبول',
     cookie_decline: 'رفض',
     risk_disclaimer: 'ينطوي التداول على مخاطر كبيرة للخسارة. الأداء السابق لا يضمن النتائج المستقبلية. إشارات الذكاء الاصطناعي لأغراض إعلامية فقط. لا تستثمر أكثر مما يمكنك تحمل خسارته.',
@@ -1615,7 +1639,12 @@ export const translations = {
     rate_limit_remaining: 'Осталось {remaining}/{total} на сегодня',
     rate_limit_upgrade: 'Обновите для безлимитного доступа',
 
-    cookie_consent_text: 'Мы используем файлы cookie для аналитики для улучшения вашего опыта.',
+    free_tier_info: '\u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0439 \u043F\u043B\u0430\u043D: 3 \u0441\u0442\u0440\u0430\u0442\u0435\u0433\u0438\u0438/\u0434\u0435\u043D\u044C, 3 \u0431\u044D\u043A\u0442\u0435\u0441\u0442\u0430/\u0434\u0435\u043D\u044C',
+    free_tier_upgrade: '\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C',
+    trust_encryption: '256-\u0431\u0438\u0442\u043D\u043E\u0435 \u0448\u0438\u0444\u0440\u043E\u0432\u0430\u043D\u0438\u0435',
+    trust_binance: '\u041E\u0444\u0438\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u0439 API Binance',
+    trust_no_card: '\u041A\u0440\u0435\u0434\u0438\u0442\u043D\u0430\u044F \u043A\u0430\u0440\u0442\u0430 \u043D\u0435 \u0442\u0440\u0435\u0431\u0443\u0435\u0442\u0441\u044F',
+    cookie_consent_text: '\u041C\u044B \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u043C \u0444\u0430\u0439\u043B\u044B cookie \u0434\u043B\u044F \u0430\u043D\u0430\u043B\u0438\u0442\u0438\u043A\u0438 \u0434\u043B\u044F \u0443\u043B\u0443\u0447\u0448\u0435\u043D\u0438\u044F \u0432\u0430\u0448\u0435\u0433\u043E \u043E\u043F\u044B\u0442\u0430.',
     cookie_accept: 'Принять',
     cookie_decline: 'Отклонить',
     risk_disclaimer: 'Торговля связана со значительным риском убытков. Прошлые результаты не гарантируют будущих. AI-сигналы носят информационный характер. Не инвестируйте больше, чем можете позволить потерять.',
@@ -1914,7 +1943,12 @@ export const translations = {
     rate_limit_remaining: '今日剩余 {remaining}/{total}',
     rate_limit_upgrade: '升级以获得无限访问',
 
-    cookie_consent_text: '我们使用分析Cookie来改善您的体验。',
+    free_tier_info: '\u514D\u8D39\u8BA1\u5212: \u6BCF\u59293\u4E2A\u7B56\u7565\uFF0C3\u6B21\u56DE\u6D4B',
+    free_tier_upgrade: '\u5347\u7EA7',
+    trust_encryption: '256\u4F4D\u52A0\u5BC6',
+    trust_binance: 'Binance\u5B98\u65B9API',
+    trust_no_card: '\u65E0\u9700\u4FE1\u7528\u5361',
+    cookie_consent_text: '\u6211\u4EEC\u4F7F\u7528\u5206\u6790Cookie\u6765\u6539\u5584\u60A8\u7684\u4F53\u9A8C\u3002',
     cookie_accept: '接受',
     cookie_decline: '拒绝',
     risk_disclaimer: '交易涉及重大损失风险。过去的表现不保证未来的结果。AI生成的信号仅供参考，不构成财务建议。切勿投资超出您承受能力的资金。',

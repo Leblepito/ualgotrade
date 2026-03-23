@@ -73,7 +73,7 @@ export default function AuthClient() {
         await signUp(email.trim(), password, name.trim(), selectedLang);
         setLocale(selectedLang);
       }
-      router.push("/indicators");
+      router.push("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
     } finally {
@@ -172,7 +172,7 @@ export default function AuthClient() {
                 setTwoFAError("");
                 try {
                   await validate2FA(tempToken, code);
-                  router.push("/indicators");
+                  router.push("/dashboard");
                 } catch (err) {
                   setTwoFAError(err instanceof Error ? err.message : "Invalid code");
                 }
@@ -182,7 +182,7 @@ export default function AuthClient() {
                 if (!code) return;
                 try {
                   await validateBackupCode(tempToken, code);
-                  router.push("/indicators");
+                  router.push("/dashboard");
                 } catch (err) {
                   setTwoFAError(err instanceof Error ? err.message : "Invalid backup code");
                 }
