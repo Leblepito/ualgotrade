@@ -906,7 +906,7 @@ function LessonView({ lesson, onBack, lessonNumber, total, onPrev, onNext }: {
 /*  Module card                                                         */
 /* ------------------------------------------------------------------ */
 
-function ModuleCard({ mod, index, onComplete }: { mod: typeof CURRICULUM[0]; index: number; onComplete?: () => void }) {
+function ModuleCard({ mod, index: _index, onComplete }: { mod: typeof CURRICULUM[0]; index: number; onComplete?: () => void }) {
   const [open, setOpen] = useState(false);
   const [activeLesson, setActiveLesson] = useState<number | null>(null);
   const [showQuiz, setShowQuiz] = useState(false);

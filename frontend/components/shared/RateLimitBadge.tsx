@@ -10,7 +10,7 @@ interface RateLimitBadgeProps {
   action: string;
 }
 
-export default function RateLimitBadge({ used, total, action }: RateLimitBadgeProps) {
+export default function RateLimitBadge({ used, total, action: _action }: RateLimitBadgeProps) {
   const { planCode } = useUser();
   const { t } = useI18n();
   const isFree = planCode === "free";

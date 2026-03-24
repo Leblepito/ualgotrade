@@ -78,7 +78,7 @@ function categoryStyle(cat: string): string {
 
 export default function MarketplaceDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
-  const { user, isLoggedIn } = useUser();
+  const { user: _user, isLoggedIn } = useUser();
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);

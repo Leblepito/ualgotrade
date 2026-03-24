@@ -194,7 +194,7 @@ export async function GET(request: NextRequest) {
             "Connection": "keep-alive",
           },
         });
-      } catch (e) {
+      } catch (_e) {
         return NextResponse.json({ error: "SSE connection failed" }, { status: 503 });
       }
     }

@@ -23,6 +23,7 @@ export function useKlineWebSocket(
   const connectRef = useRef<() => void>(() => {});
   const maxRetries = 3;
   const onUpdateRef = useRef(onUpdate);
+  // eslint-disable-next-line react-hooks/refs -- sync ref with latest callback for use inside ws handler
   onUpdateRef.current = onUpdate;
 
   const connect = useCallback(() => {
@@ -64,6 +65,7 @@ export function useKlineWebSocket(
     wsRef.current = ws;
   }, [symbol, interval]);
 
+  // eslint-disable-next-line react-hooks/refs -- sync ref with latest connect for use inside ws reconnect timer
   connectRef.current = connect;
 
   useEffect(() => {

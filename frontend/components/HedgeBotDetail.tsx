@@ -233,7 +233,7 @@ export default function HedgeBotDetail({ isAdmin, cooperativeMode, onSelectBot }
 
   const s = status!;
   const isRunning = s.is_running;
-  const pnlColor = s.total_pnl >= 0 ? "#00ff88" : "#ff3366";
+  const _pnlColor = s.total_pnl >= 0 ? "#00ff88" : "#ff3366";
   const config = s.config ?? {
     max_positions: 5,
     min_funding_rate: 0.01,

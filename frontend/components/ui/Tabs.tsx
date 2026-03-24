@@ -168,9 +168,6 @@ function Tabs(props: TabsProps) {
   )
 }
 
-// TabsContent alias for backward compat (was TabPanel in old API)
-const TabsContentAlias = TabsContent
-
 export {
   Tabs,
   TabsList,

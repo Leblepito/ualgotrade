@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SITE_NAME, SITE_DESCRIPTION, OG_IMAGE_PATH } from "@/lib/site";
+import { SITE_NAME, OG_IMAGE_PATH } from "@/lib/site";
 
 interface PageMetadataOptions {
   /** Page title (without site name suffix) */

@@ -13,7 +13,7 @@ import { fetcher, postApi } from "@/lib/fetcher";
 import type { TradingSignal } from "@/types/swarm";
 
 import type {
-  BotStatus, Trade, BinanceBalance, WalletData, PositionOrders, BotConfig, TabKey, EngineHealth,
+  BotStatus, Trade, BinanceBalance, WalletData, PositionOrders, TabKey, EngineHealth,
 } from "./bot-types";
 import {
   fetchBotStatus, fetchTrades, fetchBalance, fetchWallet, fetchOpenOrders, fmtUsd, pnlColor, getEngineHealth,
@@ -89,7 +89,7 @@ export default function BotDashboard() {
   const { navigateToChart, isDemo } = useTradingContext();
 
   // Swarm Context
-  const { signals: wsSignals, rawSignals, wsStatus, killSwitch: wsKillSwitch, delayMs, isRealtime, planCode } = useSwarmContext();
+  const { signals: wsSignals, rawSignals: _rawSignals, wsStatus, killSwitch: _wsKillSwitch, delayMs, isRealtime, planCode: _planCode } = useSwarmContext();
   const [restSignals, setRestSignals] = useState<TradingSignal[]>([]);
   const signalPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isWsConnected = wsStatus === "connected";

@@ -68,7 +68,7 @@ function SlideQuiz({
   quiz,
   lang,
   onCorrect,
-  slideIndex,
+  slideIndex: _slideIndex,
 }: {
   quiz: KidsSlide["quiz"];
   lang: string;

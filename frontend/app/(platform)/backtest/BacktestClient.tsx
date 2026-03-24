@@ -361,11 +361,6 @@ export default function BacktestClient() {
 
 /* ── Compare Table ─────────────────────────────────────────────────── */
 
-function fmt(n: number | undefined, decimals = 2, suffix = ""): string {
-  if (n == null) return "--";
-  return n.toFixed(decimals) + suffix;
-}
-
 function CompareTable({ entries }: { entries: CompareEntry[] }) {
   const withResults = entries.filter((e) => e.result);
   if (!withResults.length) return null;

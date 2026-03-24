@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useI18n } from "@/lib/i18n/context";
-import { setConsent, hasConsent } from "@/lib/analytics";
+import { setConsent } from "@/lib/analytics";
 
 export function CookieConsent() {
   const { t } = useI18n();

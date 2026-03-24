@@ -12,9 +12,9 @@ import { FAQ } from "@/components/landing/FAQ";
 import { NewsletterCapture } from "@/components/landing/NewsletterCapture";
 import { TrustStrip } from "@/components/landing/TrustStrip";
 import {
-  Activity, BarChart3, Bot, BrainCircuit, ChartCandlestick,
+  Activity, BarChart3, Bot, BrainCircuit,
   GraduationCap, Lock, Radio, Shield, Zap, ArrowRight,
-  TrendingUp, Target, Layers, Clock, Globe,
+  Target, Layers, Clock, Globe,
 } from "lucide-react";
 
 /* ================================================================

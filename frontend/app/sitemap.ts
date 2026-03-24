@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-import { getSiteUrl, LOCALE_META } from "@/lib/site";
+import { getSiteUrl } from "@/lib/site";
 import { getBlogPosts } from "@/lib/blog";
 
 const LOCALES = ["en", "tr", "th", "ar", "ru", "zh"] as const;

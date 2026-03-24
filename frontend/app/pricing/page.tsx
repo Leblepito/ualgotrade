@@ -6,12 +6,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { apiBaseUrl } from "@/lib/publicEnv";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/Footer";
-import { getAccessToken } from "@/lib/auth";
 import { useUser } from "@/hooks/useUser";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Separator } from "@/components/ui/separator";
 import { PLANS } from "@/lib/plan-config";
 
 type Plan = {
@@ -69,7 +67,7 @@ type PaymentMethod = "card" | "asia" | "crypto" | "paytr" | "iyzico";
 function PricingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, isLoggedIn, planCode, mutate: refreshUser } = useUser();
+  const { isLoggedIn, planCode, mutate: refreshUser } = useUser();
   const currentPlan = planCode;
   const [loading, setLoading] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);

@@ -17,12 +17,10 @@ interface ShareItem {
   isButton?: boolean;
 }
 
-export function ShareButtons({ title, url, compact = false }: ShareButtonsProps) {
+export function ShareButtons({ title, url, compact: _compact = false }: ShareButtonsProps) {
   const [copied, setCopied] = useState(false);
 
   const shareUrl = url || (typeof window !== "undefined" ? window.location.href : "");
-  const encodedUrl = encodeURIComponent(shareUrl);
-  const encodedTitle = encodeURIComponent(title);
 
   const handleCopy = async () => {
     try {

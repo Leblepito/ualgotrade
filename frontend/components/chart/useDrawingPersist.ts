@@ -13,6 +13,7 @@ export function useDrawingPersist(symbol: string, timeframe: string) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(storageKey(symbol, timeframe));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- initialising from localStorage on mount
       if (saved) setDrawings(JSON.parse(saved));
       else setDrawings([]);
     } catch {

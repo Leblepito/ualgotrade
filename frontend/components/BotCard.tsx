@@ -31,7 +31,7 @@ const statusConfig = {
 };
 
 export function BotCard({
-  id,
+  id: _id,
   name,
   description,
   market,

@@ -32,6 +32,7 @@ export interface IndicatorRefs {
 export function useIndicators(
   chartRef: React.RefObject<IChartApi | null>,
   volumeSeriesRef: React.RefObject<ISeriesApi<"Histogram"> | null>,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- lightweight-charts series type is generic
   indicatorSeriesRef: React.MutableRefObject<ISeriesApi<any>[]>,
   allCandlesRef: React.RefObject<MappedCandle[]>,
   enabledIndicatorsRef: React.RefObject<EnabledIndicators>,

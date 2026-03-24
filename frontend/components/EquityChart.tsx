@@ -7,7 +7,6 @@ import {
   type IChartApi,
   type ISeriesApi,
   type Time,
-  LineSeries,
   AreaSeries,
 } from "lightweight-charts";
 import type { EquityPoint } from "@/types/backtest";

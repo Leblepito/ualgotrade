@@ -17,6 +17,12 @@ const eslintConfig = defineConfig([
     rules: {
       // These patterns are common in the codebase and not actual bugs
       "@typescript-eslint/no-explicit-any": "warn",
+      "@typescript-eslint/no-unused-vars": ["warn", {
+        argsIgnorePattern: "^_",
+        varsIgnorePattern: "^_",
+        destructuredArrayIgnorePattern: "^_",
+        caughtErrorsIgnorePattern: "^_",
+      }],
       "react/no-unescaped-entities": "warn",
       // React 19 strict rules — warn only for existing code patterns
       "react-hooks/set-state-in-effect": "warn",

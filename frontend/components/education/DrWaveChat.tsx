@@ -117,7 +117,7 @@ export default function DrWaveChat({
   }, []);
 
   /* ---- Custom message renderer ---- */
-  const renderMessage = useCallback((msg: ChatMessage, i: number) => {
+  const renderMessage = useCallback((msg: ChatMessage, _i: number) => {
     const isUser = msg.role === "user";
     return (
       <div

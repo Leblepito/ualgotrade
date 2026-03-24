@@ -41,7 +41,6 @@ export function renderDrawings(
     priceToY: (price: number) => number | null,
     timeToX: (time: number) => number | null,
     paneWidth: number,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     _paneHeight: number,
 ): void {
     const allDrawings = [...state.drawings];

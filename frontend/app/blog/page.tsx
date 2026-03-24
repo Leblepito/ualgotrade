@@ -1,10 +1,8 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Clock, Calendar, Tag, Search, TrendingUp, BookOpen, Zap, Filter } from "lucide-react";
-import { SITE_NAME } from "@/lib/site";
 import { SocialFollowCTA } from "@/components/marketing/SocialFollowCTA";
 
 /* ── Types ─────────────────────────────────────────────────── */

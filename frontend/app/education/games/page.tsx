@@ -8,7 +8,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import {
   getXP, addXP, getLevelInfo, getLevelProgress,
   canPlayGame, getRemainingRounds, recordRound,
-  getStreak, incrementStreak, resetStreak,
+  incrementStreak, resetStreak,
   XP_TABLE, type PlanCode,
 } from "@/lib/game-engine";
 import { useUser } from "@/hooks/useUser";
@@ -35,7 +35,7 @@ const CANDLES = [
   { name: "Piercing Line", hint: "Red candle followed by green that closes above midpoint.", emoji: "⚔️", color: "#34d399" },
 ];
 
-function CandleQuiz({ onClose, plan }: { onClose: () => void; plan: PlanCode }) {
+function CandleQuiz({ onClose, plan: _plan }: { onClose: () => void; plan: PlanCode }) {
   const [idx, setIdx] = useState(() => Math.floor(Math.random() * CANDLES.length));
   const [score, setScore] = useState(0);
   const [total, setTotal] = useState(0);
@@ -248,7 +248,7 @@ function EntrySniper({ onClose, plan }: { onClose: () => void; plan: PlanCode })
   const [clickedBar, setClickedBar] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [score, setScore] = useState(0);
-  const [rounds, setRounds] = useState(0);
+  const [_rounds, setRounds] = useState(0);
   const [xpGained, setXpGained] = useState(0);
   const [timeLeft, setTimeLeft] = useState(30);
 
@@ -292,7 +292,7 @@ function EntrySniper({ onClose, plan }: { onClose: () => void; plan: PlanCode })
   const signalIdx = bars.findIndex((b) => b.isSignal);
   const diff = clickedBar !== null ? Math.abs(clickedBar - signalIdx) : null;
   const grade = diff === null ? null : diff <= 1 ? "Perfect! +20 XP" : diff <= 3 ? "Close! +10 XP" : "Missed — 0 XP";
-  const gradeColor = diff === null ? "" : diff <= 1 ? "text-[#00ff88]" : diff <= 3 ? "text-[#ffaa00]" : "text-[#ff3366]";
+  const _gradeColor = diff === null ? "" : diff <= 1 ? "text-[#00ff88]" : diff <= 3 ? "text-[#ffaa00]" : "text-[#ff3366]";
   const timerColor = timeLeft <= 10 ? "text-rose-400" : timeLeft <= 20 ? "text-amber-400" : "text-cyan-400";
   const timerPct = (timeLeft / 30) * 100;
 
@@ -470,7 +470,7 @@ function OBChart({ bars, obIndex, obType, revealed, onBarClick }: {
   );
 }
 
-function OrderBlockHunt({ onClose, plan }: { onClose: () => void; plan: PlanCode }) {
+function OrderBlockHunt({ onClose, plan: _plan }: { onClose: () => void; plan: PlanCode }) {
   const [state, setState] = useState(() => generateOBChart());
   const [clicked, setClicked] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
@@ -580,7 +580,7 @@ const WAVE_QUESTIONS = [
   },
 ];
 
-function WaveCounter({ onClose, plan }: { onClose: () => void; plan: PlanCode }) {
+function WaveCounter({ onClose, plan: _plan }: { onClose: () => void; plan: PlanCode }) {
   const [qIdx, setQIdx] = useState(0);
   const [chosen, setChosen] = useState<number | null>(null);
   const [score, setScore] = useState(0);
@@ -691,7 +691,7 @@ function generateRiskScenario() {
   return { account, riskPct, entry, stop, stopDiff, riskAmount, correctSize };
 }
 
-function RiskRoulette({ onClose, plan }: { onClose: () => void; plan: PlanCode }) {
+function RiskRoulette({ onClose, plan: _plan }: { onClose: () => void; plan: PlanCode }) {
   const [scenario, setScenario] = useState(() => generateRiskScenario());
   const [input, setInput] = useState("");
   const [submitted, setSubmitted] = useState(false);

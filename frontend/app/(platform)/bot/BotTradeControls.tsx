@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Trade, ScanResult, SetupResult } from "./bot-types";
-import { AVAILABLE_SYMBOLS, AVAILABLE_TIMEFRAMES, toggleItem, fmtUsd, scanSetups } from "./bot-types";
+import type { Trade, ScanResult } from "./bot-types";
+import { AVAILABLE_SYMBOLS, AVAILABLE_TIMEFRAMES, toggleItem, scanSetups } from "./bot-types";
 import { TradeRow, SetupCard } from "./BotStatusPanel";
 import { SignalFeed } from "@/components/SignalFeed";
 import type { TradingSignal } from "@/types/swarm";

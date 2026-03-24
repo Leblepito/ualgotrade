@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { postApi } from "@/lib/fetcher";
 import { useCoinBalance } from "@/hooks/useCoinBalance";
-import { Button } from "@/components/ui/Button";
 
 interface PurchaseModalProps {
   isOpen: boolean;

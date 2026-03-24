@@ -306,7 +306,7 @@ export default function FundingRateSubChart({
           setEmptyData(false);
           if (isInitial) setDataLoading(false);
           return; // success, stop retrying
-        } catch (e) {
+        } catch {
           if (cancelled) return;
           lastError = "Failed to load funding rate data";
         }

@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
-import { addXP, getXP, getLevelInfo, XP_TABLE } from "@/lib/game-engine";
+import { addXP, getXP, XP_TABLE } from "@/lib/game-engine";
 
 // ==========================================
 // OYUN HARITASI VE SABITLER
@@ -77,7 +77,7 @@ export default function MarketPacManPage() {
   const [lives, setLives] = useState(3);
   const [message, setMessage] = useState("");
   const [sessionXp, setSessionXp] = useState(0);
-  const [totalXp, setTotalXp] = useState(0);
+  const [_totalXp, setTotalXp] = useState(0);
   const [highScore, setHighScore] = useState(0);
 
   useEffect(() => {

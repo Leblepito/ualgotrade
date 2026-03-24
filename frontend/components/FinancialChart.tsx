@@ -14,7 +14,7 @@ import { addPositionOverlay, removePositionOverlay } from "./chart/PositionOverl
 import { applyTradeHistoryOverlay, type ClosedTrade } from "./chart/TradeHistoryOverlay";
 import type { IndicatorParameters } from "@/types/indicators";
 import type { DrawingTool } from "@/components/DrawingToolbar";
-import { type DrawingState, createDrawingState } from "@/lib/drawings";
+import { type DrawingState } from "@/lib/drawings";
 import type { Drawing } from "@/lib/drawings";
 import type { TradeSetupData } from "@/components/funding/FundingMsbSetupPanel";
 import { useKlineWebSocket, type KlineUpdate } from "@/components/chart/useWebSocket";

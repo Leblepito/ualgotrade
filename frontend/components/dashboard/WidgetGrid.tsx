@@ -26,6 +26,7 @@ export default function WidgetGrid() {
   useEffect(() => {
     try {
       const savedLayout = localStorage.getItem(STORAGE_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- initialising from localStorage on mount
       if (savedLayout) setLayouts(JSON.parse(savedLayout));
       const savedWidgets = localStorage.getItem(WIDGETS_KEY);
       if (savedWidgets) setActiveWidgets(JSON.parse(savedWidgets));
@@ -73,7 +74,7 @@ export default function WidgetGrid() {
   const toggleMinimize = useCallback((type: string) => {
     setMinimized((prev) => {
       const next = new Set(prev);
-      next.has(type) ? next.delete(type) : next.add(type);
+      if (next.has(type)) next.delete(type); else next.add(type);
       return next;
     });
   }, []);

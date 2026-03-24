@@ -73,7 +73,7 @@ export default function FundingRatePanel() {
       setLastUpdate(new Date());
 
       setError(null);
-    } catch (err) {
+    } catch {
 
       setError("Failed to load funding rates");
     } finally {

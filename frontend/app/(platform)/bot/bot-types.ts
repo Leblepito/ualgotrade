@@ -1,4 +1,3 @@
-import type { TradingSignal } from "@/types/swarm";
 import { fetcher, postApi } from "@/lib/fetcher";
 
 /* ================================================================== */

@@ -30,7 +30,7 @@ interface PublishForm {
 /* ------------------------------------------------------------------ */
 
 export default function PublishPage() {
-  const router = useRouter();
+  const _router = useRouter();
   const { user, isLoading, isPro, isPremium } = useUser();
   const canPublish = isPro || isPremium;
 

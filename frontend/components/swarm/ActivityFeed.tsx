@@ -26,6 +26,7 @@ export function ActivityFeed() {
       timestamp: new Date(latest.created_at || Date.now()),
       severity: latest.status === "approved" ? "success" : "info",
     };
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- updating derived state from external signal stream
     setEvents(prev => [event, ...prev].slice(0, 50));
   }, [signals]);
 
