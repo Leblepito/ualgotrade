@@ -18,7 +18,7 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-TESTNET_WS = "wss://fstream.binancefuture.com/ws/"
+TESTNET_WS = "wss://stream.binancefuture.com/ws/"
 LIVE_WS = "wss://fstream.binance.com/ws/"
 
 
@@ -355,7 +355,7 @@ async def stop_user_stream():
 
 # ── Market Data Stream (Public WebSocket) ─────────────────────
 
-TESTNET_MARKET_WS = "wss://fstream.binancefuture.com/ws/"
+TESTNET_MARKET_WS = "wss://stream.binancefuture.com/ws/"
 LIVE_MARKET_WS = "wss://fstream.binance.com/ws/"
 
 
