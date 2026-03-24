@@ -125,6 +125,17 @@ class LifecycleMixin:
             except Exception as e:
                 logger.warning("Failed to mark stale DB trades: %s", e)
 
+        # Restore _sealed flags from DB for existing active trades
+        if self.state.active_trades and hasattr(self, '_seal_guard') and self._seal_guard:
+            for trade in self.state.active_trades:
+                if trade.trade_id and trade.status in ("open", "tp1_hit", "tp2_hit"):
+                    try:
+                        if not await self._seal_guard.can_modify_orders(trade.trade_id):
+                            trade._sealed = True
+                            logger.info("[startup] Restored seal flag for %s (%s)", trade.symbol, trade.trade_id)
+                    except Exception:
+                        pass
+
         self._task = asyncio.create_task(self._scan_loop())
         self._sltp_task = asyncio.create_task(self._verify_sl_tp_loop())
         self._hedge_task = asyncio.create_task(self._hedge_loop())
@@ -474,6 +485,15 @@ class LifecycleMixin:
 
                     if not getattr(trade, "_original_qty", 0) or trade._original_qty <= 0:
                         trade._original_qty = trade.quantity
+
+                    # Seal guard: skip sealed trades — SL/TP immutable
+                    if getattr(trade, '_sealed', False):
+                        continue
+                    if hasattr(self, '_seal_guard') and self._seal_guard and trade.trade_id:
+                        if not await self._seal_guard.can_modify_orders(trade.trade_id):
+                            logger.debug("[reconcile] SEALED: %s — skipping SL/TP verification", symbol)
+                            trade._sealed = True  # Cache for next cycle
+                            continue
 
                     if sl_count >= 1 and tp_count >= 1:
                         if pos_amt < trade._original_qty * 0.55 and trade.status == "open":

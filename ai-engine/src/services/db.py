@@ -133,6 +133,7 @@ class DatabasePool:
         self.pool = None
         self._in_memory = False
         self._dsn: str = ""
+        self._mem_seals: dict = {}  # In-memory seal store: "symbol_positionSide" -> OrderSeal
 
     @property
     def is_in_memory(self) -> bool:
@@ -654,7 +655,9 @@ class DatabasePool:
     async def get_active_seal_by_symbol_side(self, symbol: str, position_side: str):
         """Return the active seal for a symbol/side pair, or None."""
         if self._should_use_memory:
-            return None
+            # In-memory: check _mem_seals dict
+            key = f"{symbol}_{position_side}"
+            return self._mem_seals.get(key)
         row = await self.fetchrow(
             "SELECT * FROM order_seal WHERE symbol=$1 AND position_side=$2 AND is_active=TRUE",
             symbol, position_side,
@@ -664,6 +667,10 @@ class DatabasePool:
     async def get_seal_by_trade(self, trade_id: str):
         """Return the seal for a given trade_id, or None."""
         if self._should_use_memory:
+            # In-memory: search _mem_seals by trade_id
+            for seal in self._mem_seals.values():
+                if seal.trade_id == trade_id:
+                    return seal
             return None
         row = await self.fetchrow(
             "SELECT * FROM order_seal WHERE trade_id=$1", trade_id,
@@ -690,6 +697,9 @@ class DatabasePool:
     async def insert_seal(self, seal):
         """Persist a new OrderSeal to the database, returning the seal with its generated id."""
         if self._should_use_memory:
+            # In-memory: store in _mem_seals dict
+            key = f"{seal.symbol}_{seal.position_side}"
+            self._mem_seals[key] = seal
             return seal
         row = await self.fetchrow(
             """INSERT INTO order_seal
@@ -726,6 +736,10 @@ class DatabasePool:
     async def deactivate_seal(self, trade_id: str) -> None:
         """Mark a seal as inactive when its trade closes."""
         if self._should_use_memory:
+            # In-memory: remove seal by trade_id
+            to_remove = [k for k, s in self._mem_seals.items() if s.trade_id == trade_id]
+            for k in to_remove:
+                del self._mem_seals[k]
             return
         await self.execute(
             "UPDATE order_seal SET is_active=FALSE WHERE trade_id=$1", trade_id,
