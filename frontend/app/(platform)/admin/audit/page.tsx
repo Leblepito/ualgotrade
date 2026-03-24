@@ -101,7 +101,8 @@ export default function AdminAuditPage() {
       const data = await fetcher<AuditLogEntry[]>(`/api/admin/audit-log?${params}`);
       setEntries(data);
       setHasMore(data.length === 50);
-    } catch {
+    } catch (err) {
+      console.error("[AuditLog] fetch failed:", err);
       setEntries([]);
     } finally {
       setLoading(false);

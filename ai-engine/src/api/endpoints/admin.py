@@ -91,7 +91,8 @@ async def get_feedback_status():
         outcome_count = await db_pool.fetchval(
             "SELECT COUNT(*) FROM ualgo_signal WHERE status IN ('won', 'lost')"
         )
-    except Exception:
+    except Exception as exc:
+        logger.warning("feedback health DB query failed: %s", exc)
         trade_count = 0
         outcome_count = 0
     return {

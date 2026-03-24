@@ -430,8 +430,8 @@ async def start_trading_bot(request: StartBotRequest):
                     from src.services.cowork_bridge import cowork_bridge
                     await cowork_bridge.send_bot_status("ew-smc-bot", True)
                     await cowork_bridge.send_bot_status("hedge-bot", True)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("COWORK bridge cooperative start notification failed: %s", exc)
 
                 # Persist cooperative flag for auto-restart
                 import os as _os, json as _json
@@ -450,8 +450,8 @@ async def start_trading_bot(request: StartBotRequest):
         try:
             from src.services.cowork_bridge import cowork_bridge
             await cowork_bridge.send_bot_status("ew-smc-bot", True)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("COWORK bridge start notification failed: %s", exc)
 
         return {"started": True, "status": status, "cooperative_mode": _cooperative_mode_active}
     except Exception as e:
@@ -475,8 +475,8 @@ async def stop_trading_bot():
                     from src.services.cowork_bridge import cowork_bridge
                     await cowork_bridge.send_bot_status("ew-smc-bot", False)
                     await cowork_bridge.send_bot_status("hedge-bot", False)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("COWORK bridge cooperative stop notification failed: %s", exc)
             except Exception as e:
                 logger.warning("Failed to stop hedge bot: %s", e)
             _cooperative_mode_active = False
@@ -490,8 +490,8 @@ async def stop_trading_bot():
                     _csaved.setdefault("ew_smc", {})["cooperative_mode"] = False
                     with open(_cpath, "w") as _cf:
                         _json.dump(_csaved, _cf)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("config save failed: %s", exc)
         return {"stopped": True, "summary": summary}
     except Exception as e:
         logger.error("Failed to stop bot: %s", e)

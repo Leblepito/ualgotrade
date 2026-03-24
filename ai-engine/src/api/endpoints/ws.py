@@ -36,7 +36,8 @@ async def _on_agent_event(msg: AgentMessage):
     for ws in list(_ws_clients):
         try:
             await ws.send_text(payload)
-        except Exception:
+        except Exception as exc:
+            logger.debug("ws send failed (client disconnected?): %s", exc)
             dead.append(ws)
     for ws in dead:
         _ws_clients.discard(ws)
@@ -108,7 +109,8 @@ async def ws_events(ws: WebSocket, secret: str = Query(default="")):
                 # No message in 30s — send a keep-alive ping
                 try:
                     await ws.send_json({"type": "ping", "timestamp": datetime.now(timezone.utc).isoformat()})
-                except Exception:
+                except Exception as exc:
+                    logger.debug("ws send failed (client disconnected?): %s", exc)
                     break
     except WebSocketDisconnect:
         pass

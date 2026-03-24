@@ -132,6 +132,7 @@ class DatabasePool:
     def __init__(self):
         self.pool = None
         self._in_memory = False
+        self._shutting_down = False
         self._dsn: str = ""
         self._mem_seals: dict = {}  # In-memory seal store: "symbol_positionSide" -> OrderSeal
 
@@ -441,6 +442,7 @@ class DatabasePool:
         logger.info("Database tables ensured (with source_agent column)")
 
     async def disconnect(self) -> None:
+        self._shutting_down = True
         if self.pool:
             await self.pool.close()
             self.pool = None
@@ -466,6 +468,9 @@ class DatabasePool:
 
     async def _with_retry(self, method_name: str, mem_fallback, query: str, *args):
         """Execute a pool query with single retry on connection failure."""
+        if self._shutting_down:
+            logger.debug("DB query skipped — shutting down")
+            return None
         if self._should_use_memory:
             return await mem_fallback(query, *args)
         try:
@@ -482,6 +487,8 @@ class DatabasePool:
             if "Connection" not in err_name and "OS" not in err_name and "Interface" not in err_name:
                 raise  # not a connection error — re-raise
             logger.warning("DB connection lost (%s), attempting reconnect...", e)
+            if self._shutting_down:
+                return None
             try:
                 if self.pool:
                     await self.pool.close()

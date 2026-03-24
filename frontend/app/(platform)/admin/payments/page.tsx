@@ -41,7 +41,8 @@ export default function AdminPaymentsPage() {
       const list = data.subscriptions ?? [];
       setSubs(list);
       setHasMore(list.length === 50);
-    } catch {
+    } catch (err) {
+      console.error("[PaymentsAdmin] fetch failed:", err);
       setSubs([]);
     } finally {
       setLoading(false);

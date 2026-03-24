@@ -59,8 +59,9 @@ def check_signal_engine_status() -> bool:
             return False
         age = (datetime.now(timezone.utc) - last).total_seconds()
         return age <= 300
-    except Exception:
+    except Exception as exc:
         # Not imported / not started — treat as degraded but don't crash
+        logger.debug("signal_engine check skipped: %s", exc)
         return False
 
 
@@ -70,7 +71,8 @@ def check_prediction_resolver_status() -> bool:
         from src.services.prediction_service import is_resolver_running  # type: ignore
 
         return is_resolver_running()
-    except Exception:
+    except Exception as exc:
+        logger.debug("prediction_resolver check skipped: %s", exc)
         return False
 
 
@@ -86,7 +88,8 @@ def check_scheduler_status() -> bool:
         if sched is None:
             return False
         return sched.running
-    except Exception:
+    except Exception as exc:
+        logger.debug("scheduler check skipped: %s", exc)
         return False
 
 
@@ -96,7 +99,8 @@ def check_telegram_bot_status() -> bool:
         from src.config import settings
 
         return bool(settings.telegram_bot_token)
-    except Exception:
+    except Exception as exc:
+        logger.debug("telegram_bot check skipped: %s", exc)
         return False
 
 

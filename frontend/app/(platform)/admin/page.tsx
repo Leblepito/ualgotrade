@@ -150,17 +150,15 @@ export default function AdminDashboardPage() {
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [activity, setActivity] = useState<any[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [metrics, setMetrics] = useState<any>(null);
+  const [activity, setActivity] = useState<{ id?: string | number; action?: string; description?: string; createdAt?: string }[]>([]);
+  const [metrics, setMetrics] = useState<Record<string, number | string> | null>(null);
 
   // Fetch business metrics (auto-refresh every 60s)
   useEffect(() => {
     const load = () => {
-      fetcher("/api/admin/metrics")
+      fetcher<Record<string, number | string>>("/api/admin/metrics")
         .then((data) => { if (data) setMetrics(data); })
-        .catch(() => {});
+        .catch((err) => { console.error("[Admin] metrics fetch failed:", err); });
     };
     load();
     const iv = setInterval(load, 60_000);
@@ -180,7 +178,7 @@ export default function AdminDashboardPage() {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const data = await fetcher<any>("/api/admin/audit-log?size=20");
         setActivity(Array.isArray(data) ? data : data.entries ?? []);
-      } catch { /* silent */ }
+      } catch (err) { console.error("[Admin] activity fetch failed:", err); }
     };
     fetchActivity();
     const iv = setInterval(fetchActivity, 30_000);
@@ -336,8 +334,8 @@ export default function AdminDashboardPage() {
           <div className="space-y-2">
             {activity.length === 0 ? (
               <p className="text-xs text-center py-4" style={{ color: "var(--u2-text-muted)" }}>No recent activity</p>
-            ) : // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            activity.map((entry: any, i: number) => {
+            ) :
+            activity.map((entry, i) => {
               const actionColor = entry.action?.includes("login") ? "#00f0ff"
                 : entry.action?.includes("payment") || entry.action?.includes("subscription") ? "#ffaa00"
                 : entry.action?.includes("ban") || entry.action?.includes("error") ? "#ff3366"

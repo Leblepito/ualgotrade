@@ -144,7 +144,8 @@ export default function AdminBotsPage() {
       const data = await fetcher<ActiveBotSub[]>(`/api/admin/bots?page=${page}&size=50`);
       setBots(data);
       setHasMore(data.length === 50);
-    } catch {
+    } catch (err) {
+      console.error("[BotsAdmin] bots fetch failed:", err);
       setBots([]);
     } finally {
       setLoading(false);
@@ -155,7 +156,8 @@ export default function AdminBotsPage() {
     setKsLoading(true);
     try {
       setKs(await fetcher<KillSwitchState>("/api/admin/kill-switch"));
-    } catch {
+    } catch (err) {
+      console.error("[BotsAdmin] kill-switch fetch failed:", err);
       setKs(null);
     } finally {
       setKsLoading(false);
@@ -188,7 +190,8 @@ export default function AdminBotsPage() {
         ok: !next,
       });
       fetchKillSwitch();
-    } catch {
+    } catch (err) {
+      console.error("[BotsAdmin] kill-switch toggle failed:", err);
       setToast({ msg: "Failed to toggle kill switch.", ok: false });
     } finally {
       setKsActing(false);

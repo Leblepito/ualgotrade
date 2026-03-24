@@ -508,14 +508,14 @@ export function AgentDashboard() {
           const activityList = Array.isArray(data.activity) ? data.activity : [];
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           setActivity(activityList.map((e: any) => ({
-            id: String(e.id ?? Math.random()),
+            id: String(e.id ?? crypto.randomUUID()),
             agentId: e.agent_id || e.agentId || "",
             message: e.message || e.description || "",
             timestamp: e.timestamp ? new Date(e.timestamp) : new Date(),
             type: (e.type as ActivityEntry["type"]) || "message",
           })));
         }
-      } catch { /* silent */ }
+      } catch (err) { console.error("[AgentDashboard] fetch failed:", err); }
       setLoading(false);
     };
     fetchSwarm();

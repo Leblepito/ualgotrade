@@ -13,6 +13,15 @@ import {
 } from "@/lib/game-engine";
 import { useUser } from "@/hooks/useUser";
 
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 /* ================================================================== */
 /*  GAME 1 — Candle Quiz (15 patterns, free)                           */
 /* ================================================================== */
@@ -47,11 +56,10 @@ function CandleQuiz({ onClose, plan: _plan }: { onClose: () => void; plan: PlanC
 
   const buildOptions = useCallback((currentIdx: number) => {
     const correct = CANDLES[currentIdx].name;
-    const others = CANDLES.filter((_, i) => i !== currentIdx)
-      .sort(() => Math.random() - 0.5)
+    const others = shuffle(CANDLES.filter((_, i) => i !== currentIdx))
       .slice(0, 3)
       .map((c) => c.name);
-    return [correct, ...others].sort(() => Math.random() - 0.5);
+    return shuffle([correct, ...others]);
   }, []);
 
   useEffect(() => {

@@ -173,7 +173,8 @@ export default function AdminUsersPage() {
       setUsers(data.users);
       setTotal(data.total);
       setTotalPages(data.totalPages);
-    } catch {
+    } catch (err) {
+      console.error("[UsersAdmin] users fetch failed:", err);
       setUsers([]);
     } finally {
       setLoading(false);
@@ -198,7 +199,8 @@ export default function AdminUsersPage() {
       setToast({ msg: user.isBanned ? "User unbanned." : "User banned.", ok: true });
       fetchUsers();
       setSelectedUser(null);
-    } catch {
+    } catch (err) {
+      console.error("[UsersAdmin] ban action failed:", err);
       setToast({ msg: "Action failed.", ok: false });
     } finally {
       setActionLoading(null);
@@ -212,7 +214,8 @@ export default function AdminUsersPage() {
       setToast({ msg: `Premium granted to ${user.email}`, ok: true });
       fetchUsers();
       setSelectedUser(null);
-    } catch {
+    } catch (err) {
+      console.error("[UsersAdmin] grant premium failed:", err);
       setToast({ msg: "Failed to grant premium.", ok: false });
     } finally {
       setActionLoading(null);
