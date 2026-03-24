@@ -27,6 +27,30 @@ const PRESETS = [
     params: { atrLength: "14", multiplicativeFactor: "2.0", extendLast: "true" },
     requiresPro: false,
   },
+  {
+    name: "Efloud Conservative",
+    strategy: "smc-efloud-v21",
+    params: { swing_lookback: "5", min_rr: "2.0", min_confluence: "70", position_size_pct: "5" },
+    requiresPro: true,
+  },
+  {
+    name: "Efloud Aggressive",
+    strategy: "smc-efloud-v21",
+    params: { swing_lookback: "3", min_rr: "1.5", min_confluence: "50", position_size_pct: "15" },
+    requiresPro: true,
+  },
+  {
+    name: "BTC Scalp 5M",
+    strategy: "smc-efloud-v21",
+    params: { swing_lookback: "3", min_rr: "1.5", min_confluence: "50", htf: "1h", mtf: "15m", entry_tf: "5m" },
+    requiresPro: true,
+  },
+  {
+    name: "BTC Swing 4H",
+    strategy: "smc-efloud-v21",
+    params: { swing_lookback: "7", min_rr: "2.5", min_confluence: "60", htf: "1D", mtf: "4h", entry_tf: "1h" },
+    requiresPro: true,
+  },
 ];
 
 interface BacktestSettingsProps {

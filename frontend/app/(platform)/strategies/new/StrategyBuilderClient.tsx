@@ -31,9 +31,15 @@ const STRATEGY_TEMPLATES = [
     color: "text-[#ffaa00]",
   },
   {
-    name: "SMC Order Block",
+    name: "SMC + Efloud v2.1",
     level: "Pro",
-    prompt: "Order block tespit edildiğinde ve FVG oluştuğunda al. Liquidity sweep sonrası giriş. 15m SOLUSDT.",
+    prompt: "Smart Money Concepts + Efloud Price Action stratejisi: HTF bias (4H) ile trend belirle. MTF (15m) CHoCH onayı al. Entry TF (5m) Order Block + FVG + OTE (0.618-0.786) confluence zone'da gir. SL swing low/high, TP1 önceki swing, TP2 fib 1.618 extension. Minimum confluence skoru 50. SFP (Swing Failure Pattern) ve Breaker Block onayı bonus. BTCUSDT Futures.",
+    color: "text-[#ff3366]",
+  },
+  {
+    name: "SMC Scalp 5M",
+    level: "Pro",
+    prompt: "5 dakikalık SMC scalping: 1H HTF bias, 15m MTF onay, 5m entry. Order Block near swing + FVG mitigation zone'da giriş. Tight SL (önceki swing), TP1 1:2 R:R, TP2 fib 1.618. Min confluence 50. Body mode aktif (kripto). BTCUSDT Perpetual.",
     color: "text-[#ff3366]",
   },
 ];
@@ -170,7 +176,7 @@ export default function StrategyBuilderClient() {
         {messages.length === 0 && (
           <div className="mb-6">
             <h2 className="text-sm font-bold text-slate-400 mb-3">Popular Templates</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {STRATEGY_TEMPLATES.map((tpl) => (
                 <button
                   key={tpl.name}
@@ -189,6 +195,27 @@ export default function StrategyBuilderClient() {
                   </p>
                 </button>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* Pine Script Download Banner */}
+        {messages.length === 0 && (
+          <div className="mb-6 rounded-xl border border-cyan-500/20 bg-cyan-500/[0.03] p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-[#00f0ff] font-display">TradingView Pine Script</h3>
+                <p className="text-xs text-slate-400 mt-1">
+                  SMC + Efloud v2.1 indicator for TradingView — CHoCH, BOS, Order Blocks, FVG, OTE, SFP
+                </p>
+              </div>
+              <a
+                href="/indicators/U2Algo_SMC_v2.1.pine"
+                download
+                className="shrink-0 px-4 py-2 rounded-lg border border-[#00f0ff]/30 bg-[#00f0ff]/10 text-[#00f0ff] text-xs font-bold hover:bg-[#00f0ff]/20 transition-colors"
+              >
+                Download .pine
+              </a>
             </div>
           </div>
         )}

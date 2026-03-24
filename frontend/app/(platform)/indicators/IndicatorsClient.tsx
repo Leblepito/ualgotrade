@@ -22,6 +22,7 @@ import FundingMsbSetupPanel, { type TradeSetupData } from "@/components/funding/
 import type { IChartApi } from "lightweight-charts";
 import { SkeletonPulse } from "@/components/SkeletonPatterns";
 import { SetupScannerPanel } from "@/components/SetupScannerPanel";
+import { useSMCScanner } from "@/hooks/useSMCScanner";
 
 const FinancialChart = dynamic(
   () => import("@/components/FinancialChart").then((mod) => mod.FinancialChart),
@@ -59,6 +60,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
   const [mainChartApi, setMainChartApi] = useState<IChartApi | null>(null);
   const [candleTimes, setCandleTimes] = useState<number[]>([]);
   const [activeSetup, setActiveSetup] = useState<TradeSetupData | null>(null);
+  const { scan: smcScan, loading: smcLoading, scanSymbol: smcScanSymbol } = useSMCScanner();
 
   const handleDrawingComplete = useCallback((drawing: Drawing) => {
     setDrawingState(prev => ({
@@ -103,6 +105,10 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
     const formattedPrice = latestPrice === null ? null : formatPrice(latestPrice);
     document.title = formattedPrice ? `${symbol} ${formattedPrice} | ${site}` : `${symbol} | ${site}`;
   }, [symbol, latestPrice]);
+
+  useEffect(() => {
+    smcScanSymbol(symbol, interval);
+  }, [symbol, interval, smcScanSymbol]);
 
   useEffect(() => {
     if (isPaid) return;
@@ -290,6 +296,62 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
               </div>
 
               <SetupScannerPanel symbol={symbol} timeframe={interval} />
+
+              {/* SMC Efloud v2.1 Analysis */}
+              {smcScan && (
+                <div className="mt-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="text-xs font-bold text-white font-display">SMC Analysis</h3>
+                    {smcLoading && (
+                      <span className="h-3 w-3 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500">Trend</span>
+                      <span className={smcScan.trend === "BULLISH" ? "text-[#00ff88] font-bold" : smcScan.trend === "BEARISH" ? "text-[#ff3366] font-bold" : "text-slate-400"}>
+                        {smcScan.trend}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500">Order Blocks</span>
+                      <span className="text-white font-mono-nums">{smcScan.stats.active_ob_count} active</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500">FVGs</span>
+                      <span className="text-white font-mono-nums">{smcScan.stats.active_fvg_count} active</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500">Zone</span>
+                      <span className={smcScan.range.is_premium ? "text-[#ff3366]" : "text-[#00ff88]"}>
+                        {smcScan.range.is_premium ? "PREMIUM" : "DISCOUNT"}
+                      </span>
+                    </div>
+                    {smcScan.ote && (
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-500">OTE Zone</span>
+                        <span className="text-cyan-400 font-mono-nums">
+                          {smcScan.ote.bottom.toFixed(2)} &ndash; {smcScan.ote.top.toFixed(2)}
+                        </span>
+                      </div>
+                    )}
+                    {smcScan.sfp_signals.length > 0 && (
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-500">SFP</span>
+                        <span className="text-amber-400 font-mono-nums">{smcScan.sfp_signals.length} detected</span>
+                      </div>
+                    )}
+                    {smcScan.last_break && (
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-500">Last Break</span>
+                        <span className={`font-mono-nums ${smcScan.last_break.direction === "BULLISH" ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                          {smcScan.last_break.break_type} {smcScan.last_break.direction}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
