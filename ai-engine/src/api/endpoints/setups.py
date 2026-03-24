@@ -935,7 +935,11 @@ async def get_bot_open_orders():
 async def get_sealed_orders(symbol: str = Query(..., pattern=r"^[A-Z0-9]{2,20}$")):
     """Get active sealed orders for a symbol (for chart overlay)."""
     from src.services.db import db_pool
-    seals = await db_pool.get_active_seals_by_symbol(symbol)
+    try:
+        seals = await db_pool.get_active_seals_by_symbol(symbol)
+    except Exception as e:
+        logger.warning("sealed-orders query failed for %s: %s", symbol, e)
+        return {"seals": []}
 
     SETUP_TO_BOT = {
         "EW_WAVE_3": "EW-SMC Bot",
