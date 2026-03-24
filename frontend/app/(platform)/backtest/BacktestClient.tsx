@@ -48,9 +48,64 @@ export default function BacktestClient() {
     try {
       setIsLoading(true);
       setError(null);
-      const request = formStateToRequest(formState);
-      const data = await postAuthed<BacktestResult>("/api/Backtest/run", request);
-      setResult(data);
+
+      // SMC Efloud strategies → AI Engine (not .NET backend)
+      if (formState.indicatorType?.startsWith("smc-")) {
+        const params = formState.parameters ?? {};
+        const res = await fetch("/api/smc-scanner", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            symbol: formState.symbol || "BTCUSDT",
+            htf: params.htf || "1h",
+            mtf: params.mtf || "15m",
+            entry_tf: params.entry_tf || "5m",
+            initial_balance: formState.initialWallet || 10000,
+            position_size_pct: formState.positionSizePercent || 10,
+            min_confluence: params.min_confluence || "50",
+          }),
+        });
+        if (!res.ok) throw new Error(`AI Engine error: ${res.status}`);
+        const smcResult = await res.json();
+        // Map AI Engine response to BacktestResult format
+        setResult({
+          initialBalance: smcResult.initial_balance,
+          finalBalance: smcResult.final_balance,
+          totalPnL: smcResult.total_pnl,
+          totalPnLPercent: smcResult.total_pnl_pct,
+          winRate: (smcResult.win_rate ?? 0) / 100,
+          totalTrades: smcResult.total_trades,
+          winningTrades: smcResult.wins,
+          losingTrades: smcResult.losses,
+          maxDrawdown: 0,
+          maxDrawdownPercent: smcResult.max_drawdown_pct ?? 0,
+          sharpeRatio: 0,
+          profitFactor: smcResult.wins > 0 && smcResult.losses > 0 ? smcResult.wins / smcResult.losses : 0,
+          averageWin: 0, averageLoss: 0, averageWinPercent: 0, averageLossPercent: 0,
+          largestWin: 0, largestLoss: 0, totalFeesPaid: 0, averageHoldingPeriod: "",
+          trades: (smcResult.trades ?? []).map((t: Record<string, unknown>, i: number) => ({
+            id: i + 1, direction: t.direction as "LONG" | "SHORT",
+            entryDate: String(t.timestamp ?? ""), entryPrice: Number(t.entry ?? 0),
+            exitDate: "", exitPrice: 0, stopLoss: 0, takeProfit: 0,
+            positionSize: 0, quantity: 0,
+            pnL: Number(t.pnl ?? 0), pnLPercent: 0, fees: 0,
+            exitReason: (t.result === "WIN" ? "TP" : "SL") as "TP" | "SL",
+            balanceAfter: Number(t.balance ?? 0), signalSource: "SMC+Efloud",
+            holdingPeriodMinutes: 0,
+          })),
+          equityCurve: (smcResult.trades ?? []).map((t: Record<string, unknown>, i: number) => ({
+            timestamp: String(t.timestamp ?? ""), balance: Number(t.balance ?? 0), index: i,
+          })),
+          symbol: smcResult.symbol ?? formState.symbol ?? "BTCUSDT",
+          timeframe: formState.timeframe || "1h",
+          startDate: "", endDate: "",
+          strategyUsed: `SMC + Efloud v2.1 (${smcResult.chain ?? ""})`,
+        } as BacktestResult);
+      } else {
+        const request = formStateToRequest(formState);
+        const data = await postAuthed<BacktestResult>("/api/Backtest/run", request);
+        setResult(data);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred");
       setResult(null);
