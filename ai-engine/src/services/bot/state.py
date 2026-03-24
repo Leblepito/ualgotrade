@@ -44,16 +44,16 @@ class BotConfig:
     min_risk_reward: float = 1.0
     max_risk_per_trade_pct: float = 2.0    # 2% of total balance max loss per trade (when SL hits)
     max_position_pct: float = 10.0        # Position size as % of available balance
-    reserved_balance_pct: float = 50.0    # Reserve this % of balance for hedge bot (not used for new positions)
-    max_daily_trades: int = 999            # effectively unlimited
-    max_open_positions: int = 999          # effectively unlimited (no cap)
-    max_drawdown_pct: float = 100.0        # disabled (100% = never trigger)
-    cooldown_after_loss_seconds: int = 0   # no cooldown
+    reserved_balance_pct: float = 30.0    # Reserve 30% for hedge bot
+    max_daily_trades: int = 10             # 10 trades/day max — prevent tilt trading
+    max_open_positions: int = 6            # 6 concurrent positions — risk distribution
+    max_drawdown_pct: float = 15.0         # Kill switch at 15% drawdown (CLAUDE.md invariant)
+    cooldown_after_loss_seconds: int = 300  # 5 min cooldown after loss — anti-tilt
     monthly_target_pct: float = 0.0        # disabled (0 = no cap)
     # Leverage and market type
-    leverage: int = 1                      # 1x = no leverage (spot-like)
+    leverage: int = 3                      # 3x leverage — controlled by 2% risk per trade
     market_type: str = "futures"           # "spot" or "futures"
-    hedge_mode: bool = False              # True = simultaneous LONG+SHORT on futures
+    hedge_mode: bool = True               # Hedge system enabled (7 modules)
     # Hedge defense config
     max_hedge_positions: int = 3          # Max simultaneous hedge positions
     hedge_sl_pct: float = 3.0            # Hedge position SL (±% from entry)
@@ -71,7 +71,7 @@ class BotConfig:
     ])
     # Confluence logic — how setups and indicators must combine to produce a signal
     confluence_mode: str = "THRESHOLD"  # "AND" | "OR" | "THRESHOLD"
-    min_confluence: int = 2             # Only used when confluence_mode == "THRESHOLD"
+    min_confluence: int = 1             # 1 indicator sufficient (risk_sentinel filters further)
 
 
 DEFAULT_CONFIG = BotConfig()
