@@ -16,7 +16,7 @@ import httpx
 logger = logging.getLogger(__name__)
 
 TESTNET_SPOT = "https://testnet.binance.vision"
-TESTNET_FUTURES = "https://testnet.binancefuture.com"
+TESTNET_FUTURES = "https://demo-fapi.binance.com"
 LIVE_BASES = [
     "https://data-api.binance.vision",
     "https://api1.binance.com",

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Trophy } from "lucide-react";
+import { fetcher } from "@/lib/fetcher";
 
 interface LeaderboardEntry {
   rank: number;
@@ -21,8 +22,7 @@ export default function ArenaLeaderboard() {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`/api/education/leaderboard?period=${period}&limit=10`)
-      .then((r) => (r.ok ? r.json() : []))
+    fetcher<LeaderboardEntry[]>(`/api/education/leaderboard?period=${period}&limit=10`)
       .then((data) => setEntries(Array.isArray(data) ? data : []))
       .catch(() => setEntries([]))
       .finally(() => setLoading(false));

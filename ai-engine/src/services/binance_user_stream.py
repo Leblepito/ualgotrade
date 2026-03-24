@@ -18,7 +18,7 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-TESTNET_WS = "wss://stream.binancefuture.com/ws/"
+TESTNET_WS = "wss://fstream.binancefuture.com/ws/"
 LIVE_WS = "wss://fstream.binance.com/ws/"
 
 
@@ -54,7 +54,7 @@ class BinanceUserDataStream:
         self.api_key = api_key
         self.api_secret = api_secret
         self.testnet = testnet
-        self.base_url = "https://testnet.binancefuture.com" if testnet else "https://fapi.binance.com"
+        self.base_url = "https://demo-fapi.binance.com" if testnet else "https://fapi.binance.com"
         self.ws_url = TESTNET_WS if testnet else LIVE_WS
 
         # Live state
@@ -355,7 +355,7 @@ async def stop_user_stream():
 
 # ── Market Data Stream (Public WebSocket) ─────────────────────
 
-TESTNET_MARKET_WS = "wss://stream.binancefuture.com/ws/"
+TESTNET_MARKET_WS = "wss://fstream.binancefuture.com/ws/"
 LIVE_MARKET_WS = "wss://fstream.binance.com/ws/"
 
 
