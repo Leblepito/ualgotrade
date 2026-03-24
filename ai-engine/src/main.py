@@ -329,8 +329,11 @@ app.include_router(education_router, prefix="/education", tags=["education"])
 from src.api.endpoints.bot_deploy import router as bot_deploy_router
 app.include_router(bot_deploy_router, prefix="/bot-deploy", tags=["bot-deploy"])
 
-from src.api.marketing_router import router as marketing_router
-app.include_router(marketing_router)
+try:
+    from src.api.marketing_router import router as marketing_router
+    app.include_router(marketing_router)
+except Exception as _marketing_err:
+    logger.warning("Marketing router failed to load (non-fatal): %s", _marketing_err)
 
 
 @app.get("/health")
