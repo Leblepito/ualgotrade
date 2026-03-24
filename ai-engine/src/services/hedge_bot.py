@@ -109,6 +109,9 @@ class HedgeBot:
         self._risk_manager = PortfolioRiskManager(total_balance=0)
         self._ewsmc_positions: dict = {}   # symbol -> position data from EW-SMC bot
         self._wave_contexts: dict = {}     # symbol -> wave context from EW-SMC bot
+        # Order Seal — prevent duplicate SL/TP
+        self._seal_guard = None
+        self._seal_service = None
 
     async def start(self, config: dict | None = None):
         if config:
@@ -159,6 +162,16 @@ class HedgeBot:
                 logger.error("Wallet sync failed: %s", e)
 
             self.config.mode = "testnet" if is_testnet else "live"
+
+            # Initialize Order Seal system
+            try:
+                from src.services.order_seal import OrderSealGuard, OrderSealService
+                from src.services.db import db_pool
+                self._seal_guard = OrderSealGuard(db_pool)
+                self._seal_service = OrderSealService(db_pool, message_bus)
+                logger.info("[hedge] Order seal system initialized")
+            except Exception as e:
+                logger.warning("[hedge] Order seal init failed (non-fatal): %s", e)
         else:
             logger.warning("No Binance API keys — running in paper mode")
             self.config.mode = "paper"
@@ -181,6 +194,18 @@ class HedgeBot:
         message_bus.subscribe(TOPIC_POSITION_CLOSED, self._on_ewsmc_position_closed)
         message_bus.subscribe(TOPIC_POSITION_TP1_HIT, self._on_ewsmc_tp1_hit)
         message_bus.subscribe(TOPIC_EW_WAVE_CONTEXT, self._on_wave_context)
+
+        # Restore _sealed flags from DB for existing hedge positions
+        if self.active_hedges and self._seal_guard:
+            for h in self.active_hedges:
+                trade_id = getattr(h, 'trade_id', None)
+                if trade_id:
+                    try:
+                        if not await self._seal_guard.can_modify_orders(trade_id):
+                            h._sealed = True
+                            logger.info("[hedge] Restored seal for %s (%s)", h.symbol, trade_id)
+                    except Exception:
+                        pass
 
         # Start scanning loop
         self._scan_task = asyncio.create_task(self._scan_loop())
@@ -900,6 +925,30 @@ class HedgeBot:
                 direction, symbol, fill_qty, fill_price, hedge.stop_loss, tp_count, range_pct,
             )
 
+            # Auto-seal: lock SL/TP orders — prevent duplicate placement
+            if self._seal_service and hedge.sl_order_id:
+                try:
+                    await self._seal_service.seal(
+                        trade_id=hedge.trade_id,
+                        symbol=hedge.symbol,
+                        position_side=hedge.position_side or "BOTH",
+                        entry_price=hedge.entry_price,
+                        stop_loss=hedge.stop_loss,
+                        tp1=hedge.take_profit,
+                        tp2=hedge.take_profit_2 or hedge.take_profit,
+                        sl_order_id=str(hedge.sl_order_id),
+                        tp1_order_id=str(hedge.tp_order_id),
+                        tp2_order_id=str(hedge.tp2_order_id or hedge.tp_order_id),
+                        actual_sl_qty=fill_qty,
+                        actual_tp1_qty=fill_qty * (self.config.tp1_qty_pct / 100),
+                        actual_tp2_qty=fill_qty * (self.config.tp2_qty_pct / 100),
+                    )
+                    hedge._sealed = True
+                    logger.info("[hedge] %s SEALED — SL/TP locked", hedge.symbol)
+                except Exception as e:
+                    logger.warning("[hedge] seal failed (orders still placed): %s", e)
+                    hedge._sealed = True  # In-memory protection
+
             # Telegram alert
             try:
                 from src.services.telegram_notifier import send_alert
@@ -964,6 +1013,21 @@ class HedgeBot:
             for h in self.active_hedges:
                 if h.status not in ("open", "tp1_hit"):
                     continue
+
+                # Seal guard: skip sealed positions — SL/TP immutable
+                if getattr(h, '_sealed', False):
+                    continue
+                if self._seal_guard:
+                    trade_id = getattr(h, 'trade_id', None)
+                    if trade_id:
+                        try:
+                            if not await self._seal_guard.can_modify_orders(trade_id):
+                                h._sealed = True
+                                logger.debug("[hedge] SEALED: %s — skipping reconciliation", h.symbol)
+                                continue
+                        except Exception:
+                            pass
+
                 key = (h.symbol, h.position_side)
                 pos = live_map.get(key)
 

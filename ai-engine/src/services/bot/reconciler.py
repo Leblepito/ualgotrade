@@ -1,8 +1,10 @@
-"""Order reconciler — positions vs orders verification loop.
+"""DEPRECATED — OrderReconciler is not instantiated anywhere in production.
 
-Periodically checks Binance positions against open orders and ensures
-SL/TP protection is always in place.  Also triggers periodic re-analysis
-of open positions using fresh candle data.
+Reconciliation is handled by:
+- lifecycle.py: _verify_sl_tp_loop (unsealed trades, 60s cycle)
+- reconciliation.py: ReconciliationService (sealed trades, 30s cycle)
+
+This file is kept for reference only. Do not add new functionality here.
 """
 
 import asyncio

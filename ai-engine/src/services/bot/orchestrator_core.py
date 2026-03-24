@@ -49,7 +49,6 @@ from src.services.bot.notifier import (
 )
 from src.services.bot.order_placer import OrderPlacer, classify_orders
 from src.services.bot.executor import TradeExecutor
-from src.services.bot.reconciler import OrderReconciler
 from src.services.bot.scanner import SetupScanner
 from src.services.order_seal import OrderSealGuard, OrderSealService
 from src.services.reconciliation import ReconciliationService
@@ -1007,6 +1006,11 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
         Args:
             force: Bypass cooldown for critical paths (partial close, no-orders recovery).
         """
+        # Fast in-memory guard: skip if already placed and sealed (avoids DB query)
+        if getattr(trade, '_orders_placed_once', False) and getattr(trade, '_sealed', False):
+            logger.debug("IMMUTABLE: %s — orders placed and sealed, skipping", trade.symbol)
+            return
+
         # Seal guard: sealed trades cannot have orders replaced
         if hasattr(self, '_seal_guard') and self._seal_guard:
             trade_id = trade.trade_id or str(getattr(trade, 'id', ''))
