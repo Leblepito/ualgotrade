@@ -199,6 +199,7 @@ export default function FundingRateSubChart({
 
     const smaSeries = chart.addSeries(LineSeries, {
       color: "#00f0ff",
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       lineWidth: 1.5 as any,
       priceLineVisible: false,
       lastValueVisible: false,

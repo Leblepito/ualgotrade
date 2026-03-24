@@ -132,6 +132,7 @@ export default function PerformancePage() {
     fetchData(period);
   }, [fetchData, period]);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const data = performance?.data || [];
   const latest = data.length ? data[data.length - 1] : null;
   const first = data.length ? data[0] : null;

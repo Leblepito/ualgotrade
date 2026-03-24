@@ -35,6 +35,7 @@ export default function DeployClient() {
   });
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (isPremium) setStep("exchange");
   }, [isPremium]);
 

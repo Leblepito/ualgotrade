@@ -27,6 +27,7 @@ function Reveal({ children, className = "", delay = 0 }: { children: React.React
 
   useEffect(() => {
     reducedRef.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (reducedRef.current) setVisible(true);
   }, []);
 

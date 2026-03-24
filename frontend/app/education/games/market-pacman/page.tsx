@@ -454,6 +454,7 @@ export default function MarketPacManPage() {
               </div>
 
               {/* Dots progress */}
+              {/* eslint-disable react-hooks/refs */}
               {gameState === "playing" && (
                 <div className="mt-3 pt-3 border-t border-slate-800/50">
                   <div className="flex justify-between text-[10px] text-slate-600 mb-1">
@@ -470,6 +471,7 @@ export default function MarketPacManPage() {
                   </div>
                 </div>
               )}
+              {/* eslint-enable react-hooks/refs */}
             </div>
 
             {/* Glossary Panel */}

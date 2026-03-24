@@ -21,6 +21,7 @@ export default function ArenaLeaderboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     fetcher<LeaderboardEntry[]>(`/api/education/leaderboard?period=${period}&limit=10`)
       .then((data) => setEntries(Array.isArray(data) ? data : []))

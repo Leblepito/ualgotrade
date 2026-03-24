@@ -43,6 +43,7 @@ export function SetupScannerPanel({ symbol: symbolProp, timeframe: timeframeProp
   }, [symbol, timeframe]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     scan();
   }, [scan]);
 

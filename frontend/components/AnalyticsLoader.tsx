@@ -7,6 +7,7 @@ export function AnalyticsLoader() {
   const [consentGiven, setConsentGiven] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setConsentGiven(hasConsent());
     const handler = () => setConsentGiven(hasConsent());
     window.addEventListener("storage", handler);

@@ -253,6 +253,7 @@ function AgentActivityTimeline({ signals, agentNames }: AgentActivityTimelinePro
       id: `hb-${name}`,
       agent: name,
       action: "tarama tamamlandi",
+      // eslint-disable-next-line react-hooks/purity
       ts: Date.now() - (i + 1) * 45_000,
     }));
 

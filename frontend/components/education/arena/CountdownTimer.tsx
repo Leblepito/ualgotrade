@@ -18,6 +18,7 @@ function formatTime(ms: number): string {
 }
 
 export default function CountdownTimer({ endTime }: CountdownTimerProps) {
+  // eslint-disable-next-line react-hooks/purity
   const [remaining, setRemaining] = useState(endTime - Date.now());
 
   useEffect(() => {

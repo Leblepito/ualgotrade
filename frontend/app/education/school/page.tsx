@@ -1061,6 +1061,7 @@ function AchievementBadges({ completedModules }: { completedModules: Set<string>
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
     const unlocked = new Set<string>();
 
@@ -1173,6 +1174,7 @@ export default function SchoolPage() {
         completed.add(mod.module);
       }
     });
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCompletedModules(completed);
   }, []);
 

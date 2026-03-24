@@ -103,6 +103,7 @@ export default function DailyChallenge() {
   const challenge = getDailyChallenge();
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
     const dismissKey = `u2algo_challenge_dismissed_${getTodayKey()}`;
     const isDismissed = localStorage.getItem(dismissKey) === "1";

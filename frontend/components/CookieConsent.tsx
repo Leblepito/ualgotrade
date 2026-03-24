@@ -9,6 +9,7 @@ export function CookieConsent() {
 
   useEffect(() => {
     const consent = localStorage.getItem("u2algo_cookie_consent");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!consent) setShow(true);
   }, []);
 

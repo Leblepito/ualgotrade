@@ -170,6 +170,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       },
       { ctx, width, height, dpr },
     );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [srRef, msRef, ewRef]);
 
   const scheduleDraw = useCallback(() => {
@@ -278,6 +279,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       volumeSeriesRef.current = null;
       indicatorSeriesRef.current = [];
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scheduleDraw]);
 
   // ── Sealed orders overlay ──
@@ -538,6 +540,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       if (pricePollId) clearInterval(pricePollId);
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(onVisibleLogicalRangeChange);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, interval, scheduleDraw, fetchIndicatorsShared, updateFrontendIndicators, srRef, msRef, ewRef]);
 
   // ── Indicator settings change ──

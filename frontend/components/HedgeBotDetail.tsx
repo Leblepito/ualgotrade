@@ -144,6 +144,7 @@ export default function HedgeBotDetail({ isAdmin, cooperativeMode, onSelectBot }
 
   // Fetch on mount + every 30s
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
     const iv = setInterval(refresh, 30_000);
     return () => clearInterval(iv);

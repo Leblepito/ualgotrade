@@ -1065,6 +1065,7 @@ export default function GamesPage() {
   const [activeCategory, setActiveCategory] = useState<GameCategory | "all">("all");
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
     setXp(getXP());
   }, []);

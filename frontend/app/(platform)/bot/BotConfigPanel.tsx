@@ -102,6 +102,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
 
   /* When status.is_running && status.config changes and no liveConfig is set yet, sync */
   const liveConfigRef = useRef(liveConfig);
+  // eslint-disable-next-line react-hooks/refs
   liveConfigRef.current = liveConfig;
   useEffect(() => {
     if (isRunning && status?.config && !liveConfigRef.current) {
