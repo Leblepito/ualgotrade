@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import * as THREE from "three";
+import { RigidBody, TrimeshCollider } from "@react-three/rapier";
 import { WORLD, COLORS } from "@/lib/rooster-world/constants";
 
 function generateHeightmap(size: number, segments: number) {
@@ -77,9 +78,21 @@ export function Ground() {
     return geo;
   }, []);
 
+  const colliderArgs = useMemo(() => {
+    const pos = geometry.getAttribute("position");
+    const idx = geometry.getIndex();
+    return {
+      vertices: new Float32Array(pos.array),
+      indices: new Uint32Array(idx!.array),
+    };
+  }, [geometry]);
+
   return (
-    <mesh geometry={geometry} receiveShadow rotation={[0, 0, 0]}>
-      <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.9} />
-    </mesh>
+    <RigidBody type="fixed" colliders={false} friction={1}>
+      <TrimeshCollider args={[colliderArgs.vertices, colliderArgs.indices]} />
+      <mesh geometry={geometry} receiveShadow>
+        <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.9} />
+      </mesh>
+    </RigidBody>
   );
 }
