@@ -169,6 +169,29 @@
   --u2-text-secondary: oklch(0.6 0.01 265);
   --u2-text-muted: oklch(0.48 0.01 265);
   --u2-shadow-glow: 0 0 20px oklch(0.585 0.22 264 / 25%);
+
+  /* Contextual palettes — Full Site Redesign 2026-03-25 */
+
+  /* Landing cinematic */
+  --u2-hero-gradient-start: #0a0a1a;
+  --u2-hero-gradient-mid: #0d1b2a;
+  --u2-hero-gradient-end: #1b2838;
+  --u2-hero-glow: rgba(0, 240, 255, 0.15);
+  --u2-hero-accent: #00f0ff;
+
+  /* Education warm */
+  --u2-edu-surface: #1a1a2e;
+  --u2-edu-accent: #7c3aed;
+  --u2-edu-warm: #f59e0b;
+  --u2-edu-success: #22c55e;
+  --u2-edu-fun: #ec4899;
+
+  /* Trading pro */
+  --u2-trade-surface: #0a0a0f;
+  --u2-trade-grid: rgba(255, 255, 255, 0.02);
+  --u2-trade-bullish: #00ff88;
+  --u2-trade-bearish: #ff3366;
+  --u2-trade-neutral: #64748b;
 }
 
 /* ── Light Mode ──────────────────────────────────────── */
@@ -399,6 +422,30 @@ html {
 
 .font-mono-nums { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .font-display { font-family: var(--font-outfit), 'Outfit', system-ui, sans-serif; }
+
+/* Scroll-triggered animation base */
+.scroll-reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+}
+.scroll-reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Trading dot-grid background */
+.trading-grid-bg {
+  background-image: radial-gradient(circle, rgba(255,255,255,0.03) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.light .trading-grid-bg {
+  background-image: radial-gradient(circle, rgba(0,0,0,0.04) 1px, transparent 1px);
+}
+
+/* Hide scrollbar utility */
+.scrollbar-hide { scrollbar-width: none; }
+.scrollbar-hide::-webkit-scrollbar { display: none; }
 
 /* Modal / Dropdown animations */
 @keyframes modal-overlay-in {

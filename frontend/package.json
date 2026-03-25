@@ -25,6 +25,7 @@
     "katex": "^0.16.40",
     "lightweight-charts": "^5.1.0",
     "lucide-react": "^0.474.0",
+    "motion": "^12.38.0",
     "next": "16.1.7",
     "qrcode.react": "^4.2.0",
     "react": "19.2.3",
