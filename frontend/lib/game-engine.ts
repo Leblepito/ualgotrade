@@ -11,7 +11,8 @@ export type GameId =
   | "market_pacman"
   | "bollinger_storm"
   | "block_master"
-  | "shinobi_temple";
+  | "shinobi_temple"
+  | "rooster_world";
 
 export type PlanCode = "free" | "pro" | "premium";
 
@@ -42,6 +43,14 @@ export const XP_TABLE: Record<string, number> = {
   shinobi_golden_gem: 25,
   shinobi_chakra_orb: 10,
   shinobi_all_tokens_bonus: 50,
+  // Rooster World (3D MMORPG)
+  rooster_world_explore_zone: 10,
+  rooster_world_daily_login: 25,
+  rooster_world_quest_complete: 50,
+  rooster_world_rare_discovery: 30,
+  rooster_world_feed: 5,
+  rooster_world_bathe: 5,
+  rooster_world_breed_success: 100,
 };
 
 /* ------------------------------------------------------------------ */
@@ -84,6 +93,7 @@ export const GAME_ACCESS: Record<GameId, PlanCode[]> = {
   bollinger_storm: ["free", "pro", "premium"],
   block_master: ["free", "pro", "premium"],
   shinobi_temple: ["free", "pro", "premium"],
+  rooster_world: ["free", "pro", "premium"],  // free = explore only, pro = full, premium = breeding
 };
 
 export const DAILY_LIMITS: Partial<Record<GameId, Record<PlanCode, number>>> = {

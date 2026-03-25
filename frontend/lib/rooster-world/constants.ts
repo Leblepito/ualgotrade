@@ -1,0 +1,53 @@
+export const WORLD = {
+  TERRAIN_SIZE: 128,
+  TERRAIN_SEGMENTS: 64,
+  TERRAIN_HEIGHT_SCALE: 3,
+  VILLAGE_CENTER: [0, 0, 0] as const,
+  SPAWN_POINT: [0, 0.5, 5] as const,
+} as const;
+
+export const PLAYER = {
+  WALK_SPEED: 4,
+  RUN_SPEED: 8,
+  JUMP_FORCE: 5,
+  ROTATION_SPEED: 8,
+  CAPSULE_RADIUS: 0.3,
+  CAPSULE_HEIGHT: 0.8,
+} as const;
+
+export const CAMERA = {
+  DEFAULT_DISTANCE: 8,
+  MIN_DISTANCE: 4,
+  MAX_DISTANCE: 20,
+  HEIGHT_OFFSET: 3,
+  LOOK_AT_OFFSET: 1,
+  LERP_SPEED: 5,
+  ORBIT_SPEED: 0.003,
+  ZOOM_SPEED: 1,
+} as const;
+
+export const COLORS = {
+  SKY_TOP: "#87CEEB",
+  SKY_BOTTOM: "#E8C4A0",
+  FOG: "#c8b8a0",
+  GRASS: "#4a7a3a",
+  DIRT: "#8B7355",
+  WATER: "#3a8aaa",
+  SAKURA_PINK: "#FFB7C5",
+  SAKURA_DARK: "#FF69B4",
+  BAMBOO: "#6B8E23",
+  TORII_RED: "#CC3333",
+  LANTERN_STONE: "#8B8682",
+  LANTERN_GLOW: "#FFD700",
+  TEMPLE_WOOD: "#8B6914",
+  TEMPLE_ROOF: "#2F4F4F",
+} as const;
+
+export const XP_PER_ACTION = {
+  EXPLORE_ZONE: 10,
+  DAILY_LOGIN: 25,
+  QUEST_COMPLETE: 50,
+  RARE_DISCOVERY: 30,
+  FEED_ROOSTER: 5,
+  BATHE_ROOSTER: 5,
+} as const;

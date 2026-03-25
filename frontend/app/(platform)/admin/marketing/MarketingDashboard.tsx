@@ -50,7 +50,7 @@ function ActionCard({
     disabled,
     children,
 }: {
-    icon: React.ElementType;
+    icon: React.ElementType<{ className?: string; style?: React.CSSProperties }>;
     title: string;
     description: string;
     buttonLabel: string;
