@@ -1,7 +1,11 @@
-"use client";
+import type { Metadata } from "next";
+import { MarketingAnalyticsClient } from "./MarketingAnalyticsClient";
 
-import MarketingDashboard from "./MarketingDashboard";
+export const metadata: Metadata = {
+  title: "Marketing Dashboard | Admin — u2Algo",
+  description: "SEO metrics, traffic analytics, campaign performance, and site health",
+};
 
 export default function AdminMarketingPage() {
-    return <MarketingDashboard />;
+  return <MarketingAnalyticsClient />;
 }

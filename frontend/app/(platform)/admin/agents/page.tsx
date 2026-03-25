@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { AgentDashboard } from "./AgentDashboard";
+import { AgentManagementClient } from "./AgentManagementClient";
 
 export const metadata: Metadata = {
-  title: "Agent Komuta Merkezi",
-  description: "AI agent takimini izle, gorev ver, iletisim kur",
+  title: "Agent Management | Admin — u2Algo",
+  description: "COWORK agent monitoring dashboard — real-time status, task counts, and event feed",
 };
 
-export default function AgentCommandPage() {
-  return <AgentDashboard />;
+export default function AgentManagementPage() {
+  return <AgentManagementClient />;
 }
