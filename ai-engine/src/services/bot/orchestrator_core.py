@@ -1091,6 +1091,20 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             # Auto-seal after first SL/TP placement — prevent reconciler from modifying
             if not getattr(trade, '_sealed', False) and self._seal_service and trade.sl_order_id:
                 try:
+                    # Compute actual TP quantities matching what was placed on exchange
+                    tp_plan = self._build_tp_plan(trade, position_qty, info)
+                    actual_tp1_qty = 0.0
+                    actual_tp2_qty = 0.0
+                    for label, _price, qty in tp_plan:
+                        if label == "TP1":
+                            actual_tp1_qty = qty
+                        elif label == "TP2":
+                            actual_tp2_qty = qty
+
+                    # If only TP1 exists (no TP2), tp2 qty should be 0, not position_qty
+                    has_tp2 = trade.take_profit_2 and trade.take_profit_2 > 0
+                    seal_tp2_qty = actual_tp2_qty if has_tp2 else 0.0
+
                     await self._seal_service.seal(
                         trade_id=trade.trade_id,
                         symbol=trade.symbol,
@@ -1098,16 +1112,20 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                         entry_price=trade.entry_price,
                         stop_loss=trade.stop_loss,
                         tp1=trade.take_profit_1,
-                        tp2=trade.take_profit_2 or trade.take_profit_1,
+                        tp2=trade.take_profit_2 or 0.0,
                         sl_order_id=str(trade.sl_order_id),
                         tp1_order_id=str(trade.tp1_order_id),
-                        tp2_order_id=str(trade.tp2_order_id or trade.tp1_order_id),
+                        tp2_order_id=str(trade.tp2_order_id) if trade.tp2_order_id else "0",
                         actual_sl_qty=position_qty,
-                        actual_tp1_qty=position_qty,
-                        actual_tp2_qty=position_qty,
+                        actual_tp1_qty=actual_tp1_qty or position_qty,
+                        actual_tp2_qty=seal_tp2_qty,
                     )
                     trade._sealed = True
-                    logger.info("[orders] %s SEALED — SL/TP locked, no further modifications", trade.symbol)
+                    logger.info("[orders] %s SEALED — SL/TP locked, no further modifications "
+                                "(sl_qty=%.6f tp1_qty=%.6f tp2_qty=%.6f)",
+                                trade.symbol, position_qty,
+                                actual_tp1_qty or position_qty,
+                                seal_tp2_qty)
                 except Exception as e:
                     logger.warning("[orders] %s seal failed (orders still placed): %s", trade.symbol, e)
 

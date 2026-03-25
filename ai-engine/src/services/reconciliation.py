@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import time as _time
 from datetime import datetime, timezone
 
 from src.models.signal import OrderSeal
@@ -11,6 +12,7 @@ logger = logging.getLogger(__name__)
 
 class ReconciliationService:
     INTERVAL = 30  # seconds
+    _REPLACE_COOLDOWN = 120.0  # Don't re-place same order purpose within 120s
 
     def __init__(self, db, client, order_placer, seal_service, message_bus):
         self._db = db
@@ -18,6 +20,7 @@ class ReconciliationService:
         self._order_placer = order_placer
         self._seal_service = seal_service
         self._bus = message_bus
+        self._last_fix: dict[str, float] = {}  # "seal_id:purpose" → timestamp
 
     async def start(self):
         """Start reconciliation loop. Runs immediate recovery on startup."""
@@ -70,6 +73,7 @@ class ReconciliationService:
             if self._matches_position_side(o, seal.position_side)
         ]
         exchange_map = self._categorize(side_orders, seal)
+        now = _time.time()
 
         for purpose, sealed_price, sealed_qty, sealed_oid in [
             ("STOP_LOSS", seal.stop_loss, seal.sl_quantity, seal.sl_order_id),
@@ -79,18 +83,38 @@ class ReconciliationService:
             if sealed_oid == "FILLED":
                 continue
 
+            # Skip orders that were never placed (e.g. no TP2 in single-TP mode)
+            if not sealed_price or float(sealed_price) <= 0 or not sealed_qty or float(sealed_qty) <= 0:
+                continue
+
+            # Per-purpose cooldown: don't replace the same order type within 120s
+            cooldown_key = f"{seal.id}:{purpose}"
+            last_fix_time = self._last_fix.get(cooldown_key, 0.0)
+            if now - last_fix_time < self._REPLACE_COOLDOWN:
+                logger.debug("RECONCILE_COOLDOWN: %s %s — skipping (%.0fs ago)",
+                             seal.symbol, purpose, now - last_fix_time)
+                continue
+
             exchange_order = exchange_map.get(purpose)
             if not exchange_order:
                 new_oid = await self._place_order(seal, purpose, sealed_price, sealed_qty)
                 await self._update_seal_oid(seal, purpose, new_oid)
+                self._last_fix[cooldown_key] = now
                 await self._log(seal.id, "MISSING_ORDER_PLACED", {
                     "purpose": purpose, "price": str(sealed_price), "new_order_id": str(new_oid),
                 })
                 fixes += 1
-            elif abs(float(exchange_order.quantity) - float(sealed_qty)) > 0.0001:
+            elif sealed_qty > 0 and abs(float(exchange_order.quantity) - float(sealed_qty)) / float(sealed_qty) > 0.02:
+                logger.warning(
+                    "RECONCILE_QTY_MISMATCH: %s %s exchange=%.6f sealed=%.6f diff=%.2f%%",
+                    seal.symbol, purpose,
+                    float(exchange_order.quantity), float(sealed_qty),
+                    abs(float(exchange_order.quantity) - float(sealed_qty)) / float(sealed_qty) * 100,
+                )
                 await self._client.cancel_order(seal.symbol, exchange_order.order_id)
                 new_oid = await self._place_order(seal, purpose, sealed_price, sealed_qty)
                 await self._update_seal_oid(seal, purpose, new_oid)
+                self._last_fix[cooldown_key] = now
                 await self._log(seal.id, "QUANTITY_FIXED", {
                     "purpose": purpose,
                     "old_qty": str(exchange_order.quantity),
@@ -99,9 +123,12 @@ class ReconciliationService:
                 fixes += 1
 
         # Excess orders (same position_side only)
+        # Include both seal OIDs AND price-matched OIDs to avoid killing valid orders
         seal_oids = {str(seal.sl_order_id), str(seal.tp1_order_id), str(seal.tp2_order_id)}
+        matched_oids = {str(o.order_id) for o in exchange_map.values()}
+        known_oids = seal_oids | matched_oids
         for order in side_orders:
-            if str(order.order_id) not in seal_oids:
+            if str(order.order_id) not in known_oids:
                 await self._client.cancel_order(seal.symbol, order.order_id)
                 await self._log(seal.id, "EXCESS_ORDER_CANCELLED", {
                     "order_id": str(order.order_id), "type": getattr(order, 'type', 'unknown'),
