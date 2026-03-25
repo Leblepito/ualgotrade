@@ -68,6 +68,52 @@ export const getArenaLeaderboard = (period = "alltime") =>
   apiFetch<object[]>(`/arena/leaderboard?period=${period}`);
 
 // ============================================================
-// EGGS
+// EGGS & BREEDING
 // ============================================================
 export const getEggs = () => apiFetch<object[]>("/eggs");
+export const breedRoosters = (parent1Id: string, parent2Id: string) =>
+  apiFetch<{ eggId: string; hatchAt: string; rarity: string }>("/breed", {
+    method: "POST",
+    body: JSON.stringify({ parent1Id, parent2Id }),
+  });
+export const hatchEgg = (eggId: string) =>
+  apiFetch<{ rooster: object }>("/eggs/hatch", {
+    method: "POST",
+    body: JSON.stringify({ eggId }),
+  });
+
+// ============================================================
+// FOOD
+// ============================================================
+export const getFoodItems = () => apiFetch<object[]>("/food");
+export const buyFood = (itemId: string) =>
+  apiFetch<{ balance: number; itemId: string }>("/food/buy", {
+    method: "POST",
+    body: JSON.stringify({ itemId }),
+  });
+
+// ============================================================
+// NPCs
+// ============================================================
+export const getNPCs = (zone: string) => apiFetch<object[]>(`/npcs?zone=${zone}`);
+export const interactNPC = (npcId: string, interactionType: string) =>
+  apiFetch<{ dialogue: string }>("/npc/interact", {
+    method: "POST",
+    body: JSON.stringify({ npcId, interactionType }),
+  });
+
+// ============================================================
+// QUESTS
+// ============================================================
+export const getQuests = () =>
+  apiFetch<{ available: object[]; active: object[]; completed: object[] }>("/quests");
+export const acceptQuest = (questId: string, characterId: string) =>
+  apiFetch<{ progressId: string }>("/quests/accept", {
+    method: "POST",
+    body: JSON.stringify({ questId, characterId }),
+  });
+export const completeQuest = (questId: string, characterId: string) =>
+  apiFetch<{ xpRewarded: number; coinRewarded: number }>("/quests/complete", {
+    method: "POST",
+    body: JSON.stringify({ questId, characterId }),
+  });

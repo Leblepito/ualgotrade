@@ -289,3 +289,78 @@ export const BREED_INFO: Record<
     combatStyle: "Assassin — fast, critical hit specialist",
   },
 };
+
+// ============================================================
+// FOOD
+// ============================================================
+export interface FoodItem {
+  item_id: string;
+  name: string;
+  description: string;
+  hunger_restore: number;
+  energy_restore: number;
+  happiness_restore: number;
+  stat_boost_type: string | null;
+  stat_boost_amount: number;
+  price_u2coin: number;
+  rarity: string;
+  origin_zone: string | null;
+}
+
+// ============================================================
+// NPC
+// ============================================================
+export interface NPC {
+  npc_id: string;
+  name: string;
+  npc_type: "merchant" | "trainer" | "healer" | "quest_giver";
+  zone: string;
+  dialogue: Record<string, string>;
+  inventory: string[] | null;
+  position_x: number;
+  position_y: number;
+  position_z: number;
+}
+
+// ============================================================
+// QUEST
+// ============================================================
+export interface Quest {
+  quest_id: string;
+  name: string;
+  description: string;
+  quest_type:
+    | "daily_care"
+    | "first_battle"
+    | "win_streak_3"
+    | "explore_3_zones"
+    | "breed_first"
+    | "reach_level_5";
+  requirements: Record<string, number>;
+  xp_reward: number;
+  coin_reward: number;
+  repeatable: boolean;
+}
+
+export interface QuestProgress {
+  id: string;
+  quest_id: string;
+  character_id: string;
+  status: "active" | "completed" | "expired";
+  progress_data: Record<string, number>;
+  xp_rewarded: number;
+  coin_rewarded: number;
+}
+
+// ============================================================
+// EGG (detailed)
+// ============================================================
+export interface RoosterEgg {
+  id: string;
+  parent1: string;
+  parent2: string;
+  rarity: Rarity;
+  hatchAt: string;
+  hatched: boolean;
+  childId: string | null;
+}
