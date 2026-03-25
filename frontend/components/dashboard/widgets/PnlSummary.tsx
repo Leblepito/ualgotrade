@@ -2,8 +2,6 @@
 
 import useSWR from "swr";
 import { getJson } from "@/lib/auth";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/Badge";
 
 interface PortfolioSummary {
   totalPnl: number;
@@ -31,8 +29,8 @@ export default function PnlSummary() {
       <div className="grid grid-cols-2 gap-3 p-1">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="flex flex-col gap-1.5">
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="h-7 w-28" />
+            <div className="h-2.5 w-16 rounded bg-white/[0.04] animate-pulse" />
+            <div className="h-6 w-24 rounded bg-white/[0.04] animate-pulse" />
           </div>
         ))}
       </div>
@@ -43,50 +41,51 @@ export default function PnlSummary() {
   const dailyPositive = data.dailyPnl >= 0;
 
   return (
-    <div className="grid grid-cols-2 gap-4 p-1">
+    <div className="grid grid-cols-2 gap-3 p-0.5" aria-live="polite">
       {/* Total PnL */}
       <div className="flex flex-col gap-0.5">
-        <span className="text-xs text-muted-foreground font-medium">Total PnL</span>
+        <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">Total PnL</span>
         <span
-          className={`text-2xl font-mono font-bold ${
-            pnlPositive ? "text-[hsl(var(--success))]" : "text-destructive"
+          className={`text-xl font-mono-nums font-bold leading-tight ${
+            pnlPositive ? "text-[#00ff88]" : "text-[#ff3366]"
           }`}
         >
           {pnlPositive ? "+" : ""}
-          {fmt(data.totalPnl)} USDT
+          {fmt(data.totalPnl)}
+          <span className="text-xs ml-1 opacity-60">USDT</span>
         </span>
       </div>
 
       {/* Win Rate */}
       <div className="flex flex-col gap-0.5">
-        <span className="text-xs text-muted-foreground font-medium">Win Rate</span>
-        <span className="text-2xl font-mono font-bold">
+        <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">Win Rate</span>
+        <span className="text-xl font-mono-nums font-bold text-white leading-tight">
           {fmt(data.winRate, 1)}%
         </span>
       </div>
 
       {/* Balance */}
       <div className="flex flex-col gap-0.5">
-        <span className="text-xs text-muted-foreground font-medium">Balance</span>
-        <span className="text-xl font-mono font-semibold">
-          {fmt(data.balance)} USDT
+        <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">Balance</span>
+        <span className="text-lg font-mono-nums font-semibold text-white leading-tight">
+          {fmt(data.balance)}
+          <span className="text-xs ml-1 opacity-40">USDT</span>
         </span>
       </div>
 
       {/* Daily PnL */}
-      <div className="flex flex-col gap-1">
-        <span className="text-xs text-muted-foreground font-medium">Daily PnL</span>
-        <Badge
-          variant={dailyPositive ? "default" : "destructive"}
-          className={`w-fit text-sm font-mono px-2 py-0.5 h-auto ${
+      <div className="flex flex-col gap-0.5">
+        <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">Daily PnL</span>
+        <span
+          className={`text-sm font-mono-nums font-bold px-2 py-0.5 rounded-md w-fit ${
             dailyPositive
-              ? "bg-[hsl(var(--success))]/15 text-[hsl(var(--success))] border-[hsl(var(--success))]/30"
-              : ""
+              ? "bg-[#00ff88]/10 text-[#00ff88] border border-[#00ff88]/20"
+              : "bg-[#ff3366]/10 text-[#ff3366] border border-[#ff3366]/20"
           }`}
         >
           {dailyPositive ? "+" : ""}
-          {fmt(data.dailyPnl)} USDT
-        </Badge>
+          {fmt(data.dailyPnl)}
+        </span>
       </div>
     </div>
   );

@@ -71,7 +71,7 @@ export default function BotBetPage() {
   const potentialWin = Math.floor(betAmount * 2.0);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="min-h-screen bg-background text-white">
       <Navbar />
 
       <main className="max-w-5xl mx-auto px-4 py-8 sm:px-6 lg:px-8 space-y-5">
@@ -120,7 +120,7 @@ export default function BotBetPage() {
             <p className="text-slate-300 mb-4">Please sign in to play.</p>
             <Link
               href="/education/games"
-              className="text-[#00f0ff] hover:text-cyan-300 underline"
+              className="text-[var(--u2-edu-accent)] hover:text-[var(--u2-edu-accent)]/80 underline"
             >
               Back to Games
             </Link>

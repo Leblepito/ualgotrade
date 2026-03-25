@@ -2,8 +2,6 @@
 
 import useSWR from "swr";
 import { getJson } from "@/lib/auth";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/Badge";
 import { Bot } from "lucide-react";
 
 type BotStatus = "running" | "error" | "stopped";
@@ -17,16 +15,19 @@ interface BotInfo {
 }
 
 function StatusDot({ status }: { status: BotStatus }) {
-  const colors: Record<BotStatus, string> = {
-    running: "bg-[hsl(var(--success))]",
-    error: "bg-destructive",
-    stopped: "bg-muted-foreground",
+  const config: Record<BotStatus, { bg: string; pulse: boolean }> = {
+    running: { bg: "bg-[#00ff88]", pulse: true },
+    error: { bg: "bg-[#ff3366]", pulse: false },
+    stopped: { bg: "bg-slate-600", pulse: false },
   };
+  const c = config[status];
   return (
-    <span
-      className={`inline-block w-2 h-2 rounded-full shrink-0 ${colors[status]}`}
-      title={status}
-    />
+    <span className="relative flex h-2 w-2" title={status}>
+      {c.pulse && (
+        <span className={`absolute inset-0 rounded-full ${c.bg} animate-ping opacity-40`} />
+      )}
+      <span className={`relative inline-block w-2 h-2 rounded-full ${c.bg}`} />
+    </span>
   );
 }
 
@@ -39,12 +40,12 @@ export default function ActiveBots() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-2 p-1">
+      <div className="flex flex-col gap-2 p-0.5">
         {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <Skeleton className="w-2 h-2 rounded-full" />
-            <Skeleton className="h-4 flex-1" />
-            <Skeleton className="h-4 w-12" />
+          <div key={i} className="flex items-center gap-2 px-2 py-1.5">
+            <div className="w-2 h-2 rounded-full bg-white/[0.04] animate-pulse" />
+            <div className="h-3.5 flex-1 rounded bg-white/[0.04] animate-pulse" />
+            <div className="h-3.5 w-10 rounded bg-white/[0.04] animate-pulse" />
           </div>
         ))}
       </div>
@@ -53,32 +54,30 @@ export default function ActiveBots() {
 
   if (!data || data.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 py-6 text-muted-foreground">
-        <Bot className="w-8 h-8 opacity-40" />
-        <span className="text-sm">No active bots</span>
+      <div className="flex flex-col items-center justify-center gap-2 py-6">
+        <Bot className="w-7 h-7 text-slate-700" />
+        <span className="text-[10px] text-slate-600 font-medium">No active bots</span>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-1.5 p-1">
+    <div className="flex flex-col gap-0.5 p-0.5" aria-live="polite">
       {data.map((bot) => {
         const pnlPositive = bot.pnl >= 0;
         return (
           <div
             key={bot.id}
-            className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-muted/50 transition-colors"
+            className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 hover:bg-white/[0.03] transition-colors duration-150"
           >
             <StatusDot status={bot.status} />
-            <span className="flex-1 text-sm font-medium truncate">{bot.name}</span>
-            <Badge variant="outline" className="text-xs font-mono shrink-0">
+            <span className="flex-1 text-xs font-medium text-slate-300 truncate">{bot.name}</span>
+            <span className="text-[10px] font-mono-nums text-slate-500 border border-white/[0.06] rounded px-1.5 py-0.5 shrink-0">
               {bot.positionCount}p
-            </Badge>
+            </span>
             <span
-              className={`text-xs font-mono font-semibold shrink-0 ${
-                pnlPositive
-                  ? "text-[hsl(var(--success))]"
-                  : "text-destructive"
+              className={`text-xs font-mono-nums font-semibold shrink-0 ${
+                pnlPositive ? "text-[#00ff88]" : "text-[#ff3366]"
               }`}
             >
               {pnlPositive ? "+" : ""}

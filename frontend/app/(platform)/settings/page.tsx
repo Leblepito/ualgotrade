@@ -215,12 +215,12 @@ export default function SettingsPage() {
     <div className="min-h-screen bot-grid-bg" style={{ background: "var(--u2-surface-base)", color: "var(--u2-text-primary)" }}>
       <Navbar />
 
-      <div className="max-w-2xl mx-auto px-6 py-12">
+      <div className="max-w-2xl mx-auto px-6 py-10">
         {/* Header */}
         <div className="mb-8">
           <Link
             href="/indicators"
-            className="inline-flex items-center gap-1.5 text-sm mb-6 transition-colors hover:opacity-80"
+            className="inline-flex items-center gap-1.5 text-sm mb-6 transition-colors hover:text-white"
             style={{ color: "var(--u2-text-muted)" }}
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

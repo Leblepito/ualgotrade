@@ -193,9 +193,9 @@ export default function AdminDashboardPage() {
     <div className="p-6 lg:p-8 max-w-6xl">
       {/* Header */}
       <div className="mb-8">
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#ff3366]/20 bg-[#ff3366]/5 px-3 py-1 text-[11px] font-semibold text-[#ff3366] mb-3">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#ff3366] animate-pulse" />
-          Admin Cockpit
+        <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/20 bg-indigo-500/5 px-3 py-1 text-[11px] font-semibold text-indigo-400 mb-3">
+          <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 animate-pulse" />
+          Admin Dashboard
         </div>
         <h1 className="text-2xl font-bold font-display mb-1" style={{ color: "var(--u2-text-primary)" }}>
           {t("admin_dashboard_title")}

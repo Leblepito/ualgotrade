@@ -217,7 +217,7 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
                     </Badge>
                   )}
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-bold font-display" style={{ color: "var(--u2-text-primary)" }}>
+                <h1 className="text-2xl sm:text-3xl font-bold font-display text-white">
                   {item.name}
                 </h1>
                 <div className="flex flex-wrap items-center gap-3 mt-2 text-sm" style={{ color: "var(--u2-text-muted)" }}>

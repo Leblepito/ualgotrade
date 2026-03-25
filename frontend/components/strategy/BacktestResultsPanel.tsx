@@ -29,9 +29,9 @@ interface BacktestResultsPanelProps {
 
 function MetricCard({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
-    <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-3">
+    <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-3 hover:bg-white/[0.05] transition-colors">
       <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1">{label}</p>
-      <p className={`text-lg font-bold font-mono ${color || "text-white"}`}>{value}</p>
+      <p className={`text-lg font-bold font-mono-nums ${color || "text-white"}`}>{value}</p>
     </div>
   );
 }

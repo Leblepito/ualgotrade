@@ -177,17 +177,17 @@ export default function SignalsPage() {
   }, [signals]);
 
   return (
-    <div className="min-h-screen bot-grid-bg" style={{ background: "var(--u2-surface-base)", color: "var(--u2-text-primary)" }}>
+    <div className="min-h-screen trading-grid-bg" style={{ background: "var(--u2-trade-surface, #0a0a0f)", color: "var(--u2-text-primary)" }}>
       <Navbar />
       <div className="max-w-6xl mx-auto px-3 py-4 sm:px-6 sm:py-8">
 
         {/* ── Header ── */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6 animate-fade-in">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-5">
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold font-display tracking-tight">
+            <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
               Signal <span className="text-[#00f0ff]">Terminal</span>
             </h1>
-            <p className="text-xs mt-1 flex flex-wrap items-center gap-2 font-mono-nums" style={{ color: "var(--u2-text-muted)" }}>
+            <p className="text-[10px] mt-1 flex flex-wrap items-center gap-2 font-mono-nums text-slate-500">
               {signals.length} signals
               {!isRealtime && (
                 <span className="text-[#ffaa00] text-[10px] bg-[#ffaa00]/10 px-2 py-0.5 rounded-sm border border-[#ffaa00]/20">
@@ -218,7 +218,7 @@ export default function SignalsPage() {
 
         {/* ── Signal Strength Heatmap ── */}
         {heatmapData.length > 0 && (
-          <div className="mb-5 rounded-lg animate-stagger-in" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", animationDelay: "0.05s" }}>
+          <div className="mb-4 rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
             <button
               type="button"
               onClick={() => setHeatmapOpen((o) => !o)}
@@ -285,7 +285,7 @@ export default function SignalsPage() {
         <FundingRateBanner />
 
         {/* ── Scan Panel ── */}
-        <div className="mb-6 rounded-lg p-4 animate-stagger-in" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)", animationDelay: "0.1s" }}>
+        <div className="mb-5 rounded-xl bg-white/[0.03] border border-white/[0.06] p-4">
           {/* Symbols */}
           <div className="mb-3">
             <div className="flex items-center justify-between mb-2">
@@ -362,11 +362,11 @@ export default function SignalsPage() {
 
         {/* ── Bot Status Banner ── */}
         {botStatus && (
-          <div className={`mb-4 rounded-lg border p-3 animate-stagger-in ${
+          <div className={`mb-4 rounded-xl border p-3 ${
             botStatus.is_running
               ? "border-[#00ff88]/20 bg-[#00ff88]/[0.03]"
-              : ""
-          }`} style={!botStatus.is_running ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", animationDelay: "0.15s" } : { animationDelay: "0.15s" }}>
+              : "border-white/[0.06] bg-white/[0.03]"
+          }`}>
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <div className="flex items-center gap-1.5">
                 <span className={`h-2 w-2 rounded-full ${botStatus.is_running ? "bg-[#00ff88] animate-live-dot" : "bg-slate-600"}`} />
@@ -410,8 +410,8 @@ export default function SignalsPage() {
 
         {/* ── Summary Stats Bar ── */}
         {signals.length > 0 && (
-          <div className="mb-4 grid grid-cols-3 sm:grid-cols-5 gap-2 animate-stagger-in" style={{ animationDelay: "0.18s" }}>
-            <div className="rounded-lg px-3 py-2 text-center" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
+          <div className="mb-4 grid grid-cols-3 sm:grid-cols-5 gap-2" aria-live="polite">
+            <div className="rounded-xl px-3 py-2 text-center bg-white/[0.03] border border-white/[0.06]">
               <p className="text-[9px] uppercase tracking-widest font-display" style={{ color: "var(--u2-text-muted)" }}>Total</p>
               <p className="text-sm font-bold font-mono-nums text-white">{signals.length}</p>
             </div>
@@ -423,11 +423,11 @@ export default function SignalsPage() {
               <p className="text-[9px] uppercase tracking-widest font-display text-[#ff3366]/70">Bearish</p>
               <p className="text-sm font-bold font-mono-nums text-[#ff3366]">{bearishCount}</p>
             </div>
-            <div className="rounded-lg px-3 py-2 text-center" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
-              <p className="text-[9px] uppercase tracking-widest font-display" style={{ color: "var(--u2-text-muted)" }}>Avg Conf</p>
+            <div className="rounded-xl px-3 py-2 text-center bg-white/[0.03] border border-white/[0.06]">
+              <p className="text-[9px] uppercase tracking-widest font-medium text-slate-500">Avg Conf</p>
               <p className="text-sm font-bold font-mono-nums text-[#00f0ff]">{avgConf}%</p>
             </div>
-            <div className="rounded-lg px-3 py-2 text-center hidden sm:block" style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
+            <div className="rounded-xl px-3 py-2 text-center hidden sm:block bg-white/[0.03] border border-white/[0.06]">
               <p className="text-[9px] uppercase tracking-widest font-display" style={{ color: "var(--u2-text-muted)" }}>Executed</p>
               <p className="text-sm font-bold font-mono-nums text-[#ffaa00]">{counts.executed}</p>
             </div>
@@ -435,7 +435,7 @@ export default function SignalsPage() {
         )}
 
         {/* ── Filter + Sort Bar ── */}
-        <div className="mb-4 space-y-2.5 animate-stagger-in" style={{ animationDelay: "0.2s" }}>
+        <div className="mb-4 space-y-2.5">
           {/* Status filter tabs */}
           <div className="flex flex-wrap gap-1.5">
             {FILTERS.map((f) => (
@@ -556,7 +556,7 @@ export default function SignalsPage() {
 
         {/* ── Signal Feed or Empty State ── */}
         {filteredAndSortedSignals.length === 0 && signals.length > 0 ? (
-          <div className="rounded-lg border py-12 text-center animate-stagger-in" style={{ borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
+          <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] py-12 text-center">
             <div className="text-3xl mb-3">🔍</div>
             <p className="text-sm font-bold font-display mb-1" style={{ color: "var(--u2-text-secondary)" }}>
               No signals match your filters
@@ -582,7 +582,7 @@ export default function SignalsPage() {
 
         {/* ── Upgrade CTA ── */}
         {!isRealtime && signals.length > 0 && (
-          <div className="mt-8 rounded-lg border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] p-5 text-center animate-stagger-in">
+          <div className="mt-8 rounded-xl border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] p-5 text-center">
             <p className="text-xs mb-3 font-display" style={{ color: "var(--u2-text-muted)" }}>
               {planCode === "pro"
                 ? "Pro plan: signals delayed 5 minutes."

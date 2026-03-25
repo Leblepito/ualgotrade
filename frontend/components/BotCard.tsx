@@ -62,17 +62,12 @@ export function BotCard({
     <button
       type="button"
       onClick={onSelect}
-      className="w-full text-left rounded-xl p-5 transition-all duration-200 hover:scale-[1.01] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]/50"
-      style={{
-        background: "var(--u2-surface-raised, #0d1117)",
-        border: isSelected
-          ? "2px solid var(--u2-accent, #00f0ff)"
-          : "1px solid var(--u2-border-subtle, rgba(255,255,255,0.06))",
-        boxShadow: isSelected
-          ? "0 0 20px rgba(0, 240, 255, 0.08)"
-          : "none",
-        padding: isSelected ? "19px" : "20px", // compensate 2px vs 1px border
-      }}
+      className={`w-full text-left rounded-xl p-5 transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]/50 ${
+        isSelected
+          ? "bg-white/[0.05] border-2 border-[#00f0ff]/40 shadow-[0_0_20px_rgba(0,240,255,0.06)]"
+          : "bg-white/[0.03] border border-white/[0.06] hover:bg-white/[0.05] hover:border-white/[0.12]"
+      }`}
+      style={{ padding: isSelected ? "19px" : "20px" }}
     >
       {/* Header row */}
       <div className="flex items-start justify-between mb-3">
@@ -82,10 +77,7 @@ export function BotCard({
           </span>
           <div>
             <div className="flex items-center gap-2">
-              <h3
-                className="text-sm font-bold font-display"
-                style={{ color: "var(--u2-text-primary, #ffffff)" }}
-              >
+              <h3 className="text-sm font-bold text-white">
                 {name}
               </h3>
               {/* Cooperative Enhancement badge */}
@@ -102,39 +94,26 @@ export function BotCard({
                 </span>
               )}
             </div>
-            <p
-              className="text-xs mt-0.5"
-              style={{ color: "var(--u2-text-muted, #64748b)" }}
-            >
+            <p className="text-[10px] mt-0.5 text-slate-500">
               {market}
             </p>
           </div>
         </div>
 
         {/* Status badge — cooperative cards show Active/Available */}
-        <div
-          className="flex items-center gap-1.5 px-2 py-1 rounded-full"
-          style={{
-            background: "var(--u2-surface-base, #010409)",
-          }}
-        >
+        <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-black/40 border border-white/[0.04]">
+
           {isCooperativeEnhancement ? (
             <>
               <div className={`w-2 h-2 rounded-full ${cooperativeStatusDot}`} />
-              <span
-                className="text-xs capitalize"
-                style={{ color: "var(--u2-text-muted, #94a3b8)" }}
-              >
+              <span className="text-[10px] capitalize text-slate-500">
                 {cooperativeStatusLabel}
               </span>
             </>
           ) : (
             <>
               <div className={`w-2 h-2 rounded-full ${cfg.dotClass}`} />
-              <span
-                className="text-xs capitalize"
-                style={{ color: "var(--u2-text-muted, #94a3b8)" }}
-              >
+              <span className="text-[10px] capitalize text-slate-500">
                 {cfg.label}
               </span>
             </>
@@ -143,10 +122,7 @@ export function BotCard({
       </div>
 
       {/* Description */}
-      <p
-        className="text-xs mb-4 line-clamp-2"
-        style={{ color: "var(--u2-text-secondary, #94a3b8)" }}
-      >
+      <p className="text-[10px] mb-4 line-clamp-2 text-slate-400">
         {description}
       </p>
 
@@ -161,16 +137,10 @@ export function BotCard({
       )}
 
       {/* Metrics row */}
-      <div
-        className="grid grid-cols-3 gap-3 pt-3"
-        style={{
-          borderTop: "1px solid var(--u2-border-subtle, rgba(255,255,255,0.06))",
-        }}
-      >
+      <div className="grid grid-cols-3 gap-3 pt-3 border-t border-white/[0.06]">
         <div>
           <p
-            className="text-[10px] uppercase tracking-wider mb-0.5"
-            style={{ color: "var(--u2-text-muted, #64748b)" }}
+            className="text-[9px] uppercase tracking-wider mb-0.5 text-slate-500"
           >
             PnL
           </p>
@@ -190,28 +160,24 @@ export function BotCard({
         </div>
         <div>
           <p
-            className="text-[10px] uppercase tracking-wider mb-0.5"
-            style={{ color: "var(--u2-text-muted, #64748b)" }}
+            className="text-[9px] uppercase tracking-wider mb-0.5 text-slate-500"
           >
             Win Rate
           </p>
           <p
             className="text-sm font-semibold font-mono-nums"
-            style={{ color: "var(--u2-text-primary, #ffffff)" }}
           >
             {winRate != null ? `${winRate.toFixed(1)}%` : "—"}
           </p>
         </div>
         <div>
           <p
-            className="text-[10px] uppercase tracking-wider mb-0.5"
-            style={{ color: "var(--u2-text-muted, #64748b)" }}
+            className="text-[9px] uppercase tracking-wider mb-0.5 text-slate-500"
           >
             Open
           </p>
           <p
             className="text-sm font-semibold font-mono-nums"
-            style={{ color: "var(--u2-text-primary, #ffffff)" }}
           >
             {openPositions != null ? openPositions : "—"}
           </p>
@@ -251,7 +217,7 @@ export function BotCard({
         </div>
       )}
       {!isAdmin && (
-        <div className="mt-4 text-xs text-muted-foreground text-center" style={{ color: "var(--u2-text-muted, #64748b)" }}>
+        <div className="mt-4 text-[10px] text-slate-500 text-center">
           Bot kontrolü sadece admin tarafından yapılabilir
         </div>
       )}

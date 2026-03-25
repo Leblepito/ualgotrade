@@ -1,8 +1,5 @@
 "use client";
 import { Suspense } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Minimize2, X } from "lucide-react";
 
 interface Props {
@@ -15,29 +12,47 @@ interface Props {
 
 export default function WidgetWrapper({ title, children, onRemove, onMinimize, minimized }: Props) {
   return (
-    <Card className="h-full flex flex-col overflow-hidden">
-      <CardHeader className="flex flex-row items-center justify-between py-2 px-4 space-y-0 cursor-move drag-handle">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <div className="flex gap-1">
+    <div className="h-full flex flex-col overflow-hidden bg-white/[0.03] border border-white/[0.06] rounded-xl hover:border-white/[0.12] transition-colors duration-150">
+      {/* Header */}
+      <div className="flex items-center justify-between px-3.5 py-2 border-b border-white/[0.04] cursor-move drag-handle select-none">
+        <h3 className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">{title}</h3>
+        <div className="flex gap-0.5">
           {onMinimize && (
-            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onMinimize}>
+            <button
+              type="button"
+              onClick={onMinimize}
+              className="h-5 w-5 flex items-center justify-center rounded text-slate-600 hover:text-slate-300 hover:bg-white/[0.05] transition-colors duration-150"
+            >
               <Minimize2 className="h-3 w-3" />
-            </Button>
+            </button>
           )}
           {onRemove && (
-            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onRemove}>
+            <button
+              type="button"
+              onClick={onRemove}
+              className="h-5 w-5 flex items-center justify-center rounded text-slate-600 hover:text-[#ff3366] hover:bg-[#ff3366]/10 transition-colors duration-150"
+            >
               <X className="h-3 w-3" />
-            </Button>
+            </button>
           )}
         </div>
-      </CardHeader>
+      </div>
+      {/* Content */}
       {!minimized && (
-        <CardContent className="flex-1 overflow-auto p-4 pt-0">
-          <Suspense fallback={<Skeleton className="h-full w-full" />}>
+        <div className="flex-1 overflow-auto p-3 pt-2">
+          <Suspense
+            fallback={
+              <div className="h-full w-full animate-pulse space-y-2">
+                <div className="h-3 w-20 rounded bg-white/[0.04]" />
+                <div className="h-6 w-32 rounded bg-white/[0.04]" />
+                <div className="h-3 w-28 rounded bg-white/[0.04]" />
+              </div>
+            }
+          >
             {children}
           </Suspense>
-        </CardContent>
+        </div>
       )}
-    </Card>
+    </div>
   );
 }

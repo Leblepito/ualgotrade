@@ -16,29 +16,29 @@ export default function ArenaHistoryPage() {
   const totalLost = SAMPLE_HISTORY.filter((h) => h.result === "lost").reduce((s, h) => s + h.amount, 0);
 
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
+    <main className="min-h-screen bg-background text-white">
       <Navbar />
       <section className="max-w-4xl mx-auto px-6 py-12">
         <Link href="/education/arena" className="text-xs text-slate-500 hover:text-slate-300 mb-4 inline-block">&larr; Back to Arena</Link>
-        <h1 className="text-2xl font-bold text-white mb-2">Betting History</h1>
+        <h1 className="font-display text-2xl font-bold text-white mb-2">Betting History</h1>
         <p className="text-slate-400 text-sm mb-8">Your complete prediction history.</p>
 
         <div className="grid grid-cols-3 gap-4 mb-8">
-          <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-4 text-center">
+          <div className="rounded-xl bg-card border border-white/[0.08] p-4 text-center">
             <div className="text-lg font-bold text-white">{SAMPLE_HISTORY.length}</div>
             <div className="text-[10px] text-slate-500">Total Bets</div>
           </div>
-          <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-4 text-center">
+          <div className="rounded-xl bg-card border border-white/[0.08] p-4 text-center">
             <div className="text-lg font-bold text-[#00ff88]">+{totalWon.toLocaleString()}</div>
             <div className="text-[10px] text-slate-500">Total Won</div>
           </div>
-          <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-4 text-center">
+          <div className="rounded-xl bg-card border border-white/[0.08] p-4 text-center">
             <div className="text-lg font-bold text-[#ff3366]">-{totalLost.toLocaleString()}</div>
             <div className="text-[10px] text-slate-500">Total Lost</div>
           </div>
         </div>
 
-        <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
+        <div className="rounded-xl bg-card border border-white/[0.08] overflow-hidden">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-white/[0.06]">

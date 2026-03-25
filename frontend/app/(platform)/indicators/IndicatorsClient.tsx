@@ -157,7 +157,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
   }, []);
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-screen trading-grid-bg" style={{ background: "var(--u2-trade-surface, #0a0a0f)" }}>
       <Navbar />
 
       <main className="flex-grow flex flex-col items-center px-2 py-3 sm:px-4 sm:py-4 md:px-6">
@@ -263,7 +263,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
                 </div>
               )}
 
-              <div className="rounded-lg sm:rounded-lg overflow-hidden border border-white/[0.06] shadow-2xl shadow-black/50 bg-black">
+              <div className="rounded-xl overflow-hidden border border-white/[0.06] shadow-2xl shadow-black/50 bg-black">
                 <div className={`w-full ${enabledIndicators["funding-rate"] ? "h-[280px] sm:h-[350px] md:h-[420px] lg:h-[480px]" : "h-[320px] sm:h-[420px] md:h-[550px] lg:h-[650px]"}`}>
                   <FinancialChart
                     symbol={symbol}
@@ -299,9 +299,9 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
 
               {/* SMC Efloud v2.1 Analysis */}
               {smcScan && (
-                <div className="mt-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+                <div className="mt-3 rounded-xl border border-white/[0.06] bg-white/[0.03] p-3">
                   <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-xs font-bold text-white font-display">SMC Analysis</h3>
+                    <h3 className="text-[10px] font-bold text-slate-300 uppercase tracking-widest">SMC Analysis</h3>
                     {smcLoading && (
                       <span className="h-3 w-3 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
                     )}

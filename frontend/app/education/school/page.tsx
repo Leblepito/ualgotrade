@@ -19,7 +19,7 @@ const CURRICULUM = [
     xp: 150,
     color: "from-cyan-500/20 to-blue-500/20",
     border: "border-cyan-500/30",
-    accent: "text-[#00f0ff]",
+    accent: "text-cyan-400",
     lessons: [
       {
         title: "What Are Financial Markets?",
@@ -772,8 +772,8 @@ function ModuleQuiz({ quiz, onPass }: { quiz: typeof CURRICULUM[0]["quiz"]; onPa
               let cls = "px-3 py-2 rounded-lg text-xs font-medium border transition-all text-left ";
               if (!submitted) {
                 cls += answers[qi] === oi
-                  ? "border-cyan-500/60 bg-[#00f0ff]/10 text-cyan-300"
-                  : "border-white/[0.06] bg-white/[0.02] text-slate-300 hover:bg-white/[0.04]";
+                  ? "border-[var(--u2-edu-accent)]/60 bg-[var(--u2-edu-accent)]/10 text-[var(--u2-edu-accent)]"
+                  : "border-white/[0.08] bg-card text-slate-300 hover:bg-white/[0.05]";
               } else {
                 if (oi === q.a) cls += "border-emerald-500 bg-emerald-500/20 text-emerald-300";
                 else if (oi === answers[qi] && oi !== q.a) cls += "border-rose-500 bg-rose-500/20 text-rose-300";
@@ -793,7 +793,7 @@ function ModuleQuiz({ quiz, onPass }: { quiz: typeof CURRICULUM[0]["quiz"]; onPa
         <button
           onClick={submit}
           disabled={Object.keys(answers).length < quiz.length}
-          className="w-full py-3 rounded-xl bg-cyan-500 hover:bg-[#00f0ff] text-white font-semibold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full py-3 rounded-xl bg-[var(--u2-edu-accent)] hover:opacity-90 text-white font-semibold text-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Submit Quiz
         </button>
@@ -824,7 +824,7 @@ function LessonView({ lesson, onBack, lessonNumber, total, onPrev, onNext }: {
   onNext?: () => void;
 }) {
   return (
-    <div className="bg-[#161b22]/60 border border-white/[0.06] rounded-2xl mt-4 overflow-hidden">
+    <div className="bg-card border border-white/[0.08] rounded-xl mt-4 overflow-hidden">
       {/* Lesson header */}
       <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06] bg-gradient-to-r from-slate-900/60 to-transparent">
         <div className="flex items-center gap-3 min-w-0">
@@ -881,7 +881,7 @@ function LessonView({ lesson, onBack, lessonNumber, total, onPrev, onNext }: {
               key={i}
               className={`rounded-full transition-all ${
                 i === lessonNumber - 1
-                  ? "w-4 h-1.5 bg-cyan-400"
+                  ? "w-4 h-1.5 bg-[var(--u2-edu-accent)]"
                   : "w-1.5 h-1.5 bg-slate-700"
               }`}
             />
@@ -923,7 +923,7 @@ function ModuleCard({ mod, index: _index, onComplete }: { mod: typeof CURRICULUM
     : undefined;
 
   return (
-    <div className={`rounded-2xl border overflow-hidden transition-all duration-300 ${mod.border} bg-[#0d1117]/60 ${open ? "shadow-lg" : ""}`}>
+    <div className={`rounded-xl border overflow-hidden transition-all duration-300 ${mod.border} bg-card ${open ? "shadow-lg" : ""}`}>
       {/* Module header — always visible */}
       <button
         type="button"
@@ -997,7 +997,7 @@ function ModuleCard({ mod, index: _index, onComplete }: { mod: typeof CURRICULUM
                 <button
                   key={li}
                   onClick={() => setActiveLesson(li)}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-white/[0.02] border border-white/[0.06] hover:bg-white/[0.05] hover:border-white/[0.12] transition-all text-left group"
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-card border border-white/[0.08] hover:bg-white/[0.05] hover:border-[var(--u2-edu-accent)]/20 transition-all duration-300 text-left group"
                 >
                   <div className={`w-7 h-7 rounded-full border ${mod.border} flex items-center justify-center text-xs font-bold ${mod.accent} shrink-0 group-hover:scale-110 transition-transform`}>
                     {li + 1}
@@ -1113,11 +1113,11 @@ function AchievementBadges({ completedModules }: { completedModules: Set<string>
 
   return (
     <section className="max-w-5xl mx-auto px-6 pb-12">
-      <h2 className="text-xl font-bold text-slate-200 mb-2">Achievements</h2>
+      <h2 className="font-display text-2xl font-bold text-white mb-2">Achievements</h2>
       <p className="text-sm text-slate-400 mb-6">
         Earn badges by completing lessons, playing games, and maintaining streaks.
         {unlockedBadges.size > 0 && (
-          <span className="ml-2 text-cyan-400 font-semibold">
+          <span className="ml-2 text-[var(--u2-edu-warm)] font-semibold">
             {unlockedBadges.size}/{BADGES.length} unlocked
           </span>
         )}
@@ -1128,15 +1128,15 @@ function AchievementBadges({ completedModules }: { completedModules: Set<string>
           return (
             <div
               key={badge.id}
-              className={`relative rounded-2xl border p-4 text-center transition-all duration-300 ${
+              className={`relative rounded-xl border p-4 text-center transition-all duration-300 ${
                 isUnlocked
-                  ? "border-amber-500/30 bg-gradient-to-br from-amber-500/10 to-orange-500/5 shadow-lg shadow-amber-500/10"
-                  : "border-white/[0.06] bg-white/[0.02] opacity-50"
+                  ? "border-[var(--u2-edu-warm)]/30 bg-gradient-to-br from-[var(--u2-edu-warm)]/10 to-[var(--u2-edu-warm)]/5 shadow-lg shadow-[var(--u2-edu-warm)]/10"
+                  : "border-white/[0.08] bg-card opacity-50"
               }`}
             >
               {/* Glow for unlocked */}
               {isUnlocked && (
-                <div className="absolute inset-0 rounded-2xl bg-amber-400/5 animate-pulse pointer-events-none" />
+                <div className="absolute inset-0 rounded-xl bg-[var(--u2-edu-warm)]/5 animate-pulse pointer-events-none" />
               )}
 
               <div className={`text-4xl mb-2 relative ${isUnlocked ? "" : "grayscale"}`}>
@@ -1145,7 +1145,7 @@ function AchievementBadges({ completedModules }: { completedModules: Set<string>
                   <span className="absolute -bottom-1 -right-1 text-base">🔒</span>
                 )}
               </div>
-              <div className={`text-xs font-bold mb-1 ${isUnlocked ? "text-amber-300" : "text-slate-500"}`}>
+              <div className={`text-xs font-bold mb-1 ${isUnlocked ? "text-[var(--u2-edu-warm)]" : "text-slate-500"}`}>
                 {badge.name}
               </div>
               <div className="text-[10px] text-slate-500 leading-tight">
@@ -1183,12 +1183,12 @@ export default function SchoolPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="min-h-screen bg-background text-white">
       <Navbar />
 
       {/* Header */}
       <section className="relative overflow-hidden border-b border-white/[0.06]">
-        <div className="absolute inset-0 bg-gradient-to-br from-cyan-900/20 via-slate-950 to-blue-900/20 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[var(--u2-edu-accent)]/15 via-background to-[var(--u2-edu-warm)]/10 pointer-events-none" />
         <div className="relative max-w-5xl mx-auto px-6 py-16">
           <Link
             href="/education"
@@ -1202,7 +1202,7 @@ export default function SchoolPage() {
           <div className="flex items-start gap-5 mb-6">
             <span className="text-5xl">🏫</span>
             <div>
-              <h1 className="text-3xl sm:text-4xl font-extrabold">Trading School</h1>
+              <h1 className="font-display text-3xl sm:text-4xl font-extrabold">Trading School</h1>
               <p className="text-slate-400 mt-2 max-w-xl">
                 A structured, self-paced curriculum covering everything from chart basics to AI-powered algorithmic strategy.
                 Six modules, 22 lessons, quizzes, and a certificate.
@@ -1217,8 +1217,8 @@ export default function SchoolPage() {
               { label: "Total Time", value: "~7 hrs" },
               { label: "Price", value: "Free" },
             ].map((stat) => (
-              <div key={stat.label} className="flex items-center gap-2 bg-white/[0.02] border border-white/[0.06] rounded-xl px-4 py-2 text-sm">
-                <span className="text-[#00f0ff] font-bold">{stat.value}</span>
+              <div key={stat.label} className="flex items-center gap-2 bg-card border border-white/[0.08] rounded-xl px-4 py-2 text-sm">
+                <span className="text-[var(--u2-edu-accent)] font-bold">{stat.value}</span>
                 <span className="text-slate-400">{stat.label}</span>
               </div>
             ))}
@@ -1255,16 +1255,16 @@ export default function SchoolPage() {
 
       {/* Certificate CTA */}
       <section className="max-w-5xl mx-auto px-6 pb-16">
-        <div className="bg-gradient-to-r from-cyan-900/30 to-blue-900/20 border border-[#00f0ff]/20 rounded-2xl p-8 text-center">
+        <div className="bg-gradient-to-r from-[var(--u2-edu-accent)]/10 to-[var(--u2-edu-warm)]/10 border border-[var(--u2-edu-accent)]/20 rounded-xl p-8 text-center">
           <div className="text-4xl mb-4">🎓</div>
-          <h2 className="text-xl font-bold text-white mb-2">Earn Your Certificate</h2>
+          <h2 className="font-display text-xl font-bold text-white mb-2">Earn Your Certificate</h2>
           <p className="text-slate-400 text-sm max-w-md mx-auto mb-6">
             Complete all six modules and pass each quiz to receive your U2Algo Trading School
             certificate — shareable on LinkedIn.
           </p>
           <Link
             href="/auth"
-            className="inline-flex items-center gap-2 bg-cyan-500 hover:bg-[#00f0ff] text-white text-sm font-semibold px-6 py-3 rounded-xl transition-colors"
+            className="inline-flex items-center gap-2 bg-[var(--u2-edu-accent)] hover:opacity-90 text-white text-sm font-semibold px-6 py-3 rounded-xl transition-all shadow-lg shadow-[var(--u2-edu-accent)]/20"
           >
             Create Free Account →
           </Link>

@@ -2,8 +2,16 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { Playfair_Display } from "next/font/google";
 import { Clock, Calendar, Tag, Search, TrendingUp, BookOpen, Zap, Filter } from "lucide-react";
 import { SocialFollowCTA } from "@/components/marketing/SocialFollowCTA";
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-serif-display",
+  weight: ["400", "700"],
+});
 
 /* ── Types ─────────────────────────────────────────────────── */
 
@@ -128,7 +136,7 @@ function FeaturedPost({ post }: { post: BlogPost }) {
             ))}
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-bold text-white/90 leading-tight mb-4 group-hover:text-sky-300 transition-colors duration-300">
+          <h2 className="text-2xl sm:text-3xl font-bold text-white/90 leading-tight mb-4 group-hover:text-sky-300 transition-colors duration-300" style={{ fontFamily: "var(--font-serif-display), serif" }}>
             {post.title}
           </h2>
           <p className="text-white/45 text-base leading-relaxed mb-6 max-w-2xl">
@@ -180,7 +188,7 @@ function BlogCard({ post, index }: { post: BlogPost; index: number }) {
           ))}
         </div>
 
-        <h3 className="text-base font-bold text-white/85 mb-3 leading-snug group-hover:text-white transition-colors duration-200">
+        <h3 className="text-base font-bold text-white/85 mb-3 leading-snug group-hover:text-white transition-colors duration-200" style={{ fontFamily: "var(--font-serif-display), serif" }}>
           {post.title}
         </h3>
         <p className="text-sm text-white/35 leading-relaxed mb-5 line-clamp-2">
@@ -267,7 +275,7 @@ export default function BlogPage() {
   const restPosts = filteredPosts.slice(1);
 
   return (
-    <main className="min-h-screen" style={{ background: "#050510" }}>
+    <main className={`min-h-screen ${playfair.variable}`} style={{ background: "#050510" }}>
       <div className="max-w-6xl mx-auto px-4 py-16">
 
         {/* ── Header ────────────────────────────────────────────── */}
@@ -276,7 +284,7 @@ export default function BlogPage() {
             <BookOpen className="w-3 h-3" />
             Trading Insights
           </span>
-          <h1 className="text-4xl sm:text-5xl font-bold text-white/92 mb-5 leading-tight tracking-tight">
+          <h1 className="text-4xl sm:text-5xl font-bold text-white/92 mb-5 leading-tight tracking-tight" style={{ fontFamily: "var(--font-serif-display), serif" }}>
             Crypto Trading <span className="bg-clip-text text-transparent bg-gradient-to-r from-sky-400 to-violet-400">Guides & Analysis</span>
           </h1>
           <p className="text-white/40 text-lg max-w-2xl mx-auto leading-relaxed">

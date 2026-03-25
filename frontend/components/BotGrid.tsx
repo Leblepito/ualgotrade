@@ -86,7 +86,7 @@ export function BotGrid({ selectedBot, onSelect, isAdmin }: BotGridProps) {
   };
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
       {BOTS.map((bot) => {
         const s = botStatuses[bot.id];
         const status: "running" | "stopped" | "error" | "loading" = loading

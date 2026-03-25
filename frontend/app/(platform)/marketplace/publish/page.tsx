@@ -148,9 +148,9 @@ export default function PublishPage() {
           )}
 
           {/* Publish form */}
-          <Card style={{ borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
+          <Card style={{ borderColor: "rgba(255,255,255,0.06)", background: "rgba(255,255,255,0.02)" }}>
             <CardHeader>
-              <CardTitle className="text-base">Product Details</CardTitle>
+              <CardTitle className="text-base text-white font-display">Product Details</CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-5">
@@ -249,7 +249,7 @@ export default function PublishPage() {
                   <Button
                     type="submit"
                     disabled={!canPublish || submitting}
-                    className="w-full bg-[#00f0ff] text-black font-bold hover:bg-[#00f0ff]/80"
+                    className="w-full bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-black font-bold hover:opacity-90"
                   >
                     {submitting ? "Submitting..." : "Submit for Review"}
                   </Button>

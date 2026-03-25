@@ -2,8 +2,6 @@
 
 import useSWR from "swr";
 import { getJson } from "@/lib/auth";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/Badge";
 
 interface OpenTrade {
   id: string;
@@ -23,18 +21,18 @@ export default function LiveTrades() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-2 p-1">
-        <div className="grid grid-cols-5 gap-2 px-1 mb-1">
+      <div className="flex flex-col gap-1 p-0.5">
+        <div className="grid grid-cols-5 gap-2 px-2 pb-1.5 border-b border-white/[0.04]">
           {["Symbol", "Dir", "Entry", "Current", "PnL%"].map((h) => (
-            <span key={h} className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
+            <span key={h} className="text-[9px] font-medium text-slate-600 uppercase tracking-wider">
               {h}
             </span>
           ))}
         </div>
         {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="grid grid-cols-5 gap-2 px-1">
+          <div key={i} className="grid grid-cols-5 gap-2 px-2 py-1.5">
             {Array.from({ length: 5 }).map((__, j) => (
-              <Skeleton key={j} className="h-4 w-full" />
+              <div key={j} className="h-3.5 rounded bg-white/[0.04] animate-pulse" />
             ))}
           </div>
         ))}
@@ -44,18 +42,18 @@ export default function LiveTrades() {
 
   if (!data || data.length === 0) {
     return (
-      <div className="flex items-center justify-center py-6 text-sm text-muted-foreground">
+      <div className="flex items-center justify-center py-6 text-[10px] text-slate-600 font-medium">
         No open trades
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-0.5 p-1">
+    <div className="flex flex-col gap-0 p-0.5" aria-live="polite">
       {/* Header */}
-      <div className="grid grid-cols-5 gap-2 px-2 pb-1 border-b border-border/50">
+      <div className="grid grid-cols-5 gap-2 px-2.5 pb-1.5 border-b border-white/[0.04]">
         {["Symbol", "Dir", "Entry", "Current", "PnL%"].map((h) => (
-          <span key={h} className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
+          <span key={h} className="text-[9px] font-medium text-slate-600 uppercase tracking-wider">
             {h}
           </span>
         ))}
@@ -67,28 +65,27 @@ export default function LiveTrades() {
         return (
           <div
             key={trade.id}
-            className="grid grid-cols-5 gap-2 px-2 py-1.5 rounded-md hover:bg-muted/40 transition-colors items-center"
+            className="grid grid-cols-5 gap-2 px-2.5 py-1.5 rounded-md hover:bg-white/[0.03] transition-colors duration-150 items-center border-b border-white/[0.02] last:border-0"
           >
-            <span className="font-mono text-xs font-semibold truncate">{trade.symbol}</span>
-            <Badge
-              variant={trade.direction === "LONG" ? "default" : "destructive"}
-              className={`w-fit text-[10px] px-1.5 h-4 ${
+            <span className="font-mono-nums text-[11px] font-semibold text-slate-200 truncate">{trade.symbol}</span>
+            <span
+              className={`text-[9px] font-bold px-1.5 py-0.5 rounded w-fit ${
                 trade.direction === "LONG"
-                  ? "bg-[hsl(var(--success))]/15 text-[hsl(var(--success))] border-[hsl(var(--success))]/30"
-                  : ""
+                  ? "bg-[#00ff88]/10 text-[#00ff88]"
+                  : "bg-[#ff3366]/10 text-[#ff3366]"
               }`}
             >
               {trade.direction}
-            </Badge>
-            <span className="font-mono text-xs text-muted-foreground">
+            </span>
+            <span className="font-mono-nums text-[11px] text-slate-500">
               {trade.entryPrice.toFixed(2)}
             </span>
-            <span className="font-mono text-xs">
+            <span className="font-mono-nums text-[11px] text-slate-300">
               {trade.currentPrice.toFixed(2)}
             </span>
             <span
-              className={`font-mono text-xs font-semibold ${
-                pnlPositive ? "text-[hsl(var(--success))]" : "text-destructive"
+              className={`font-mono-nums text-[11px] font-bold ${
+                pnlPositive ? "text-[#00ff88]" : "text-[#ff3366]"
               }`}
             >
               {pnlPositive ? "+" : ""}

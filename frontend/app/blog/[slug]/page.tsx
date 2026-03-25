@@ -3,10 +3,18 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import Script from "next/script";
 import DOMPurify from "isomorphic-dompurify";
+import { Playfair_Display } from "next/font/google";
 import { Calendar, Clock, ChevronLeft, BookOpen, Zap } from "lucide-react";
 import { getBlogPost, getBlogPosts } from "@/lib/blog";
 import { SITE_NAME, getSiteUrl } from "@/lib/site";
 import { ShareButtons } from "@/components/marketing/ShareButtons";
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-serif-display",
+  weight: ["400", "700"],
+});
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -160,7 +168,7 @@ export default async function BlogPostPage({ params }: Props) {
   };
 
   return (
-    <main className="min-h-screen" style={{ background: "#050510" }}>
+    <main className={`min-h-screen ${playfair.variable}`} style={{ background: "#050510" }}>
       <Script
         id="article-jsonld"
         type="application/ld+json"
@@ -200,7 +208,7 @@ export default async function BlogPostPage({ params }: Props) {
                 ))}
               </div>
 
-              <h1 className="text-3xl md:text-4xl lg:text-[2.6rem] font-bold text-white/92 mb-5 leading-[1.15] tracking-tight">
+              <h1 className="text-3xl md:text-4xl lg:text-[2.6rem] font-bold text-white/92 mb-5 leading-[1.15] tracking-tight" style={{ fontFamily: "var(--font-serif-display), serif" }}>
                 {post.title}
               </h1>
 
@@ -237,7 +245,7 @@ export default async function BlogPostPage({ params }: Props) {
             {/* Article body */}
             <article
               className="prose prose-invert max-w-none
-                prose-headings:font-bold prose-headings:tracking-tight prose-headings:text-white/88
+                prose-headings:font-bold prose-headings:tracking-tight prose-headings:text-white/88 prose-headings:[font-family:var(--font-serif-display),serif]
                 prose-h2:text-2xl prose-h2:mt-10 prose-h2:mb-4 prose-h2:pb-2 prose-h2:border-b prose-h2:border-white/[0.06]
                 prose-h3:text-xl prose-h3:mt-8 prose-h3:mb-3 prose-h3:text-white/80
                 prose-p:text-white/50 prose-p:leading-[1.85] prose-p:text-[15.5px]

@@ -110,7 +110,7 @@ export default function WalletPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="min-h-screen bg-background text-white">
       <Navbar />
 
       <main className="max-w-4xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
@@ -131,7 +131,7 @@ export default function WalletPage() {
             <p className="text-slate-300 mb-4">Please sign in to access your wallet.</p>
             <Link
               href="/education/games"
-              className="text-[#00f0ff] hover:text-cyan-300 underline"
+              className="text-[var(--u2-edu-accent)] hover:text-[var(--u2-edu-accent)]/80 underline"
             >
               Back to Games
             </Link>

@@ -21,15 +21,15 @@ export default function WalletPage() {
   const [xp] = useState(2400);
 
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
+    <main className="min-h-screen bg-background text-white">
       <Navbar />
       <section className="max-w-4xl mx-auto px-6 py-12">
         <div className="mb-8">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#ffaa00]/10 border border-[#ffaa00]/20 text-[#ffaa00] text-xs font-semibold mb-4">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#ffaa00] animate-pulse" />
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--u2-edu-warm)]/10 border border-[var(--u2-edu-warm)]/25 text-[var(--u2-edu-warm)] text-xs font-semibold mb-4">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--u2-edu-warm)] animate-pulse" />
             u2coin Wallet
           </div>
-          <h1 className="text-3xl font-bold text-white mb-2">My Wallet</h1>
+          <h1 className="font-display text-3xl font-bold text-white mb-2">My Wallet</h1>
           <p className="text-slate-400 text-sm">
             View your u2coin balance, convert XP, and track all transactions.
           </p>

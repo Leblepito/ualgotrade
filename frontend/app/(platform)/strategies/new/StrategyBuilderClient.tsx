@@ -15,32 +15,64 @@ const STRATEGY_TEMPLATES = [
   {
     name: "RSI Mean Reversion",
     level: "Beginner",
-    prompt: "RSI 30 altına düşünce al, 70 üstüne çıkınca sat. 4h timeframe, BTCUSDT.",
+    prompt: "RSI 30 altina dusunce al, 70 ustune cikinca sat. 4h timeframe, BTCUSDT.",
     color: "text-[#00ff88]",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+      </svg>
+    ),
+    badge: "bg-violet-500/10 text-violet-400 border-violet-500/20",
   },
   {
     name: "EMA Cross",
     level: "Intermediate",
-    prompt: "EMA 21 ve EMA 55 cross olduğunda al/sat. Stop-loss ATR 1.5x. 1h timeframe, ETHUSDT.",
+    prompt: "EMA 21 ve EMA 55 cross oldugunda al/sat. Stop-loss ATR 1.5x. 1h timeframe, ETHUSDT.",
     color: "text-[#00f0ff]",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
+      </svg>
+    ),
+    badge: "bg-blue-500/10 text-blue-400 border-blue-500/20",
   },
   {
-    name: "Bollinger Band Squeeze",
+    name: "Bollinger Squeeze",
     level: "Advanced",
-    prompt: "BB sıkışma sonrası breakout'ta al. Volume önceki 10 bar ortalamasının 2 katı olmalı. 4h BTCUSDT.",
+    prompt: "BB sikisma sonrasi breakout'ta al. Volume onceki 10 bar ortalamasinin 2 kati olmali. 4h BTCUSDT.",
     color: "text-[#ffaa00]",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5" />
+      </svg>
+    ),
+    badge: "bg-[#ffaa00]/10 text-[#ffaa00] border-[#ffaa00]/20",
   },
   {
     name: "SMC + Efloud v2.1",
     level: "Pro",
-    prompt: "Smart Money Concepts + Efloud Price Action stratejisi: HTF bias (4H) ile trend belirle. MTF (15m) CHoCH onayı al. Entry TF (5m) Order Block + FVG + OTE (0.618-0.786) confluence zone'da gir. SL swing low/high, TP1 önceki swing, TP2 fib 1.618 extension. Minimum confluence skoru 50. SFP (Swing Failure Pattern) ve Breaker Block onayı bonus. BTCUSDT Futures.",
+    prompt: "Smart Money Concepts + Efloud Price Action stratejisi: HTF bias (4H) ile trend belirle. MTF (15m) CHoCH onayi al. Entry TF (5m) Order Block + FVG + OTE (0.618-0.786) confluence zone'da gir. SL swing low/high, TP1 onceki swing, TP2 fib 1.618 extension. Minimum confluence skoru 50. SFP (Swing Failure Pattern) ve Breaker Block onayi bonus. BTCUSDT Futures.",
     color: "text-[#ff3366]",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+      </svg>
+    ),
+    badge: "bg-[#ff3366]/10 text-[#ff3366] border-[#ff3366]/20",
   },
   {
     name: "SMC Scalp 5M",
     level: "Pro",
-    prompt: "5 dakikalık SMC scalping: 1H HTF bias, 15m MTF onay, 5m entry. Order Block near swing + FVG mitigation zone'da giriş. Tight SL (önceki swing), TP1 1:2 R:R, TP2 fib 1.618. Min confluence 50. Body mode aktif (kripto). BTCUSDT Perpetual.",
+    prompt: "5 dakikalik SMC scalping: 1H HTF bias, 15m MTF onay, 5m entry. Order Block near swing + FVG mitigation zone'da giris. Tight SL (onceki swing), TP1 1:2 R:R, TP2 fib 1.618. Min confluence 50. Body mode aktif (kripto). BTCUSDT Perpetual.",
     color: "text-[#ff3366]",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+      </svg>
+    ),
+    badge: "bg-[#ff3366]/10 text-[#ff3366] border-[#ff3366]/20",
   },
 ];
 
@@ -156,26 +188,47 @@ export default function StrategyBuilderClient() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Header */}
         <div className="mb-6">
-          <h1 className="text-white font-display text-2xl font-bold">Strategy Builder</h1>
-          <p className="text-slate-400 text-sm mt-1">
-            Describe your trading strategy and let AI generate the code
-          </p>
+          <div className="flex items-center gap-3 mb-2">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00f0ff] to-[#0080ff] flex items-center justify-center">
+              <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" />
+              </svg>
+            </div>
+            <div>
+              <h1 className="text-white font-display text-2xl font-bold">Strategy Builder</h1>
+              <p className="text-slate-400 text-sm">
+                Describe your trading strategy and let AI generate the code
+              </p>
+            </div>
+          </div>
           {isFree && (
-            <p className="text-xs text-slate-500 mt-2">
-              Free plan: {dailyCount}/{FREE_DAILY_LIMIT} generations today
+            <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06] text-xs">
+              <span className="text-slate-500">
+                {dailyCount}/{FREE_DAILY_LIMIT} generations today
+              </span>
               {limitReached && (
-                <span className="text-[#ffaa00] ml-2">
-                  Daily limit reached. Upgrade for unlimited.
+                <span className="text-[#ffaa00] font-bold">
+                  Limit reached — upgrade for unlimited
                 </span>
               )}
-            </p>
+              {!limitReached && (
+                <div className="flex gap-0.5">
+                  {[...Array(FREE_DAILY_LIMIT)].map((_, i) => (
+                    <span
+                      key={i}
+                      className={`w-1.5 h-1.5 rounded-full ${i < dailyCount ? "bg-[#00f0ff]" : "bg-white/[0.08]"}`}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
           )}
         </div>
 
-        {/* Strategy Templates — shown when no messages yet */}
+        {/* Strategy Templates */}
         {messages.length === 0 && (
           <div className="mb-6">
-            <h2 className="text-sm font-bold text-slate-400 mb-3">Popular Templates</h2>
+            <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Quick Start Templates</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {STRATEGY_TEMPLATES.map((tpl) => (
                 <button
@@ -184,10 +237,13 @@ export default function StrategyBuilderClient() {
                   onClick={() => handleSendMessage(tpl.prompt)}
                   className="text-left rounded-xl bg-white/[0.03] border border-white/[0.06] p-4 hover:bg-white/[0.06] hover:border-white/[0.12] transition-all group"
                 >
-                  <div className="flex items-center gap-2 mb-2">
+                  <div className="flex items-center gap-2.5 mb-2">
+                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center border ${tpl.badge}`}>
+                      {tpl.icon}
+                    </div>
                     <span className={`text-sm font-bold ${tpl.color}`}>{tpl.name}</span>
                   </div>
-                  <span className="inline-block text-[10px] px-2 py-0.5 rounded-full bg-white/[0.06] text-slate-400 mb-2">
+                  <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full border ${tpl.badge} mb-2`}>
                     {tpl.level}
                   </span>
                   <p className="text-xs text-slate-500 line-clamp-2 group-hover:text-slate-300 transition-colors">
@@ -203,11 +259,18 @@ export default function StrategyBuilderClient() {
         {messages.length === 0 && (
           <div className="mb-6 rounded-xl border border-cyan-500/20 bg-cyan-500/[0.03] p-4">
             <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-[#00f0ff] font-display">TradingView Pine Script</h3>
-                <p className="text-xs text-slate-400 mt-1">
-                  SMC + Efloud v2.1 indicator for TradingView — CHoCH, BOS, Order Blocks, FVG, OTE, SFP
-                </p>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-[#00f0ff]/10 border border-[#00f0ff]/20 flex items-center justify-center">
+                  <svg className="w-4 h-4 text-[#00f0ff]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-[#00f0ff] font-display">TradingView Pine Script</h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    SMC + Efloud v2.1 indicator — CHoCH, BOS, Order Blocks, FVG, OTE, SFP
+                  </p>
+                </div>
               </div>
               <a
                 href="/indicators/U2Algo_SMC_v2.1.pine"
@@ -220,12 +283,20 @@ export default function StrategyBuilderClient() {
           </div>
         )}
 
-        {/* Two-column layout */}
+        {/* Split workspace layout */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Left: Chat */}
           <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl overflow-hidden flex flex-col min-h-[500px] lg:min-h-[600px]">
-            <div className="px-4 py-3 border-b border-white/[0.06]">
-              <h2 className="text-white font-display text-sm font-bold">AI Chat</h2>
+            <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#00f0ff] animate-pulse" />
+                <h2 className="text-white font-display text-sm font-bold">AI Chat</h2>
+              </div>
+              {messages.length > 0 && (
+                <span className="text-[10px] text-slate-500 font-mono">
+                  {messages.filter((m) => m.role === "user").length} messages
+                </span>
+              )}
             </div>
             <StrategyChat
               messages={messages}
@@ -261,7 +332,12 @@ export default function StrategyBuilderClient() {
                     Running Backtest...
                   </>
                 ) : (
-                  "Run Backtest"
+                  <>
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z" />
+                    </svg>
+                    Run Backtest
+                  </>
                 )}
               </button>
             )}

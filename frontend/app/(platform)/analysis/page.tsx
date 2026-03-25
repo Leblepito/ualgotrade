@@ -193,21 +193,21 @@ export default function AnalysisPage() {
   }), [showOrderBlocks, showBreakerBlocks]);
 
   return (
-    <div className="flex flex-col min-h-screen bot-grid-bg" style={{ backgroundColor: "var(--u2-surface-base)" }}>
+    <div className="flex flex-col min-h-screen trading-grid-bg" style={{ backgroundColor: "var(--u2-trade-surface, #0a0a0f)" }}>
       <Navbar />
 
       <main className="flex-grow">
         <PortfolioSummaryBar />
         <LiveTickerBar tickers={tickers} status={binanceStatus} symbols={allSymbolIds} />
 
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 lg:px-8">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 animate-fade-in">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-[var(--u2-text-primary)] tracking-tight font-display">
+              <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
                 Market <span className="text-[#00f0ff]">Analysis</span>
               </h1>
-              <p className="mt-1 text-[10px] text-[var(--u2-text-muted)] uppercase tracking-widest font-display">
+              <p className="mt-0.5 text-[10px] text-slate-500 uppercase tracking-widest">
                 EW + SMC real-time scan &middot; Orchestrator signals &middot; Live positions
               </p>
             </div>
@@ -352,8 +352,8 @@ export default function AnalysisPage() {
               </div>
 
               {/* SMC Overlay Controls */}
-              <div className="flex flex-wrap items-center gap-4 mb-5 rounded-lg border px-4 py-2.5" style={{ borderColor: 'var(--u2-border-subtle)', background: 'var(--u2-surface-raised)' }}>
-                <span className="text-[10px] font-bold uppercase tracking-widest font-display" style={{ color: 'var(--u2-text-muted)' }}>SMC Overlays</span>
+              <div className="flex flex-wrap items-center gap-4 mb-5 rounded-lg border px-4 py-2.5" style={{ borderColor: 'rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.03)' }}>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">SMC Overlays</span>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <Switch checked={showOrderBlocks} onCheckedChange={setShowOrderBlocks} size="sm" />
                   <span className="text-xs font-medium" style={{ color: showOrderBlocks ? 'var(--u2-text-primary)' : 'var(--u2-text-muted)' }}>Order Blocks</span>
@@ -434,7 +434,7 @@ export default function AnalysisPage() {
               )}
 
               {!multiTfMode && scanError && (
-                <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-8 text-center">
+                <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-8 text-center">
                   <p className="text-xs text-[var(--u2-text-muted)]">{scanError}</p>
                   <p className="text-[10px] text-[var(--u2-text-muted)] mt-2">Try different timeframe or symbol</p>
                 </div>
@@ -517,7 +517,7 @@ export default function AnalysisPage() {
               )}
 
               {!scanning && scanResults.length === 0 && !scanError && Object.keys(multiTfResults).length === 0 && (
-                <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-12 text-center">
+                <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-12 text-center">
                   <div className="w-16 h-16 mx-auto mb-4 rounded-xl border border-[var(--u2-border-subtle)] flex items-center justify-center text-3xl">
                     🔍
                   </div>
@@ -541,7 +541,7 @@ export default function AnalysisPage() {
           <TabsContent value="chart">
             <div>
               {/* Chart controls: timeframe + SMC overlays on one bar */}
-              <div className="flex flex-wrap items-center gap-3 mb-3 rounded-lg border px-4 py-2.5" style={{ borderColor: 'var(--u2-border-subtle)', background: 'var(--u2-surface-raised)' }}>
+              <div className="flex flex-wrap items-center gap-3 mb-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-2.5">
                 {/* Timeframe selector */}
                 <div className="flex items-center gap-1.5 mr-2">
                   {CHART_TIMEFRAMES.map((tf) => (
@@ -602,7 +602,7 @@ export default function AnalysisPage() {
               {sealedOrders && sealedOrders.length > 0 && (
                 <PositionInfoBar seals={sealedOrders} />
               )}
-              <div className="rounded-lg border overflow-hidden" style={{ borderColor: 'var(--u2-border-subtle)', height: '560px' }}>
+              <div className="rounded-xl border border-white/[0.06] overflow-hidden" style={{ height: '620px' }}>
                 <FinancialChart
                   symbol={selectedSymbol}
                   interval={chartTf}
@@ -619,7 +619,7 @@ export default function AnalysisPage() {
             <div>
               <SignalFeed signals={symbolSignals} livePrices={tickers} />
               {symbolSignals.length === 0 && (
-                <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-8 text-center mt-4">
+                <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-8 text-center mt-4">
                   <p className="text-xs text-[var(--u2-text-muted)]">No signals for {selectedSymbol.replace("USDT", "")} yet</p>
                   <p className="text-[10px] text-[var(--u2-text-muted)] mt-1">Orchestrator generates signals every scan cycle</p>
                 </div>
@@ -631,7 +631,7 @@ export default function AnalysisPage() {
           <TabsContent value="positions">
             <div>
               {activePositions.length === 0 ? (
-                <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] p-8 text-center">
+                <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-8 text-center">
                   <div className="text-3xl mb-3">💼</div>
                   <p className="text-xs text-[var(--u2-text-muted)] font-display">No open positions</p>
                   <p className="text-[10px] text-[var(--u2-text-muted)] mt-1">
@@ -711,10 +711,10 @@ export default function AnalysisPage() {
 
           {/* Quick Links */}
           <div className="mt-8 flex gap-3">
-            <Link href="/bot" className="px-4 py-2 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] text-[10px] text-[var(--u2-text-muted)] hover:text-[#00f0ff] hover:border-[#00f0ff]/20 transition-all font-display font-bold">
+            <Link href="/bot" className="px-4 py-2 rounded-xl border border-white/[0.06] bg-white/[0.03] text-[10px] text-slate-500 hover:text-[#00f0ff] hover:border-[#00f0ff]/20 transition-all duration-150 font-bold">
               Bot Dashboard &rarr;
             </Link>
-            <Link href="/signals" className="px-4 py-2 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] text-[10px] text-[var(--u2-text-muted)] hover:text-[#00f0ff] hover:border-[#00f0ff]/20 transition-all font-display font-bold">
+            <Link href="/signals" className="px-4 py-2 rounded-xl border border-white/[0.06] bg-white/[0.03] text-[10px] text-slate-500 hover:text-[#00f0ff] hover:border-[#00f0ff]/20 transition-all duration-150 font-bold">
               Signal Feed &rarr;
             </Link>
           </div>

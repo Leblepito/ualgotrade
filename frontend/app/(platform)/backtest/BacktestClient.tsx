@@ -146,17 +146,21 @@ export default function BacktestClient() {
   }, [canRunBacktest, compareQueue]);
 
   return (
-    <div className="flex flex-col min-h-screen bg-[var(--u2-surface-base)] bot-grid-bg">
+    <div className="flex flex-col min-h-screen bg-[var(--u2-surface-base)] trading-grid-bg">
       <Navbar />
 
       <main className="flex-grow px-2 py-4 sm:px-4 md:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
           <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-[var(--u2-text-primary)] mb-2 font-display">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] px-3 py-1 text-[11px] font-semibold text-[#00f0ff] mb-3">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
+                Scientific Testing
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2 font-display">
                 Backtest Engine
               </h1>
-              <p className="text-[var(--u2-text-secondary)] text-sm sm:text-base">
+              <p className="text-slate-400 text-sm sm:text-base">
                 Test your trading strategies with historical data. Configure parameters and analyze performance.
               </p>
             </div>

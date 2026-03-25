@@ -393,7 +393,7 @@ export default function MarketPacManPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="min-h-screen bg-background text-white">
       <Navbar />
 
       <div className="flex flex-col items-center justify-center p-4 pt-8">

@@ -97,7 +97,7 @@ function CandleQuiz({ onClose, plan: _plan }: { onClose: () => void; plan: PlanC
 
   return (
     <Modal onClose={onClose} title="🕯️ Candle Quiz" score={`${score}/${total}`} xp={xpGained}>
-      <div className="bg-[#161b22] rounded-2xl p-6 mb-5 text-center border border-white/[0.04]">
+      <div className="bg-card rounded-xl p-6 mb-5 text-center border border-white/[0.04]">
         <div className="text-7xl mb-3">{candle.emoji}</div>
         <div className="inline-block px-3 py-1 rounded-full text-xs font-bold mb-3" style={{ backgroundColor: candle.color + "30", color: candle.color }}>
           Pattern hint
@@ -731,7 +731,7 @@ function RiskRoulette({ onClose, plan: _plan }: { onClose: () => void; plan: Pla
 
   return (
     <Modal onClose={onClose} title="⚖️ Risk Roulette" score={`${score}/${rounds}`} xp={xpGained}>
-      <div className="bg-[#161b22] rounded-2xl p-5 mb-5 border border-white/[0.04]">
+      <div className="bg-card rounded-xl p-5 mb-5 border border-white/[0.04]">
         <p className="text-xs text-amber-400 font-bold uppercase tracking-wider mb-3">Trade Scenario</p>
         <div className="grid grid-cols-2 gap-3 text-sm">
           {[
@@ -805,7 +805,7 @@ function Modal({ children, onClose, title, score, xp }: {
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-      <div className="w-full max-w-lg bg-[#0d1117] rounded-2xl border border-white/[0.08] shadow-2xl overflow-hidden">
+      <div className="w-full max-w-lg bg-card rounded-xl border border-white/[0.08] shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06] bg-gradient-to-r from-slate-900/60 to-transparent">
           <div className="flex items-center gap-3">
@@ -1097,12 +1097,12 @@ export default function GamesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="min-h-screen bg-background text-white">
       <Navbar />
 
       {/* Header */}
       <section className="relative overflow-hidden border-b border-white/[0.06]">
-        <div className="absolute inset-0 bg-gradient-to-br from-violet-900/20 via-slate-950 to-cyan-900/10 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[var(--u2-edu-fun)]/15 via-background to-[var(--u2-edu-accent)]/10 pointer-events-none" />
         <div className="relative max-w-6xl mx-auto px-6 py-12">
           <Link
             href="/education"
@@ -1117,11 +1117,11 @@ export default function GamesPage() {
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6">
             <div>
               <div className="flex items-center gap-3 mb-3">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500/20 to-purple-500/20 border border-violet-500/30 flex items-center justify-center text-2xl">
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[var(--u2-edu-fun)]/20 to-[var(--u2-edu-accent)]/20 border border-[var(--u2-edu-fun)]/30 flex items-center justify-center text-2xl">
                   🎮
                 </div>
                 <div>
-                  <h1 className="text-3xl font-extrabold">Trading Games</h1>
+                  <h1 className="font-display text-3xl font-extrabold">Trading Games</h1>
                   <p className="text-slate-400 text-sm">12 games — learn by playing</p>
                 </div>
               </div>
@@ -1132,13 +1132,13 @@ export default function GamesPage() {
 
             {/* XP Status */}
             {mounted && (
-              <div className="shrink-0 bg-white/[0.02] border border-white/[0.06] rounded-2xl p-4 min-w-[180px]">
+              <div className="shrink-0 bg-card border border-white/[0.08] rounded-xl p-4 min-w-[180px]">
                 <div className="flex items-center gap-2 mb-2">
                   <span className="text-base">{levelInfo.level === 1 ? "🌱" : levelInfo.level === 2 ? "📘" : levelInfo.level === 3 ? "⚡" : levelInfo.level === 4 ? "🔥" : "🏆"}</span>
                   <span className="text-sm font-bold text-white">{levelInfo.title}</span>
                 </div>
                 <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden mb-1">
-                  <div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-violet-500" style={{ width: `${levelPct}%` }} />
+                  <div className="h-full rounded-full bg-gradient-to-r from-[var(--u2-edu-accent)] to-[var(--u2-edu-warm)]" style={{ width: `${levelPct}%` }} />
                 </div>
                 <div className="text-[10px] text-slate-500">{xp.toLocaleString()} XP · Level {levelInfo.level}</div>
               </div>
@@ -1157,14 +1157,14 @@ export default function GamesPage() {
               onClick={() => setActiveCategory(cat.key)}
               className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap shrink-0 border ${
                 activeCategory === cat.key
-                  ? "bg-violet-500/15 border-violet-500/30 text-violet-300 shadow-lg shadow-violet-500/10"
-                  : "bg-white/[0.02] border-white/[0.06] text-slate-400 hover:text-white hover:bg-white/[0.04]"
+                  ? "bg-[var(--u2-edu-accent)]/15 border-[var(--u2-edu-accent)]/30 text-[var(--u2-edu-accent)] shadow-lg shadow-[var(--u2-edu-accent)]/10"
+                  : "bg-card border-white/[0.08] text-slate-400 hover:text-white hover:bg-white/[0.05]"
               }`}
             >
               <span>{cat.icon}</span>
               <span>{cat.label}</span>
               <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                activeCategory === cat.key ? "bg-violet-500/20 text-violet-300" : "bg-white/[0.04] text-slate-500"
+                activeCategory === cat.key ? "bg-[var(--u2-edu-accent)]/20 text-[var(--u2-edu-accent)]" : "bg-white/[0.04] text-slate-500"
               }`}>
                 {cat.key === "all" ? GAMES.length : GAMES.filter(g => g.category === cat.key).length}
               </span>
@@ -1184,14 +1184,14 @@ export default function GamesPage() {
               : null;
 
             const cardContent = (
-              <div className={`group relative flex flex-col rounded-2xl border bg-gradient-to-br ${game.color} ${game.border} p-5 transition-all duration-300 ${
+              <div className={`group relative flex flex-col rounded-xl border bg-gradient-to-br ${game.color} ${game.border} p-5 transition-all duration-300 ${
                 locked
                   ? "opacity-60 cursor-not-allowed"
                   : "hover:scale-[1.02] hover:shadow-xl hover:border-opacity-60 cursor-pointer"
               }`}>
                 {/* Lock overlay */}
                 {locked && (
-                  <div className="absolute inset-0 rounded-2xl flex items-center justify-center bg-slate-950/50 backdrop-blur-[1px] z-10">
+                  <div className="absolute inset-0 rounded-xl flex items-center justify-center bg-slate-950/50 backdrop-blur-[1px] z-10">
                     <div className="text-center">
                       <div className="text-2xl mb-1">🔒</div>
                       <span className="text-xs font-bold text-slate-400 capitalize">{game.plan} required</span>
@@ -1271,7 +1271,7 @@ export default function GamesPage() {
 
       {/* Wallet CTA */}
       <section className="max-w-6xl mx-auto px-6 pb-16">
-        <div className="rounded-2xl border border-yellow-500/20 bg-gradient-to-r from-yellow-500/5 to-amber-500/5 p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+        <div className="rounded-xl border border-[var(--u2-edu-warm)]/20 bg-gradient-to-r from-[var(--u2-edu-warm)]/5 to-[var(--u2-edu-warm)]/10 p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
           <div className="text-4xl">💰</div>
           <div className="flex-1">
             <h3 className="font-bold text-white mb-1">u2Coin — The Education Currency</h3>

@@ -282,15 +282,15 @@ export default function MarketplacePage() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6 mb-8">
               <div>
-                <div className="inline-flex items-center gap-2 rounded-full border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-overlay)] px-3 py-1 text-[11px] font-semibold text-[var(--u2-text-secondary)]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-violet-400 animate-pulse" />
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] px-3 py-1 text-[11px] font-semibold text-[#00f0ff]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
                   Marketplace
                 </div>
-                <h1 className="mt-4 text-3xl sm:text-4xl font-bold font-display text-[var(--u2-text-primary)] tracking-tight">
-                  Digital Products Store
+                <h1 className="mt-4 text-3xl sm:text-4xl font-bold font-display text-white tracking-tight">
+                  Strategy & Bot Store
                 </h1>
-                <p className="mt-3 text-sm sm:text-base text-[var(--u2-text-secondary)] max-w-xl">
-                  Purchase indicators, algorithmic trading bots, and education packs. All products unlock based on your membership tier.
+                <p className="mt-3 text-sm sm:text-base text-slate-400 max-w-xl">
+                  Discover and deploy battle-tested indicators, algorithmic trading bots, and education packs built by the u2Algo community.
                 </p>
               </div>
               <div className="flex flex-col items-end gap-3">
@@ -303,10 +303,10 @@ export default function MarketplacePage() {
                   </div>
                 )}
                 <Button
-                  className="bg-violet-600 text-white hover:bg-violet-500"
+                  className="bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-black font-bold hover:opacity-90"
                   render={<Link href="/marketplace/publish" />}
                 >
-                  + Publish
+                  + Publish Strategy
                 </Button>
               </div>
             </div>
@@ -328,8 +328,8 @@ export default function MarketplacePage() {
                     onClick={() => setCategory(c.id)}
                     className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all border ${
                       category === c.id
-                        ? "bg-violet-500/20 border-violet-500/30 text-violet-300"
-                        : "bg-[var(--u2-surface-overlay)] border-[var(--u2-border-subtle)] text-[var(--u2-text-secondary)] hover:text-[var(--u2-text-primary)] hover:bg-[var(--u2-surface-hover)]"
+                        ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
+                        : "bg-white/[0.02] border-white/[0.06] text-slate-400 hover:text-white hover:border-white/[0.12]"
                     }`}
                   >
                     {c.label}
@@ -353,15 +353,15 @@ export default function MarketplacePage() {
                 {filtered.map((item) => (
                   <Card
                     key={item.id || item.slug}
-                    className="flex flex-col hover:ring-1 hover:ring-violet-500/30 transition-all"
-                    style={{ borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-overlay)" }}
+                    className="flex flex-col hover:border-[#00f0ff]/20 transition-all duration-300 group"
+                    style={{ borderColor: "rgba(255,255,255,0.06)", background: "rgba(255,255,255,0.02)" }}
                   >
                     <CardHeader className="gap-2 pb-0">
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-3">
                           <span className="text-3xl">{item.iconEmoji}</span>
                           <div>
-                            <CardTitle className="text-sm font-bold" style={{ color: "var(--u2-text-primary)" }}>
+                            <CardTitle className="text-sm font-bold text-white group-hover:text-[#00f0ff] transition-colors">
                               {item.name}
                             </CardTitle>
                             <Badge variant="outline" className={`mt-1 text-[10px] ${categoryStyle(item.category)}`}>
@@ -435,11 +435,11 @@ export default function MarketplacePage() {
             )}
 
             {/* Membership Benefits */}
-            <div className="mt-12 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-overlay)] p-6">
-              <h3 className="text-lg font-bold font-display text-[var(--u2-text-primary)] mb-4">Membership Benefits</h3>
+            <div className="mt-12 rounded-xl border border-white/[0.06] bg-white/[0.02] p-6">
+              <h3 className="text-lg font-bold font-display text-white mb-4">Membership Benefits</h3>
               <div className="grid sm:grid-cols-3 gap-4">
-                <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-overlay)] p-4">
-                  <div className="text-sm font-bold font-display text-[var(--u2-text-primary)] mb-2">Free</div>
+                <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-4">
+                  <div className="text-sm font-bold font-display text-white mb-2">Free</div>
                   <ul className="text-xs text-[var(--u2-text-secondary)] space-y-1">
                     <li>&#10003; S/R Indicator</li>
                     <li>&#10003; Candle Quiz game</li>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 
 type Timeframe = "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
 
@@ -10,33 +9,33 @@ const TIMEFRAMES: Timeframe[] = ["1m", "5m", "15m", "1h", "4h", "1d"];
 const DARK_CHART_OPTIONS = {
   layout: {
     background: { color: "transparent" },
-    textColor: "hsl(215 20% 65%)",
+    textColor: "rgba(148, 163, 184, 0.6)",
   },
   grid: {
-    vertLines: { color: "rgba(255,255,255,0.04)" },
-    horzLines: { color: "rgba(255,255,255,0.04)" },
+    vertLines: { color: "rgba(255,255,255,0.02)" },
+    horzLines: { color: "rgba(255,255,255,0.02)" },
   },
   crosshair: {
-    vertLine: { color: "rgba(255,255,255,0.2)" },
-    horzLine: { color: "rgba(255,255,255,0.2)" },
+    vertLine: { color: "rgba(0,240,255,0.15)" },
+    horzLine: { color: "rgba(0,240,255,0.15)" },
   },
   timeScale: {
-    borderColor: "rgba(255,255,255,0.08)",
+    borderColor: "rgba(255,255,255,0.04)",
     timeVisible: true,
     secondsVisible: false,
   },
   rightPriceScale: {
-    borderColor: "rgba(255,255,255,0.08)",
+    borderColor: "rgba(255,255,255,0.04)",
   },
 };
 
 const CANDLE_COLORS = {
-  upColor: "hsl(142 76% 45%)",
-  downColor: "hsl(0 84% 60%)",
-  borderUpColor: "hsl(142 76% 45%)",
-  borderDownColor: "hsl(0 84% 60%)",
-  wickUpColor: "hsl(142 76% 45%)",
-  wickDownColor: "hsl(0 84% 60%)",
+  upColor: "#00ff88",
+  downColor: "#ff3366",
+  borderUpColor: "#00ff88",
+  borderDownColor: "#ff3366",
+  wickUpColor: "#00ff88",
+  wickDownColor: "#ff3366",
 };
 
 interface OhlcBar {
@@ -137,26 +136,33 @@ export default function PriceChart() {
   }, [symbol, timeframe]);
 
   return (
-    <div className="flex flex-col gap-2 h-full">
+    <div className="flex flex-col gap-1.5 h-full">
       {/* Timeframe selector */}
-      <div className="flex items-center justify-between px-1">
-        <span className="text-xs font-mono font-semibold text-muted-foreground">{symbol}</span>
-        <Tabs value={timeframe} onValueChange={(v) => setTimeframe(v as Timeframe)}>
-          <TabsList className="h-6 gap-0 p-0.5">
-            {TIMEFRAMES.map((tf) => (
-              <TabsTrigger key={tf} value={tf} className="h-5 px-1.5 text-[10px] font-mono">
-                {tf}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+      <div className="flex items-center justify-between px-0.5">
+        <span className="text-[10px] font-mono-nums font-semibold text-[#00f0ff]">{symbol}</span>
+        <div className="flex gap-0.5">
+          {TIMEFRAMES.map((tf) => (
+            <button
+              key={tf}
+              type="button"
+              onClick={() => setTimeframe(tf)}
+              className={`px-1.5 py-0.5 rounded text-[9px] font-mono-nums font-bold transition-colors duration-150 ${
+                tf === timeframe
+                  ? "bg-[#00f0ff]/15 text-[#00f0ff]"
+                  : "text-slate-600 hover:text-slate-400"
+              }`}
+            >
+              {tf}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Chart container */}
-      <div className="relative flex-1 min-h-0">
+      <div className="relative flex-1 min-h-0 rounded-lg overflow-hidden">
         <div ref={containerRef} className="absolute inset-0" />
         {error && (
-          <div className="absolute inset-0 flex items-center justify-center text-xs text-destructive bg-background/80 rounded">
+          <div className="absolute inset-0 flex items-center justify-center text-[10px] text-[#ff3366] bg-black/60 rounded-lg">
             {error}
           </div>
         )}

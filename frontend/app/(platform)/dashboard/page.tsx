@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 
 export default function DashboardPage() {
   return (
-    <>
+    <div className="min-h-screen trading-grid-bg" style={{ background: "var(--u2-trade-surface, #0a0a0f)" }}>
       <FreeTierBanner />
       <WidgetGrid />
-    </>
+    </div>
   );
 }

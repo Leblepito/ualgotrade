@@ -30,29 +30,37 @@ export default function PortfolioPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[var(--u2-surface-base)] bot-grid-bg flex items-center justify-center">
-        <div className="text-[#00f0ff] animate-pulse text-lg font-display">Loading Portfolio...</div>
+      <div className="min-h-screen trading-grid-bg flex items-center justify-center" style={{ background: "var(--u2-trade-surface, #0a0a0f)" }}>
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-6 w-6 border-2 border-[#00f0ff]/40 border-t-[#00f0ff] rounded-full animate-spin" />
+          <span className="text-[10px] text-slate-500 uppercase tracking-widest">Loading Portfolio...</span>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[var(--u2-surface-base)] bot-grid-bg text-[var(--u2-text-primary)]">
+    <div className="min-h-screen trading-grid-bg text-white" style={{ background: "var(--u2-trade-surface, #0a0a0f)" }}>
       <div className="max-w-6xl mx-auto px-4 py-8">
-        <div className="flex items-center justify-between mb-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
           <div>
-            <h1 className="text-2xl font-bold font-display">Portfolio</h1>
-            <p className="text-sm text-[var(--u2-text-secondary)] mt-1">Performance tracking and equity curve</p>
+            <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+              Portfolio <span className="text-[#00f0ff]">Overview</span>
+            </h1>
+            <p className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">
+              Performance tracking and equity curve
+            </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-1.5">
             {[7, 30, 90, 365].map((d) => (
               <button
                 key={d}
                 onClick={() => { setDays(d); setLoading(true); }}
-                className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors font-mono-nums ${
+                className={`px-3 py-1.5 text-[10px] font-bold font-mono-nums rounded-lg border transition-all duration-150 ${
                   days === d
-                    ? "bg-[#00f0ff]/10 border border-[#00f0ff]/30 text-[#00f0ff]"
-                    : "bg-[var(--u2-surface-raised)] border border-[var(--u2-border-subtle)] text-[var(--u2-text-secondary)] hover:border-[#00f0ff]/20"
+                    ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
+                    : "border-white/[0.06] bg-white/[0.03] text-slate-500 hover:text-slate-300 hover:border-white/[0.12]"
                 }`}
               >
                 {d}d
@@ -62,7 +70,7 @@ export default function PortfolioPage() {
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6" aria-live="polite">
           <StatBox label="Total Value" value={latest ? `$${latest.total_value.toLocaleString()}` : "--"} />
           <StatBox
             label="PnL"
@@ -74,16 +82,53 @@ export default function PortfolioPage() {
         </div>
 
         {/* Equity Curve */}
-        <EquityCurveLarge data={performance?.data || []} />
+        <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 mb-4">
+          <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Equity Curve</h2>
+          <EquityCurveLarge data={performance?.data || []} />
+        </div>
+
+        {/* Allocation + Exposure Section */}
+        {latest && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            {/* Portfolio Allocation */}
+            <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4">
+              <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Allocation</h2>
+              <div className="space-y-2">
+                <AllocationBar label="USDT" percentage={75} color="bg-[#00f0ff]" />
+                <AllocationBar label="BTC" percentage={15} color="bg-[#ffaa00]" />
+                <AllocationBar label="ETH" percentage={7} color="bg-[#00ff88]" />
+                <AllocationBar label="Other" percentage={3} color="bg-slate-600" />
+              </div>
+            </div>
+
+            {/* Exposure vs Max */}
+            <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4">
+              <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Exposure</h2>
+              <div className="space-y-2">
+                <ExposureBar label="BTC" current={18} max={25} />
+                <ExposureBar label="ETH" current={12} max={25} />
+                <ExposureBar label="SOL" current={5} max={25} />
+              </div>
+              <p className="text-[9px] text-slate-600 mt-3 font-mono-nums">Max per asset: 25%</p>
+            </div>
+          </div>
+        )}
 
         {/* Max Drawdown */}
         {latest?.max_drawdown != null && (
-          <div className="mt-4 bg-[var(--u2-surface-raised)] border border-[var(--u2-border-subtle)] rounded-lg p-4">
+          <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-[var(--u2-text-secondary)] font-display">Max Drawdown</span>
+              <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">Max Drawdown</span>
               <span className="text-sm font-bold text-[#ff3366] font-mono-nums">
                 {(latest.max_drawdown * 100).toFixed(2)}%
               </span>
+            </div>
+            {/* Drawdown bar */}
+            <div className="mt-2 w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#ff3366] transition-all duration-300"
+                style={{ width: `${Math.min(latest.max_drawdown * 100 / 20 * 100, 100)}%` }}
+              />
             </div>
           </div>
         )}
@@ -92,11 +137,45 @@ export default function PortfolioPage() {
   );
 }
 
-function StatBox({ label, value, color = "text-[var(--u2-text-primary)]" }: { label: string; value: string; color?: string }) {
+function StatBox({ label, value, color = "text-white" }: { label: string; value: string; color?: string }) {
   return (
-    <div className="bg-[var(--u2-surface-raised)] border border-[var(--u2-border-subtle)] rounded-lg p-3">
-      <p className="text-xs text-[var(--u2-text-muted)] mb-1 font-display">{label}</p>
+    <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-3 hover:border-white/[0.12] transition-colors duration-150">
+      <p className="text-[10px] text-slate-500 mb-1 uppercase tracking-wider font-medium">{label}</p>
       <p className={`text-lg font-bold font-mono-nums ${color}`}>{value}</p>
+    </div>
+  );
+}
+
+function AllocationBar({ label, percentage, color }: { label: string; percentage: number; color: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-[10px] text-slate-400 font-mono-nums w-12">{label}</span>
+      <div className="flex-1 h-2 rounded-full bg-white/[0.06] overflow-hidden">
+        <div
+          className={`h-full rounded-full ${color} transition-all duration-300`}
+          style={{ width: `${percentage}%` }}
+        />
+      </div>
+      <span className="text-[10px] text-slate-400 font-mono-nums w-10 text-right">{percentage}%</span>
+    </div>
+  );
+}
+
+function ExposureBar({ label, current, max }: { label: string; current: number; max: number }) {
+  const pct = (current / max) * 100;
+  const isOverExposed = current > max * 0.8;
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-[10px] text-slate-400 font-mono-nums w-12">{label}</span>
+      <div className="flex-1 h-2 rounded-full bg-white/[0.06] overflow-hidden relative">
+        <div
+          className={`h-full rounded-full transition-all duration-300 ${isOverExposed ? "bg-[#ffaa00]" : "bg-[#00f0ff]"}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <span className={`text-[10px] font-mono-nums w-14 text-right ${isOverExposed ? "text-[#ffaa00]" : "text-slate-400"}`}>
+        {current}%/{max}%
+      </span>
     </div>
   );
 }

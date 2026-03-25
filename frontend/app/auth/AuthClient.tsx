@@ -11,6 +11,9 @@ import { LOCALES, LOCALE_FLAGS, LOCALE_NAMES, type Locale } from "@/lib/i18n/loc
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { signUpSchema, signInSchema } from "@/lib/schemas";
+import { MeshGradient } from "@/components/shared/MeshGradient";
+import { AnimatedCounter } from "@/components/shared/AnimatedCounter";
+import { Shield, Zap, BarChart3 } from "lucide-react";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -41,6 +44,9 @@ export default function AuthClient() {
       : pwLenOk && pwLowerOk && pwUpperOk && pwDigitOk && pwSymbolOk;
   const nameOk = mode === "signin" ? true : name.trim().length >= 2;
   const canSubmit = emailOk && passwordOk && nameOk && !loading;
+
+  // Password strength for visual meter
+  const pwStrength = [pwLenOk, pwLowerOk, pwUpperOk, pwDigitOk, pwSymbolOk].filter(Boolean).length;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,85 +89,100 @@ export default function AuthClient() {
 
   return (
     <div className="min-h-screen flex" style={{ backgroundColor: "var(--u2-surface-base)" }}>
-      {/* Left panel */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0d1117] via-[#0d1117] to-cyan-900/20" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] from-[#00f0ff]/10 via-transparent to-transparent" />
+      {/* ═══════ Left branding panel ═══════ */}
+      <div className="hidden lg:flex lg:w-[45%] xl:w-1/2 relative overflow-hidden">
+        <MeshGradient />
 
+        {/* Grid pattern */}
         <div
-          className="absolute inset-0 opacity-[0.02]"
+          className="absolute inset-0 opacity-[0.02] pointer-events-none"
+          aria-hidden="true"
           style={{
             backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
           }}
         />
 
-        <div className="relative z-10 flex flex-col justify-center px-12 xl:px-20">
-          <Link href="/" className="flex items-center gap-3 mb-12">
+        {/* Floating particles */}
+        <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
+          <div className="absolute top-[25%] left-[20%] w-1 h-1 rounded-full bg-[#00f0ff]/20 animate-pulse" />
+          <div className="absolute top-[65%] left-[70%] w-1.5 h-1.5 rounded-full bg-blue-400/15 animate-pulse" style={{ animationDelay: "1s" }} />
+          <div className="absolute top-[40%] right-[15%] w-1 h-1 rounded-full bg-violet-400/15 animate-pulse" style={{ animationDelay: "2s" }} />
+        </div>
+
+        <div className="relative z-10 flex flex-col justify-center px-12 xl:px-20 w-full">
+          {/* Logo */}
+          <Link href="/" className="flex items-center gap-3 mb-14">
             <Image
               src="/brand/logo-mark.svg"
               alt="U2Algo"
               width={48}
               height={48}
-              className="w-12 h-12 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)]"
+              className="w-12 h-12 rounded-xl border border-white/[0.08] bg-white/[0.03]"
               draggable={false}
               unoptimized
             />
             <div className="flex flex-col">
-              <span className="text-2xl font-bold tracking-tight text-[var(--u2-text-primary)] font-space font-display">U2ALGO</span>
-              <span className="text-xs font-medium text-[var(--u2-text-secondary)] tracking-wider sm:tracking-widest uppercase">
-                BACKTEST & SIGNAL PLATFORM
+              <span className="text-2xl font-bold tracking-tight text-white font-display">U2ALGO</span>
+              <span className="text-[10px] font-medium text-white/30 tracking-[0.2em] uppercase">
+                AI Trading Platform
               </span>
             </div>
           </Link>
 
-          <h1 className="text-4xl xl:text-5xl font-bold font-display text-[var(--u2-text-primary)] leading-tight mb-6">
+          {/* Hero text */}
+          <h1 className="text-4xl xl:text-5xl font-bold font-display text-white leading-tight mb-6">
             {t("auth_hero_title")}
             <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#00f0ff] to-blue-500">
+            <span className="bg-clip-text text-transparent bg-gradient-to-r from-[#00f0ff] to-blue-400">
               {t("auth_hero_subtitle")}
             </span>
           </h1>
 
-          <p className="text-[var(--u2-text-secondary)] text-lg leading-relaxed max-w-md mb-10">
+          <p className="text-white/35 text-base leading-relaxed max-w-md mb-12">
             {t("auth_hero_desc")}
           </p>
 
+          {/* Stats */}
           <div className="flex items-center gap-8">
-            <div className="flex flex-col">
-              <span className="text-3xl font-bold text-[var(--u2-text-primary)] font-mono-nums">3+</span>
-              <span className="text-sm text-[var(--u2-text-muted)]">{t("auth_stat_indicators")}</span>
-            </div>
-            <div className="w-px h-12 bg-[var(--u2-surface-hover)]" />
-            <div className="flex flex-col">
-              <span className="text-3xl font-bold text-[var(--u2-text-primary)]">Real-time</span>
-              <span className="text-sm text-[var(--u2-text-muted)]">{t("auth_stat_data")}</span>
-            </div>
-            <div className="w-px h-12 bg-[var(--u2-surface-hover)]" />
-            <div className="flex flex-col">
-              <span className="text-3xl font-bold text-[var(--u2-text-primary)]">Pro</span>
-              <span className="text-sm text-[var(--u2-text-muted)]">{t("auth_stat_charts")}</span>
-            </div>
+            {[
+              { icon: Shield, value: 5, label: t("auth_stat_indicators"), suffix: " AI" },
+              { icon: Zap, value: 0, label: t("auth_stat_data"), textValue: "Real-time" },
+              { icon: BarChart3, value: 0, label: t("auth_stat_charts"), textValue: "Pro" },
+            ].map((stat, i) => (
+              <div key={stat.label} className="flex items-center gap-3">
+                {i > 0 && <div className="w-px h-10 bg-white/[0.06] -ml-4 mr-0" />}
+                <div>
+                  <div className="text-2xl font-bold text-white font-display">
+                    {stat.textValue || (
+                      <AnimatedCounter target={stat.value} suffix={stat.suffix || ""} className="text-2xl font-bold text-white font-display" />
+                    )}
+                  </div>
+                  <span className="text-xs text-white/25">{stat.label}</span>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
 
-      {/* Right panel */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-8">
+      {/* ═══════ Right form panel ═══════ */}
+      <div className="w-full lg:w-[55%] xl:w-1/2 flex items-center justify-center p-6 sm:p-8">
         <div className="w-full max-w-md">
-          <Link href="/" className="flex items-center gap-3 mb-8 lg:hidden">
+          {/* Mobile logo */}
+          <Link href="/" className="flex items-center gap-3 mb-10 lg:hidden">
             <Image
               src="/brand/logo-mark.svg"
               alt="U2Algo"
               width={40}
               height={40}
-              className="w-10 h-10 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)]"
+              className="w-10 h-10 rounded-xl border border-white/[0.08] bg-white/[0.03]"
               draggable={false}
               unoptimized
             />
             <div className="flex flex-col">
-              <span className="text-lg font-bold tracking-tight text-[var(--u2-text-primary)] font-space font-display">U2ALGO</span>
-              <span className="text-xs font-medium text-[var(--u2-text-secondary)] tracking-wider sm:tracking-widest uppercase">
-                BACKTEST & SIGNAL PLATFORM
+              <span className="text-lg font-bold tracking-tight text-white font-display">U2ALGO</span>
+              <span className="text-[10px] font-medium text-white/30 tracking-[0.15em] uppercase">
+                AI Trading Platform
               </span>
             </div>
           </Link>
@@ -193,14 +214,14 @@ export default function AuthClient() {
 
           {!needs2FA && (<>
           {/* Sign In / Sign Up toggle */}
-          <div className="flex gap-1 p-1 bg-[var(--u2-surface-raised)] rounded-xl mb-8 border border-[var(--u2-border-subtle)]">
+          <div className="flex gap-1 p-1 bg-white/[0.03] rounded-xl mb-8 border border-white/[0.06]">
             <button
               type="button"
               onClick={() => { setMode("signin"); setError(null); }}
-              className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
+              className={`flex-1 py-3 text-sm font-semibold rounded-lg transition-all duration-200 ${
                 mode === "signin"
-                  ? "bg-[var(--u2-surface-hover)] text-[var(--u2-text-primary)] shadow-sm"
-                  : "text-[var(--u2-text-muted)] hover:text-[var(--u2-text-primary)]"
+                  ? "bg-white/[0.06] text-white shadow-sm border border-white/[0.08]"
+                  : "text-white/35 hover:text-white/60 border border-transparent"
               }`}
             >
               {t("auth_sign_in")}
@@ -208,25 +229,25 @@ export default function AuthClient() {
             <button
               type="button"
               onClick={() => { setMode("signup"); setError(null); }}
-              className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
+              className={`flex-1 py-3 text-sm font-semibold rounded-lg transition-all duration-200 ${
                 mode === "signup"
-                  ? "bg-[var(--u2-surface-hover)] text-[var(--u2-text-primary)] shadow-sm"
-                  : "text-[var(--u2-text-muted)] hover:text-[var(--u2-text-primary)]"
+                  ? "bg-white/[0.06] text-white shadow-sm border border-white/[0.08]"
+                  : "text-white/35 hover:text-white/60 border border-transparent"
               }`}
             >
               {t("auth_create_account")}
             </button>
           </div>
 
-          <h2 className="text-2xl font-bold font-display text-[var(--u2-text-primary)] mb-2">
+          <h2 className="text-2xl font-bold font-display text-white mb-2">
             {mode === "signin" ? t("auth_welcome_back") : t("auth_get_started")}
           </h2>
-          <p className="text-[var(--u2-text-secondary)] mb-8">
+          <p className="text-white/35 mb-8 text-sm">
             {mode === "signin" ? t("auth_enter_credentials") : t("auth_create_desc")}
           </p>
 
           {error && (
-            <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#ff3366]/25 bg-[#ff3366]/8 px-4 py-3.5 text-sm text-rose-300">
+            <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#ff3366]/20 bg-[#ff3366]/[0.06] px-4 py-3.5 text-sm text-rose-300">
               <svg className="w-4 h-4 flex-shrink-0 mt-0.5 text-[#ff3366]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
               </svg>
@@ -237,7 +258,7 @@ export default function AuthClient() {
           <form onSubmit={handleSubmit} className="space-y-5">
             {mode === "signup" && (
               <div>
-                <label htmlFor="name" className="block text-sm font-medium mb-1" style={{ color: "var(--u2-text-secondary)" }}>{t("auth_full_name")}</label>
+                <label htmlFor="name" className="block text-sm font-medium mb-2 text-white/40">{t("auth_full_name")}</label>
                 <Input
                   id="name"
                   value={name}
@@ -246,12 +267,12 @@ export default function AuthClient() {
                   placeholder="John Doe"
                   required
                 />
-                {touched.name && !nameOk && <p className="mt-1 text-xs text-rose-400">{t("auth_name_hint")}</p>}
+                {touched.name && !nameOk && <p className="mt-1.5 text-xs text-rose-400">{t("auth_name_hint")}</p>}
               </div>
             )}
 
             <div>
-              <label htmlFor="email" className="block text-sm font-medium mb-1" style={{ color: "var(--u2-text-secondary)" }}>{t("auth_email")}</label>
+              <label htmlFor="email" className="block text-sm font-medium mb-2 text-white/40">{t("auth_email")}</label>
               <Input
                 id="email"
                 type="email"
@@ -261,11 +282,11 @@ export default function AuthClient() {
                 placeholder="you@example.com"
                 required
               />
-              {touched.email && !emailOk && <p className="mt-1 text-xs text-rose-400">{t("auth_email_hint")}</p>}
+              {touched.email && !emailOk && <p className="mt-1.5 text-xs text-rose-400">{t("auth_email_hint")}</p>}
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium mb-1" style={{ color: "var(--u2-text-secondary)" }}>{t("auth_password")}</label>
+              <label htmlFor="password" className="block text-sm font-medium mb-2 text-white/40">{t("auth_password")}</label>
               <Input
                 id="password"
                 type="password"
@@ -275,7 +296,33 @@ export default function AuthClient() {
                 placeholder="••••••••••••"
                 required
               />
-              {touched.password && mode === "signup" && !passwordOk && <p className="mt-1 text-xs text-rose-400">{t("auth_pw_hint")}</p>}
+
+              {/* Password strength meter */}
+              {mode === "signup" && password.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  <div className="flex gap-1">
+                    {[1, 2, 3, 4, 5].map((level) => (
+                      <div
+                        key={level}
+                        className={`h-1 flex-1 rounded-full transition-all duration-300 ${
+                          pwStrength >= level
+                            ? pwStrength <= 2
+                              ? "bg-[#ff3366]"
+                              : pwStrength <= 3
+                                ? "bg-[#ffaa00]"
+                                : "bg-[#00ff88]"
+                            : "bg-white/[0.06]"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <div className="text-[10px] text-white/20">
+                    {pwStrength <= 2 ? "Weak" : pwStrength <= 3 ? "Fair" : pwStrength <= 4 ? "Strong" : "Excellent"}
+                  </div>
+                </div>
+              )}
+
+              {touched.password && mode === "signup" && !passwordOk && <p className="mt-1.5 text-xs text-rose-400">{t("auth_pw_hint")}</p>}
 
               {mode === "signup" && (
                 <div className="mt-3 grid grid-cols-1 gap-1.5 text-[11px]">
@@ -291,7 +338,7 @@ export default function AuthClient() {
             {/* Language selection — only on signup */}
             {mode === "signup" && (
               <div>
-                <label className="block text-sm font-medium text-[var(--u2-text-secondary)] mb-2">
+                <label className="block text-sm font-medium text-white/40 mb-2">
                   {t("auth_select_language")}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -300,10 +347,10 @@ export default function AuthClient() {
                       key={loc}
                       type="button"
                       onClick={() => setSelectedLang(loc as Locale)}
-                      className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-all ${
+                      className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${
                         selectedLang === loc
-                          ? "border-[#00f0ff]/60 bg-[#00f0ff]/10 text-[#00f0ff]"
-                          : "border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] text-[var(--u2-text-secondary)] hover:border-white/20 hover:bg-[var(--u2-surface-overlay)]"
+                          ? "border-[#00f0ff]/40 bg-[#00f0ff]/[0.06] text-[#00f0ff]"
+                          : "border-white/[0.06] bg-white/[0.02] text-white/35 hover:border-white/[0.12] hover:bg-white/[0.04]"
                       }`}
                     >
                       <span className="text-base">{LOCALE_FLAGS[loc as Locale]}</span>
@@ -318,24 +365,24 @@ export default function AuthClient() {
               type="submit"
               disabled={!canSubmit}
               size="lg"
-              className="w-full transition-all hover:scale-[1.01] active:scale-[0.99]"
+              className="w-full transition-all hover:scale-[1.01] active:scale-[0.99] bg-gradient-to-r from-[#00f0ff] to-[#0080ff] hover:from-[#00f0ff]/90 hover:to-[#0080ff]/90 text-white font-bold rounded-xl shadow-lg shadow-[#00f0ff]/10"
             >
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
-                  <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                  {mode === "signin" ? "Signing in…" : "Creating account…"}
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  {mode === "signin" ? "Signing in..." : "Creating account..."}
                 </span>
               ) : mode === "signin" ? t("auth_sign_in") : t("auth_create_account")}
             </Button>
           </form>
 
-          <p className="mt-8 text-center text-sm text-[var(--u2-text-muted)]">
+          <p className="mt-8 text-center text-xs text-white/20">
             {t("auth_terms_prefix")}{" "}
-            <a href="/terms-of-service" className="text-[#00f0ff] hover:text-[#00f0ff]">
+            <a href="/terms-of-service" className="text-[#00f0ff]/50 hover:text-[#00f0ff]/80 transition-colors underline underline-offset-2">
               {t("auth_terms_link")}
             </a>{" "}
             {t("auth_and")}{" "}
-            <a href="/privacy-policy" className="text-[#00f0ff] hover:text-[#00f0ff]">
+            <a href="/privacy-policy" className="text-[#00f0ff]/50 hover:text-[#00f0ff]/80 transition-colors underline underline-offset-2">
               {t("auth_privacy_link")}
             </a>
           </p>
@@ -348,10 +395,10 @@ export default function AuthClient() {
 
 function Rule({ ok, label }: { ok: boolean; label: string }) {
   return (
-    <div className={`flex items-center gap-2 ${ok ? "text-[#00ff88]" : "text-[var(--u2-text-muted)]"}`}>
+    <div className={`flex items-center gap-2 transition-colors ${ok ? "text-[#00ff88]" : "text-white/20"}`}>
       <span
-        className={`inline-flex h-4 w-4 items-center justify-center rounded-full border ${
-          ok ? "border-[#00ff88]/40 bg-[#00ff88]/10" : "border-[var(--u2-border-subtle)] bg-[var(--u2-surface-overlay)]"
+        className={`inline-flex h-4 w-4 items-center justify-center rounded-full border transition-all ${
+          ok ? "border-[#00ff88]/30 bg-[#00ff88]/10" : "border-white/[0.08] bg-white/[0.03]"
         }`}
       >
         {ok ? (
@@ -363,7 +410,7 @@ function Rule({ ok, label }: { ok: boolean; label: string }) {
             />
           </svg>
         ) : (
-          <span className="h-1.5 w-1.5 rounded-full bg-slate-600" />
+          <span className="h-1.5 w-1.5 rounded-full bg-white/15" />
         )}
       </span>
       <span>{label}</span>

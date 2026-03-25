@@ -202,13 +202,13 @@ function ContinueSection({ xp }: { xp: number }) {
 
     return (
         <section className="max-w-6xl mx-auto px-6 pb-8">
-            <div className="rounded-2xl border border-cyan-500/20 bg-gradient-to-r from-cyan-950/40 via-slate-900/60 to-violet-950/40 p-6">
+            <div className="rounded-xl border border-[var(--u2-edu-accent)]/20 bg-gradient-to-r from-[var(--u2-edu-accent)]/5 via-card to-[var(--u2-edu-warm)]/5 p-6">
                 <div className="flex flex-col lg:flex-row gap-6 items-start lg:items-center">
                     {/* XP Progress */}
                     <div className="flex-1">
                         <div className="flex items-center gap-3 mb-3">
-                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-violet-500/20 border border-cyan-500/30 flex items-center justify-center text-xl">
-                                {levelInfo.level <= 1 ? <Sprout className="w-5 h-5 text-emerald-400" strokeWidth={1.5} /> : levelInfo.level === 2 ? <BookText className="w-5 h-5 text-blue-400" strokeWidth={1.5} /> : levelInfo.level === 3 ? <Zap className="w-5 h-5 text-amber-400" strokeWidth={1.5} /> : levelInfo.level === 4 ? <Flame className="w-5 h-5 text-orange-400" strokeWidth={1.5} /> : <Trophy className="w-5 h-5 text-yellow-400" strokeWidth={1.5} />}
+                            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[var(--u2-edu-accent)]/20 to-[var(--u2-edu-warm)]/20 border border-[var(--u2-edu-accent)]/30 flex items-center justify-center text-xl">
+                                {levelInfo.level <= 1 ? <Sprout className="w-5 h-5 text-[var(--u2-edu-success)]" strokeWidth={1.5} /> : levelInfo.level === 2 ? <BookText className="w-5 h-5 text-blue-400" strokeWidth={1.5} /> : levelInfo.level === 3 ? <Zap className="w-5 h-5 text-[var(--u2-edu-warm)]" strokeWidth={1.5} /> : levelInfo.level === 4 ? <Flame className="w-5 h-5 text-orange-400" strokeWidth={1.5} /> : <Trophy className="w-5 h-5 text-yellow-400" strokeWidth={1.5} />}
                             </div>
                             <div>
                                 <div className="text-base font-bold text-white">Continue Your Journey</div>
@@ -217,11 +217,11 @@ function ContinueSection({ xp }: { xp: number }) {
                         </div>
                         <div className="flex justify-between items-center mb-1.5 text-xs">
                             <span className="text-slate-400">XP Progress</span>
-                            <span className="font-bold text-cyan-300 tabular-nums">{xp.toLocaleString()} XP</span>
+                            <span className="font-bold text-[var(--u2-edu-accent)] tabular-nums">{xp.toLocaleString()} XP</span>
                         </div>
                         <div className="h-2.5 rounded-full bg-white/[0.06] overflow-hidden mb-1">
                             <div
-                                className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-violet-500 transition-all duration-700"
+                                className="h-full rounded-full bg-gradient-to-r from-[var(--u2-edu-accent)] to-[var(--u2-edu-warm)] transition-all duration-700"
                                 style={{ width: `${levelPct}%` }}
                             />
                         </div>
@@ -238,7 +238,7 @@ function ContinueSection({ xp }: { xp: number }) {
                             <Link
                                 key={g.href}
                                 href={g.href}
-                                className="flex flex-col items-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:border-cyan-500/30 transition-all px-4 py-3 group"
+                                className="flex flex-col items-center gap-1.5 rounded-xl border border-white/[0.08] bg-card hover:bg-white/[0.05] hover:border-[var(--u2-edu-accent)]/30 transition-all duration-300 px-4 py-3 group"
                             >
                                 <div className="group-hover:scale-110 transition-transform">
                                   {g.gIcon === "blocks" ? <Layers className="w-5 h-5 text-cyan-400" strokeWidth={1.5} /> :
@@ -251,7 +251,7 @@ function ContinueSection({ xp }: { xp: number }) {
                         ))}
                         <Link
                             href="/education/games"
-                            className="flex flex-col items-center gap-1.5 rounded-xl border border-violet-500/20 bg-violet-500/5 hover:bg-violet-500/10 hover:border-violet-400/40 transition-all px-4 py-3 group"
+                            className="flex flex-col items-center gap-1.5 rounded-xl border border-[var(--u2-edu-accent)]/20 bg-[var(--u2-edu-accent)]/5 hover:bg-[var(--u2-edu-accent)]/10 hover:border-[var(--u2-edu-accent)]/40 transition-all duration-300 px-4 py-3 group"
                         >
                             <div className="group-hover:scale-110 transition-transform"><Gamepad2 className="w-5 h-5 text-violet-400" strokeWidth={1.5} /></div>
                             <span className="text-[10px] font-semibold text-violet-300 whitespace-nowrap">All Games</span>
@@ -320,27 +320,27 @@ function ProgressLeaderboard() {
             <div className="grid lg:grid-cols-3 gap-6">
                 {/* My Progress card */}
                 <div className="lg:col-span-1">
-                    <h2 className="text-xl font-bold text-slate-200 mb-2">My Progress</h2>
+                    <h2 className="font-display text-2xl font-bold text-white mb-2">My Progress</h2>
                     <p className="text-sm text-slate-400 mb-4">Your XP and level across all games and lessons.</p>
 
                     {!mounted || !isLoggedIn ? (
-                        <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 text-center">
-                            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-500/10 to-violet-500/10 border border-cyan-500/20 flex items-center justify-center text-3xl mx-auto mb-3">
-                                <GraduationCap className="w-8 h-8 text-cyan-400" strokeWidth={1.5} />
+                        <div className="rounded-xl border border-white/[0.08] bg-card p-6 text-center">
+                            <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-[var(--u2-edu-accent)]/10 to-[var(--u2-edu-warm)]/10 border border-[var(--u2-edu-accent)]/20 flex items-center justify-center text-3xl mx-auto mb-3">
+                                <GraduationCap className="w-8 h-8 text-[var(--u2-edu-accent)]" strokeWidth={1.5} />
                             </div>
                             <p className="text-sm text-slate-400 mb-4">Sign in to track your progress and appear on the leaderboard.</p>
                             <Link
                                 href="/auth/login"
-                                className="inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
+                                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--u2-edu-accent)] hover:text-[var(--u2-edu-accent)]/80 transition-colors"
                             >
                                 Sign In →
                             </Link>
                         </div>
                     ) : (
-                        <div className="rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-slate-900/70 to-slate-800/30 p-6 shadow-lg shadow-cyan-500/5">
+                        <div className="rounded-xl border border-[var(--u2-edu-accent)]/20 bg-gradient-to-br from-card to-[var(--u2-edu-accent)]/5 p-6 shadow-lg shadow-[var(--u2-edu-accent)]/5">
                             {/* Level badge */}
                             <div className="flex items-center gap-3 mb-5">
-                                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-violet-500/20 border border-cyan-500/30 flex items-center justify-center text-2xl shadow-lg shadow-cyan-500/10">
+                                <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-[var(--u2-edu-accent)]/20 to-[var(--u2-edu-warm)]/20 border border-[var(--u2-edu-accent)]/30 flex items-center justify-center text-2xl shadow-lg shadow-[var(--u2-edu-accent)]/10">
                                     {levelIcon}
                                 </div>
                                 <div>
@@ -348,7 +348,7 @@ function ProgressLeaderboard() {
                                     <div className="flex items-center gap-1.5">
                                         <span className="text-xs text-slate-400">Level {levelInfo.level}</span>
                                         <span className="w-1 h-1 rounded-full bg-slate-600" />
-                                        <span className="text-xs font-bold text-cyan-400">{xp.toLocaleString()} XP</span>
+                                        <span className="text-xs font-bold text-[var(--u2-edu-accent)]">{xp.toLocaleString()} XP</span>
                                     </div>
                                 </div>
                             </div>
@@ -357,11 +357,11 @@ function ProgressLeaderboard() {
                             <div className="mb-5">
                                 <div className="flex justify-between items-center mb-2">
                                     <span className="text-xs text-slate-400 font-medium">Level Progress</span>
-                                    <span className="text-xs font-bold text-cyan-300">{levelPct}%</span>
+                                    <span className="text-xs font-bold text-[var(--u2-edu-accent)]">{levelPct}%</span>
                                 </div>
                                 <div className="h-3 rounded-full bg-white/[0.06] overflow-hidden relative">
                                     <div
-                                        className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-violet-500 transition-all duration-700 shadow-lg shadow-cyan-500/30"
+                                        className="h-full rounded-full bg-gradient-to-r from-[var(--u2-edu-accent)] to-[var(--u2-edu-warm)] transition-all duration-700 shadow-lg shadow-[var(--u2-edu-accent)]/30"
                                         style={{ width: `${levelPct}%` }}
                                     />
                                     {/* Glow pulse on the tip */}
@@ -379,11 +379,11 @@ function ProgressLeaderboard() {
 
                             {/* Stats row */}
                             <div className="grid grid-cols-2 gap-3 mb-4">
-                                <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3 text-center hover:bg-white/[0.04] transition-colors">
+                                <div className="rounded-xl bg-card border border-white/[0.08] p-3 text-center hover:bg-white/[0.05] transition-colors duration-300">
                                     <div className="text-lg font-bold text-white tabular-nums">{xp.toLocaleString()}</div>
                                     <div className="text-[10px] text-slate-500">Total XP</div>
                                 </div>
-                                <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-3 text-center hover:bg-white/[0.04] transition-colors">
+                                <div className="rounded-xl bg-card border border-white/[0.08] p-3 text-center hover:bg-white/[0.05] transition-colors duration-300">
                                     <div className="text-lg font-bold text-white">Lv. {levelInfo.level}</div>
                                     <div className="text-[10px] text-slate-500">{levelInfo.title}</div>
                                 </div>
@@ -395,7 +395,7 @@ function ProgressLeaderboard() {
                                     <div key={l.level} className="flex items-center gap-2">
                                         <div className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 ${
                                             xp >= l.min
-                                                ? "bg-cyan-500 text-white"
+                                                ? "bg-[var(--u2-edu-accent)] text-white"
                                                 : "bg-white/[0.04] border border-white/[0.06] text-slate-600"
                                         }`}>
                                             {xp >= l.min ? "✓" : l.level}
@@ -405,7 +405,7 @@ function ProgressLeaderboard() {
                                                 {l.title}
                                             </div>
                                         </div>
-                                        <div className={`text-[10px] tabular-nums shrink-0 ${xp >= l.min ? "text-cyan-400" : "text-slate-700"}`}>
+                                        <div className={`text-[10px] tabular-nums shrink-0 ${xp >= l.min ? "text-[var(--u2-edu-accent)]" : "text-slate-700"}`}>
                                             {l.min === 0 ? "Start" : l.min.toLocaleString()}
                                         </div>
                                     </div>
@@ -418,7 +418,7 @@ function ProgressLeaderboard() {
                 {/* Leaderboard */}
                 <div className="lg:col-span-2">
                     <div className="flex items-center justify-between mb-2">
-                        <h2 className="text-xl font-bold text-slate-200">Top Traders</h2>
+                        <h2 className="font-display text-2xl font-bold text-white">Top Traders</h2>
                         <span className="text-xs text-slate-500">Live Rankings</span>
                     </div>
                     <p className="text-sm text-slate-400 mb-4">Global XP leaderboard across all education tracks.</p>
@@ -432,7 +432,7 @@ function ProgressLeaderboard() {
                                 onClick={() => setActiveTab(tab.key)}
                                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                                     activeTab === tab.key
-                                        ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shadow-lg shadow-cyan-500/10"
+                                        ? "bg-[var(--u2-edu-accent)]/20 text-[var(--u2-edu-accent)] border border-[var(--u2-edu-accent)]/30 shadow-lg shadow-[var(--u2-edu-accent)]/10"
                                         : "bg-white/[0.02] text-slate-400 border border-white/[0.06] hover:text-white hover:bg-white/[0.04]"
                                 }`}
                             >
@@ -441,13 +441,13 @@ function ProgressLeaderboard() {
                         ))}
                     </div>
 
-                    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] overflow-hidden">
+                    <div className="rounded-xl border border-white/[0.08] bg-card overflow-hidden">
                         {loadingLb ? (
                             <div className="py-10 text-center">
                                 <div className="inline-flex gap-1 items-center">
-                                    <span className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: "0ms" }} />
-                                    <span className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: "150ms" }} />
-                                    <span className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: "300ms" }} />
+                                    <span className="w-2 h-2 rounded-full bg-[var(--u2-edu-accent)] animate-bounce" style={{ animationDelay: "0ms" }} />
+                                    <span className="w-2 h-2 rounded-full bg-[var(--u2-edu-accent)] animate-bounce" style={{ animationDelay: "150ms" }} />
+                                    <span className="w-2 h-2 rounded-full bg-[var(--u2-edu-accent)] animate-bounce" style={{ animationDelay: "300ms" }} />
                                 </div>
                                 <p className="text-slate-500 text-sm mt-2">Loading leaderboard...</p>
                             </div>
@@ -500,7 +500,7 @@ function ProgressLeaderboard() {
 
                                         {/* XP */}
                                         <div className="text-right shrink-0">
-                                            <div className="text-sm font-bold text-cyan-300 tabular-nums">
+                                            <div className="text-sm font-bold text-[var(--u2-edu-accent)] tabular-nums">
                                                 {entry.xpTotal.toLocaleString()}
                                             </div>
                                             <div className="text-[10px] text-slate-600">XP</div>
@@ -542,25 +542,24 @@ export default function EducationPage() {
         : AGE_TRACKS.filter(t => t.id === difficultyToTrack[activeDifficulty]);
 
     return (
-        <main className="min-h-screen bg-slate-950 text-white">
+        <main className="min-h-screen bg-background text-white">
             <Navbar />
 
-            {/* Hero */}
+            {/* Hero — Warm Education Gradient */}
             <section className="relative overflow-hidden border-b border-white/[0.06]">
-                <div className="absolute inset-0 bg-gradient-to-br from-cyan-900/20 via-slate-950 to-violet-900/20 pointer-events-none" />
-                {/* Animated grid */}
-                <div className="absolute inset-0 opacity-[0.03] pointer-events-none" style={{
-                    backgroundImage: "linear-gradient(#00f0ff 1px, transparent 1px), linear-gradient(to right, #00f0ff 1px, transparent 1px)",
-                    backgroundSize: "60px 60px"
+                <div className="absolute inset-0 bg-gradient-to-br from-[var(--u2-edu-accent)]/15 via-background to-[var(--u2-edu-warm)]/10 pointer-events-none" />
+                {/* Soft radial glow */}
+                <div className="absolute inset-0 pointer-events-none" style={{
+                    background: "radial-gradient(ellipse at 30% 20%, rgba(124,58,237,0.12) 0%, transparent 60%), radial-gradient(ellipse at 70% 80%, rgba(245,158,11,0.08) 0%, transparent 50%)"
                 }} />
                 <div className="relative max-w-6xl mx-auto px-6 py-20 text-center">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00f0ff]/10 border border-[#00f0ff]/20 text-[#00f0ff] text-xs font-semibold mb-6">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
+                    <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--u2-edu-accent)]/10 border border-[var(--u2-edu-accent)]/25 text-[var(--u2-edu-accent)] text-xs font-semibold mb-6">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--u2-edu-accent)] animate-pulse" />
                         U2Algo Education Hub
                     </div>
-                    <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight mb-4">
+                    <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight mb-4">
                         Learn Trading,{" "}
-                        <span className="bg-gradient-to-r from-cyan-400 to-violet-400 bg-clip-text text-transparent">
+                        <span className="bg-gradient-to-r from-[var(--u2-edu-accent)] to-[var(--u2-edu-warm)] bg-clip-text text-transparent">
                             Not Gambling.
                         </span>
                     </h1>
@@ -572,7 +571,7 @@ export default function EducationPage() {
                     {/* Stats row */}
                     <div className="mt-10 grid grid-cols-3 sm:grid-cols-6 gap-3 max-w-2xl mx-auto">
                         {stats.map((s) => (
-                            <div key={s.label} className="bg-white/[0.02] border border-white/[0.06] rounded-xl py-3 px-2 hover:bg-white/[0.04] hover:border-white/[0.10] transition-all group">
+                            <div key={s.label} className="bg-card border border-white/[0.08] rounded-xl py-3 px-2 hover:bg-white/[0.05] hover:border-[var(--u2-edu-accent)]/20 transition-all duration-300 group">
                                 <div className="mb-1.5">{STAT_ICONS[s.label]}</div>
                                 <div className="text-xl font-bold text-white">{s.value}</div>
                                 <div className="text-[10px] text-slate-400">{s.label}</div>
@@ -589,7 +588,7 @@ export default function EducationPage() {
             <section className="max-w-6xl mx-auto px-6 py-16">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
                     <div>
-                        <h2 className="text-xl font-bold text-slate-200 mb-1">Choose Your Track</h2>
+                        <h2 className="font-display text-2xl font-bold text-white mb-1">Choose Your Track</h2>
                         <p className="text-sm text-slate-400">
                             Each track is designed for a specific age group with appropriate content, difficulty, and AI mentor.
                         </p>
@@ -633,10 +632,10 @@ export default function EducationPage() {
                         <Link
                             key={t.id}
                             href={t.href}
-                            className={`group relative flex flex-col rounded-2xl border ${t.border} bg-gradient-to-br ${t.color} p-6 hover:scale-[1.02] hover:shadow-xl ${t.glowColor} transition-all duration-300`}
+                            className={`group relative flex flex-col rounded-xl border ${t.border} bg-gradient-to-br ${t.color} p-6 hover:scale-[1.02] hover:shadow-xl ${t.glowColor} transition-all duration-300`}
                         >
                             {/* Hover shimmer overlay */}
-                            <div className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-white/[0.02]" />
+                            <div className="absolute inset-0 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-white/[0.02]" />
 
                             <div className="flex items-start justify-between mb-4">
                                 <div className="w-10 h-10 rounded-xl bg-white/[0.06] flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
@@ -699,7 +698,7 @@ export default function EducationPage() {
 
             {/* Activities Grid */}
             <section className="max-w-6xl mx-auto px-6 pb-16">
-                <h2 className="text-xl font-bold text-slate-200 mb-2">Tools & Activities</h2>
+                <h2 className="font-display text-2xl font-bold text-white mb-2">Tools & Activities</h2>
                 <p className="text-sm text-slate-400 mb-8">
                     Practice with games, purchase indicators, test on live charts, and backtest strategies.
                 </p>
@@ -708,7 +707,7 @@ export default function EducationPage() {
                         <Link
                             key={a.href}
                             href={a.href}
-                            className={`group flex flex-col rounded-2xl border ${a.border} ${a.hoverBorder} bg-gradient-to-br ${a.color} p-5 hover:scale-[1.02] hover:shadow-xl ${a.glow} transition-all duration-300`}
+                            className={`group flex flex-col rounded-xl border ${a.border} ${a.hoverBorder} bg-gradient-to-br ${a.color} p-5 hover:scale-[1.02] hover:shadow-xl ${a.glow} transition-all duration-300`}
                         >
                             <div className="flex items-center justify-between mb-3">
                                 <div className="w-8 h-8 rounded-lg bg-white/[0.06] flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
@@ -740,8 +739,8 @@ export default function EducationPage() {
             {/* Academy Section */}
             <section className="max-w-6xl mx-auto px-6 pb-16">
                 <div className="flex items-center justify-between mb-2">
-                    <h2 className="text-xl font-bold text-slate-200">Trading Math Academy</h2>
-                    <Link href="/education/academy" className="text-xs text-[#00f0ff] hover:text-[#00f0ff]/80 font-semibold transition-colors">
+                    <h2 className="font-display text-2xl font-bold text-white">Trading Math Academy</h2>
+                    <Link href="/education/academy" className="text-xs text-[var(--u2-edu-accent)] hover:text-[var(--u2-edu-accent)]/80 font-semibold transition-colors">
                         View All Lessons &rarr;
                     </Link>
                 </div>
@@ -759,11 +758,11 @@ export default function EducationPage() {
                         <Link
                             key={l.slug}
                             href={`/education/academy/${l.slug}`}
-                            className="group flex flex-col items-center rounded-xl bg-white/[0.03] border border-white/[0.06] p-4 hover:bg-white/[0.05] hover:border-white/[0.12] transition-all"
+                            className="group flex flex-col items-center rounded-xl bg-card border border-white/[0.08] p-4 hover:bg-white/[0.05] hover:border-[var(--u2-edu-accent)]/20 transition-all duration-300"
                         >
                             <div className="mb-2 group-hover:scale-110 transition-transform"><l.Icon className={`w-5 h-5 ${l.color}`} strokeWidth={1.5} /></div>
                             <span className="text-xs font-semibold text-white mb-1">{l.title}</span>
-                            <span className="text-[10px] text-[#00f0ff]">+{l.xp} XP</span>
+                            <span className="text-[10px] text-[var(--u2-edu-warm)]">+{l.xp} XP</span>
                         </Link>
                     ))}
                 </div>
@@ -772,7 +771,7 @@ export default function EducationPage() {
             {/* Arena Section */}
             <section className="max-w-6xl mx-auto px-6 pb-16">
                 <div className="flex items-center justify-between mb-2">
-                    <h2 className="text-xl font-bold text-slate-200">Prediction Arena</h2>
+                    <h2 className="font-display text-2xl font-bold text-white">Prediction Arena</h2>
                     <Link href="/education/arena" className="text-xs text-[#ffaa00] hover:text-[#ffaa00]/80 font-semibold transition-colors">
                         Enter Arena &rarr;
                     </Link>
@@ -791,7 +790,7 @@ export default function EducationPage() {
                         <div className="text-xl font-bold text-[#00ff88]">Live</div>
                         <div className="text-xs text-slate-400">Leaderboard</div>
                     </div>
-                    <Link href="/education/wallet" className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-5 text-center hover:bg-white/[0.05] transition-colors group">
+                    <Link href="/education/wallet" className="rounded-xl bg-card border border-white/[0.08] p-5 text-center hover:bg-white/[0.05] transition-colors duration-300 group">
                         <div className="mb-2 flex justify-center"><Coins className="w-6 h-6 text-white group-hover:text-[#ffaa00] transition-colors" strokeWidth={1.5} /></div>
                         <div className="text-xl font-bold text-white group-hover:text-[#ffaa00] transition-colors">u2coin</div>
                         <div className="text-xs text-slate-400">Wallet &rarr;</div>
@@ -802,9 +801,9 @@ export default function EducationPage() {
             {/* Membership CTA */}
             <section className="border-t border-white/[0.06] bg-gradient-to-b from-transparent to-slate-900/50">
                 <div className="max-w-6xl mx-auto px-6 py-14">
-                    <div className="rounded-2xl border border-[#00f0ff]/20 bg-gradient-to-r from-cyan-500/10 to-violet-500/10 p-8 text-center relative overflow-hidden">
+                    <div className="rounded-xl border border-[var(--u2-edu-accent)]/20 bg-gradient-to-r from-[var(--u2-edu-accent)]/10 to-[var(--u2-edu-warm)]/10 p-8 text-center relative overflow-hidden">
                         <div className="absolute inset-0 opacity-[0.02]" style={{
-                            backgroundImage: "radial-gradient(circle at 50% 0%, #00f0ff, transparent 70%)"
+                            backgroundImage: "radial-gradient(circle at 50% 0%, var(--u2-edu-accent), transparent 70%)"
                         }} />
                         <h3 className="text-xl font-bold text-white mb-3">
                             Go Pro: Real-Time Signals + Advanced Analysis
@@ -816,13 +815,13 @@ export default function EducationPage() {
                         <div className="flex items-center justify-center gap-4 flex-wrap">
                             <Link
                                 href="/pricing"
-                                className="rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-2.5 text-sm font-semibold text-white hover:from-cyan-400 hover:to-blue-500 transition-colors shadow-lg shadow-cyan-500/20"
+                                className="rounded-xl bg-gradient-to-r from-[var(--u2-edu-accent)] to-[var(--u2-edu-fun)] px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-all shadow-lg shadow-[var(--u2-edu-accent)]/20"
                             >
                                 View Plans & Pricing
                             </Link>
                             <Link
                                 href="/marketplace"
-                                className="rounded-lg border border-white/[0.10] bg-white/[0.02] px-6 py-2.5 text-sm font-semibold text-slate-200 hover:bg-white/[0.06] transition-colors"
+                                className="rounded-xl border border-white/[0.10] bg-card px-6 py-2.5 text-sm font-semibold text-slate-200 hover:bg-white/[0.05] transition-colors"
                             >
                                 Browse Marketplace
                             </Link>

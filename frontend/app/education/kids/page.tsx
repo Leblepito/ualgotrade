@@ -225,7 +225,7 @@ export default function KidsPage() {
   const completionPct = Math.round((completedSlides.size / slides.length) * 100);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="min-h-screen bg-background text-white">
       <Navbar />
 
       {/* Header — kid-friendly colorful */}
@@ -254,7 +254,7 @@ export default function KidsPage() {
                   🦉
                 </div>
                 <div>
-                  <h1 className="text-3xl font-extrabold bg-gradient-to-r from-indigo-300 via-purple-300 to-pink-300 bg-clip-text text-transparent">
+                  <h1 className="font-display text-3xl font-extrabold bg-gradient-to-r from-[var(--u2-edu-accent)] via-[var(--u2-edu-fun)] to-[var(--u2-edu-warm)] bg-clip-text text-transparent">
                     Kids Corner
                   </h1>
                   <p className="text-slate-400 text-sm">With Grandmaster Owl</p>
