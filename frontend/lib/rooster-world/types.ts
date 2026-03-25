@@ -1,13 +1,31 @@
-export type Breed = "shamo" | "silkie" | "ogye" | "betong";
+// ============================================================
+// BREEDS
+// ============================================================
+export type Breed = "shamo" | "silkie" | "ogye" | "betong" | "onagadori" | "malay" | "cochin" | "sumatra";
 
-export type AnimationState = "idle" | "walk" | "run" | "peck" | "jump";
+export type AnimationState = "idle" | "walk" | "run" | "peck" | "jump" | "attack" | "defend" | "crow" | "strut" | "hurt";
 
+export type Gender = "male" | "female";
+
+export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
+
+export type MatchStatus = "pending" | "live" | "finished" | "cancelled";
+
+export type Zone = "village_square" | "bamboo_forest" | "mountain_temple" | "river_valley" | "rice_paddies" | "hot_springs" | "night_market" | "arena";
+
+// ============================================================
+// CHARACTER
+// ============================================================
 export interface RoosterAppearance {
   bodyColor: string;
   combColor: string;
   tailColor: string;
   beakColor: string;
   legColor: string;
+  featherPattern: "solid" | "laced" | "spangled" | "barred" | "mottled";
+  combType: "single" | "rose" | "pea" | "walnut";
+  tailLength: "short" | "medium" | "long" | "extra_long";
+  bodySize: "small" | "medium" | "large";
 }
 
 export interface RoosterStats {
@@ -15,6 +33,7 @@ export interface RoosterStats {
   agility: number;
   charm: number;
   wisdom: number;
+  vitality: number;
 }
 
 export interface RoosterNeeds {
@@ -24,25 +43,40 @@ export interface RoosterNeeds {
   happiness: number;
 }
 
+export interface CombatStats {
+  winCount: number;
+  lossCount: number;
+  arenaRating: number;
+}
+
 export interface RoosterCharacter {
   id: string;
   name: string;
   breed: Breed;
+  gender: Gender;
   level: number;
   xp: number;
+  generation: number;
+  prestige: number;
   stats: RoosterStats;
   needs: RoosterNeeds;
+  combat: CombatStats;
   appearance: RoosterAppearance;
   position: [number, number, number];
-  rotation: number;
   zone: string;
+  isAlive: boolean;
+  isActive: boolean;
+  createdAt: string;
 }
 
+// ============================================================
+// MULTIPLAYER
+// ============================================================
 export interface PlayerSnapshot {
   id: string;
   name: string;
   breed: Breed;
-  appearance: RoosterAppearance;
+  appearance: string | RoosterAppearance;
   equippedItems: string[];
   pos: [number, number, number];
   rot: number;
@@ -51,6 +85,102 @@ export interface PlayerSnapshot {
   zone: string;
 }
 
+export type ClientMessage =
+  | { type: "move"; pos: [number, number, number]; rot: number; anim: AnimationState }
+  | { type: "emote"; emoteId: string }
+  | { type: "chat"; text: string }
+  | { type: "zone-enter"; zoneId: Zone }
+  | { type: "identify"; name: string; breed: string; level: number; appearance?: RoosterAppearance }
+  | { type: "ping" };
+
+export type ServerMessage =
+  | { type: "welcome"; clientId: string; zone: string }
+  | { type: "world-state"; players: PlayerSnapshot[]; tick: number }
+  | { type: "player-join"; player: PlayerSnapshot }
+  | { type: "player-leave"; playerId: string }
+  | { type: "player-move"; playerId: string; pos: [number, number, number]; rot: number; anim: string }
+  | { type: "chat-msg"; senderId: string; name: string; text: string }
+  | { type: "emote"; playerId: string; emoteId: string }
+  | { type: "pong" };
+
+// ============================================================
+// ARENA / BATTLE
+// ============================================================
+export interface ArenaMatch {
+  id: string;
+  status: MatchStatus;
+  matchType: "ranked" | "friendly" | "tournament";
+  entryFee: number;
+  winnerPrize: number;
+  rooster1: { name: string; breed: string; rating: number };
+  rooster2: { name: string; breed: string; rating: number } | null;
+  startedAt: string | null;
+}
+
+export interface CombatAction {
+  round: number;
+  attacker: string;
+  action: "strike" | "wing_slap" | "talon_kick" | "dodge" | "block" | "counter" | "special";
+  damage: number;
+  critical: boolean;
+  description: string;
+}
+
+export interface BattleState {
+  matchId: string;
+  round: number;
+  maxRounds: number;
+  rooster1: { id: string; name: string; hp: number; maxHp: number; breed: string };
+  rooster2: { id: string; name: string; hp: number; maxHp: number; breed: string };
+  log: CombatAction[];
+  status: MatchStatus;
+  winnerId: string | null;
+}
+
+// ============================================================
+// INVENTORY / SHOP
+// ============================================================
+export interface AccessoryItem {
+  itemId: string;
+  itemType: "head" | "neck" | "wings" | "body" | "feet" | "special";
+  name: string;
+  description?: string;
+  price: number;
+  statBonus: Partial<RoosterStats>;
+  combatBonus: { attack?: number; defense?: number };
+  requiredLevel: number;
+  requiredPlan: string;
+  rarity: Rarity;
+}
+
+export interface InventoryItem {
+  id: string;
+  itemId: string;
+  equipped: boolean;
+  durability: number;
+  itemType: string;
+  name: string;
+  rarity: Rarity;
+  statBonus: string;
+  combatBonus: string;
+}
+
+// ============================================================
+// EGGS
+// ============================================================
+export interface RoosterEgg {
+  id: string;
+  rarity: Rarity;
+  hatchAt: string;
+  hatched: boolean;
+  parent1: string;
+  parent2: string;
+  createdAt: string;
+}
+
+// ============================================================
+// BREED INFO
+// ============================================================
 export const BREED_INFO: Record<
   Breed,
   {
@@ -59,6 +189,7 @@ export const BREED_INFO: Record<
     statBonus: Partial<RoosterStats>;
     defaultAppearance: RoosterAppearance;
     description: string;
+    combatStyle: string;
   }
 > = {
   shamo: {
@@ -66,51 +197,95 @@ export const BREED_INFO: Record<
     origin: "Japan",
     statBonus: { strength: 3 },
     defaultAppearance: {
-      bodyColor: "#8B4513",
-      combColor: "#DC143C",
-      tailColor: "#1a0a00",
-      beakColor: "#DAA520",
-      legColor: "#FFD700",
+      bodyColor: "#8B4513", combColor: "#DC143C", tailColor: "#1a0a00",
+      beakColor: "#DAA520", legColor: "#FFD700",
+      featherPattern: "solid", combType: "pea", tailLength: "short", bodySize: "large",
     },
-    description: "Ancient warrior breed, masters of discipline",
+    description: "Ancient warrior breed. Tall, upright, muscular.",
+    combatStyle: "Power striker — devastating talon kicks",
   },
   silkie: {
     name: "Silkie",
     origin: "China",
     statBonus: { charm: 3 },
     defaultAppearance: {
-      bodyColor: "#FFFAF0",
-      combColor: "#4A0080",
-      tailColor: "#F5F5DC",
-      beakColor: "#2F4F4F",
-      legColor: "#2F4F4F",
+      bodyColor: "#FFFAF0", combColor: "#4A0080", tailColor: "#F5F5DC",
+      beakColor: "#2F4F4F", legColor: "#2F4F4F",
+      featherPattern: "solid", combType: "walnut", tailLength: "medium", bodySize: "small",
     },
-    description: "Cloud roosters, beloved by emperors",
+    description: "Cloud roosters with fur-like feathers. Beloved by emperors.",
+    combatStyle: "Evasion master — hard to hit, charm-based debuffs",
   },
   ogye: {
     name: "Ogye",
     origin: "Korea",
     statBonus: { wisdom: 3 },
     defaultAppearance: {
-      bodyColor: "#1a1a2e",
-      combColor: "#2d1b4e",
-      tailColor: "#0d0d1a",
-      beakColor: "#1a1a1a",
-      legColor: "#1a1a1a",
+      bodyColor: "#1a1a2e", combColor: "#2d1b4e", tailColor: "#0d0d1a",
+      beakColor: "#1a1a1a", legColor: "#1a1a1a",
+      featherPattern: "solid", combType: "single", tailLength: "medium", bodySize: "medium",
     },
-    description: "Mystical breed, said to see the unseen",
+    description: "Mystical all-black breed. Said to see the unseen.",
+    combatStyle: "Counter specialist — reads opponent moves",
   },
   betong: {
     name: "Betong",
     origin: "Thailand",
     statBonus: { strength: 1, agility: 1, charm: 1, wisdom: 1 },
     defaultAppearance: {
-      bodyColor: "#d4a574",
-      combColor: "#ff3333",
-      tailColor: "#2a1a0a",
-      beakColor: "#DAA520",
-      legColor: "#FFD700",
+      bodyColor: "#d4a574", combColor: "#ff3333", tailColor: "#2a1a0a",
+      beakColor: "#DAA520", legColor: "#FFD700",
+      featherPattern: "solid", combType: "single", tailLength: "medium", bodySize: "medium",
     },
-    description: "The diplomat, jack of all trades",
+    description: "The balanced diplomat. Jack of all trades.",
+    combatStyle: "Adaptable — balanced offense and defense",
+  },
+  onagadori: {
+    name: "Onagadori",
+    origin: "Japan",
+    statBonus: { charm: 2, agility: 1 },
+    defaultAppearance: {
+      bodyColor: "#C0392B", combColor: "#E74C3C", tailColor: "#2C3E50",
+      beakColor: "#F39C12", legColor: "#F1C40F",
+      featherPattern: "laced", combType: "single", tailLength: "extra_long", bodySize: "medium",
+    },
+    description: "Living art with extremely long tail feathers.",
+    combatStyle: "Agile dancer — uses tail feathers for distraction",
+  },
+  malay: {
+    name: "Malay",
+    origin: "Southeast Asia",
+    statBonus: { strength: 2, vitality: 1 },
+    defaultAppearance: {
+      bodyColor: "#7D3C12", combColor: "#C0392B", tailColor: "#1B1B1B",
+      beakColor: "#BDB76B", legColor: "#DAA520",
+      featherPattern: "solid", combType: "pea", tailLength: "short", bodySize: "large",
+    },
+    description: "Tallest breed. Ancient warriors towering over all.",
+    combatStyle: "Tank — high HP, powerful but slow strikes",
+  },
+  cochin: {
+    name: "Cochin",
+    origin: "China",
+    statBonus: { vitality: 2, charm: 1 },
+    defaultAppearance: {
+      bodyColor: "#D4A017", combColor: "#FF4500", tailColor: "#8B6914",
+      beakColor: "#DAA520", legColor: "#CD853F",
+      featherPattern: "spangled", combType: "single", tailLength: "medium", bodySize: "large",
+    },
+    description: "Massive gentle giants with feathered feet.",
+    combatStyle: "Defender — absorbs damage, heals over time",
+  },
+  sumatra: {
+    name: "Sumatra",
+    origin: "Indonesia",
+    statBonus: { agility: 2, charm: 1 },
+    defaultAppearance: {
+      bodyColor: "#0D1B0E", combColor: "#1B4D1B", tailColor: "#0A0A0A",
+      beakColor: "#2F4F4F", legColor: "#1a1a1a",
+      featherPattern: "solid", combType: "pea", tailLength: "long", bodySize: "small",
+    },
+    description: "Sleek rainforest shadows with triple spurs.",
+    combatStyle: "Assassin — fast, critical hit specialist",
   },
 };
