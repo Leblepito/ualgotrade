@@ -44,9 +44,7 @@ services:
       Stripe__SuccessUrl: "http://localhost:3000/pricing"
       Stripe__CancelUrl: "http://localhost:3000/pricing"
       Cors__AllowedOrigins__0: "http://localhost:3000"
-      Cors__AllowedOrigins__1: "http://localhost:3001"
-      Cors__AllowedOrigins__2: "http://localhost:3002"
-      Cors__AllowedOrigins__3: "http://localhost:3003"
+      Cors__AllowedOrigins__1: "http://localhost:3003"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
       interval: 30s
@@ -102,29 +100,8 @@ services:
       postgres:
         condition: service_healthy
 
-  school:
-    build:
-      context: ./school
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    ports:
-      - "3001:3000"
-    environment:
-      BACKEND_INTERNAL_URL: "http://backend:8080"
-    depends_on:
-      - backend
-
-  games:
-    build:
-      context: ./games
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    ports:
-      - "3002:3000"
-    environment:
-      BACKEND_INTERNAL_URL: "http://backend:8080"
-    depends_on:
-      - backend
+  # school and games are integrated into frontend/app/education/
+  # No longer separate services — see /education/school and /education/games
 
   cockpit:
     build:
