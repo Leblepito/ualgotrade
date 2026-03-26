@@ -321,6 +321,7 @@ function Leg({
 // ---------------------------------------------------------------------------
 function Eye({ side, eyeColor }: { side: "left" | "right"; eyeColor: string }) {
   const x = side === "left" ? 0.08 : -0.08;
+  const pupilX = side === "left" ? 0.01 : -0.01;
   return (
     <group position={[x, 0.02, 0.08]}>
       {/* Sclera */}
@@ -329,9 +330,14 @@ function Eye({ side, eyeColor }: { side: "left" | "right"; eyeColor: string }) {
         <meshStandardMaterial color="#FFFFFF" roughness={0.3} />
       </mesh>
       {/* Iris / pupil */}
-      <mesh position={[side === "left" ? 0.01 : -0.01, 0, 0.012]}>
+      <mesh position={[pupilX, 0, 0.012]}>
         <sphereGeometry args={[0.015, 8, 8]} />
         <meshStandardMaterial color={eyeColor} roughness={0.2} />
+      </mesh>
+      {/* Highlight dot — liveliness */}
+      <mesh position={[pupilX + 0.005, 0.005, 0.022]}>
+        <sphereGeometry args={[0.004, 6, 6]} />
+        <meshStandardMaterial color="#FFFFFF" emissive="#FFFFFF" emissiveIntensity={0.5} roughness={0} />
       </mesh>
     </group>
   );
@@ -455,30 +461,37 @@ export function RoosterModel({ appearance, animation }: RoosterModelProps) {
     // ---- IDLE ----
     if (animation === "idle") {
       if (head) {
-        head.position.y = 0.12 + Math.sin(time * 2) * 0.03;
-        head.rotation.x = 0;
+        // Gentle breathing bob
+        head.position.y = 0.12 + Math.sin(time * 1.5) * 0.008;
+        // Look around slowly (left-right)
+        head.rotation.y = Math.sin(time * 0.4) * 0.12;
+        head.rotation.x = Math.sin(time * 0.6) * 0.03;
         head.rotation.z = Math.sin(time * 0.8) * 0.02;
       }
       if (tail) {
-        tail.rotation.z = Math.sin(time * 1.5) * 0.1;
+        tail.rotation.z = Math.sin(time * 0.8) * 0.08;
+        tail.rotation.y = Math.sin(time * 0.5) * 0.05;
         tail.rotation.x = 0;
       }
-      if (ll) ll.rotation.x *= 0.9;
-      if (rl) rl.rotation.x *= 0.9;
-      if (lw) lw.rotation.z = -0.25;
-      if (rw) rw.rotation.z = 0.25;
+      // Legs slowly return to rest
+      if (ll) ll.rotation.x *= 0.92;
+      if (rl) rl.rotation.x *= 0.92;
+      // Wings at rest with subtle breathing
+      if (lw) lw.rotation.z = -0.25 + Math.sin(time * 1.5) * 0.015;
+      if (rw) rw.rotation.z = 0.25 - Math.sin(time * 1.5) * 0.015;
 
-      // Random peck every 3-5s
+      // Random peck every 5-8s
       anim.peckTimer -= 0.016;
       if (anim.peckTimer <= 0 && !anim.peckActive) {
         anim.peckActive = true;
-        anim.peckTimer = 3 + Math.random() * 2;
+        anim.peckTimer = 5 + Math.random() * 3;
       }
       if (anim.peckActive && head) {
         const peckT = (time - anim.startTime) % 0.6;
         if (peckT < 0.15) {
           head.position.z = peckT / 0.15 * 0.05;
           head.rotation.x = peckT / 0.15 * 0.3;
+          head.rotation.y = 0; // Face forward when pecking
         } else if (peckT < 0.3) {
           head.position.z = 0.05 - ((peckT - 0.15) / 0.15) * 0.05;
           head.rotation.x = 0.3 - ((peckT - 0.15) / 0.15) * 0.3;
@@ -487,8 +500,10 @@ export function RoosterModel({ appearance, animation }: RoosterModelProps) {
         }
       }
 
+      // Breathing body scale
       if (body) {
-        body.scale.set(1, 1, 1);
+        const breathe = 1 + Math.sin(time * 1.5) * 0.01;
+        body.scale.set(breathe, breathe, breathe);
       }
       if (root) root.position.y = 0;
     }
@@ -496,15 +511,23 @@ export function RoosterModel({ appearance, animation }: RoosterModelProps) {
     // ---- WALK ----
     if (animation === "walk") {
       const freq = 6;
-      if (ll) ll.rotation.x = Math.sin(time * freq) * 0.3;
-      if (rl) rl.rotation.x = Math.sin(time * freq + Math.PI) * 0.3;
+      const legSwing = Math.sin(time * freq);
+      // Alternating legs
+      if (ll) ll.rotation.x = legSwing * 0.3;
+      if (rl) rl.rotation.x = -legSwing * 0.3;
+      // Head bobs in rhythm with steps
       if (head) {
-        head.position.z = Math.sin(time * freq) * 0.02;
-        head.position.y = 0.12;
+        head.position.z = Math.sin(time * freq) * 0.02; // forward-back bob
+        head.position.y = 0.12 + Math.abs(Math.sin(time * freq)) * 0.01; // up-down bob
         head.rotation.x = 0;
+        head.rotation.y = 0;
       }
+      // Tail sway faster than idle
       if (tail) tail.rotation.z = Math.sin(time * 3) * 0.15;
-      if (root) root.position.x = Math.sin(time * 3) * 0.01;
+      // Body roll (chicken waddle)
+      if (body) body.rotation.z = Math.sin(time * freq) * 0.03;
+      if (root) root.position.x = Math.sin(time * freq * 0.5) * 0.01;
+      // Wings stay folded
       if (lw) lw.rotation.z = -0.25;
       if (rw) rw.rotation.z = 0.25;
     }
@@ -512,18 +535,31 @@ export function RoosterModel({ appearance, animation }: RoosterModelProps) {
     // ---- RUN ----
     if (animation === "run") {
       const freq = 12;
-      if (ll) ll.rotation.x = Math.sin(time * freq) * 0.4;
-      if (rl) rl.rotation.x = Math.sin(time * freq + Math.PI) * 0.4;
+      const legSwing = Math.sin(time * freq);
+      // Fast alternating legs
+      if (ll) ll.rotation.x = legSwing * 0.5;
+      if (rl) rl.rotation.x = -legSwing * 0.5;
+      // Head forward lean + bob
       if (head) {
-        head.position.z = Math.sin(time * freq) * 0.03;
-        head.position.y = 0.12;
-        head.rotation.x = -0.1;
+        head.position.z = 0.02 + Math.sin(time * freq) * 0.02;
+        head.position.y = 0.12 + Math.abs(Math.sin(time * freq)) * 0.015;
+        head.rotation.x = -0.15; // leaning forward
+        head.rotation.y = 0;
       }
-      if (tail) tail.rotation.z = Math.sin(time * 6) * 0.2;
-      if (root) root.position.x = Math.sin(time * 6) * 0.015;
-      // Wings slightly open
-      if (lw) lw.rotation.z = -0.25 + Math.sin(time * 8) * 0.1;
-      if (rw) rw.rotation.z = 0.25 - Math.sin(time * 8) * 0.1;
+      // Tail streams behind (raised)
+      if (tail) {
+        tail.rotation.x = -0.2; // raised
+        tail.rotation.z = Math.sin(time * 6) * 0.12;
+      }
+      // Body lean forward and waddle
+      if (body) {
+        body.rotation.x = -0.05;
+        body.rotation.z = Math.sin(time * freq) * 0.025;
+      }
+      if (root) root.position.x = Math.sin(time * 6) * 0.01;
+      // Wings partially open + flap
+      if (lw) lw.rotation.z = -0.4 + Math.sin(time * 10) * 0.15;
+      if (rw) rw.rotation.z = 0.4 - Math.sin(time * 10) * 0.15;
     }
 
     // ---- PECK ----
@@ -776,6 +812,29 @@ export function RoosterModel({ appearance, animation }: RoosterModelProps) {
         />
       </mesh>
 
+      {/* Feather detail — outward-pointing small cones */}
+      {featherDensity <= 0.7 && (
+        <group>
+          {Array.from({ length: 24 }).map((_, i) => {
+            const theta = (i / 12) * Math.PI * 2;
+            const row = i < 12 ? 0 : 1;
+            const yOff = row === 0 ? 0.02 : -0.06;
+            const r = 0.19;
+            return (
+              <mesh
+                key={`feather-${i}`}
+                position={[Math.cos(theta) * r, yOff, Math.sin(theta) * r]}
+                rotation={[0, -theta + Math.PI / 2, row === 0 ? -0.3 : -0.5]}
+                castShadow
+              >
+                <coneGeometry args={[0.015, 0.06, 4]} />
+                <meshStandardMaterial color={appearance.bodyColor} roughness={0.7} />
+              </mesh>
+            );
+          })}
+        </group>
+      )}
+
       {/* Silkie fur overlay */}
       {featherDensity > 0.7 && (
         <group position={[0, 0, 0]}>
@@ -798,14 +857,23 @@ export function RoosterModel({ appearance, animation }: RoosterModelProps) {
           {/* Comb */}
           <Comb style={combStyle} color={appearance.combColor} />
 
-          {/* Beak */}
+          {/* Upper beak */}
           <mesh
-            position={[0, -0.01, 0.12]}
-            rotation={[Math.PI / 2, 0, 0]}
+            position={[0, 0.005, 0.12]}
+            rotation={[Math.PI / 2 - 0.1, 0, 0]}
             castShadow
             material={beakMat}
           >
-            <coneGeometry args={[0.03, 0.06, 6]} />
+            <coneGeometry args={[0.025, 0.05, 6]} />
+          </mesh>
+          {/* Lower beak (smaller) */}
+          <mesh
+            position={[0, -0.015, 0.11]}
+            rotation={[Math.PI / 2 + 0.2, 0, 0]}
+            castShadow
+            material={beakMat}
+          >
+            <coneGeometry args={[0.018, 0.035, 6]} />
           </mesh>
 
           {/* Wattle (2 small spheres below beak) */}

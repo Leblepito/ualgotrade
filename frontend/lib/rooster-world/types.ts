@@ -1,7 +1,7 @@
 // ============================================================
 // BREEDS
 // ============================================================
-export type Breed = "shamo" | "silkie" | "ogye" | "betong" | "onagadori" | "malay" | "cochin" | "sumatra";
+export type Breed = "shamo" | "aseel" | "thai_game" | "silkie" | "ogye" | "betong" | "onagadori" | "malay" | "cochin" | "sumatra";
 
 export type AnimationState =
   | "idle"
@@ -225,6 +225,30 @@ export const BREED_INFO: Record<
     },
     description: "Ancient warrior breed. Tall, upright, muscular.",
     combatStyle: "Power striker — devastating talon kicks",
+  },
+  aseel: {
+    name: "Aseel",
+    origin: "India",
+    statBonus: { vitality: 3 },
+    defaultAppearance: {
+      bodyColor: "#8B6914", combColor: "#8B0000", tailColor: "#5C3A1E",
+      beakColor: "#BDB76B", legColor: "#DAA520",
+      featherPattern: "solid", combType: "pea", tailLength: "short", bodySize: "large",
+    },
+    description: "Temple guardians bred for endurance. Iron will is legendary.",
+    combatStyle: "Defender — absorbs punishment, iron feather armor",
+  },
+  thai_game: {
+    name: "Thai Game",
+    origin: "Thailand",
+    statBonus: { strength: 1, agility: 1, charm: 1 },
+    defaultAppearance: {
+      bodyColor: "#FFD700", combColor: "#FF4500", tailColor: "#FFA500",
+      beakColor: "#F0E68C", legColor: "#DAA520",
+      featherPattern: "solid", combType: "single", tailLength: "medium", bodySize: "medium",
+    },
+    description: "Born from the Phoenix. The truest balanced warriors.",
+    combatStyle: "Balanced — graceful combo heals wounds",
   },
   silkie: {
     name: "Silkie",
