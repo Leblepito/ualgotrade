@@ -1,0 +1,267 @@
+"use client";
+
+import { PlatformShell } from "@/components/layout/PlatformShell";
+import { AdminKPICard } from "@/components/admin/AdminKPICard";
+import { BotStatusCard } from "@/components/trading/BotStatusCard";
+import { SignalCard } from "@/components/trading/SignalCard";
+import {
+  DollarSign,
+  TrendingUp,
+  Bot,
+  BarChart3,
+} from "lucide-react";
+
+/* ------------------------------------------------------------------ */
+/*  Mock Data                                                           */
+/* ------------------------------------------------------------------ */
+
+const SPARK_PNL = [800, 920, 1100, 980, 1250, 1400, 1350, 1520, 1680, 1750, 1900, 2100];
+const SPARK_WR = [68, 70, 69, 72, 71, 73, 72, 74, 73, 75, 73.2, 73.2];
+const SPARK_BOTS = [1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3];
+const SPARK_POS = [2, 3, 4, 3, 5, 4, 6, 5, 4, 5, 5, 5];
+
+const BOT_SPARKLINE_1 = Array.from({ length: 30 }, (_, i) => 1000 + Math.sin(i * 0.4) * 200 + i * 15 + 50);
+const BOT_SPARKLINE_2 = Array.from({ length: 30 }, (_, i) => 500 + Math.sin(i * 0.3) * 100 + i * 8 - 20);
+
+const BOT_TRADES_1 = [
+  { symbol: "BTCUSDT", side: "BUY" as const, pnl: 234.5, time: "2m ago" },
+  { symbol: "ETHUSDT", side: "SELL" as const, pnl: -45.2, time: "18m ago" },
+  { symbol: "SOLUSDT", side: "BUY" as const, pnl: 87.3, time: "1h ago" },
+  { symbol: "BTCUSDT", side: "BUY" as const, pnl: 156.8, time: "2h ago" },
+  { symbol: "BNBUSDT", side: "SELL" as const, pnl: -23.1, time: "3h ago" },
+];
+
+const BOT_TRADES_2 = [
+  { symbol: "ETHUSDT", side: "BUY" as const, pnl: 112.0, time: "5m ago" },
+  { symbol: "BTCUSDT", side: "SELL" as const, pnl: -32.4, time: "25m ago" },
+  { symbol: "AVAXUSDT", side: "BUY" as const, pnl: 45.8, time: "2h ago" },
+];
+
+const RECENT_TRADES = [
+  { id: 1, symbol: "BTC/USDT", side: "BUY", entry: 87420, exit: 88150, pnl: 341.20, wr: true, time: "10m ago", bot: "EW-SMC Alpha" },
+  { id: 2, symbol: "ETH/USDT", side: "SELL", entry: 3240, exit: 3195, pnl: 135.00, wr: true, time: "28m ago", bot: "Grid Master" },
+  { id: 3, symbol: "SOL/USDT", side: "BUY", entry: 142.50, exit: 146.80, pnl: 215.00, wr: true, time: "1h ago", bot: "EW-SMC Alpha" },
+  { id: 4, symbol: "BNB/USDT", side: "SELL", entry: 612, exit: 618, pnl: -72.00, wr: false, time: "1.5h ago", bot: "Grid Master" },
+  { id: 5, symbol: "BTC/USDT", side: "BUY", entry: 86800, exit: 87100, pnl: 180.00, wr: true, time: "2h ago", bot: "EW-SMC Alpha" },
+  { id: 6, symbol: "AVAX/USDT", side: "BUY", entry: 38.20, exit: 39.10, pnl: 90.00, wr: true, time: "3h ago", bot: "EW-SMC Alpha" },
+  { id: 7, symbol: "ETH/USDT", side: "BUY", entry: 3180, exit: 3150, pnl: -90.00, wr: false, time: "4h ago", bot: "Grid Master" },
+  { id: 8, symbol: "DOGE/USDT", side: "BUY", entry: 0.1820, exit: 0.1875, pnl: 55.00, wr: true, time: "5h ago", bot: "EW-SMC Alpha" },
+  { id: 9, symbol: "BTC/USDT", side: "SELL", entry: 87900, exit: 87600, pnl: 150.00, wr: true, time: "6h ago", bot: "Grid Master" },
+  { id: 10, symbol: "SOL/USDT", side: "SELL", entry: 145, exit: 147, pnl: -100.00, wr: false, time: "7h ago", bot: "EW-SMC Alpha" },
+];
+
+/* ------------------------------------------------------------------ */
+/*  Component                                                           */
+/* ------------------------------------------------------------------ */
+
+export default function DashboardClient() {
+  const now = new Date();
+  const greeting =
+    now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
+  const dateStr = now.toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+
+  return (
+    <PlatformShell>
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Header */}
+        <div>
+          <h1 className="text-2xl font-bold text-white">
+            {greeting}, <span className="text-[#00f0ff]">Trader</span>
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">{dateStr}</p>
+        </div>
+
+        {/* Account value card */}
+        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-6">
+          <div className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold mb-1">
+            Account Value
+          </div>
+          <div className="flex items-baseline gap-3">
+            <span className="text-4xl font-bold text-white tabular-nums">$47,832.15</span>
+            <span className="text-sm font-bold text-[#00ff88] tabular-nums">
+              +$2,341.20 (+5.14%)
+            </span>
+          </div>
+        </div>
+
+        {/* KPI cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <AdminKPICard
+            title="Total PnL"
+            value="+$12,847"
+            previousValue="+$10,420"
+            changePercent={23.3}
+            sparklineData={SPARK_PNL}
+            icon={DollarSign}
+            accentColor="#00ff88"
+          />
+          <AdminKPICard
+            title="Win Rate"
+            value="73.2%"
+            previousValue="71.8%"
+            changePercent={1.9}
+            sparklineData={SPARK_WR}
+            icon={TrendingUp}
+            accentColor="#00f0ff"
+          />
+          <AdminKPICard
+            title="Active Bots"
+            value="3"
+            previousValue="2"
+            changePercent={50}
+            sparklineData={SPARK_BOTS}
+            icon={Bot}
+            accentColor="#a855f7"
+          />
+          <AdminKPICard
+            title="Open Positions"
+            value="5"
+            previousValue="4"
+            changePercent={25}
+            sparklineData={SPARK_POS}
+            icon={BarChart3}
+            accentColor="#ffaa00"
+          />
+        </div>
+
+        {/* 2-column: Bots + Signals */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Left: Bots */}
+          <div className="space-y-4">
+            <h2 className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
+              Active Bots
+            </h2>
+            <BotStatusCard
+              botName="EW-SMC Alpha"
+              status="running"
+              pnl={2847.32}
+              pnlPercent={14.23}
+              todayPnl={432.18}
+              winRate={73.2}
+              totalTrades={156}
+              sparklineData={BOT_SPARKLINE_1}
+              recentTrades={BOT_TRADES_1}
+            />
+            <BotStatusCard
+              botName="Grid Master"
+              status="paused"
+              pnl={1234.50}
+              pnlPercent={8.12}
+              todayPnl={-45.30}
+              winRate={68.5}
+              totalTrades={89}
+              sparklineData={BOT_SPARKLINE_2}
+              recentTrades={BOT_TRADES_2}
+            />
+          </div>
+
+          {/* Right: Signals */}
+          <div className="space-y-4">
+            <h2 className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
+              Latest Signals
+            </h2>
+            <SignalCard
+              symbol="BTCUSDT"
+              direction="long"
+              confidence={87}
+              entry={87420}
+              stopLoss={85800}
+              takeProfit={91200}
+              timeframe="4h"
+              timestamp={new Date(Date.now() - 120_000).toISOString()}
+              agents={4}
+              totalAgents={5}
+            />
+            <SignalCard
+              symbol="ETHUSDT"
+              direction="short"
+              confidence={72}
+              entry={3240}
+              stopLoss={3380}
+              takeProfit={3050}
+              timeframe="1h"
+              timestamp={new Date(Date.now() - 600_000).toISOString()}
+              agents={3}
+              totalAgents={5}
+            />
+            <SignalCard
+              symbol="SOLUSDT"
+              direction="long"
+              confidence={91}
+              entry={142.50}
+              stopLoss={136.00}
+              takeProfit={155.00}
+              timeframe="4h"
+              timestamp={new Date(Date.now() - 1_800_000).toISOString()}
+              agents={5}
+              totalAgents={5}
+            />
+          </div>
+        </div>
+
+        {/* Recent trades table */}
+        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] overflow-hidden">
+          <div className="px-5 py-4 border-b border-white/[0.06]">
+            <h2 className="text-sm font-bold text-white">Recent Trades</h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-white/[0.04] text-[10px] uppercase tracking-wider text-slate-500">
+                  <th className="text-left px-5 py-3 font-semibold">Symbol</th>
+                  <th className="text-left px-3 py-3 font-semibold">Side</th>
+                  <th className="text-right px-3 py-3 font-semibold">Entry</th>
+                  <th className="text-right px-3 py-3 font-semibold">Exit</th>
+                  <th className="text-right px-3 py-3 font-semibold">PnL</th>
+                  <th className="text-left px-3 py-3 font-semibold">Bot</th>
+                  <th className="text-right px-5 py-3 font-semibold">Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {RECENT_TRADES.map((t) => (
+                  <tr
+                    key={t.id}
+                    className="border-b border-white/[0.03] hover:bg-white/[0.02] transition-colors"
+                  >
+                    <td className="px-5 py-3 font-semibold text-white">{t.symbol}</td>
+                    <td className="px-3 py-3">
+                      <span
+                        className="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                        style={{
+                          backgroundColor:
+                            t.side === "BUY" ? "rgba(0,255,136,0.15)" : "rgba(255,51,102,0.15)",
+                          color: t.side === "BUY" ? "#00ff88" : "#ff3366",
+                        }}
+                      >
+                        {t.side}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 text-right text-slate-300 tabular-nums">
+                      ${t.entry.toLocaleString()}
+                    </td>
+                    <td className="px-3 py-3 text-right text-slate-300 tabular-nums">
+                      ${t.exit.toLocaleString()}
+                    </td>
+                    <td
+                      className="px-3 py-3 text-right font-bold tabular-nums"
+                      style={{ color: t.pnl >= 0 ? "#00ff88" : "#ff3366" }}
+                    >
+                      {t.pnl >= 0 ? "+" : ""}${Math.abs(t.pnl).toFixed(2)}
+                    </td>
+                    <td className="px-3 py-3 text-slate-400 text-xs">{t.bot}</td>
+                    <td className="px-5 py-3 text-right text-slate-600 text-xs">{t.time}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </PlatformShell>
+  );
+}
