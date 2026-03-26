@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Text } from "@react-three/drei";
+import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { RoosterModel } from "../player/RoosterModel";
 import { BREED_INFO, type PlayerSnapshot, type AnimationState } from "@/lib/rooster-world/types";
@@ -16,17 +16,13 @@ export function OtherRooster({ snapshot }: OtherRoosterProps) {
   const targetPos = useRef(new THREE.Vector3(...snapshot.pos));
   const targetRot = useRef(snapshot.rot);
 
-  // Update target when snapshot changes
   targetPos.current.set(...snapshot.pos);
   targetRot.current = snapshot.rot;
 
-  // Smooth interpolation
   useFrame((_, delta) => {
     if (!groupRef.current) return;
     const lerp = 1 - Math.exp(-8 * delta);
-
     groupRef.current.position.lerp(targetPos.current, lerp);
-
     const currentY = groupRef.current.rotation.y;
     const diff = targetRot.current - currentY;
     const normalized = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -47,27 +43,12 @@ export function OtherRooster({ snapshot }: OtherRoosterProps) {
         />
       </group>
 
-      {/* Nameplate */}
-      <Text
-        position={[0, 1.8, 0]}
-        fontSize={0.15}
-        color="white"
-        anchorX="center"
-        anchorY="bottom"
-        outlineWidth={0.02}
-        outlineColor="#000000"
-      >
-        {snapshot.name}
-      </Text>
-      <Text
-        position={[0, 1.6, 0]}
-        fontSize={0.1}
-        color="#00f0ff"
-        anchorX="center"
-        anchorY="bottom"
-      >
-        Lv.{snapshot.level}
-      </Text>
+      <Html position={[0, 1.8, 0]} center distanceFactor={10} style={{ pointerEvents: "none" }}>
+        <div className="text-center whitespace-nowrap select-none">
+          <div className="text-xs font-bold text-white drop-shadow-lg">{snapshot.name}</div>
+          <div className="text-[10px] font-semibold text-[#00f0ff]">Lv.{snapshot.level}</div>
+        </div>
+      </Html>
     </group>
   );
 }

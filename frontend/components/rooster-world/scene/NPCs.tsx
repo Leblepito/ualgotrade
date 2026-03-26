@@ -2,7 +2,7 @@
 
 import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Billboard, Text } from "@react-three/drei";
+import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import type { NPC } from "@/lib/rooster-world/types";
 
@@ -20,16 +20,15 @@ const NPC_ICONS: Record<NPC["npc_type"], string> = {
   quest_giver: "Quest",
 };
 
-/** Default NPC positions for village_square zone */
-export const DEFAULT_VILLAGE_NPCS: Omit<NPC, "dialogue" | "inventory">[] = [
-  { npc_id: "npc_village_elder", name: "Elder Tanaka", npc_type: "quest_giver", zone: "village_square", position_x: 5, position_y: 0, position_z: 5 },
-  { npc_id: "npc_bamboo_merchant", name: "Bamboo Li", npc_type: "merchant", zone: "bamboo_forest", position_x: 15, position_y: 0, position_z: 20 },
-  { npc_id: "npc_temple_monk", name: "Monk Satori", npc_type: "trainer", zone: "mountain_temple", position_x: 30, position_y: 2, position_z: 35 },
-  { npc_id: "npc_river_fisher", name: "Old Man Koi", npc_type: "merchant", zone: "river_valley", position_x: -10, position_y: 0, position_z: -15 },
-  { npc_id: "npc_rice_farmer", name: "Farmer Hana", npc_type: "merchant", zone: "rice_paddies", position_x: -20, position_y: 0, position_z: 10 },
-  { npc_id: "npc_onsen_keeper", name: "Keeper Yuki", npc_type: "healer", zone: "hot_springs", position_x: 25, position_y: 0, position_z: -25 },
-  { npc_id: "npc_night_vendor", name: "Shadow Chef", npc_type: "merchant", zone: "night_market", position_x: -5, position_y: 0, position_z: -30 },
-  { npc_id: "npc_arena_master", name: "Master Tori", npc_type: "trainer", zone: "arena", position_x: 0, position_y: 0, position_z: 45 },
+export const DEFAULT_VILLAGE_NPCS = [
+  { npc_id: "npc_village_elder", name: "Elder Tanaka", npc_type: "quest_giver" as const, zone: "village_square", position_x: 5, position_y: 0, position_z: 5 },
+  { npc_id: "npc_bamboo_merchant", name: "Bamboo Li", npc_type: "merchant" as const, zone: "bamboo_forest", position_x: 15, position_y: 0, position_z: 20 },
+  { npc_id: "npc_temple_monk", name: "Monk Satori", npc_type: "trainer" as const, zone: "mountain_temple", position_x: 30, position_y: 2, position_z: 35 },
+  { npc_id: "npc_river_fisher", name: "Old Man Koi", npc_type: "merchant" as const, zone: "river_valley", position_x: -10, position_y: 0, position_z: -15 },
+  { npc_id: "npc_rice_farmer", name: "Farmer Hana", npc_type: "merchant" as const, zone: "rice_paddies", position_x: -20, position_y: 0, position_z: 10 },
+  { npc_id: "npc_onsen_keeper", name: "Keeper Yuki", npc_type: "healer" as const, zone: "hot_springs", position_x: 25, position_y: 0, position_z: -25 },
+  { npc_id: "npc_night_vendor", name: "Shadow Chef", npc_type: "merchant" as const, zone: "night_market", position_x: -5, position_y: 0, position_z: -30 },
+  { npc_id: "npc_arena_master", name: "Master Tori", npc_type: "trainer" as const, zone: "arena", position_x: 0, position_y: 0, position_z: 45 },
 ];
 
 function NPCModel({
@@ -58,7 +57,6 @@ function NPCModel({
           <meshStandardMaterial color={bodyColor} emissive={bodyColor} emissiveIntensity={0.8} transparent opacity={0.7} />
         </mesh>
       )}
-      {/* Legs */}
       <mesh position={[-0.12, 0.35, 0]} castShadow>
         <cylinderGeometry args={[0.05, 0.05, 0.7, 6]} />
         <meshStandardMaterial color="#8B6914" roughness={0.8} />
@@ -67,35 +65,33 @@ function NPCModel({
         <cylinderGeometry args={[0.05, 0.05, 0.7, 6]} />
         <meshStandardMaterial color="#8B6914" roughness={0.8} />
       </mesh>
-      {/* Body */}
       <mesh position={[0, 0.95, 0]} castShadow>
         <cylinderGeometry args={[0.28, 0.32, 0.9, 8]} />
         <meshStandardMaterial color={bodyColor} roughness={0.6} metalness={0.1} />
       </mesh>
-      {/* Head */}
       <mesh position={[0, 1.6, 0]} castShadow>
         <sphereGeometry args={[0.26, 12, 12]} />
         <meshStandardMaterial color="#FDDBB4" roughness={0.7} />
       </mesh>
-      {/* Hat */}
       <mesh position={[0, 1.92, 0]} castShadow>
         <cylinderGeometry args={[0.22, 0.28, 0.18, 8]} />
         <meshStandardMaterial color={bodyColor} roughness={0.5} metalness={0.2} />
       </mesh>
-      {/* Nameplate */}
-      <Billboard position={[0, 2.4, 0]}>
-        <Text fontSize={0.18} color={isNear ? bodyColor : "#ffffff"} anchorX="center" anchorY="middle" outlineWidth={0.02} outlineColor="#000000">
-          {npc.name}
-        </Text>
-        <Text fontSize={0.12} color={bodyColor} anchorX="center" anchorY="middle" position={[0, -0.2, 0]} outlineWidth={0.015} outlineColor="#000000">
-          {NPC_ICONS[npc.npc_type]}
-        </Text>
-        {isNear && (
-          <Text fontSize={0.1} color="#ffaa00" anchorX="center" anchorY="middle" position={[0, -0.38, 0]} outlineWidth={0.01} outlineColor="#000000">
-            Press E
-          </Text>
-        )}
-      </Billboard>
+
+      {/* HTML nameplate instead of troika Text */}
+      <Html position={[0, 2.4, 0]} center distanceFactor={10} style={{ pointerEvents: "none" }}>
+        <div className="text-center whitespace-nowrap select-none">
+          <div className="text-xs font-bold drop-shadow-lg" style={{ color: isNear ? bodyColor : "#ffffff" }}>
+            {npc.name}
+          </div>
+          <div className="text-[10px] font-semibold" style={{ color: bodyColor }}>
+            {NPC_ICONS[npc.npc_type]}
+          </div>
+          {isNear && (
+            <div className="text-[9px] text-amber-400 mt-0.5">Press E</div>
+          )}
+        </div>
+      </Html>
     </group>
   );
 }
