@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
+import { CharacterCreation } from "@/components/rooster-world/ui/CharacterCreation";
 
 const RoosterWorldCanvas = dynamic(
   () =>
@@ -13,6 +14,12 @@ const RoosterWorldCanvas = dynamic(
 
 export default function RoosterWorldPage() {
   const [mounted, setMounted] = useState(false);
+  const [hasCharacter, setHasCharacter] = useState(false);
+  const [characterData, setCharacterData] = useState<{
+    name: string;
+    breedId: string;
+    appearance: object;
+  } | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -21,7 +28,7 @@ export default function RoosterWorldPage() {
   if (!mounted) {
     return (
       <div className="flex h-screen w-full flex-col items-center justify-center bg-gradient-to-b from-[#1a0a2e] to-[#0d1117]">
-        <div className="relative mb-6 text-6xl">🐓</div>
+        <div className="relative mb-6 text-6xl">&#x1F413;</div>
         <h2 className="mb-2 font-display text-2xl font-bold text-white">
           RoosterVerse
         </h2>
@@ -34,5 +41,21 @@ export default function RoosterWorldPage() {
     );
   }
 
-  return <RoosterWorldCanvas breed="betong" roosterName="Niwatori" />;
+  if (!hasCharacter) {
+    return (
+      <CharacterCreation
+        onComplete={(data) => {
+          setCharacterData(data);
+          setHasCharacter(true);
+        }}
+      />
+    );
+  }
+
+  return (
+    <RoosterWorldCanvas
+      breed={characterData?.breedId as "shamo" | "silkie" | "ogye" | "betong" | "onagadori" | "malay" | "cochin" | "sumatra"}
+      roosterName={characterData?.name || "Niwatori"}
+    />
+  );
 }

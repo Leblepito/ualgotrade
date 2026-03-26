@@ -3,7 +3,24 @@
 // ============================================================
 export type Breed = "shamo" | "silkie" | "ogye" | "betong" | "onagadori" | "malay" | "cochin" | "sumatra";
 
-export type AnimationState = "idle" | "walk" | "run" | "peck" | "jump" | "attack" | "defend" | "crow" | "strut" | "hurt";
+export type AnimationState =
+  | "idle"
+  | "walk"
+  | "run"
+  | "peck"
+  | "jump"
+  | "attack_claw"
+  | "attack_beak"
+  | "attack_wing"
+  | "defend"
+  | "dodge"
+  | "hurt"
+  | "victory"
+  | "defeat"
+  | "special"
+  | "phoenix_ascend"
+  | "crow"
+  | "strut";
 
 export type Gender = "male" | "female";
 
@@ -26,6 +43,11 @@ export interface RoosterAppearance {
   combType: "single" | "rose" | "pea" | "walnut";
   tailLength: "short" | "medium" | "long" | "extra_long";
   bodySize: "small" | "medium" | "large";
+  eyeColor?: string;
+  featherDensity?: number;
+  bodyScale?: [number, number, number];
+  combStyle?: "pea" | "rose" | "walnut" | "single" | "none";
+  tailStyle?: "fan" | "long" | "short" | "flowing" | "plume";
 }
 
 export interface RoosterStats {
@@ -363,4 +385,50 @@ export interface RoosterEgg {
   hatchAt: string;
   hatched: boolean;
   childId: string | null;
+}
+
+// ============================================================
+// EQUIPMENT & SKILLS
+// ============================================================
+export type EquipmentSlot = "spur" | "armor" | "accessory1" | "accessory2" | "accessory3";
+
+export interface SkillSlot {
+  skillId: string;
+  level: number;
+  unlocked: boolean;
+}
+
+// ============================================================
+// EXTENDED STATS (8-stat system)
+// ============================================================
+export interface RoosterFullStats {
+  str: number;
+  def: number;
+  agi: number;
+  wis: number;
+  cha: number;
+  crit: number;
+  hp: number;
+  sta: number;
+}
+
+// ============================================================
+// EXTENDED CHARACTER
+// ============================================================
+export interface RoosterCharacterFull {
+  id: string;
+  name: string;
+  breedId: string;
+  level: number;
+  xp: number;
+  generation: number;
+  stats: RoosterFullStats;
+  skills: SkillSlot[];
+  equipment: Record<EquipmentSlot, string | null>;
+  gold: number;
+  arenaElo: number;
+  wins: number;
+  losses: number;
+  isAlive: boolean;
+  appearance: RoosterAppearance;
 }
