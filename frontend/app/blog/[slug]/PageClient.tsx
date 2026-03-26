@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Clock, ArrowLeft, Share2, Twitter, Send, Copy, Check } from "lucide-react";
 import { useState } from "react";
 import { getPostBySlug, getRelatedPosts } from "@/lib/blog-data";
+import { PexelsImage } from "@/components/shared/PexelsImage";
 
 interface Props {
   slug: string;
@@ -75,9 +76,15 @@ export function PageClient({ slug }: Props) {
       </div>
 
       {/* Featured image */}
-      <div className="h-48 sm:h-64 rounded-xl mb-10 relative overflow-hidden" style={{ background: post.imageGradient }}>
-        <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: "radial-gradient(circle, white 1px, transparent 1px)", backgroundSize: "24px 24px" }} />
-      </div>
+      <PexelsImage
+        query={post.imageQuery}
+        alt={post.title}
+        className="h-48 sm:h-64 mb-10"
+        aspect="landscape"
+        fallbackGradient={post.imageGradient}
+        sizes="(max-width: 768px) 100vw, 800px"
+        priority
+      />
 
       {/* Content */}
       <article className="prose prose-invert max-w-3xl mx-auto mb-16">
@@ -122,7 +129,13 @@ export function PageClient({ slug }: Props) {
             {related.map(p => (
               <Link key={p.slug} href={`/blog/${p.slug}`} className="block group">
                 <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] overflow-hidden hover:border-white/[0.14] transition-all h-full">
-                  <div className="h-20" style={{ background: p.imageGradient }} />
+                  <PexelsImage
+                    query={p.imageQuery}
+                    alt={p.title}
+                    className="h-20"
+                    aspect="landscape"
+                    fallbackGradient={p.imageGradient}
+                  />
                   <div className="p-3">
                     <p className="text-xs font-bold text-white group-hover:text-[#00f0ff] transition-colors line-clamp-2">{p.title}</p>
                     <p className="text-[10px] text-slate-500 mt-1">{p.readTime} min read</p>

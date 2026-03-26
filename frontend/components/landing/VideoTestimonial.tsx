@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Play, Star } from "lucide-react";
 import { ScrollReveal } from "@/components/shared/ScrollReveal";
+import { PexelsImage } from "@/components/shared/PexelsImage";
 
 interface VideoTestimonialProps {
   name: string;
@@ -12,6 +13,7 @@ interface VideoTestimonialProps {
   quote: string;
   videoId?: string;
   thumbnailGradient?: string;
+  imageQuery?: string;
 }
 
 const MOCK_TESTIMONIALS: VideoTestimonialProps[] = [
@@ -23,6 +25,7 @@ const MOCK_TESTIMONIALS: VideoTestimonialProps[] = [
     quote: "u2Algo's AI signals saved me hours of chart analysis. The multi-agent consensus gives me confidence to take trades.",
     videoId: "demo-1",
     thumbnailGradient: "linear-gradient(135deg, #00f0ff15, #0080ff25)",
+    imageQuery: "turkish businessman trading office dark",
   },
   {
     name: "Dmitri K.",
@@ -32,6 +35,7 @@ const MOCK_TESTIMONIALS: VideoTestimonialProps[] = [
     quote: "The education hub and games made me understand Elliott Waves in a week. My win rate jumped from 45% to 68%.",
     videoId: "demo-2",
     thumbnailGradient: "linear-gradient(135deg, #00ff8815, #00f0ff25)",
+    imageQuery: "russian investor cryptocurrency analysis",
   },
   {
     name: "Sarah L.",
@@ -41,17 +45,24 @@ const MOCK_TESTIMONIALS: VideoTestimonialProps[] = [
     quote: "Best backtesting engine I've used. The strategy builder with AI code generation is incredibly powerful.",
     videoId: "demo-3",
     thumbnailGradient: "linear-gradient(135deg, #a855f715, #0080ff25)",
+    imageQuery: "woman developer coding dark screen",
   },
 ];
 
 function VideoCard({ testimonial }: { testimonial: VideoTestimonialProps }) {
   const [playing, setPlaying] = useState(false);
-  const { name, role, avatar, rating, quote, thumbnailGradient } = testimonial;
+  const { name, role, avatar, rating, quote, thumbnailGradient, imageQuery } = testimonial;
 
   return (
     <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] overflow-hidden group hover:border-white/[0.12] transition-all duration-300">
       {/* Thumbnail / Video */}
-      <div className="relative aspect-video cursor-pointer" onClick={() => setPlaying(!playing)} style={{ background: thumbnailGradient || "linear-gradient(135deg, #00f0ff10, #0080ff20)" }}>
+      <div className="relative aspect-video cursor-pointer" onClick={() => setPlaying(!playing)}>
+        <PexelsImage
+          query={imageQuery || "business professional portrait dark"}
+          className="absolute inset-0 !rounded-none"
+          aspect="video"
+          fallbackGradient={thumbnailGradient || "linear-gradient(135deg, #00f0ff10, #0080ff20)"}
+        />
         {!playing ? (
           <>
             {/* Play overlay */}

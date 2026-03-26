@@ -4,14 +4,20 @@ import { useState } from "react";
 import Link from "next/link";
 import { Clock, ArrowRight, Search } from "lucide-react";
 import { getAllPosts, getFeaturedPost, CATEGORIES, type BlogPost } from "@/lib/blog-data";
+import { PexelsImage } from "@/components/shared/PexelsImage";
 
 function FeaturedCard({ post }: { post: BlogPost }) {
   return (
     <Link href={`/blog/${post.slug}`} className="block group">
       <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] overflow-hidden hover:border-white/[0.14] transition-all duration-300">
-        <div className="h-48 sm:h-64" style={{ background: post.imageGradient }}>
-          <div className="absolute inset-0 opacity-[0.02]" style={{ backgroundImage: "radial-gradient(circle, white 1px, transparent 1px)", backgroundSize: "20px 20px" }} />
-        </div>
+        <PexelsImage
+          query={post.imageQuery}
+          alt={post.title}
+          className="h-48 sm:h-64"
+          aspect="landscape"
+          fallbackGradient={post.imageGradient}
+          sizes="(max-width: 1024px) 100vw, 60vw"
+        />
         <div className="p-6">
           <div className="flex items-center gap-2 mb-3">
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20">{post.category}</span>
@@ -34,7 +40,13 @@ function PostCard({ post }: { post: BlogPost }) {
   return (
     <Link href={`/blog/${post.slug}`} className="block group">
       <article className="rounded-xl border border-white/[0.06] bg-white/[0.03] overflow-hidden hover:border-white/[0.14] hover:-translate-y-0.5 transition-all duration-200 h-full flex flex-col">
-        <div className="h-32" style={{ background: post.imageGradient }} />
+        <PexelsImage
+          query={post.imageQuery}
+          alt={post.title}
+          className="h-32"
+          aspect="landscape"
+          fallbackGradient={post.imageGradient}
+        />
         <div className="p-4 flex-1 flex flex-col">
           <div className="flex items-center gap-2 mb-2">
             <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/[0.06] text-slate-400">{post.category}</span>

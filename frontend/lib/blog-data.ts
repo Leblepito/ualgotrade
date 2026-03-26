@@ -14,6 +14,7 @@ export interface BlogPost {
   date: string;
   readTime: number;
   imageGradient: string;
+  imageQuery: string;
   featured: boolean;
 }
 
@@ -35,6 +36,7 @@ const POSTS: BlogPost[] = [
     date: "2026-03-24",
     readTime: 7,
     imageGradient: "linear-gradient(135deg, #00f0ff20, #0080ff15)",
+    imageQuery: "cryptocurrency RSI trading chart dark",
     featured: true,
   },
   {
@@ -47,6 +49,7 @@ const POSTS: BlogPost[] = [
     date: "2026-03-22",
     readTime: 10,
     imageGradient: "linear-gradient(135deg, #00ff8820, #00f0ff15)",
+    imageQuery: "trading bot strategy comparison chart",
     featured: false,
   },
   {
@@ -59,6 +62,7 @@ const POSTS: BlogPost[] = [
     date: "2026-03-20",
     readTime: 15,
     imageGradient: "linear-gradient(135deg, #a855f720, #0080ff15)",
+    imageQuery: "financial wave pattern analysis purple",
     featured: false,
   },
   {
@@ -71,6 +75,7 @@ const POSTS: BlogPost[] = [
     date: "2026-03-18",
     readTime: 6,
     imageGradient: "linear-gradient(135deg, #ffaa0020, #ff336615)",
+    imageQuery: "risk management finance shield protection",
     featured: false,
   },
   {
@@ -83,6 +88,7 @@ const POSTS: BlogPost[] = [
     date: "2026-03-16",
     readTime: 5,
     imageGradient: "linear-gradient(135deg, #00f0ff20, #a855f715)",
+    imageQuery: "artificial intelligence trading signals technology",
     featured: false,
   },
   {
@@ -95,6 +101,7 @@ const POSTS: BlogPost[] = [
     date: "2026-03-14",
     readTime: 12,
     imageGradient: "linear-gradient(135deg, #00ff8815, #00f0ff20)",
+    imageQuery: "crypto trading platform comparison technology",
     featured: false,
   },
   {
@@ -107,6 +114,7 @@ const POSTS: BlogPost[] = [
     date: "2026-03-12",
     readTime: 8,
     imageGradient: "linear-gradient(135deg, #a855f715, #ff336620)",
+    imageQuery: "bollinger bands technical analysis chart",
     featured: false,
   },
   {
@@ -119,6 +127,7 @@ const POSTS: BlogPost[] = [
     date: "2026-03-10",
     readTime: 9,
     imageGradient: "linear-gradient(135deg, #ffaa0015, #00f0ff20)",
+    imageQuery: "backtesting data analysis financial chart",
     featured: false,
   },
 ];

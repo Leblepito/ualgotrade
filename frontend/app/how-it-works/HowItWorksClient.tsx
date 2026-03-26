@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { Navbar } from "@/components/layout/Navbar";
 import { ScrollReveal } from "@/components/shared/ScrollReveal";
 import { MeshGradient } from "@/components/shared/MeshGradient";
+import { PexelsImage } from "@/components/shared/PexelsImage";
 import {
   UserPlus,
   Link as LinkIcon,
@@ -34,6 +35,7 @@ const STEPS = [
     gradient: "from-[#00f0ff] to-[#0080ff]",
     description:
       "Create your free account in 30 seconds. No credit card required. Start with $10,000 demo balance to practice risk-free.",
+    query: "user registration signup modern dark",
   },
   {
     number: 2,
@@ -43,6 +45,7 @@ const STEPS = [
     gradient: "from-[#00ff88] to-[#00c068]",
     description:
       "Link your Binance, OKX, or Bybit with read-only API keys. We never access your funds — trade-only permissions keep your assets safe.",
+    query: "API connection cryptocurrency exchange",
   },
   {
     number: 3,
@@ -52,6 +55,7 @@ const STEPS = [
     gradient: "from-[#a855f7] to-[#7c3aed]",
     description:
       "Pick a proven strategy from the marketplace, or describe your idea in plain English and let AI generate one. No coding required.",
+    query: "trading strategy chart analysis",
   },
   {
     number: 4,
@@ -61,6 +65,7 @@ const STEPS = [
     gradient: "from-[#ffaa00] to-[#ff8800]",
     description:
       "See exactly how your strategy would have performed historically. Walk-forward validation with realistic slippage and commission modeling.",
+    query: "financial data analysis backtest chart",
   },
   {
     number: 5,
@@ -70,6 +75,7 @@ const STEPS = [
     gradient: "from-[#ff3366] to-[#ff0044]",
     description:
       "Go live with paper trading or real funds. AI monitors your positions 24/7 with automatic risk management and kill-switch protection.",
+    query: "rocket launch technology deployment",
   },
 ];
 
@@ -124,36 +130,15 @@ const COMPARISON_ROWS = [
 /*  Screenshot Placeholder                                             */
 /* ------------------------------------------------------------------ */
 
-function ScreenshotPlaceholder({ color }: { color: string }) {
+function ScreenshotPlaceholder({ color, query }: { color: string; query: string }) {
   return (
-    <div
-      className="relative w-full h-[200px] rounded-xl overflow-hidden border border-white/[0.06]"
-      style={{
-        background: `linear-gradient(135deg, ${color}08, ${color}03)`,
-      }}
-    >
-      {/* Subtle grid */}
-      <div
-        className="absolute inset-0 opacity-[0.04]"
-        style={{
-          backgroundImage:
-            "linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)",
-          backgroundSize: "24px 24px",
-        }}
-      />
-      {/* Center glow */}
-      <div
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 rounded-full opacity-[0.08]"
-        style={{
-          background: `radial-gradient(circle, ${color}, transparent 70%)`,
-        }}
-      />
-      <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-[11px] font-mono text-white/15 tracking-wider uppercase">
-          Screenshot Preview
-        </span>
-      </div>
-    </div>
+    <PexelsImage
+      query={query}
+      className="w-full h-[200px]"
+      aspect="landscape"
+      fallbackGradient={`linear-gradient(135deg, ${color}08, ${color}03)`}
+      sizes="(max-width: 768px) 100vw, 600px"
+    />
   );
 }
 
@@ -259,7 +244,7 @@ export function HowItWorksClient() {
                   </p>
 
                   {/* Mock screenshot */}
-                  <ScreenshotPlaceholder color={step.color} />
+                  <ScreenshotPlaceholder color={step.color} query={step.query} />
                 </div>
               </div>
             </ScrollReveal>
