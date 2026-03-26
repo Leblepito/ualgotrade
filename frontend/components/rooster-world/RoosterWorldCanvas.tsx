@@ -2,7 +2,6 @@
 
 import { useState, useCallback, useEffect, Suspense } from "react";
 import { Canvas } from "@react-three/fiber";
-import { Physics } from "@react-three/rapier";
 import * as THREE from "three";
 import { Ground } from "./scene/Ground";
 import { Skybox } from "./scene/Skybox";
@@ -114,14 +113,12 @@ export function RoosterWorldCanvas({
         <Suspense fallback={null}>
           <Skybox />
           <Lighting />
-          <Physics gravity={[0, -15, 0]}>
-            <Ground />
-            <RoosterController
-              appearance={breedInfo.defaultAppearance}
-              spawnPosition={[...WORLD.SPAWN_POINT]}
-              onPositionChange={handlePositionChange}
-            />
-          </Physics>
+          <Ground />
+          <RoosterController
+            appearance={breedInfo.defaultAppearance}
+            spawnPosition={[...WORLD.SPAWN_POINT]}
+            onPositionChange={handlePositionChange}
+          />
           <Vegetation />
           <NPCs
             npcs={DEFAULT_VILLAGE_NPCS as unknown as NPC[]}
