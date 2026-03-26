@@ -8,7 +8,7 @@ interface AdminKPICardProps {
   previousValue?: string;
   changePercent: number;
   sparklineData: number[];
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
   accentColor?: string;
   prefix?: string;
 }

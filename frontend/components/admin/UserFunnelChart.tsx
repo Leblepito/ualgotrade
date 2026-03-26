@@ -6,7 +6,7 @@ interface FunnelStage {
   label: string;
   count: number;
   color: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
 }
 
 interface UserFunnelChartProps {

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { TrendingUp, UserPlus, Bot, Trophy, Zap } from "lucide-react";
 
 interface Notification {
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
   text: string;
   accent: string;
   time: string;
