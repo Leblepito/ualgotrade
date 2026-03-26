@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
     turbopack: {
         root: process.cwd(),
     },
+    transpilePackages: ["three", "@react-three/fiber", "@react-three/drei"],
     images: {
         formats: ["image/webp", "image/avif"],
         deviceSizes: [640, 750, 828, 1080, 1200, 1920],
@@ -18,6 +19,12 @@ const nextConfig: NextConfig = {
             { protocol: "https", hostname: "images.pexels.com" },
             { protocol: "https", hostname: "videos.pexels.com" },
         ],
+    },
+    compiler: {
+        removeConsole: process.env.NODE_ENV === "production" ? { exclude: ["error", "warn"] } : false,
+    },
+    experimental: {
+        optimizeCss: true,
     },
     // Exclude cockpit sub-app from standalone output tracing
     outputFileTracingExcludes: {

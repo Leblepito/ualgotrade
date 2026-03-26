@@ -43,6 +43,24 @@ const PAGES = [
   { path: "/education/arena", changeFrequency: "daily" as const, priority: 0.65 },
   { path: "/education/games", changeFrequency: "weekly" as const, priority: 0.6 },
 
+  // Education games
+  { path: "/education/games/rooster-world", changeFrequency: "weekly" as const, priority: 0.65 },
+  { path: "/education/games/market-pacman", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/education/games/bollinger-storm", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/education/games/block-master", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/education/games/shinobi-temple", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/education/games/predict", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/education/games/bot-bet", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/education/school", changeFrequency: "weekly" as const, priority: 0.6 },
+  { path: "/education/wallet", changeFrequency: "monthly" as const, priority: 0.5 },
+
+  // Auth
+  { path: "/auth/signin", changeFrequency: "yearly" as const, priority: 0.4 },
+
+  // Misc
+  { path: "/status", changeFrequency: "daily" as const, priority: 0.3 },
+  { path: "/onboarding", changeFrequency: "yearly" as const, priority: 0.3 },
+
   // Strategies
   { path: "/strategies", changeFrequency: "daily" as const, priority: 0.8 },
 

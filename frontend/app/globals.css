@@ -486,11 +486,25 @@ html {
   }
 }
 
-/* ── Accessibility ───────────────────────────────────── */
+/* ── Accessibility: focus-visible ring ── */
 :focus-visible {
-  outline: 2px solid var(--u2-primary);
+  outline: 2px solid var(--u2-cyan);
   outline-offset: 2px;
   border-radius: var(--u2-radius-sm);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--u2-cyan);
+  outline-offset: 2px;
+}
+
+/* Remove default outline for mouse users */
+:focus:not(:focus-visible) {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
