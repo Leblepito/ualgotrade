@@ -12,7 +12,10 @@ export type GameId =
   | "bollinger_storm"
   | "block_master"
   | "shinobi_temple"
-  | "rooster_world";
+  | "rooster_world"
+  | "phaser_candle_quiz"
+  | "phaser_market_pacman"
+  | "phaser_bollinger_storm";
 
 export type PlanCode = "free" | "pro" | "premium";
 
@@ -51,6 +54,13 @@ export const XP_TABLE: Record<string, number> = {
   rooster_world_feed: 5,
   rooster_world_bathe: 5,
   rooster_world_breed_success: 100,
+  // Phaser game engine ports
+  phaser_candle_quiz_correct: 10,
+  phaser_candle_quiz_streak_5: 25,
+  phaser_market_pacman_dot: 1,
+  phaser_market_pacman_level_clear: 50,
+  phaser_bollinger_correct: 30,
+  phaser_bollinger_wrong: 0,
 };
 
 /* ------------------------------------------------------------------ */
@@ -94,7 +104,16 @@ export const GAME_ACCESS: Record<GameId, PlanCode[]> = {
   block_master: ["free", "pro", "premium"],
   shinobi_temple: ["free", "pro", "premium"],
   rooster_world: ["free", "pro", "premium"],  // free = explore only, pro = full, premium = breeding
+  // Phaser ports — same access as originals
+  phaser_candle_quiz: ["free", "pro", "premium"],
+  phaser_market_pacman: ["free", "pro", "premium"],
+  phaser_bollinger_storm: ["free", "pro", "premium"],
 };
+
+/** Check if a game ID is a Phaser-based game */
+export function isPhaserGame(gameId: string): boolean {
+  return gameId.startsWith("phaser_");
+}
 
 export const DAILY_LIMITS: Partial<Record<GameId, Record<PlanCode, number>>> = {
   entry_sniper: { free: 5, pro: Infinity, premium: Infinity },
