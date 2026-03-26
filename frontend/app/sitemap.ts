@@ -1,7 +1,14 @@
 import type { MetadataRoute } from "next";
 
 import { getSiteUrl } from "@/lib/site";
-import { getBlogPosts } from "@/lib/blog";
+import { getAllPosts } from "@/lib/blog-data";
+
+// Legacy import fallback
+let getBlogPosts: ((lang: string) => Promise<Array<{ slug: string; date?: string }>>) | null = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  getBlogPosts = require("@/lib/blog").getBlogPosts;
+} catch { /* blog module not available */ }
 
 const LOCALES = ["en", "tr", "th", "ar", "ru", "zh"] as const;
 
@@ -11,6 +18,8 @@ const PAGES = [
   { path: "/indicators", changeFrequency: "daily" as const, priority: 1.0 },
   { path: "/pricing", changeFrequency: "weekly" as const, priority: 0.95 },
   { path: "/auth/register", changeFrequency: "yearly" as const, priority: 0.9 },
+  { path: "/features", changeFrequency: "weekly" as const, priority: 0.9 },
+  { path: "/demo", changeFrequency: "weekly" as const, priority: 0.8 },
 
   // App pages — logged-in but publicly crawlable
   { path: "/signals", changeFrequency: "daily" as const, priority: 0.9 },
@@ -65,26 +74,38 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
-  // Dynamic blog posts
-  try {
-    const posts = await getBlogPosts("en");
-    for (const post of posts) {
-      const alternates: Record<string, string> = {};
-      for (const locale of LOCALES) {
-        alternates[locale] = `${siteUrl}/blog/${post.slug}?lang=${locale}`;
-      }
-      alternates["x-default"] = `${siteUrl}/blog/${post.slug}`;
-
-      entries.push({
-        url: `${siteUrl}/blog/${post.slug}`,
-        lastModified: post.date ? new Date(post.date) : now,
-        changeFrequency: "monthly",
-        priority: 0.7,
-        alternates: { languages: alternates },
-      });
+  // Dynamic blog posts — from mock data
+  const mockPosts = getAllPosts();
+  for (const post of mockPosts) {
+    const alternates: Record<string, string> = {};
+    for (const locale of LOCALES) {
+      alternates[locale] = `${siteUrl}/blog/${post.slug}?lang=${locale}`;
     }
-  } catch {
-    // Blog content not yet generated — skip
+    alternates["x-default"] = `${siteUrl}/blog/${post.slug}`;
+
+    entries.push({
+      url: `${siteUrl}/blog/${post.slug}`,
+      lastModified: post.date ? new Date(post.date) : now,
+      changeFrequency: "monthly",
+      priority: 0.7,
+      alternates: { languages: alternates },
+    });
+  }
+
+  // Additional blog posts from CMS (if available)
+  if (getBlogPosts) {
+    try {
+      const cmsPosts = await getBlogPosts("en");
+      for (const post of cmsPosts) {
+        if (mockPosts.some(m => m.slug === post.slug)) continue;
+        entries.push({
+          url: `${siteUrl}/blog/${post.slug}`,
+          lastModified: post.date ? new Date(post.date) : now,
+          changeFrequency: "monthly",
+          priority: 0.7,
+        });
+      }
+    } catch { /* CMS not available */ }
   }
 
   return entries;
