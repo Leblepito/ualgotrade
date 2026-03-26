@@ -80,5 +80,5 @@ bots/**/.env
 .office-state.json
 
 # Deprecated standalone services (merged into frontend/app/education/)
-school/
-games/
+/school/
+/games/
