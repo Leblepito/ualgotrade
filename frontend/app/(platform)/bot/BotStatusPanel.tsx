@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { BotStatus, Trade, SetupResult, WalletPosition, BinanceBalance, WalletData } from "./bot-types";
+import type { BotStatus, Trade, SetupResult, WalletPosition, BinanceBalance, WalletData, PositionOrders } from "./bot-types";
 import { fmtUsd, pnlColor } from "./bot-types";
 import type { TradingSignal } from "@/types/swarm";
 
@@ -203,6 +203,7 @@ interface BotStatusPanelProps {
   wallet: WalletData | null;
   swarmSignals: TradingSignal[];
   trades: Trade[];
+  openOrders?: PositionOrders[];
   closingSymbol: string | null;
   onSetCloseConfirm: (v: { symbol: string; side: string } | null) => void;
   onClosePartial: (symbol: string, side: string, pct: number) => void;
@@ -218,6 +219,7 @@ export default function BotStatusPanel({
   positions,
   balance,
   wallet,
+  openOrders,
   closingSymbol,
   onSetCloseConfirm,
   onClosePartial,
@@ -321,9 +323,35 @@ export default function BotStatusPanel({
                 </tr>
               </thead>
               <tbody>
-                {positions.slice(0, 5).map((p) => (
+                {positions.slice(0, 5).map((p) => {
+                  const orders = openOrders?.find((o) => o.symbol === p.symbol && o.direction === p.side);
+                  const slOrder = orders?.exchange_orders?.find((o) => o.type === "STOP_MARKET" || o.type === "STOP");
+                  const tpOrder = orders?.exchange_orders?.find((o) => o.type === "TAKE_PROFIT_MARKET" || o.type === "TAKE_PROFIT");
+                  const hasSealed = !!orders && orders.exchange_order_count > 0;
+                  return (
                   <tr key={p.symbol + p.side} className="border-t border-white/[0.03] hover:bg-[#00f0ff]/[0.02] transition-colors">
-                    <td className="px-4 py-2.5 text-sm font-bold font-mono-nums">{p.symbol.replace("USDT", "")}</td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-bold font-mono-nums">{p.symbol.replace("USDT", "")}</span>
+                        {hasSealed && (
+                          <span className="text-[8px] font-bold px-1 py-0.5 rounded bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20">SEALED</span>
+                        )}
+                      </div>
+                      {(slOrder || tpOrder) && (
+                        <div className="flex items-center gap-2 mt-0.5">
+                          {slOrder && (
+                            <span className="text-[8px] font-mono-nums text-[#ff3366]" title={`Order #${slOrder.order_id}`}>
+                              SL ${fmtUsd(slOrder.trigger_price)}
+                            </span>
+                          )}
+                          {tpOrder && (
+                            <span className="text-[8px] font-mono-nums text-[#00ff88]" title={`Order #${tpOrder.order_id}`}>
+                              TP ${fmtUsd(tpOrder.trigger_price)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-4 py-2.5">
                       <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-sm ${p.side === "LONG" ? "bg-[#00ff88]/10 text-[#00ff88]" : "bg-[#ff3366]/10 text-[#ff3366]"}`}>{p.side}</span>
                     </td>
@@ -365,7 +393,8 @@ export default function BotStatusPanel({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
