@@ -27,6 +27,18 @@ export abstract class BaseGameScene extends Phaser.Scene {
   /** Internal timer tracking */
   private timerAccumulator = 0;
 
+  /* ─── Mobile Touch Controls ─── */
+  protected touchControls: {
+    up: boolean;
+    down: boolean;
+    left: boolean;
+    right: boolean;
+    action: boolean;
+  } = { up: false, down: false, left: false, right: false, action: false };
+
+  /* ─── Audio System ─── */
+  protected audioEnabled = true;
+
   create(): void {
     // Score text (top left)
     this.scoreText = this.add.text(16, 16, "Score: 0", {
@@ -213,6 +225,127 @@ export abstract class BaseGameScene extends Phaser.Scene {
     container.on("pointerdown", onClick);
 
     return container;
+  }
+
+  /* ───────────────────────────────────────────────
+   * Mobile Touch D-Pad
+   * Call from child scene's create() for directional + action input on touch devices.
+   * ─────────────────────────────────────────────── */
+  protected createTouchControls(): void {
+    if (!this.sys.game.device.input.touch) return; // Only on touch devices
+
+    const { width, height } = this.scale;
+    const padX = 80;
+    const padY = height - 100;
+    const btnSize = 40;
+    const gap = 5;
+
+    // D-pad directional buttons (semi-transparent)
+    const dirs: Array<{ key: keyof typeof this.touchControls; x: number; y: number; label: string }> = [
+      { key: "up", x: padX, y: padY - btnSize - gap, label: "▲" },
+      { key: "down", x: padX, y: padY + btnSize + gap, label: "▼" },
+      { key: "left", x: padX - btnSize - gap, y: padY, label: "◀" },
+      { key: "right", x: padX + btnSize + gap, y: padY, label: "▶" },
+    ];
+
+    for (const d of dirs) {
+      const btn = this.add
+        .circle(d.x, d.y, btnSize / 2, 0x00f0ff, 0.3)
+        .setInteractive()
+        .setScrollFactor(0)
+        .setDepth(1000);
+      this.add
+        .text(d.x, d.y, d.label, { fontSize: "16px", color: "#00f0ff" })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(1001);
+
+      btn.on("pointerdown", () => {
+        this.touchControls[d.key] = true;
+      });
+      btn.on("pointerup", () => {
+        this.touchControls[d.key] = false;
+      });
+      btn.on("pointerout", () => {
+        this.touchControls[d.key] = false;
+      });
+    }
+
+    // Action button (right side)
+    const actionBtn = this.add
+      .circle(width - 80, height - 100, 30, 0x00ff88, 0.3)
+      .setInteractive()
+      .setScrollFactor(0)
+      .setDepth(1000);
+    this.add
+      .text(width - 80, height - 100, "A", {
+        fontSize: "20px",
+        color: "#00ff88",
+        fontStyle: "bold",
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(1001);
+
+    actionBtn.on("pointerdown", () => {
+      this.touchControls.action = true;
+    });
+    actionBtn.on("pointerup", () => {
+      this.touchControls.action = false;
+    });
+    actionBtn.on("pointerout", () => {
+      this.touchControls.action = false;
+    });
+  }
+
+  /* ───────────────────────────────────────────────
+   * Audio Placeholder System
+   * Gracefully handles missing audio — games call playSound() safely
+   * even before actual audio files are added to the project.
+   * ─────────────────────────────────────────────── */
+  protected preloadAudioPlaceholders(): void {
+    // Common sound keys that scenes can reference.
+    // When actual audio files are added to the asset pipeline,
+    // they will automatically work via playSound().
+  }
+
+  protected playSound(key: string, config?: Phaser.Types.Sound.SoundConfig): void {
+    if (!this.audioEnabled) return;
+    try {
+      if (this.sound.get(key) || this.cache.audio.has(key)) {
+        this.sound.play(key, config);
+      }
+    } catch {
+      // Audio not loaded — silent fallback
+    }
+  }
+
+  protected toggleMute(): void {
+    this.audioEnabled = !this.audioEnabled;
+    this.sound.mute = !this.audioEnabled;
+  }
+
+  /* ───────────────────────────────────────────────
+   * Tap-to-Answer Zones
+   * Helper for quiz/trivia games that need tap/click answer selection.
+   * ─────────────────────────────────────────────── */
+  protected createTapZones(
+    zones: Array<{
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      callback: () => void;
+    }>,
+  ): Phaser.GameObjects.Zone[] {
+    return zones.map((z) => {
+      const zone = this.add
+        .zone(z.x, z.y, z.width, z.height)
+        .setInteractive()
+        .setScrollFactor(0);
+      zone.on("pointerdown", z.callback);
+      return zone;
+    });
   }
 
   private formatTime(seconds: number): string {
