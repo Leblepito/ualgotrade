@@ -79,6 +79,6 @@ bots/**/.env
 # Virtual Office state
 .office-state.json
 
-# Deprecated standalone services (merged into frontend/app/education/)
-/school/
-/games/
+# Games + School services (Railway standalone deploy)
+# /school/
+# /games/

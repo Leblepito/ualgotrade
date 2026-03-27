@@ -1,0 +1,175 @@
+/**
+ * XP system for games — instant server POST, localStorage as cache.
+ * Prevents XP loss on tab close.
+ */
+
+import { getAccessToken } from "@/lib/auth";
+import { apiBaseUrl } from "@/lib/publicEnv";
+
+const XP_CACHE_KEY = "u2algo_games_xp";
+const DAILY_LIMIT = 5000;
+
+export const XP_TABLE = {
+  block_master_complete: 50,
+  block_master_perfect: 150,
+  bollinger_storm_complete: 50,
+  bollinger_storm_perfect: 150,
+  market_pacman_complete: 75,
+  predict_correct: 25,
+  bot_bet_correct: 25,
+  daily_login: 10,
+  streak_bonus: 20,
+} as const;
+
+type XPSource = keyof typeof XP_TABLE;
+
+interface XPCache {
+  total: number;
+  level: number;
+  todayEarned: number;
+  todayDate: string;
+  pending: Array<{ source: XPSource; amount: number; timestamp: number }>;
+}
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function loadCache(): XPCache {
+  if (typeof window === "undefined") {
+    return { total: 0, level: 1, todayEarned: 0, todayDate: today(), pending: [] };
+  }
+  try {
+    const raw = localStorage.getItem(XP_CACHE_KEY);
+    if (!raw) return { total: 0, level: 1, todayEarned: 0, todayDate: today(), pending: [] };
+    const cache = JSON.parse(raw) as XPCache;
+    // Reset daily counter if new day
+    if (cache.todayDate !== today()) {
+      cache.todayEarned = 0;
+      cache.todayDate = today();
+    }
+    return cache;
+  } catch {
+    return { total: 0, level: 1, todayEarned: 0, todayDate: today(), pending: [] };
+  }
+}
+
+function saveCache(cache: XPCache): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(XP_CACHE_KEY, JSON.stringify(cache));
+}
+
+/** Calculate level from total XP (100 XP per level, scaling) */
+export function getLevelInfo(totalXP: number): { level: number; current: number; needed: number; progress: number } {
+  let level = 1;
+  let xpForNext = 100;
+  let remaining = totalXP;
+
+  while (remaining >= xpForNext) {
+    remaining -= xpForNext;
+    level++;
+    xpForNext = Math.floor(100 * (1 + (level - 1) * 0.15));
+  }
+
+  return {
+    level,
+    current: remaining,
+    needed: xpForNext,
+    progress: xpForNext > 0 ? remaining / xpForNext : 0,
+  };
+}
+
+/** Get current XP state from cache */
+export function getXPState(): { total: number; level: number; todayEarned: number; dailyLimit: number } {
+  const cache = loadCache();
+  const { level } = getLevelInfo(cache.total);
+  return { total: cache.total, level, todayEarned: cache.todayEarned, dailyLimit: DAILY_LIMIT };
+}
+
+/** Add XP — posts to server immediately, caches locally as backup */
+export async function addXP(source: XPSource): Promise<{ success: boolean; newTotal: number; xpAdded: number }> {
+  const amount = XP_TABLE[source];
+  const cache = loadCache();
+
+  // Daily limit check
+  if (cache.todayDate !== today()) {
+    cache.todayEarned = 0;
+    cache.todayDate = today();
+  }
+
+  if (cache.todayEarned + amount > DAILY_LIMIT) {
+    return { success: false, newTotal: cache.total, xpAdded: 0 };
+  }
+
+  // Optimistic local update
+  cache.total += amount;
+  cache.todayEarned += amount;
+  cache.level = getLevelInfo(cache.total).level;
+
+  // Try server POST immediately
+  try {
+    const token = getAccessToken();
+    if (token) {
+      const res = await fetch(`${apiBaseUrl()}/api/xp/add`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ source, amount, timestamp: Date.now() }),
+        signal: AbortSignal.timeout(5_000),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        // Server is source of truth — sync cache
+        cache.total = data.totalXP ?? cache.total;
+        cache.level = getLevelInfo(cache.total).level;
+        cache.pending = []; // Clear any pending
+        saveCache(cache);
+        return { success: true, newTotal: cache.total, xpAdded: amount };
+      }
+    }
+
+    // If server unreachable, queue for retry
+    cache.pending.push({ source, amount, timestamp: Date.now() });
+    saveCache(cache);
+    return { success: true, newTotal: cache.total, xpAdded: amount };
+  } catch {
+    // Queue for retry on next successful connection
+    cache.pending.push({ source, amount, timestamp: Date.now() });
+    saveCache(cache);
+    return { success: true, newTotal: cache.total, xpAdded: amount };
+  }
+}
+
+/** Flush pending XP entries to server (call on page load / visibility change) */
+export async function flushPendingXP(): Promise<void> {
+  const cache = loadCache();
+  if (cache.pending.length === 0) return;
+
+  const token = getAccessToken();
+  if (!token) return;
+
+  try {
+    const res = await fetch(`${apiBaseUrl()}/api/xp/sync`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ entries: cache.pending }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      cache.total = data.totalXP ?? cache.total;
+      cache.level = getLevelInfo(cache.total).level;
+      cache.pending = [];
+      saveCache(cache);
+    }
+  } catch {
+    // Will retry next time
+  }
+}
