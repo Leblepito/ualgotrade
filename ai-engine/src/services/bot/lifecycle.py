@@ -407,6 +407,12 @@ class LifecycleMixin:
 
         await asyncio.sleep(60)
 
+        # ── One-time startup flags ──
+        # After bot restart, in-memory flags are lost. Sealed trades in DB
+        # should have _orders_placed_once=True to prevent re-placement loops.
+        _startup_restore_done = False
+        _algo_migration_done = False
+
         while self.state.is_running:
             try:
                 if self.config.mode != BotMode.LIVE or not self._trading_client:
@@ -427,6 +433,36 @@ class LifecycleMixin:
                         pos_key = f"{p['symbol']}_{ps}"
                     pos_map[pos_key] = p
 
+                # ── One-time: cancel stale algo orders from pre-migration ──
+                if not _algo_migration_done:
+                    _algo_migration_done = True
+                    try:
+                        stale_algo = await self._trading_client.get_open_algo_orders()
+                        if stale_algo:
+                            logger.warning("[migration] Found %d stale algo orders — cancelling", len(stale_algo))
+                            for ao in stale_algo:
+                                algo_id = ao.get("algoId")
+                                sym = ao.get("symbol", "?")
+                                if algo_id:
+                                    try:
+                                        cp = self._trading_client._sign({"algoId": int(algo_id)})
+                                        import httpx
+                                        async with httpx.AsyncClient(timeout=10) as c:
+                                            r = await c.delete(
+                                                f"{self._trading_client.base_url}/fapi/v1/algoOrder",
+                                                params=cp,
+                                                headers=self._trading_client._headers(),
+                                            )
+                                            if r.is_success:
+                                                logger.info("[migration] Cancelled algo order %s on %s", algo_id, sym)
+                                            else:
+                                                logger.warning("[migration] Algo cancel %s: %s", algo_id, r.text[:100])
+                                    except Exception as e:
+                                        logger.warning("[migration] Algo cancel %s error: %s", algo_id, e)
+                            logger.info("[migration] Algo order cleanup complete")
+                    except Exception as e:
+                        logger.warning("[migration] Failed to fetch/cancel algo orders: %s", e)
+
                 # SL/TP are now regular STOP_MARKET/TAKE_PROFIT_MARKET orders,
                 # visible in get_open_orders(). No algo order fetch needed.
                 all_orders: dict[str, list[dict]] = {}
@@ -438,6 +474,23 @@ class LifecycleMixin:
                             all_orders.setdefault(sym, []).append(o)
                 except (ConnectionError, TimeoutError, OSError):
                     pass
+
+                # ── Startup: restore _orders_placed_once from seal DB ──
+                if not _startup_restore_done:
+                    _startup_restore_done = True
+                    for t in self.state.active_trades:
+                        if not getattr(t, '_orders_placed_once', False):
+                            # Check seal DB — sealed means orders were placed
+                            if hasattr(self, '_seal_guard') and self._seal_guard and t.trade_id:
+                                try:
+                                    can_mod = await self._seal_guard.can_modify_orders(t.trade_id)
+                                    if not can_mod:
+                                        t._orders_placed_once = True
+                                        t._sealed = True
+                                        logger.info("[startup] Restored _orders_placed_once for sealed trade %s %s",
+                                                    t.symbol, t.trade_id)
+                                except Exception:
+                                    pass
 
                 now = time.time()
                 state_changed = False
