@@ -222,16 +222,16 @@ async def test_create_limit_order_sends_correct_params(spot_client):
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_create_stop_loss_order_uses_algo_endpoint_for_futures(futures_client):
-    order_resp = {"algoId": 777, "status": "NEW"}
+async def test_create_stop_loss_order_uses_regular_endpoint_for_futures(futures_client):
+    order_resp = {"orderId": 777, "status": "NEW"}
     mock_post = AsyncMock(return_value=_mock_response(200, order_resp))
     with patch("httpx.AsyncClient") as MockClient:
         instance = MockClient.return_value.__aenter__.return_value
         instance.post = mock_post
         result = await futures_client.create_stop_loss_order("BTCUSDT", "SELL", 0.01, 63000.0)
-    assert result["algoId"] == 777
+    assert result["orderId"] == 777
     called_url = mock_post.call_args[0][0]
-    assert "/fapi/v1/algoOrder" in called_url
+    assert "/fapi/v1/order" in called_url
 
 
 @pytest.mark.asyncio
@@ -263,16 +263,16 @@ async def test_create_stop_loss_order_raises_on_error(futures_client):
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_create_take_profit_order_uses_algo_endpoint_for_futures(futures_client):
-    order_resp = {"algoId": 900, "status": "NEW"}
+async def test_create_take_profit_order_uses_regular_endpoint_for_futures(futures_client):
+    order_resp = {"orderId": 900, "status": "NEW"}
     mock_post = AsyncMock(return_value=_mock_response(200, order_resp))
     with patch("httpx.AsyncClient") as MockClient:
         instance = MockClient.return_value.__aenter__.return_value
         instance.post = mock_post
         result = await futures_client.create_take_profit_order("BTCUSDT", "SELL", 0.01, 68000.0)
-    assert result["algoId"] == 900
+    assert result["orderId"] == 900
     called_url = mock_post.call_args[0][0]
-    assert "/fapi/v1/algoOrder" in called_url
+    assert "/fapi/v1/order" in called_url
 
 
 # ---------------------------------------------------------------------------
