@@ -48,8 +48,8 @@ export default function AiSignals() {
   if (!data || data.length === 0) {
     return (
       <div className="flex items-center justify-center gap-2 py-6">
-        <Brain className="w-5 h-5 text-slate-700" />
-        <span className="text-[10px] text-slate-600 font-medium">No recent signals</span>
+        <Brain className="w-5 h-5 text-slate-500" />
+        <span className="text-[10px] text-slate-400 font-medium">No recent signals</span>
       </div>
     );
   }

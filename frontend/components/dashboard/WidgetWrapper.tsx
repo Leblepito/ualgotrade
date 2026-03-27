@@ -21,7 +21,7 @@ export default function WidgetWrapper({ title, children, onRemove, onMinimize, m
             <button
               type="button"
               onClick={onMinimize}
-              className="h-5 w-5 flex items-center justify-center rounded text-slate-600 hover:text-slate-300 hover:bg-white/[0.05] transition-colors duration-150"
+              className="h-5 w-5 flex items-center justify-center rounded text-slate-400 hover:text-slate-300 hover:bg-white/[0.05] transition-colors duration-150"
             >
               <Minimize2 className="h-3 w-3" />
             </button>
@@ -30,7 +30,7 @@ export default function WidgetWrapper({ title, children, onRemove, onMinimize, m
             <button
               type="button"
               onClick={onRemove}
-              className="h-5 w-5 flex items-center justify-center rounded text-slate-600 hover:text-[#ff3366] hover:bg-[#ff3366]/10 transition-colors duration-150"
+              className="h-5 w-5 flex items-center justify-center rounded text-slate-400 hover:text-[#ff3366] hover:bg-[#ff3366]/10 transition-colors duration-150"
             >
               <X className="h-3 w-3" />
             </button>

@@ -119,7 +119,7 @@ function CandleQuiz({ onClose, plan: _plan }: { onClose: () => void; plan: PlanC
           if (!answered) cls += "border-white/[0.06] bg-white/[0.02] text-slate-200 hover:bg-white/[0.06] hover:border-violet-500/40 cursor-pointer hover:scale-[1.02]";
           else if (opt === candle.name) cls += "border-emerald-500 bg-emerald-500/20 text-emerald-300 scale-[1.02]";
           else if (opt === chosen) cls += "border-rose-500 bg-rose-500/20 text-rose-300";
-          else cls += "border-white/[0.06] bg-white/[0.02] text-slate-600";
+          else cls += "border-white/[0.06] bg-white/[0.02] text-slate-400";
           return (
             <button key={opt} onClick={() => pick(opt)} className={cls}>{opt}</button>
           );
@@ -658,7 +658,7 @@ function WaveCounter({ onClose, plan: _plan }: { onClose: () => void; plan: Plan
             if (chosen === null) cls += "border-white/[0.06] bg-white/[0.02] text-slate-300 hover:bg-white/[0.06] hover:border-teal-500/40 hover:scale-[1.01]";
             else if (i === q.correct) cls += "border-emerald-500 bg-emerald-500/20 text-emerald-300";
             else if (i === chosen) cls += "border-rose-500 bg-rose-500/20 text-rose-300";
-            else cls += "border-white/[0.06] bg-white/[0.02] text-slate-600";
+            else cls += "border-white/[0.06] bg-white/[0.02] text-slate-400";
             return (
               <button key={i} onClick={() => pick(i)} disabled={chosen !== null} className={cls}>
                 {String.fromCharCode(65 + i)}. {opt}
@@ -753,7 +753,7 @@ function RiskRoulette({ onClose, plan: _plan }: { onClose: () => void; plan: Pla
       <p className="text-slate-200 text-sm font-semibold mb-1">
         What is the correct <span className="text-amber-400">position size</span> (in units/coins)?
       </p>
-      <p className="text-xs text-slate-600 mb-4">
+      <p className="text-xs text-slate-400 mb-4">
         Formula: Position Size = Risk Amount ÷ Stop Distance
       </p>
 
@@ -765,7 +765,7 @@ function RiskRoulette({ onClose, plan: _plan }: { onClose: () => void; plan: Pla
           disabled={submitted}
           placeholder="e.g. 0.0250"
           step="0.0001"
-          className="flex-1 rounded-xl bg-[#161b22] border border-white/[0.06] px-4 py-2.5 text-white text-sm placeholder:text-slate-600 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20"
+          className="flex-1 rounded-xl bg-[#161b22] border border-white/[0.06] px-4 py-2.5 text-white text-sm placeholder:text-slate-400 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20"
         />
         {!submitted && (
           <button
@@ -1062,7 +1062,7 @@ function DifficultyStars({ level }: { level: 1 | 2 | 3 }) {
       {[1, 2, 3].map((star) => (
         <svg
           key={star}
-          className={`w-3 h-3 ${star <= level ? "text-amber-400" : "text-slate-700"}`}
+          className={`w-3 h-3 ${star <= level ? "text-amber-400" : "text-slate-500"}`}
           viewBox="0 0 20 20"
           fill="currentColor"
         >

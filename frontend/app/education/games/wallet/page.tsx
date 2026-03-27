@@ -234,7 +234,7 @@ export default function WalletPage() {
                     <p className="text-sm font-semibold text-cyan-300 mt-2">
                       ${pkg.priceUsd.toFixed(2)}
                     </p>
-                    <p className="text-[10px] text-slate-600">
+                    <p className="text-[10px] text-slate-400">
                       ${(pkg.priceCents / pkg.coinAmount / 100).toFixed(4)}/coin
                     </p>
                   </button>
@@ -257,7 +257,7 @@ export default function WalletPage() {
                       setCustomAmount(e.target.value);
                       setSelectedPkg(null);
                     }}
-                    className="flex-1 rounded-xl bg-[#161b22] border border-white/[0.06] px-4 py-2.5 text-white text-sm placeholder:text-slate-600 focus:outline-none focus:border-cyan-400/50"
+                    className="flex-1 rounded-xl bg-[#161b22] border border-white/[0.06] px-4 py-2.5 text-white text-sm placeholder:text-slate-400 focus:outline-none focus:border-cyan-400/50"
                   />
                   {customCoinNum >= 100 && !selectedPkg && (
                     <span className="text-sm text-slate-300 whitespace-nowrap">
@@ -350,7 +350,7 @@ export default function WalletPage() {
                           {txTypeLabels[tx.type] ?? tx.type}
                         </span>
                         {tx.description && (
-                          <span className="text-xs text-slate-600 hidden sm:inline">
+                          <span className="text-xs text-slate-400 hidden sm:inline">
                             {tx.description}
                           </span>
                         )}
@@ -362,7 +362,7 @@ export default function WalletPage() {
                           {tx.amount > 0 ? "+" : ""}
                           {tx.amount.toLocaleString()}
                         </span>
-                        <span className="text-xs text-slate-600 tabular-nums w-20 text-right">
+                        <span className="text-xs text-slate-400 tabular-nums w-20 text-right">
                           {new Date(tx.createdAt).toLocaleDateString()}
                         </span>
                       </div>

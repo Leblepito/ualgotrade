@@ -95,7 +95,7 @@ function MetricCell({
       className="flex-1 min-w-[100px] px-4 py-2.5 border-r border-white/[0.04] last:border-r-0"
       style={{ borderLeft: `2px solid ${accent}20` }}
     >
-      <p className="text-[9px] text-slate-600 uppercase tracking-widest font-display mb-0.5">
+      <p className="text-[9px] text-slate-400 uppercase tracking-widest font-display mb-0.5">
         {label}
       </p>
       <p
@@ -105,7 +105,7 @@ function MetricCell({
         {value}
       </p>
       {subValue && (
-        <p className="text-[9px] font-mono-nums text-slate-600">{subValue}</p>
+        <p className="text-[9px] font-mono-nums text-slate-400">{subValue}</p>
       )}
     </div>
   );
@@ -137,7 +137,7 @@ function SignalHeatmapCompact({ signals }: SignalHeatmapCompactProps) {
   return (
     <div className="rounded-lg border border-white/[0.06] bg-[#0d1117] p-3 mb-4">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600 font-display">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 font-display">
           Signal Heatmap
         </span>
         <a
@@ -267,7 +267,7 @@ function AgentActivityTimeline({ signals, agentNames }: AgentActivityTimelinePro
   return (
     <div className="rounded-lg border border-white/[0.06] bg-[#0d1117] overflow-hidden">
       <div className="px-4 py-2.5 border-b border-white/[0.04]">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600 font-display">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 font-display">
           Agent Aktivite
         </span>
       </div>
@@ -293,13 +293,13 @@ function ActivityRow({ entry }: { entry: ActivityEntry }) {
       <span className="text-[10px] font-bold text-slate-400 capitalize font-display min-w-[80px] truncate">
         {agentLabel}
       </span>
-      <span className="text-[10px] text-slate-600 flex-1 truncate">
+      <span className="text-[10px] text-slate-400 flex-1 truncate">
         {entry.action}
         {entry.symbol && (
           <span className="ml-1 text-[#00f0ff]/60 font-mono-nums">{entry.symbol}</span>
         )}
       </span>
-      <span className="text-[9px] text-slate-700 font-mono-nums shrink-0">{timeSince}</span>
+      <span className="text-[9px] text-slate-500 font-mono-nums shrink-0">{timeSince}</span>
     </div>
   );
 }

@@ -137,7 +137,7 @@ export default function BotBetPage() {
                   placeholder="Enter bot trade ID"
                   value={tradeId}
                   onChange={(e) => setTradeId(e.target.value)}
-                  className="w-full rounded-xl border border-white/[0.06] bg-[#0d1117]/70 px-4 py-2.5 text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  className="w-full rounded-xl border border-white/[0.06] bg-[#0d1117]/70 px-4 py-2.5 text-sm text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
                 />
               </div>
 
@@ -196,7 +196,7 @@ export default function BotBetPage() {
                   onChange={(e) => setCustomAmount(e.target.value)}
                   min={100}
                   max={50000}
-                  className="w-full rounded-xl border border-white/[0.06] bg-[#0d1117]/70 px-4 py-2.5 text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  className="w-full rounded-xl border border-white/[0.06] bg-[#0d1117]/70 px-4 py-2.5 text-sm text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
                 />
               </div>
 

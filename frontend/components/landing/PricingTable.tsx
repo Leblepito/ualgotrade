@@ -169,7 +169,7 @@ function ComparisonCell({ value }: { value: boolean | string }) {
     );
   }
   return (
-    <X className="w-4.5 h-4.5 text-slate-600 mx-auto" strokeWidth={1.5} />
+    <X className="w-4.5 h-4.5 text-slate-400 mx-auto" strokeWidth={1.5} />
   );
 }
 

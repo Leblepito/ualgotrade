@@ -149,7 +149,7 @@ export default function PriceChart() {
               className={`px-1.5 py-0.5 rounded text-[9px] font-mono-nums font-bold transition-colors duration-150 ${
                 tf === timeframe
                   ? "bg-[#00f0ff]/15 text-[#00f0ff]"
-                  : "text-slate-600 hover:text-slate-400"
+                  : "text-slate-400 hover:text-slate-400"
               }`}
             >
               {tf}

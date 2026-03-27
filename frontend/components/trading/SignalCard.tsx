@@ -112,7 +112,7 @@ export function SignalCard(props: SignalCardProps) {
         {/* R:R badge */}
         <div className="flex items-center justify-between text-[10px]">
           <span className="text-slate-500">R:R <span className="text-[#00f0ff] font-bold">1:{rr.toFixed(1)}</span></span>
-          <div className="flex items-center gap-2 text-slate-600">
+          <div className="flex items-center gap-2 text-slate-400">
             <Clock className="w-3 h-3" />
             <span>{relativeTime(timestamp)}</span>
             <span className="font-mono">#{signalHash(timestamp)}</span>

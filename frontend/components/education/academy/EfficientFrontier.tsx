@@ -65,13 +65,13 @@ export default function EfficientFrontier() {
       <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-4">
         <div className="relative h-56">
           {/* Y axis label */}
-          <div className="absolute -left-1 top-0 bottom-0 flex flex-col justify-between text-[9px] text-slate-600">
+          <div className="absolute -left-1 top-0 bottom-0 flex flex-col justify-between text-[9px] text-slate-400">
             <span>{maxReturn}%</span>
             <span>{Math.round(maxReturn / 2)}%</span>
             <span>0%</span>
           </div>
           {/* X axis label */}
-          <div className="absolute left-8 right-0 bottom-0 flex justify-between text-[9px] text-slate-600 translate-y-4">
+          <div className="absolute left-8 right-0 bottom-0 flex justify-between text-[9px] text-slate-400 translate-y-4">
             <span>0%</span>
             <span>{Math.round(maxRisk / 2)}%</span>
             <span>{maxRisk}%</span>

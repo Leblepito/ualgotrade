@@ -49,7 +49,7 @@ export function ActivityFeed() {
       )}
       {events.map(e => (
         <div key={e.id} className="flex items-start gap-2 px-2 py-1.5 text-xs hover:bg-white/[0.02] rounded">
-          <span className="text-slate-600 shrink-0">{e.timestamp.toLocaleTimeString()}</span>
+          <span className="text-slate-400 shrink-0">{e.timestamp.toLocaleTimeString()}</span>
           <span className={severityColors[e.severity]}>{e.message}</span>
         </div>
       ))}

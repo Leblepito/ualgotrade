@@ -69,7 +69,7 @@ export default function RiskMonitor() {
           <span className="text-lg font-mono-nums font-bold text-white leading-tight">
             {data.dailyTradeCount}
           </span>
-          <span className="text-xs font-mono-nums text-slate-600">/10</span>
+          <span className="text-xs font-mono-nums text-slate-400">/10</span>
         </div>
         {/* Mini gauge */}
         <div className="w-full h-1 rounded-full bg-white/[0.06] overflow-hidden">

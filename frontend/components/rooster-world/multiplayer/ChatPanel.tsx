@@ -49,7 +49,7 @@ export function ChatPanel({ messages, onSend }: ChatPanelProps) {
             className="max-h-40 overflow-y-auto p-3 space-y-1"
           >
             {messages.length === 0 && (
-              <p className="text-[10px] text-slate-600">No messages yet...</p>
+              <p className="text-[10px] text-slate-400">No messages yet...</p>
             )}
             {messages.map((msg, i) => (
               <div key={i} className="text-[11px]">
@@ -64,7 +64,7 @@ export function ChatPanel({ messages, onSend }: ChatPanelProps) {
               value={input}
               onChange={(e) => setInput(e.target.value.slice(0, 200))}
               placeholder="Type a message..."
-              className="w-full rounded-lg border border-white/10 bg-white/[0.05] px-3 py-1.5 text-xs text-white placeholder:text-slate-600 focus:outline-none"
+              className="w-full rounded-lg border border-white/10 bg-white/[0.05] px-3 py-1.5 text-xs text-white placeholder:text-slate-400 focus:outline-none"
             />
           </form>
         </div>

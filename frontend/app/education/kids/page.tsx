@@ -172,7 +172,7 @@ function StarProgress({ total, completed, current }: { total: number; completed:
               ? "w-8 h-8 bg-indigo-500 text-white scale-125 shadow-lg shadow-indigo-500/40"
               : completed.has(i)
               ? "w-7 h-7 bg-emerald-500/30 border-2 border-emerald-400 text-emerald-300"
-              : "w-7 h-7 bg-white/[0.04] border border-white/[0.10] text-slate-600"
+              : "w-7 h-7 bg-white/[0.04] border border-white/[0.10] text-slate-400"
           }`}
         >
           {completed.has(i) ? "⭐" : i + 1}

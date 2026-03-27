@@ -234,7 +234,7 @@ export default function BacktestPageClient() {
             {/* Placeholder — Before Run */}
             {!hasResults && !running && (
               <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-16 flex flex-col items-center justify-center gap-3">
-                <BarChart3 className="w-12 h-12 text-slate-600" />
+                <BarChart3 className="w-12 h-12 text-slate-400" />
                 <p className="text-slate-400 text-sm font-medium">
                   Configure and run a backtest to see results
                 </p>

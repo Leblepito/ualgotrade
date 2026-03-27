@@ -54,7 +54,7 @@ export default function EducationError({ error, reset }: { error: Error & { dige
         </Link>
       </div>
       {isWebGL && (
-        <p className="text-[11px] text-slate-600 mt-6 max-w-sm">
+        <p className="text-[11px] text-slate-400 mt-6 max-w-sm">
           Tip: Try closing other browser tabs, updating your graphics drivers, or using Chrome/Edge for best WebGL support.
         </p>
       )}

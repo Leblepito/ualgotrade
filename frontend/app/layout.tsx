@@ -178,6 +178,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={cn("dark", "font-sans")} suppressHydrationWarning>
       <head>
+        <link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://data-api.binance.vision" />
         <link rel="preconnect" href="https://stream.binance.com" />
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('u2algo_theme');if(t==='light'){document.documentElement.classList.remove('dark');document.documentElement.classList.add('light')}}catch(e){}})()` }} />

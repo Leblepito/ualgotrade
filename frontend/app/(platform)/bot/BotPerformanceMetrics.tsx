@@ -14,7 +14,7 @@ function GradeBar({
   const total =
     distribution.A + distribution.B + distribution.C + distribution.rejected;
   if (total === 0)
-    return <p className="text-xs text-slate-600">No data yet</p>;
+    return <p className="text-xs text-slate-400">No data yet</p>;
 
   const grades = [
     { label: "A", count: distribution.A, color: "#00ff88" },
@@ -96,7 +96,7 @@ function RejectionReasons({ reasons }: { reasons: Record<string, number> }) {
         );
       })}
       {entries.length === 0 && (
-        <p className="text-xs text-slate-600">No rejections recorded</p>
+        <p className="text-xs text-slate-400">No rejections recorded</p>
       )}
     </div>
   );

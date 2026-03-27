@@ -39,7 +39,7 @@ function AIBotsTab() {
     return (
       <div className="py-12 text-center">
         <div className="h-5 w-5 mx-auto border-2 border-[#00f0ff]/40 border-t-[#00f0ff] rounded-full animate-spin mb-3" />
-        <span className="text-[10px] text-slate-600">Loading AI bots...</span>
+        <span className="text-[10px] text-slate-400">Loading AI bots...</span>
       </div>
     );
   }

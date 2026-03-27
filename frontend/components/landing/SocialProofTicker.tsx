@@ -57,7 +57,7 @@ export function SocialProofTicker() {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-[12px] text-slate-200 truncate">{notif.text}</p>
-          <p className="text-[9px] text-slate-600">{notif.time}</p>
+          <p className="text-[9px] text-slate-400">{notif.time}</p>
         </div>
         <div className="w-1.5 h-1.5 rounded-full animate-pulse shrink-0" style={{ backgroundColor: notif.accent }} />
       </div>

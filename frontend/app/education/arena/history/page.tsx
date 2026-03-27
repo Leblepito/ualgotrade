@@ -193,7 +193,7 @@ export default function ArenaHistoryPage() {
                       ${formatPrice(row.exitPrice)}
                     </td>
                     <td className="px-4 py-3 text-xs text-right text-slate-300 tabular-nums whitespace-nowrap">
-                      {row.amount.toLocaleString()} <span className="text-slate-600">u2c</span>
+                      {row.amount.toLocaleString()} <span className="text-slate-400">u2c</span>
                     </td>
                     <td className="px-4 py-3 text-xs text-center">
                       <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
@@ -205,9 +205,9 @@ export default function ArenaHistoryPage() {
                       </span>
                     </td>
                     <td className={`px-4 py-3 text-xs text-right tabular-nums font-bold whitespace-nowrap ${
-                      row.result === "Won" ? "text-[#00ff88]" : "text-slate-600"
+                      row.result === "Won" ? "text-[#00ff88]" : "text-slate-400"
                     }`}>
-                      {row.payout > 0 ? `+${row.payout.toLocaleString()}` : "0"} <span className="text-slate-600 font-normal">u2c</span>
+                      {row.payout > 0 ? `+${row.payout.toLocaleString()}` : "0"} <span className="text-slate-400 font-normal">u2c</span>
                     </td>
                   </tr>
                 ))}

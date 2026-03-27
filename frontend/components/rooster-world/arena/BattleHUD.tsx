@@ -330,7 +330,7 @@ function BattleLog({ entries }: { entries: BattleLogEntry[] }) {
     >
       {visible.map((entry, i) => (
         <div key={`${entry.turn}-${i}`} className="text-[11px] leading-tight">
-          <span className="text-slate-600 mr-1">T{entry.turn}:</span>
+          <span className="text-slate-400 mr-1">T{entry.turn}:</span>
           <span style={{ color: logColor(entry.type) }}>{entry.text}</span>
         </div>
       ))}
@@ -432,7 +432,7 @@ export default function BattleHUD({ state, onAction, playerSkills }: BattleHUDPr
                 Skills
               </div>
               {playerSkills.length === 0 && (
-                <span className="text-xs text-slate-600 px-1">No skills unlocked</span>
+                <span className="text-xs text-slate-400 px-1">No skills unlocked</span>
               )}
               {playerSkills.map((skill) => {
                 const onCd = skill.currentCooldown > 0;

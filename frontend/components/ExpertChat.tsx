@@ -421,7 +421,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
       )}
       {/* Disclaimer */}
       <div className="px-4 py-1">
-        <p className="text-[9px] text-slate-600 text-center">
+        <p className="text-[9px] text-slate-400 text-center">
           {t("chat_disclaimer")}
         </p>
       </div>
@@ -451,7 +451,7 @@ export const ExpertChat: React.FC<ExpertChatProps> = ({
   const inputOverrideNode = isGuest && guestQuestionUsed ? (
     <div className="px-3 py-3 border-t border-white/[0.06]">
       <div className="flex items-center justify-center gap-2 py-1">
-        <span className="text-xs text-slate-600">{t("chat_guest_more_questions")}</span>
+        <span className="text-xs text-slate-400">{t("chat_guest_more_questions")}</span>
         <a
           href="/auth"
           className="text-xs font-semibold text-[#00f0ff] hover:text-[#00f0ff]/80 underline underline-offset-2"

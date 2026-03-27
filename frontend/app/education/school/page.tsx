@@ -777,7 +777,7 @@ function ModuleQuiz({ quiz, onPass }: { quiz: typeof CURRICULUM[0]["quiz"]; onPa
               } else {
                 if (oi === q.a) cls += "border-emerald-500 bg-emerald-500/20 text-emerald-300";
                 else if (oi === answers[qi] && oi !== q.a) cls += "border-rose-500 bg-rose-500/20 text-rose-300";
-                else cls += "border-white/[0.06] bg-white/[0.02] text-slate-600";
+                else cls += "border-white/[0.06] bg-white/[0.02] text-slate-400";
               }
               return (
                 <button key={oi} disabled={submitted} onClick={() => setAnswers({ ...answers, [qi]: oi })} className={cls}>
@@ -944,13 +944,13 @@ function ModuleCard({ mod, index: _index, onComplete }: { mod: typeof CURRICULUM
           </div>
           <h3 className="text-base font-bold text-white leading-tight">{mod.title}</h3>
           <div className="flex items-center gap-3 mt-1.5 flex-wrap">
-            <span className="flex items-center gap-1 text-xs text-slate-600">
+            <span className="flex items-center gap-1 text-xs text-slate-400">
               <span>⏱</span> {mod.duration}
             </span>
-            <span className="flex items-center gap-1 text-xs text-slate-600">
+            <span className="flex items-center gap-1 text-xs text-slate-400">
               <span>⚡</span> +{mod.xp} XP
             </span>
-            <span className="flex items-center gap-1 text-xs text-slate-600">
+            <span className="flex items-center gap-1 text-xs text-slate-400">
               <span>📖</span> {mod.lessons.length} lessons
             </span>
           </div>
@@ -1006,8 +1006,8 @@ function ModuleCard({ mod, index: _index, onComplete }: { mod: typeof CURRICULUM
                     <span className="text-sm text-slate-200 font-medium">{lesson.title}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs text-slate-600">{lesson.duration}</span>
-                    <svg className="w-4 h-4 text-slate-600 group-hover:text-slate-300 group-hover:translate-x-0.5 transition-all" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <span className="text-xs text-slate-400">{lesson.duration}</span>
+                    <svg className="w-4 h-4 text-slate-400 group-hover:text-slate-300 group-hover:translate-x-0.5 transition-all" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                     </svg>
                   </div>

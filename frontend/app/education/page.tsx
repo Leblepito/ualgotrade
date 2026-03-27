@@ -226,7 +226,7 @@ function ContinueSection({ xp }: { xp: number }) {
                             />
                         </div>
                         {nextLevel && (
-                            <div className="text-[10px] text-slate-600">
+                            <div className="text-[10px] text-slate-400">
                                 {(nextLevel.min - xp).toLocaleString()} XP to unlock {nextLevel.title}
                             </div>
                         )}
@@ -246,7 +246,7 @@ function ContinueSection({ xp }: { xp: number }) {
                                    <Target className="w-5 h-5 text-yellow-400" strokeWidth={1.5} />}
                                 </div>
                                 <span className="text-[10px] font-semibold text-slate-300 whitespace-nowrap">{g.name}</span>
-                                <span className="text-[10px] text-slate-600">{g.lastScore}</span>
+                                <span className="text-[10px] text-slate-400">{g.lastScore}</span>
                             </Link>
                         ))}
                         <Link
@@ -255,7 +255,7 @@ function ContinueSection({ xp }: { xp: number }) {
                         >
                             <div className="group-hover:scale-110 transition-transform"><Gamepad2 className="w-5 h-5 text-violet-400" strokeWidth={1.5} /></div>
                             <span className="text-[10px] font-semibold text-violet-300 whitespace-nowrap">All Games</span>
-                            <span className="text-[10px] text-slate-600">7 total</span>
+                            <span className="text-[10px] text-slate-400">7 total</span>
                         </Link>
                     </div>
                 </div>
@@ -371,7 +371,7 @@ function ProgressLeaderboard() {
                                     />
                                 </div>
                                 {nextLevel && (
-                                    <div className="text-[10px] text-slate-600 mt-1.5">
+                                    <div className="text-[10px] text-slate-400 mt-1.5">
                                         {(nextLevel.min - xp).toLocaleString()} XP to {nextLevel.title}
                                     </div>
                                 )}
@@ -396,16 +396,16 @@ function ProgressLeaderboard() {
                                         <div className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 ${
                                             xp >= l.min
                                                 ? "bg-[var(--u2-edu-accent)] text-white"
-                                                : "bg-white/[0.04] border border-white/[0.06] text-slate-600"
+                                                : "bg-white/[0.04] border border-white/[0.06] text-slate-400"
                                         }`}>
                                             {xp >= l.min ? "✓" : l.level}
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                            <div className={`text-[10px] font-semibold truncate ${xp >= l.min ? "text-slate-300" : "text-slate-600"}`}>
+                                            <div className={`text-[10px] font-semibold truncate ${xp >= l.min ? "text-slate-300" : "text-slate-400"}`}>
                                                 {l.title}
                                             </div>
                                         </div>
-                                        <div className={`text-[10px] tabular-nums shrink-0 ${xp >= l.min ? "text-[var(--u2-edu-accent)]" : "text-slate-700"}`}>
+                                        <div className={`text-[10px] tabular-nums shrink-0 ${xp >= l.min ? "text-[var(--u2-edu-accent)]" : "text-slate-500"}`}>
                                             {l.min === 0 ? "Start" : l.min.toLocaleString()}
                                         </div>
                                     </div>
@@ -453,9 +453,9 @@ function ProgressLeaderboard() {
                             </div>
                         ) : leaderboard.length === 0 ? (
                             <div className="py-12 text-center">
-                                <div className="mb-3 flex justify-center"><Trophy className="w-8 h-8 text-slate-600" strokeWidth={1.5} /></div>
+                                <div className="mb-3 flex justify-center"><Trophy className="w-8 h-8 text-slate-400" strokeWidth={1.5} /></div>
                                 <p className="text-sm text-slate-500">No traders on the board yet.</p>
-                                <p className="text-xs text-slate-600 mt-1">Be the first to earn XP!</p>
+                                <p className="text-xs text-slate-400 mt-1">Be the first to earn XP!</p>
                             </div>
                         ) : (
                             <div className="divide-y divide-white/[0.04]">
@@ -473,7 +473,7 @@ function ProgressLeaderboard() {
                                             {i === 0 ? <Trophy className="w-4 h-4 text-yellow-400 mx-auto" strokeWidth={1.5} /> :
                                              i === 1 ? <Trophy className="w-4 h-4 text-slate-300 mx-auto" strokeWidth={1.5} /> :
                                              i === 2 ? <Trophy className="w-4 h-4 text-amber-600 mx-auto" strokeWidth={1.5} /> :
-                                             <span className="text-xs font-bold text-slate-600">#{entry.rank}</span>}
+                                             <span className="text-xs font-bold text-slate-400">#{entry.rank}</span>}
                                         </div>
 
                                         {/* Avatar */}
@@ -503,7 +503,7 @@ function ProgressLeaderboard() {
                                             <div className="text-sm font-bold text-[var(--u2-edu-accent)] tabular-nums">
                                                 {entry.xpTotal.toLocaleString()}
                                             </div>
-                                            <div className="text-[10px] text-slate-600">XP</div>
+                                            <div className="text-[10px] text-slate-400">XP</div>
                                         </div>
                                     </div>
                                 ))}
@@ -665,7 +665,7 @@ export default function EducationPage() {
                                         <div className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 ${
                                             mod.done
                                                 ? "bg-emerald-500 text-white"
-                                                : "bg-white/[0.04] border border-white/[0.10] text-slate-600"
+                                                : "bg-white/[0.04] border border-white/[0.10] text-slate-400"
                                         }`}>
                                             {mod.done ? "✓" : i + 1}
                                         </div>

@@ -121,7 +121,7 @@ export default function StrategyCard({ strategy }: StrategyCardProps) {
         )}
 
         {/* Date */}
-        <p className="text-[10px] text-slate-600 mt-3 font-mono">
+        <p className="text-[10px] text-slate-400 mt-3 font-mono">
           {new Date(strategy.created_at).toLocaleDateString()}
         </p>
       </div>

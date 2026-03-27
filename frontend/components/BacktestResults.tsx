@@ -29,13 +29,13 @@ export function BacktestResults({ result }: BacktestResultsProps) {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 className="font-semibold text-white font-display">Backtest Results</h2>
-            <p className="text-xs text-slate-600 mt-0.5 font-mono-nums">
+            <p className="text-xs text-slate-400 mt-0.5 font-mono-nums">
               {result.symbol} | {result.timeframe} | {result.strategyUsed}
             </p>
           </div>
           <div className="flex items-center gap-4">
             <div className="text-right">
-              <div className="text-xs text-slate-600 font-display">Final Balance</div>
+              <div className="text-xs text-slate-400 font-display">Final Balance</div>
               <div className="text-lg font-bold text-white font-mono-nums">{formatCurrency(result.finalBalance)}</div>
             </div>
             <div className={`px-3 py-1.5 rounded-lg ${isProfitable ? "bg-[#00ff88]/10 text-[#00ff88]" : "bg-[#ff3366]/10 text-[#ff3366]"}`}>
@@ -138,7 +138,7 @@ function OverviewTab({ result }: { result: BacktestResult }) {
         <div className="space-y-3">
           <div>
             <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-600 font-display">Win Rate</span>
+              <span className="text-slate-400 font-display">Win Rate</span>
               <span className="text-slate-400 font-mono-nums">{result.winRate.toFixed(1)}%</span>
             </div>
             <div className="h-3 bg-[#0d1117] rounded-full overflow-hidden flex">
@@ -158,7 +158,7 @@ function OverviewTab({ result }: { result: BacktestResult }) {
           </div>
 
           <div className="pt-3 border-t border-white/[0.06]">
-            <div className="text-xs text-slate-600 mb-2 font-display">Exit Reasons</div>
+            <div className="text-xs text-slate-400 mb-2 font-display">Exit Reasons</div>
             <div className="flex gap-4">
               {["TP", "SL", "Signal", "EndOfData"].map((reason) => {
                 const count = result.trades.filter((t) => t.exitReason === reason).length;
@@ -166,7 +166,7 @@ function OverviewTab({ result }: { result: BacktestResult }) {
                 return (
                   <div key={reason} className="text-center">
                     <div className="text-lg font-semibold text-white font-mono-nums">{count}</div>
-                    <div className="text-xs text-slate-600 font-display">{reason}</div>
+                    <div className="text-xs text-slate-400 font-display">{reason}</div>
                   </div>
                 );
               })}
@@ -199,9 +199,9 @@ function MetricCard({
 
   return (
     <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
-      <div className="text-xs text-slate-600 mb-1 font-display">{label}</div>
+      <div className="text-xs text-slate-400 mb-1 font-display">{label}</div>
       <div className={`text-lg font-bold font-mono-nums ${colorClass}`}>{value}</div>
-      <div className="text-xs text-slate-600 mt-0.5 font-mono-nums">{subValue}</div>
+      <div className="text-xs text-slate-400 mt-0.5 font-mono-nums">{subValue}</div>
     </div>
   );
 }
@@ -217,7 +217,7 @@ function StatRow({
 }) {
   return (
     <div className="flex justify-between items-center">
-      <span className="text-sm text-slate-600">{label}</span>
+      <span className="text-sm text-slate-400">{label}</span>
       <span className={`text-sm font-medium font-mono-nums ${valueColor}`}>{value}</span>
     </div>
   );

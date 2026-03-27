@@ -70,7 +70,7 @@ export function NotificationBanner() {
           </div>
           <button
             onClick={handleDismiss}
-            className="text-slate-600 hover:text-white transition-colors text-sm"
+            className="text-slate-400 hover:text-white transition-colors text-sm"
           >
             ×
           </button>

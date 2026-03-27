@@ -84,11 +84,11 @@ function IndicatorSettings({
   return (
     <div className="mt-2 p-3 rounded-lg bg-black/40 border border-white/[0.06] space-y-2">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px] uppercase tracking-widest text-slate-600">Parameters</span>
+        <span className="text-[10px] uppercase tracking-widest text-slate-400">Parameters</span>
         <button
           type="button"
           onClick={onClose}
-          className="text-slate-600 hover:text-slate-400 transition-colors"
+          className="text-slate-400 hover:text-slate-400 transition-colors"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
@@ -100,7 +100,7 @@ function IndicatorSettings({
           <div className="flex-1 min-w-0">
             <div className="text-xs text-slate-400">{param.label}</div>
             {param.description && (
-              <div className="text-[10px] text-slate-600 truncate">{param.description}</div>
+              <div className="text-[10px] text-slate-400 truncate">{param.description}</div>
             )}
           </div>
           <ParameterInput
@@ -128,7 +128,7 @@ export const ActiveIndicators: React.FC<ActiveIndicatorsProps> = ({
 
   if (activeIndicators.length === 0) {
     return (
-      <div className="text-xs text-slate-600 italic py-2">
+      <div className="text-xs text-slate-400 italic py-2">
         No active indicators. Select from the library.
       </div>
     );

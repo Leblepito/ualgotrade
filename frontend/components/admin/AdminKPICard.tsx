@@ -65,7 +65,7 @@ export function AdminKPICard({
         <div>
           <div className="text-2xl font-bold text-white tabular-nums">{value}</div>
           {previousValue && (
-            <div className="text-[10px] text-slate-600 mt-0.5">prev: {previousValue}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">prev: {previousValue}</div>
           )}
         </div>
 

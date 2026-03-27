@@ -250,11 +250,11 @@ export default function MarketPacManPage() {
                 <div className="bg-white/[0.02] rounded-xl p-4 mb-4 border border-white/[0.06] space-y-3">
                   <div className="flex justify-between items-center">
                     <div>
-                      <p className="text-[10px] text-slate-600 uppercase font-bold mb-0.5">Score</p>
+                      <p className="text-[10px] text-slate-400 uppercase font-bold mb-0.5">Score</p>
                       <p className="text-3xl font-black text-[#00ff88] tabular-nums">{score}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-[10px] text-slate-600 uppercase font-bold mb-0.5">Time</p>
+                      <p className="text-[10px] text-slate-400 uppercase font-bold mb-0.5">Time</p>
                       <p className="text-xl font-black text-white tabular-nums">
                         {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")}
                       </p>

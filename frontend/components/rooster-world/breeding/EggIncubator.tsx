@@ -275,7 +275,7 @@ export function EggIncubator({ eggs, onHatch, onNameChick }: EggIncubatorProps) 
                       value={chickName}
                       onChange={(e) => setChickName(e.target.value.slice(0, 20))}
                       placeholder="Name your chick..."
-                      className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-white/20"
+                      className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-white/20"
                     />
                     <button
                       onClick={() => handleNameSubmit(egg.id)}

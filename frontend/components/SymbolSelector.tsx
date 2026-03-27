@@ -152,7 +152,7 @@ export const SymbolSelector: React.FC<SymbolSelectorProps> = ({ currentSymbol, o
         </div>
 
         <svg
-          className={`absolute right-4 w-5 h-5 text-slate-600 transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}
+          className={`absolute right-4 w-5 h-5 text-slate-400 transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -170,19 +170,19 @@ export const SymbolSelector: React.FC<SymbolSelectorProps> = ({ currentSymbol, o
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search symbols..."
-              className="w-full rounded-lg border border-white/[0.06] bg-black/50 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-600 outline-none focus:border-[#00f0ff]/40"
+              className="w-full rounded-lg border border-white/[0.06] bg-black/50 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-400 outline-none focus:border-[#00f0ff]/40"
             />
           </div>
 
           <div className="max-h-80 overflow-y-auto">
             {loading && (
-              <div className="px-3 py-4 text-sm text-slate-600 text-center">Loading symbols...</div>
+              <div className="px-3 py-4 text-sm text-slate-400 text-center">Loading symbols...</div>
             )}
 
             {/* Show search results when typing */}
             {query.trim() ? (
               filtered.length === 0 ? (
-                <div className="px-3 py-4 text-sm text-slate-600 text-center">No symbols found</div>
+                <div className="px-3 py-4 text-sm text-slate-400 text-center">No symbols found</div>
               ) : (
                 filtered.map((sym) => (
                   <SymbolRow
@@ -290,7 +290,7 @@ function SymbolRow({
           onToggleFavorite(symbol);
         }}
         className={`p-1.5 rounded-md transition-colors ${
-          isFavorite ? "text-yellow-400 hover:text-yellow-300" : "text-slate-700 hover:text-slate-400"
+          isFavorite ? "text-yellow-400 hover:text-yellow-300" : "text-slate-500 hover:text-slate-400"
         }`}
         title={isFavorite ? "Remove from favorites" : "Add to favorites"}
       >

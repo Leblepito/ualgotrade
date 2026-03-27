@@ -102,7 +102,7 @@ export default function ExchangeConnect({ onConnect }: ExchangeConnectProps) {
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="Enter your Binance API key"
-              className="w-full px-4 py-2.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-white text-sm placeholder:text-slate-600 focus:outline-none focus:border-[#00f0ff]/40"
+              className="w-full px-4 py-2.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-white text-sm placeholder:text-slate-400 focus:outline-none focus:border-[#00f0ff]/40"
             />
           </div>
           <div>
@@ -112,7 +112,7 @@ export default function ExchangeConnect({ onConnect }: ExchangeConnectProps) {
               value={apiSecret}
               onChange={(e) => setApiSecret(e.target.value)}
               placeholder="Enter your Binance API secret"
-              className="w-full px-4 py-2.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-white text-sm placeholder:text-slate-600 focus:outline-none focus:border-[#00f0ff]/40"
+              className="w-full px-4 py-2.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-white text-sm placeholder:text-slate-400 focus:outline-none focus:border-[#00f0ff]/40"
             />
           </div>
 

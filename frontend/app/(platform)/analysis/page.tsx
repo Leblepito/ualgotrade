@@ -292,9 +292,9 @@ export default function AnalysisPage() {
                     </span>
                     <div className="text-[10px] text-[var(--u2-text-muted)] font-mono-nums">
                       Entry: <span className="text-[var(--u2-text-primary)]">${selectedPosition.entry_price.toLocaleString()}</span>
-                      <span className="mx-2 text-slate-700">|</span>
+                      <span className="mx-2 text-slate-500">|</span>
                       {selectedPosition.leverage}x
-                      <span className="mx-2 text-slate-700">|</span>
+                      <span className="mx-2 text-slate-500">|</span>
                       Qty: {selectedPosition.position_amt}
                     </div>
                   </div>
@@ -429,7 +429,7 @@ export default function AnalysisPage() {
                               topSetup.direction === "LONG" ? "bg-[#00ff88]/10 text-[#00ff88]" : "bg-[#ff3366]/10 text-[#ff3366]"
                             }`}>{topSetup.direction}</span>
                           ) : (
-                            <span className="text-[9px] text-slate-600">—</span>
+                            <span className="text-[9px] text-slate-400">—</span>
                           )}
                         </div>
                         {isLoading ? (
@@ -441,7 +441,7 @@ export default function AnalysisPage() {
                           <>
                             <p className="text-[10px] font-mono-nums" style={{ color: "var(--u2-text-muted)" }}>
                               Conf: <span className="text-[#00f0ff] font-bold">{(topSetup.confidence * 100).toFixed(0)}%</span>
-                              <span className="mx-1.5 text-slate-700">·</span>
+                              <span className="mx-1.5 text-slate-500">·</span>
                               R:R: <span className="text-[#ffaa00] font-bold">{topSetup.risk_reward?.toFixed(1) ?? "—"}x</span>
                             </p>
                             <p className="text-[10px] font-mono-nums mt-1" style={{ color: "var(--u2-text-muted)" }}>

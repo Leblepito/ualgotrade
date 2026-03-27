@@ -155,7 +155,7 @@ export function BacktestSettings({
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-semibold text-white font-display">Backtest Settings</h2>
           {backtestLimitText && (
-            <span className="text-[11px] font-medium text-slate-600 font-mono-nums">{backtestLimitText}</span>
+            <span className="text-[11px] font-medium text-slate-400 font-mono-nums">{backtestLimitText}</span>
           )}
         </div>
       </div>
@@ -182,7 +182,7 @@ export function BacktestSettings({
                   title={locked ? "Pro/Premium required" : `Apply ${p.name} preset`}
                   className={`px-3 py-1.5 rounded text-xs border transition-all font-display ${
                     locked
-                      ? "border-white/5 text-slate-600 cursor-not-allowed"
+                      ? "border-white/5 text-slate-400 cursor-not-allowed"
                       : "border-white/10 text-white hover:bg-white/5 cursor-pointer"
                   }`}
                 >
@@ -303,7 +303,7 @@ export function BacktestSettings({
                       <div className={`text-sm font-medium ${formState.signalType === strategy.id ? "text-[#00f0ff]" : "text-slate-400"}`}>
                         {strategy.name}
                       </div>
-                      <div className="text-xs text-slate-600 mt-0.5">{strategy.description}</div>
+                      <div className="text-xs text-slate-400 mt-0.5">{strategy.description}</div>
                     </button>
                   ))}
                 </div>
@@ -318,7 +318,7 @@ export function BacktestSettings({
             <div>
               <label className="block text-xs font-medium text-slate-400 mb-2 font-display">
                 Select Indicators & Algorithms
-                <span className="text-slate-600 font-normal ml-1 font-mono-nums">
+                <span className="text-slate-400 font-normal ml-1 font-mono-nums">
                   ({formState.multiStrategies.length} selected)
                 </span>
               </label>
@@ -357,7 +357,7 @@ export function BacktestSettings({
                               <div className={`text-xs font-medium ${selected ? "text-purple-300" : "text-slate-400"}`}>
                                 {strat.name}
                               </div>
-                              <div className="text-[10px] text-slate-600 truncate">{strat.description}</div>
+                              <div className="text-[10px] text-slate-400 truncate">{strat.description}</div>
                             </div>
                           </button>
                         );
@@ -387,7 +387,7 @@ export function BacktestSettings({
                   </button>
                 ))}
               </div>
-              <p className="text-[10px] text-slate-600 mt-1.5">
+              <p className="text-[10px] text-slate-400 mt-1.5">
                 {formState.confluenceMode === "AND" && "All selected indicators must agree on direction"}
                 {formState.confluenceMode === "OR" && "Any indicator signal triggers a trade"}
                 {formState.confluenceMode === "THRESHOLD" && "At least N indicators must agree"}

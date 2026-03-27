@@ -190,7 +190,7 @@ export default function TermsOfServicePage() {
             <p className="mt-2 text-sm text-slate-400">
               These terms govern your use of U2Algo. By accessing or using the site, you agree to these terms.
             </p>
-            <p className="mt-1 text-xs text-slate-600 font-mono">
+            <p className="mt-1 text-xs text-slate-400 font-mono">
               Last updated: March 2026
             </p>
 
@@ -202,7 +202,7 @@ export default function TermsOfServicePage() {
               >
                 Expand all
               </button>
-              <span className="text-slate-700">|</span>
+              <span className="text-slate-500">|</span>
               <button
                 onClick={collapseAll}
                 className="text-xs text-slate-500 hover:text-slate-300 transition-colors"
@@ -280,7 +280,7 @@ export default function TermsOfServicePage() {
 
             {/* Legal note */}
             <div className="mt-8 text-center">
-              <p className="text-[10px] text-slate-600">
+              <p className="text-[10px] text-slate-400">
                 U2Algo is operated by AntiGravity Ventures. Phuket, Thailand.
               </p>
             </div>

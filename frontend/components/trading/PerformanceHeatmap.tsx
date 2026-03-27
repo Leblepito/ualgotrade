@@ -355,7 +355,7 @@ export function PerformanceHeatmap({
           ))}
         </div>
         <span className="text-[11px] text-slate-500">More</span>
-        <span className="text-[11px] text-slate-600 ml-2">
+        <span className="text-[11px] text-slate-400 ml-2">
           {formatUSD(Math.round(p20), true)} → 0 → {formatUSD(Math.round(p80), true)}
         </span>
       </div>

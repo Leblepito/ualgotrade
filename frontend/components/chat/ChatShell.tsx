@@ -126,7 +126,7 @@ function DefaultMessageBubble({
         )}
         <div className="whitespace-pre-wrap">{msg.content}</div>
         {msg.timestamp && (
-          <div className="text-[9px] text-slate-600 mt-1">
+          <div className="text-[9px] text-slate-400 mt-1">
             {msg.timestamp.toLocaleTimeString([], {
               hour: "2-digit",
               minute: "2-digit",

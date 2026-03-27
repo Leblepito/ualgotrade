@@ -106,7 +106,7 @@ export function CharacterCreation({ onComplete }: CharacterCreationProps) {
                     ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
                     : s < step || (s <= 2)
                       ? "text-slate-500 hover:text-slate-400 border border-white/5"
-                      : "text-slate-600 border border-white/5 opacity-50"
+                      : "text-slate-400 border border-white/5 opacity-50"
                 }`}
               >
                 <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
@@ -114,7 +114,7 @@ export function CharacterCreation({ onComplete }: CharacterCreationProps) {
                     ? "bg-amber-500 text-black"
                     : step > s
                       ? "bg-amber-500/30 text-amber-400"
-                      : "bg-white/5 text-slate-600"
+                      : "bg-white/5 text-slate-400"
                 }`}>
                   {step > s ? "\u2713" : s}
                 </span>
@@ -141,10 +141,10 @@ export function CharacterCreation({ onComplete }: CharacterCreationProps) {
                     value={name}
                     onChange={(e) => setName(e.target.value.slice(0, 20))}
                     placeholder="Enter a legendary name..."
-                    className="w-full rounded-xl border border-amber-500/30 bg-white/[0.03] px-4 py-3.5 text-white placeholder:text-slate-600 focus:border-amber-400/60 focus:outline-none focus:ring-1 focus:ring-amber-400/20 transition-all"
+                    className="w-full rounded-xl border border-amber-500/30 bg-white/[0.03] px-4 py-3.5 text-white placeholder:text-slate-400 focus:border-amber-400/60 focus:outline-none focus:ring-1 focus:ring-amber-400/20 transition-all"
                     autoFocus
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-600">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">
                     {name.length}/20
                   </span>
                 </div>
@@ -309,7 +309,7 @@ export function CharacterCreation({ onComplete }: CharacterCreationProps) {
             <div className="flex h-full items-center justify-center">
               <div className="text-center">
                 <div className="text-6xl mb-4 opacity-30">&#x9E21;</div>
-                <p className="text-slate-600 text-sm">Select a breed to preview</p>
+                <p className="text-slate-400 text-sm">Select a breed to preview</p>
               </div>
             </div>
           )}

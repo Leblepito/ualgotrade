@@ -55,8 +55,8 @@ export default function ActiveBots() {
   if (!data || data.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 py-6">
-        <Bot className="w-7 h-7 text-slate-700" />
-        <span className="text-[10px] text-slate-600 font-medium">No active bots</span>
+        <Bot className="w-7 h-7 text-slate-500" />
+        <span className="text-[10px] text-slate-400 font-medium">No active bots</span>
       </div>
     );
   }

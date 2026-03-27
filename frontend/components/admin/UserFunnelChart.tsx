@@ -51,7 +51,7 @@ export function UserFunnelChart({ stages, title = "User Conversion Funnel" }: Us
                 <div className="flex items-center justify-center py-1">
                   <div className="flex items-center gap-2">
                     <div className="w-px h-3 bg-white/[0.08]" />
-                    <span className="text-[9px] text-slate-600 tabular-nums">{conversionPct}% converted</span>
+                    <span className="text-[9px] text-slate-400 tabular-nums">{conversionPct}% converted</span>
                     <div className="w-px h-3 bg-white/[0.08]" />
                   </div>
                 </div>

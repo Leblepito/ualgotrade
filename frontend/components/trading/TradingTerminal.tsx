@@ -409,11 +409,11 @@ export default function TradingTerminal({
           ) : (
             <div className="flex flex-col items-center justify-center h-[400px] gap-3">
               <div className="p-4 rounded-2xl bg-white/[0.03] border border-dashed border-white/[0.12]">
-                <BarChart2 size={36} className="text-slate-600" />
+                <BarChart2 size={36} className="text-slate-400" />
               </div>
               <div className="text-center">
                 <p className="text-sm text-slate-500">Chart Area</p>
-                <p className="text-xs text-slate-600 mt-0.5">
+                <p className="text-xs text-slate-400 mt-0.5">
                   Pass <code className="text-slate-500">children</code> to render a chart
                 </p>
               </div>
@@ -472,7 +472,7 @@ export default function TradingTerminal({
         {positionsExpanded && (
           <>
             {positions.length === 0 ? (
-              <div className="flex items-center justify-center py-8 text-slate-600 text-sm">
+              <div className="flex items-center justify-center py-8 text-slate-400 text-sm">
                 No open positions
               </div>
             ) : (

@@ -217,7 +217,7 @@ export default function RankingBoard({ onClose }: RankingBoardProps) {
                 ? "text-emerald-400"
                 : entry.rankChange === "down"
                   ? "text-red-400"
-                  : "text-slate-600";
+                  : "text-slate-400";
 
             return (
               <tr
@@ -246,7 +246,7 @@ export default function RankingBoard({ onClose }: RankingBoardProps) {
                 <td className="py-2.5 px-2 text-right text-yellow-400 font-semibold">{entry.elo}</td>
                 <td className="py-2.5 px-2 text-right text-slate-400">
                   <span className="text-emerald-400">{entry.wins}</span>
-                  <span className="text-slate-600">/</span>
+                  <span className="text-slate-400">/</span>
                   <span className="text-red-400">{entry.losses}</span>
                 </td>
                 <td className="py-2.5 px-2 text-right text-slate-300">{wr}%</td>

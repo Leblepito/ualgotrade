@@ -403,11 +403,11 @@ export default function FundingRateSubChart({
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
             Aggregated Funding Rate
           </span>
-          <span className="text-[10px] text-slate-600">|</span>
+          <span className="text-[10px] text-slate-400">|</span>
           <span className="text-[10px] text-[#00f0ff]/80 font-medium">SMA({smaPeriod})</span>
           {exchangeCount > 0 && (
             <>
-              <span className="text-[10px] text-slate-600">|</span>
+              <span className="text-[10px] text-slate-400">|</span>
               <span className="text-[10px] text-slate-500 font-medium">{exchangeCount} exchanges</span>
             </>
           )}
@@ -415,19 +415,19 @@ export default function FundingRateSubChart({
         {aggregated && (
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1">
-              <span className="text-[9px] text-slate-600 uppercase">Current</span>
+              <span className="text-[9px] text-slate-400 uppercase">Current</span>
               <span className={`text-[11px] font-mono font-bold ${rateColor(currentRate)}`}>
                 {currentRate >= 0 ? "+" : ""}{currentRate.toFixed(4)}%
               </span>
             </div>
             <div className="flex items-center gap-1">
-              <span className="text-[9px] text-slate-600 uppercase">Predicted</span>
+              <span className="text-[9px] text-slate-400 uppercase">Predicted</span>
               <span className={`text-[11px] font-mono font-bold ${rateColor(predictedRate)}`}>
                 {predictedRate >= 0 ? "+" : ""}{predictedRate.toFixed(4)}%
               </span>
             </div>
-            <span className="text-[9px] text-slate-600 italic">OI-Weighted</span>
-            <span className="text-[10px] text-slate-600">|</span>
+            <span className="text-[9px] text-slate-400 italic">OI-Weighted</span>
+            <span className="text-[10px] text-slate-400">|</span>
             {currentRate >= 0 ? (
               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#00ff88]/10 text-[#00ff88] uppercase tracking-wide">
                 Bullish

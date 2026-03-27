@@ -411,7 +411,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                                 <div className="space-y-1">
                                     <div className="flex items-center justify-between">
-                                        <label className="text-[10px] uppercase text-slate-600 font-bold tracking-wider">Expiration Time</label>
+                                        <label className="text-[10px] uppercase text-slate-400 font-bold tracking-wider">Expiration Time</label>
                                         <label className="flex items-center gap-1.5 cursor-pointer">
                                             <input
                                                 type="checkbox"
@@ -478,7 +478,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                                 <div className="space-y-1">
                                     <div className="flex items-center justify-between">
-                                        <label className="text-[10px] uppercase text-slate-600 font-bold tracking-wider">Expiration Time</label>
+                                        <label className="text-[10px] uppercase text-slate-400 font-bold tracking-wider">Expiration Time</label>
                                         <label className="flex items-center gap-1.5 cursor-pointer">
                                             <input
                                                 type="checkbox"
@@ -513,7 +513,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                         <TabPanel id="setup" activeTab={tab}>
                             <div className="space-y-3">
-                                <p className="text-[10px] uppercase text-slate-600 font-bold tracking-wider">Select Strategies (min 2)</p>
+                                <p className="text-[10px] uppercase text-slate-400 font-bold tracking-wider">Select Strategies (min 2)</p>
                                 <div className="space-y-2 max-h-44 overflow-y-auto border border-white/[0.06] rounded-lg p-2">
                                     {Object.entries(
                                         SETUP_STRATEGIES.reduce<Record<string, SetupStrategy[]>>((acc, s) => {
@@ -522,7 +522,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                         }, {})
                                     ).map(([group, items]) => (
                                         <div key={group}>
-                                            <p className="text-[10px] text-slate-600 font-semibold uppercase tracking-wider mb-1">{group}</p>
+                                            <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1">{group}</p>
                                             <div className="space-y-0.5 ml-1">
                                                 {items.map((s) => (
                                                     <label
@@ -581,7 +581,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                                 <div className="space-y-1">
                                     <div className="flex items-center justify-between">
-                                        <label className="text-[10px] uppercase text-slate-600 font-bold tracking-wider">Expiration Time</label>
+                                        <label className="text-[10px] uppercase text-slate-400 font-bold tracking-wider">Expiration Time</label>
                                         <label className="flex items-center gap-1.5 cursor-pointer">
                                             <input
                                                 type="checkbox"
@@ -617,7 +617,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
 
                     {activeAlerts.length > 0 && (
                         <div className="border-t border-white/[0.06] p-3">
-                            <p className="text-[10px] text-slate-600 uppercase tracking-widest mb-2 px-1">Active Alerts</p>
+                            <p className="text-[10px] text-slate-400 uppercase tracking-widest mb-2 px-1">Active Alerts</p>
                             <div className="space-y-1.5 max-h-36 overflow-y-auto">
                                 {activeAlerts.map((alert) => (
                                     <div
@@ -631,7 +631,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                                 }`} />
                                             <div className="min-w-0">
                                                 <p className="text-xs text-white font-medium truncate">{alert.name || alert.symbol}</p>
-                                                <p className="text-[10px] text-slate-600">
+                                                <p className="text-[10px] text-slate-400">
                                                     {alert.alertType === "price_above" && `UP ${alert.targetPrice}`}
                                                     {alert.alertType === "price_below" && `DOWN ${alert.targetPrice}`}
                                                     {alert.alertType === "indicator_signal" && (alert.signalSubtype || alert.indicatorType)}
@@ -641,7 +641,7 @@ export const AlertPanel: React.FC<AlertPanelProps> = ({
                                         </div>
                                         <button
                                             onClick={() => deleteAlert(alert.id)}
-                                            className="text-slate-600 hover:text-[#ff3366] transition-colors opacity-0 group-hover:opacity-100"
+                                            className="text-slate-400 hover:text-[#ff3366] transition-colors opacity-0 group-hover:opacity-100"
                                             aria-label="Delete Alert"
                                         >
                                             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

@@ -218,7 +218,7 @@ function QuestCard({ quest, claimed, onClaim }: QuestCardProps) {
             </button>
           )
         ) : (
-          <span className="text-[11px] text-slate-600 italic">In progress…</span>
+          <span className="text-[11px] text-slate-400 italic">In progress…</span>
         )}
       </div>
     </div>

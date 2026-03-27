@@ -191,7 +191,7 @@ export default function DailyChallenge() {
         <button
           type="button"
           onClick={handleDismiss}
-          className="shrink-0 w-5 h-5 rounded-md bg-white/[0.04] hover:bg-white/[0.10] flex items-center justify-center text-slate-600 hover:text-slate-300 transition-all"
+          className="shrink-0 w-5 h-5 rounded-md bg-white/[0.04] hover:bg-white/[0.10] flex items-center justify-center text-slate-400 hover:text-slate-300 transition-all"
           aria-label="Dismiss daily challenge"
         >
           <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">

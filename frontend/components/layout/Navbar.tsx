@@ -402,6 +402,7 @@ export const Navbar = () => {
                     {/* Mobile hamburger — Sheet trigger */}
                     <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
                         <SheetTrigger
+                            aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
                             className="sm:hidden p-2 transition-colors"
                             style={{ color: 'var(--u2-text-muted)' }}
                             render={<Button variant="ghost" size="icon" />}

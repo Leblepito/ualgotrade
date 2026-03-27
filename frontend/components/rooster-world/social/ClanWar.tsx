@@ -97,7 +97,7 @@ export function ClanWar({ war: warProp, myClanId: _myClanId, onClose }: ClanWarP
               </div>
             </div>
 
-            <div className="text-slate-600 text-xl font-bold">VS</div>
+            <div className="text-slate-400 text-xl font-bold">VS</div>
 
             <div className="text-center">
               <div className="text-lg font-bold text-white">[{war.clan2.tag}]</div>

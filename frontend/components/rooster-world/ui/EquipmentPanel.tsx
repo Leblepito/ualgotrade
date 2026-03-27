@@ -601,7 +601,7 @@ export function EquipmentPanel({
               <p className="text-sm text-slate-500">
                 Select an equipment slot to manage gear
               </p>
-              <p className="max-w-[240px] text-center text-[11px] leading-relaxed text-slate-600">
+              <p className="max-w-[240px] text-center text-[11px] leading-relaxed text-slate-400">
                 Click any slot on the rooster diagram above to view equipped items and swap gear from your inventory.
               </p>
             </div>

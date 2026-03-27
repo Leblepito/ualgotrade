@@ -84,6 +84,7 @@ export function ROICalculator() {
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm">$</span>
                   <input
                     type="number"
+                    aria-label="Starting capital in USD"
                     value={capital}
                     onChange={(e) => setCapital(Math.max(100, Number(e.target.value) || 0))}
                     min={100}
@@ -97,6 +98,7 @@ export function ROICalculator() {
               <div>
                 <label className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold mb-2 block">Bot Strategy</label>
                 <select
+                  aria-label="Bot strategy type"
                   value={botType.value}
                   onChange={(e) => setBotType(BOT_TYPES.find(b => b.value === e.target.value) || BOT_TYPES[0])}
                   className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-white text-sm focus:outline-none focus:border-[#00f0ff]/30 appearance-none cursor-pointer"
@@ -182,7 +184,7 @@ export function ROICalculator() {
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                 </button>
               </Link>
-              <p className="text-[10px] text-slate-600 mt-3">No credit card required. Cancel anytime.</p>
+              <p className="text-[10px] text-slate-400 mt-3">No credit card required. Cancel anytime.</p>
             </div>
           </div>
         </ScrollReveal>

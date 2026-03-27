@@ -187,7 +187,7 @@ export function DialogSystem({ npcId, onClose, onAction }: DialogSystemProps) {
                     e.currentTarget.style.boxShadow = "none";
                   }}
                 >
-                  <span className="mr-1.5 text-[10px] text-slate-600">{idx + 1}</span>
+                  <span className="mr-1.5 text-[10px] text-slate-400">{idx + 1}</span>
                   {choice.text}
                 </button>
               ))}

@@ -64,7 +64,7 @@ export function IndicatorGrid() {
         </div>
 
         <ScrollReveal delay={300}>
-          <p className="text-center text-[11px] text-slate-600 mt-6">
+          <p className="text-center text-[11px] text-slate-400 mt-6">
             + 38 more indicators available in the chart workbench
           </p>
         </ScrollReveal>

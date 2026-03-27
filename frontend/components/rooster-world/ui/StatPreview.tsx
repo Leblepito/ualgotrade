@@ -172,7 +172,7 @@ export function StatPreview({ breedId }: StatPreviewProps) {
       <div className="text-center">
         <span className="text-xs text-slate-500">Total: </span>
         <span className="text-sm font-bold text-amber-400">{totalPoints}</span>
-        <span className="text-xs text-slate-600"> / {maxTotal}</span>
+        <span className="text-xs text-slate-400"> / {maxTotal}</span>
       </div>
 
       {/* Special ability */}

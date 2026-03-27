@@ -161,7 +161,7 @@ export function ChatSystem({
         {/* suppress playerName unused-var lint */}
         <span aria-hidden="true" className="sr-only">{playerName}</span>
         💬 Chat ({filtered.length}) {expanded ? "▼" : "▲"}
-        <span className="ml-1 text-slate-600">[T]</span>
+        <span className="ml-1 text-slate-400">[T]</span>
       </button>
 
       {expanded && (
@@ -199,7 +199,7 @@ export function ChatSystem({
             ].join(" ")}
           >
             {filtered.length === 0 && (
-              <p className="py-4 text-center text-[10px] text-slate-600">
+              <p className="py-4 text-center text-[10px] text-slate-400">
                 {activeTab === "zone"
                   ? "No messages yet..."
                   : activeTab === "whisper"
@@ -279,7 +279,7 @@ export function ChatSystem({
                   autoComplete="off"
                   className={[
                     "flex-1 rounded-lg border border-white/10 bg-white/[0.05]",
-                    "px-3 py-1.5 text-xs text-white placeholder:text-slate-600",
+                    "px-3 py-1.5 text-xs text-white placeholder:text-slate-400",
                     "focus:border-[#00f0ff]/30 focus:outline-none",
                   ].join(" ")}
                 />
@@ -294,7 +294,7 @@ export function ChatSystem({
             </div>
 
             {/* Quick-command hint */}
-            <p className="mt-1 text-[8px] text-slate-600">
+            <p className="mt-1 text-[8px] text-slate-400">
               /bow /crow /dance /challenge /trade &nbsp;|&nbsp; /w name msg
             </p>
           </div>

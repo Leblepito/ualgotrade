@@ -67,7 +67,7 @@ export default function StrategyParamEditor({ parameters, values, onChange }: St
                 />
               )}
 
-              <div className="flex justify-between text-[10px] text-slate-600">
+              <div className="flex justify-between text-[10px] text-slate-400">
                 <span>Min: {def.min}</span>
                 <span>Default: {def.default}</span>
                 <span>Max: {def.max}</span>

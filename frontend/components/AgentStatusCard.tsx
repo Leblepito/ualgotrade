@@ -57,7 +57,7 @@ export function AgentStatusCard({ agent }: { agent: AgentInfo }) {
           <span className="text-xs text-slate-400 capitalize">{agent.status}</span>
         </div>
       </div>
-      <p className="text-xs text-slate-600 mb-2 line-clamp-1">{agent.role}</p>
+      <p className="text-xs text-slate-400 mb-2 line-clamp-1">{agent.role}</p>
       <div className="flex items-center justify-between text-xs text-slate-400 font-mono-nums">
         <span>Last: {timeSince}</span>
         <span>Tasks: {agent.active_tasks || 0}</span>

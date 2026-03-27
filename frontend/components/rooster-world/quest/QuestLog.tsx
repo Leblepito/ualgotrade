@@ -452,7 +452,7 @@ export function QuestLog({
         </div>
 
         {/* Footer hint */}
-        <div className="border-t border-white/10 px-4 py-2 text-center text-[9px] text-slate-600">
+        <div className="border-t border-white/10 px-4 py-2 text-center text-[9px] text-slate-400">
           Press <kbd className="rounded border border-white/20 px-1 text-slate-400">ESC</kbd> to close
         </div>
       </div>

@@ -214,7 +214,7 @@ export default function DrWaveChat({
         <p className="text-xs text-slate-500">Your AI trading mentor is ready to help.</p>
       </div>
       <div className="px-3 pb-2 flex flex-col gap-1.5 shrink-0 border-t border-white/[0.04] pt-2">
-        <p className="text-[10px] text-slate-600 font-medium px-1">Quick questions:</p>
+        <p className="text-[10px] text-slate-400 font-medium px-1">Quick questions:</p>
         {quickQuestions.map((q) => (
           <button
             key={q}

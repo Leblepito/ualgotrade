@@ -85,7 +85,7 @@ export function StrategyReviewCard({
             </div>
             <div className="flex items-center gap-2 mt-0.5">
               <StarRating rating={rating} />
-              <span className="text-[10px] text-slate-600">{formattedDate}</span>
+              <span className="text-[10px] text-slate-400">{formattedDate}</span>
             </div>
           </div>
         </div>
@@ -103,7 +103,7 @@ export function StrategyReviewCard({
           <ThumbsUp className="w-3 h-3" />
           Helpful ({helpful})
         </button>
-        <span className="text-[10px] text-slate-600">Report</span>
+        <span className="text-[10px] text-slate-400">Report</span>
       </div>
     </div>
   );

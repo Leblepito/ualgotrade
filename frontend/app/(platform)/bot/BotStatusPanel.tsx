@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import type { BotStatus, Trade, SetupResult, WalletPosition, BinanceBalance, WalletData, PositionOrders } from "./bot-types";
 import { fmtUsd, pnlColor } from "./bot-types";
 
@@ -58,6 +58,8 @@ function TradeRow({ trade }: { trade: Trade }) {
   return (
     <>
       <tr
+        role="button"
+        aria-expanded={expanded}
         className="border-b border-white/[0.04] hover:bg-[#00f0ff]/[0.02] transition-colors cursor-pointer group"
         onClick={() => setExpanded(!expanded)}
       >
@@ -68,15 +70,15 @@ function TradeRow({ trade }: { trade: Trade }) {
               {trade.direction}
             </span>
           </div>
-          <div className="text-[9px] text-slate-600 mt-0.5">{entryDate}</div>
+          <div className="text-[9px] text-slate-400 mt-0.5">{entryDate}</div>
         </td>
         <td className="px-3 py-3">
           <div className="text-[10px] text-[#00f0ff] font-medium">{setupLabel}</div>
-          <div className="text-[9px] text-slate-600">{(trade.confidence * 100).toFixed(0)}% | {rr.toFixed(1)}R</div>
+          <div className="text-[9px] text-slate-400">{(trade.confidence * 100).toFixed(0)}% | {rr.toFixed(1)}R</div>
         </td>
         <td className="px-3 py-3 text-right">
           <div className="text-xs font-mono-nums">${fmtUsd(trade.entry_price)}</div>
-          <div className="text-[9px] text-slate-600">{trade.quantity} | ${trade.position_size_usdt?.toFixed(0) || "—"}</div>
+          <div className="text-[9px] text-slate-400">{trade.quantity} | ${trade.position_size_usdt?.toFixed(0) || "—"}</div>
         </td>
         <td className="px-3 py-3 text-right">
           <div className="text-[9px] text-[#ff3366]">SL ${fmtUsd(trade.stop_loss)} ({slPct.toFixed(1)}%)</div>
@@ -93,7 +95,7 @@ function TradeRow({ trade }: { trade: Trade }) {
           }`}>
             {trade.status}
           </span>
-          <div className="text-[9px] text-slate-700 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity">{expanded ? "COLLAPSE" : "EXPAND"}</div>
+          <div className="text-[9px] text-slate-500 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity">{expanded ? "COLLAPSE" : "EXPAND"}</div>
         </td>
         <td className="px-3 py-3 text-right">
           <span className={`text-[10px] px-1.5 py-0.5 rounded ${
@@ -110,7 +112,7 @@ function TradeRow({ trade }: { trade: Trade }) {
           <td colSpan={6} className="px-4 py-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <div className="text-[10px] text-slate-600 uppercase tracking-widest mb-2 font-display">Algorithm Analysis</div>
+                <div className="text-[10px] text-slate-400 uppercase tracking-widest mb-2 font-display">Algorithm Analysis</div>
                 <div className="space-y-1.5">
                   {trade.reasoning?.length > 0 ? trade.reasoning.map((r, i) => (
                     <div key={i} className="text-[11px] text-slate-400 flex items-start gap-1.5">
@@ -118,7 +120,7 @@ function TradeRow({ trade }: { trade: Trade }) {
                       <span>{r}</span>
                     </div>
                   )) : (
-                    <div className="text-[11px] text-slate-600">No reasoning data</div>
+                    <div className="text-[11px] text-slate-400">No reasoning data</div>
                   )}
                 </div>
                 <div className="mt-3 flex gap-2 flex-wrap">
@@ -128,7 +130,7 @@ function TradeRow({ trade }: { trade: Trade }) {
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-600 uppercase tracking-widest mb-2 font-display">Entries ({trade.entries?.length || 1})</div>
+                <div className="text-[10px] text-slate-400 uppercase tracking-widest mb-2 font-display">Entries ({trade.entries?.length || 1})</div>
                 {trade.entries?.length > 0 ? (
                   <div className="space-y-2">
                     {trade.entries.map((e, i) => (
@@ -138,7 +140,7 @@ function TradeRow({ trade }: { trade: Trade }) {
                           <span className="text-[10px] text-slate-500 font-mono-nums">{e.quantity}</span>
                         </div>
                         <div className="grid grid-cols-3 gap-2 text-[9px] font-mono-nums">
-                          <div><span className="text-slate-600">Entry</span> <span className="text-slate-300">${fmtUsd(e.entry_price)}</span></div>
+                          <div><span className="text-slate-400">Entry</span> <span className="text-slate-300">${fmtUsd(e.entry_price)}</span></div>
                           <div><span className="text-[#ff3366]">SL</span> <span className="text-slate-400">${fmtUsd(e.stop_loss)}</span></div>
                           <div><span className="text-[#00ff88]">TP</span> <span className="text-slate-400">${fmtUsd(e.take_profit)}</span></div>
                         </div>
@@ -150,7 +152,7 @@ function TradeRow({ trade }: { trade: Trade }) {
                     ))}
                   </div>
                 ) : (
-                  <div className="text-[11px] text-slate-600">Single entry (legacy)</div>
+                  <div className="text-[11px] text-slate-400">Single entry (legacy)</div>
                 )}
               </div>
             </div>
@@ -174,12 +176,12 @@ function SetupCard({ setup }: { setup: SetupResult }) {
         <span className="text-lg font-bold text-[#00f0ff] font-mono-nums">{setup.score.toFixed(0)}</span>
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs font-mono-nums mb-3">
-        <div><span className="text-slate-600">Entry </span><span className="text-slate-300">${fmtUsd(setup.entry_price)}</span></div>
-        <div><span className="text-slate-600">SL </span><span className="text-[#ff3366]">${fmtUsd(setup.stop_loss)}</span></div>
-        <div><span className="text-slate-600">TP1 </span><span className="text-[#00ff88]">${fmtUsd(setup.take_profit_1)}</span></div>
-        <div><span className="text-slate-600">TP2 </span><span className="text-[#00ff88]">${fmtUsd(setup.take_profit_2)}</span></div>
-        <div><span className="text-slate-600">R:R </span><span className="text-[#ffaa00]">{setup.risk_reward.toFixed(1)}x</span></div>
-        <div><span className="text-slate-600">Conf </span><span className="text-[#00f0ff]">{(setup.confidence * 100).toFixed(0)}%</span></div>
+        <div><span className="text-slate-400">Entry </span><span className="text-slate-300">${fmtUsd(setup.entry_price)}</span></div>
+        <div><span className="text-slate-400">SL </span><span className="text-[#ff3366]">${fmtUsd(setup.stop_loss)}</span></div>
+        <div><span className="text-slate-400">TP1 </span><span className="text-[#00ff88]">${fmtUsd(setup.take_profit_1)}</span></div>
+        <div><span className="text-slate-400">TP2 </span><span className="text-[#00ff88]">${fmtUsd(setup.take_profit_2)}</span></div>
+        <div><span className="text-slate-400">R:R </span><span className="text-[#ffaa00]">{setup.risk_reward.toFixed(1)}x</span></div>
+        <div><span className="text-slate-400">Conf </span><span className="text-[#00f0ff]">{(setup.confidence * 100).toFixed(0)}%</span></div>
       </div>
       {setup.reasoning.length > 0 && (
         <div className="space-y-1 border-t border-white/[0.04] pt-2">
@@ -224,6 +226,13 @@ export default function BotStatusPanel({
   onClosePartial,
   onSetTab,
 }: BotStatusPanelProps) {
+  // O(1) lookup map for position orders — avoids O(n*m) .find() in render
+  const ordersByKey = useMemo(() => {
+    const map = new Map<string, PositionOrders>();
+    for (const o of openOrders ?? []) map.set(`${o.symbol}-${o.position_side}`, o);
+    return map;
+  }, [openOrders]);
+
   return (
     <div className="space-y-5 animate-fade-in">
 
@@ -232,24 +241,24 @@ export default function BotStatusPanel({
         <>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
-              <p className="text-[9px] text-slate-600 uppercase tracking-widest">Daily P&L</p>
+              <p className="text-[9px] text-slate-400 uppercase tracking-widest">Daily P&L</p>
               <p className={`text-lg font-bold font-mono-nums ${(status.daily_pnl || 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
                 {(status.daily_pnl || 0) >= 0 ? "+" : ""}${(status.daily_pnl || 0).toFixed(2)}
               </p>
             </div>
             <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
-              <p className="text-[9px] text-slate-600 uppercase tracking-widest">
+              <p className="text-[9px] text-slate-400 uppercase tracking-widest">
                 {status.cooperative_mode ? "Combined PnL" : "Total P&L"}
               </p>
               <p className={`text-lg font-bold font-mono-nums ${((status.cooperative_mode ? status.combined?.total_pnl : status.total_pnl) || 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
                 {((status.cooperative_mode ? status.combined?.total_pnl : status.total_pnl) || 0) >= 0 ? "+" : ""}${((status.cooperative_mode ? status.combined?.total_pnl : status.total_pnl) || 0).toFixed(2)}
               </p>
               {status.cooperative_mode && (
-                <p className="text-[9px] text-slate-600 font-mono-nums mt-0.5">EW-SMC + Hedge</p>
+                <p className="text-[9px] text-slate-400 font-mono-nums mt-0.5">EW-SMC + Hedge</p>
               )}
             </div>
             <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
-              <p className="text-[9px] text-slate-600 uppercase tracking-widest">Win Rate</p>
+              <p className="text-[9px] text-slate-400 uppercase tracking-widest">Win Rate</p>
               <p className="text-lg font-bold font-mono-nums text-white">
                 {(status.win_rate || 0).toFixed(1)}%
               </p>
@@ -258,7 +267,7 @@ export default function BotStatusPanel({
               </p>
             </div>
             <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
-              <p className="text-[9px] text-slate-600 uppercase tracking-widest">Profit Factor</p>
+              <p className="text-[9px] text-slate-400 uppercase tracking-widest">Profit Factor</p>
               <p className={`text-lg font-bold font-mono-nums ${(status.profit_factor || 0) >= 1 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
                 {(status.profit_factor || 0).toFixed(2)}x
               </p>
@@ -299,7 +308,7 @@ export default function BotStatusPanel({
       {/* Unprotected Position Warning */}
       {(() => {
         const unprotected = positions.filter(p => {
-          const orders = openOrders?.find(o => o.symbol === p.symbol && o.position_side === p.side);
+          const orders = ordersByKey.get(`${p.symbol}-${p.side}`);
           return !orders || orders.exchange_order_count === 0;
         });
         return unprotected.length > 0 ? (
@@ -331,7 +340,7 @@ export default function BotStatusPanel({
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead>
-                <tr className="text-[9px] text-slate-600 uppercase tracking-widest">
+                <tr className="text-[9px] text-slate-400 uppercase tracking-widest">
                   <th className="px-4 py-2.5">Symbol</th>
                   <th className="px-4 py-2.5">Side</th>
                   <th className="px-4 py-2.5 text-right">Size</th>
@@ -345,7 +354,7 @@ export default function BotStatusPanel({
               </thead>
               <tbody>
                 {positions.slice(0, 5).map((p) => {
-                  const orders = openOrders?.find((o) => o.symbol === p.symbol && o.position_side === p.side);
+                  const orders = ordersByKey.get(`${p.symbol}-${p.side}`);
                   const slOrder = orders?.exchange_orders?.find((o) => o.type === "STOP_MARKET" || o.type === "STOP");
                   const tpOrders = orders?.exchange_orders?.filter((o) => o.type === "TAKE_PROFIT_MARKET" || o.type === "TAKE_PROFIT") ?? [];
                   const hasSealed = !!orders && orders.exchange_order_count > 0;
@@ -406,7 +415,7 @@ export default function BotStatusPanel({
                           {closingSymbol === p.symbol ? "..." : "Close"}
                         </button>
                         <div className="relative group">
-                          <button className="text-[9px] text-slate-500 hover:text-white px-1 py-1">{"\u22EF"}</button>
+                          <button aria-label="More position actions" className="text-[9px] text-slate-500 hover:text-white px-1 py-1">{"\u22EF"}</button>
                           <div className="hidden group-hover:block absolute right-0 top-full z-10 bg-[#1a1f2e] border border-white/[0.08] rounded-lg shadow-xl py-1 min-w-[100px]">
                             {[25, 50, 75].map((pct) => (
                               <button key={pct} onClick={() => onClosePartial(p.symbol, p.side, pct)}
@@ -436,7 +445,7 @@ export default function BotStatusPanel({
 
       {positions.length === 0 && !wallet?.error && (
         <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-8 text-center">
-          <p className="text-slate-600 text-sm">No open positions</p>
+          <p className="text-slate-400 text-sm">No open positions</p>
         </div>
       )}
 
@@ -489,7 +498,7 @@ export default function BotStatusPanel({
               <div key={type} className="flex items-center justify-between bg-white/[0.02] rounded-lg p-3 border border-white/[0.04]">
                 <div>
                   <p className="text-sm font-medium text-slate-300 font-display">{type.replace(/_/g, " ")}</p>
-                  <p className="text-[10px] text-slate-600 font-mono-nums">{data.count} trades | {data.win_rate}% WR</p>
+                  <p className="text-[10px] text-slate-400 font-mono-nums">{data.count} trades | {data.win_rate}% WR</p>
                 </div>
                 <span className={`text-sm font-bold font-mono-nums ${pnlColor(data.pnl)}`}>
                   {data.pnl >= 0 ? "+" : ""}${fmtUsd(data.pnl)}

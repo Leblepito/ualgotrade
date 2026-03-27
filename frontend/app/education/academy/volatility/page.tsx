@@ -98,7 +98,7 @@ function ATRCalculator() {
                 <span className={`text-xs font-mono font-bold ${isMax ? "text-[#00f0ff]" : "text-slate-400"}`}>
                   {item.label}
                 </span>
-                <span className="text-[10px] text-slate-600 ml-2">{item.desc}</span>
+                <span className="text-[10px] text-slate-400 ml-2">{item.desc}</span>
                 {isMax && (
                   <span className="ml-2 text-[10px] text-[#00f0ff] font-semibold">← max (TR)</span>
                 )}

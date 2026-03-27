@@ -184,7 +184,7 @@ export default function BlockMasterPage() {
                       <span className="text-xs font-black" style={{ color: blockColor }}>
                         {block.id}
                       </span>
-                      <span className="text-xs text-slate-600">—</span>
+                      <span className="text-xs text-slate-400">—</span>
                       <span className="text-xs font-semibold text-slate-300">{block.metaphor}</span>
                     </div>
                     <p className="text-[11px] text-slate-500 leading-relaxed">{block.desc}</p>
@@ -222,12 +222,12 @@ export default function BlockMasterPage() {
             <div className="flex justify-between items-center bg-white/[0.03] px-6 py-4 rounded-xl border border-white/[0.06] shadow-lg">
               <div className="flex items-center gap-6">
                 <div>
-                  <p className="text-xs text-slate-600 font-bold uppercase tracking-widest">Score</p>
+                  <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">Score</p>
                   <p className="text-2xl font-black text-[#00f0ff]">{score}</p>
                 </div>
                 {streak >= 3 && (
                   <div>
-                    <p className="text-xs text-slate-600 font-bold uppercase tracking-widest">Streak</p>
+                    <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">Streak</p>
                     <p className="text-2xl font-black text-[#ffaa00]">{streak}</p>
                   </div>
                 )}

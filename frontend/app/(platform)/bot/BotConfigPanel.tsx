@@ -227,41 +227,41 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[10px] text-slate-600 uppercase tracking-widest mb-1">Mode</label>
-                <select value={mode} onChange={(e) => setMode(e.target.value)} className="w-full bg-[#080c14] border border-white/[0.06] rounded-lg px-3 py-2 text-sm focus:border-[#00f0ff]/30 focus:outline-none">
+                <label className="block text-[10px] text-slate-400 uppercase tracking-widest mb-1">Mode</label>
+                <select aria-label="Trading mode" value={mode} onChange={(e) => setMode(e.target.value)} className="w-full bg-[#080c14] border border-white/[0.06] rounded-lg px-3 py-2 text-sm focus:border-[#00f0ff]/30 focus:outline-none">
                   <option value="paper">Paper Trading</option>
                   <option value="live">Live Trading</option>
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] text-slate-600 uppercase tracking-widest mb-1">
+                <label className="block text-[10px] text-slate-400 uppercase tracking-widest mb-1">
                   Portfolio
                   {wallet && <span className="text-[#00ff88] ml-1 normal-case">Binance {wallet.testnet ? "Demo" : "Live"}</span>}
                 </label>
                 <div className="relative">
-                  <input type="number" value={portfolio} readOnly className="w-full bg-[#080c14] border border-[#00ff88]/20 rounded-lg px-3 py-2 text-sm text-[#00ff88] cursor-not-allowed font-mono-nums" />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[9px] text-slate-600 font-mono-nums">auto</span>
+                  <input type="number" value={portfolio} readOnly aria-label="Portfolio USDT" className="w-full bg-[#080c14] border border-[#00ff88]/20 rounded-lg px-3 py-2 text-sm text-[#00ff88] cursor-not-allowed font-mono-nums" />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[9px] text-slate-400 font-mono-nums">auto</span>
                 </div>
               </div>
             </div>
 
             <div>
-              <label className="block text-[10px] text-slate-600 uppercase tracking-widest mb-2">Symbols ({symbols.length})</label>
+              <label className="block text-[10px] text-slate-400 uppercase tracking-widest mb-2">Symbols ({symbols.length})</label>
               <div className="flex flex-wrap gap-1.5">
                 {AVAILABLE_SYMBOLS.map((s) => (
                   <button key={s} type="button" onClick={() => setSymbols(toggleItem(symbols, s))}
-                    className={`px-2.5 py-1.5 rounded text-[10px] font-bold font-mono-nums border transition-all ${symbols.includes(s) ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]" : "bg-white/[0.02] border-white/[0.04] text-slate-600 hover:border-white/10"}`}
+                    className={`px-2.5 py-1.5 rounded text-[10px] font-bold font-mono-nums border transition-all ${symbols.includes(s) ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]" : "bg-white/[0.02] border-white/[0.04] text-slate-400 hover:border-white/10"}`}
                   >{s}</button>
                 ))}
               </div>
             </div>
 
             <div>
-              <label className="block text-[10px] text-slate-600 uppercase tracking-widest mb-2">Timeframes</label>
+              <label className="block text-[10px] text-slate-400 uppercase tracking-widest mb-2">Timeframes</label>
               <div className="flex flex-wrap gap-1.5">
                 {AVAILABLE_TIMEFRAMES.map((tf) => (
                   <button key={tf.value} type="button" onClick={() => setTimeframes(toggleItem(timeframes, tf.value))}
-                    className={`px-3 py-1.5 rounded text-[10px] font-bold font-mono-nums border transition-all ${timeframes.includes(tf.value) ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]" : "bg-white/[0.02] border-white/[0.04] text-slate-600 hover:border-white/10"}`}
+                    className={`px-3 py-1.5 rounded text-[10px] font-bold font-mono-nums border transition-all ${timeframes.includes(tf.value) ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]" : "bg-white/[0.02] border-white/[0.04] text-slate-400 hover:border-white/10"}`}
                   >{tf.label}</button>
                 ))}
               </div>
@@ -269,18 +269,18 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[10px] text-slate-600 uppercase tracking-widest mb-1">Market Type</label>
-                <select value={marketType} onChange={(e) => setMarketType(e.target.value)} className="w-full bg-[#080c14] border border-white/[0.06] rounded-lg px-3 py-2 text-sm focus:border-[#00f0ff]/30 focus:outline-none">
+                <label className="block text-[10px] text-slate-400 uppercase tracking-widest mb-1">Market Type</label>
+                <select aria-label="Market type" value={marketType} onChange={(e) => setMarketType(e.target.value)} className="w-full bg-[#080c14] border border-white/[0.06] rounded-lg px-3 py-2 text-sm focus:border-[#00f0ff]/30 focus:outline-none">
                   <option value="futures">USD-M Futures</option>
                   <option value="spot">Spot</option>
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] text-slate-600 uppercase tracking-widest mb-1">
+                <label className="block text-[10px] text-slate-400 uppercase tracking-widest mb-1">
                   Leverage <span className="text-[#ffaa00] font-mono-nums">{leverage}x</span>
                 </label>
-                <input type="range" min="1" max={marketType === "futures" ? "125" : "1"} step="1" value={leverage} onChange={(e) => setLeverage(e.target.value)} disabled={marketType === "spot"} className="w-full accent-[#00f0ff]" />
-                <div className="flex justify-between text-[9px] text-slate-700 mt-1 font-mono-nums">
+                <input type="range" min="1" aria-label="Leverage" max={marketType === "futures" ? "125" : "1"} step="1" value={leverage} onChange={(e) => setLeverage(e.target.value)} disabled={marketType === "spot"} className="w-full accent-[#00f0ff]" />
+                <div className="flex justify-between text-[9px] text-slate-500 mt-1 font-mono-nums">
                   <span>1x</span>
                   {marketType === "futures" && <><span>5x</span><span>10x</span><span>20x</span><span>50x</span><span>125x</span></>}
                 </div>
@@ -291,9 +291,9 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
             <div className="flex items-center justify-between rounded-lg bg-white/[0.02] border border-white/[0.04] px-4 py-3">
               <div>
                 <p className="text-sm font-medium font-display">Auto Quote Selection</p>
-                <p className="text-[10px] text-slate-600 mt-0.5">Pick USDT or USDC pair by 24h volume</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">Pick USDT or USDC pair by 24h volume</p>
               </div>
-              <button type="button" title="Toggle" onClick={() => setAutoQuoteSelect(!autoQuoteSelect)}
+              <button type="button" title="Toggle" aria-label="Toggle auto quote selection" onClick={() => setAutoQuoteSelect(!autoQuoteSelect)}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${autoQuoteSelect ? "bg-[#00f0ff]" : "bg-slate-700"}`}>
                 <span className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${autoQuoteSelect ? "translate-x-6" : "translate-x-1"}`} />
               </button>
@@ -304,9 +304,9 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
               <div className="flex items-center justify-between rounded-lg bg-white/[0.02] border border-white/[0.04] px-4 py-3">
                 <div>
                   <p className="text-sm font-medium font-display">Hedge Mode</p>
-                  <p className="text-[10px] text-slate-600 mt-0.5">Enable defensive hedging — auto counter-positions on high funding rate or drawdown</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5">Enable defensive hedging — auto counter-positions on high funding rate or drawdown</p>
                 </div>
-                <button type="button" title="Toggle Hedge Mode" onClick={() => setHedgeMode(!hedgeMode)}
+                <button type="button" title="Toggle Hedge Mode" aria-label="Toggle hedge mode" onClick={() => setHedgeMode(!hedgeMode)}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${hedgeMode ? "bg-[#00f0ff]" : "bg-slate-700"}`}>
                   <span className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${hedgeMode ? "translate-x-6" : "translate-x-1"}`} />
                 </button>
@@ -319,12 +319,12 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium font-display">Cooperative Mode</p>
-                    <p className="text-[10px] text-slate-600 mt-0.5">Auto-start Hedge Bot alongside EW-SMC</p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">Auto-start Hedge Bot alongside EW-SMC</p>
                   </div>
                   <button
                     type="button"
                     title="Toggle Cooperative Mode"
-                    onClick={() => setCooperativeMode(!cooperativeMode)}
+                    aria-label="Toggle cooperative mode" onClick={() => setCooperativeMode(!cooperativeMode)}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${cooperativeMode ? "bg-cyan-500" : "bg-slate-700"}`}
                   >
                     <span className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${cooperativeMode ? "translate-x-6" : "translate-x-1"}`} />
@@ -339,6 +339,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                       <span className="text-[10px] text-slate-500">Max Hedge Positions</span>
                       <input
                         type="number"
+                        aria-label="Maximum hedge positions"
                         value={hedgeMaxPositions}
                         onChange={(e) => setHedgeMaxPositions(e.target.value)}
                         min={1} max={20}
@@ -349,6 +350,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                       <span className="text-[10px] text-slate-500">Scan Interval (sec)</span>
                       <input
                         type="number"
+                        aria-label="Hedge scan interval in seconds"
                         value={hedgeScanInterval}
                         onChange={(e) => setHedgeScanInterval(e.target.value)}
                         min={60} max={3600}
@@ -360,6 +362,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                         <span className="text-[10px] text-slate-500">SL %</span>
                         <input
                           type="number"
+                          aria-label="Hedge stop loss percentage"
                           value={hedgeSlPct}
                           onChange={(e) => setHedgeSlPct(e.target.value)}
                           step={0.5} min={0.5} max={10}
@@ -370,6 +373,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                         <span className="text-[10px] text-slate-500">TP %</span>
                         <input
                           type="number"
+                          aria-label="Hedge take profit percentage"
                           value={hedgeTpPct}
                           onChange={(e) => setHedgeTpPct(e.target.value)}
                           step={0.5} min={0.5} max={10}
@@ -384,7 +388,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
 
             {/* Setup Types */}
             <div>
-              <label className="block text-[10px] text-slate-600 uppercase tracking-widest mb-2">Setup Types</label>
+              <label className="block text-[10px] text-slate-400 uppercase tracking-widest mb-2">Setup Types</label>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   { id: "wave3_ob_entry", label: "Wave 3 OB" },
@@ -392,7 +396,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                   { id: "corrective_fvg", label: "Corrective FVG" },
                   { id: "breaker_wave", label: "Breaker Wave" },
                 ].map((s) => (
-                  <button key={s.id} onClick={() => toggleSetup(s.id)} className={`text-[10px] px-3 py-1.5 rounded border font-bold transition-colors ${cfgEnabledSetups.includes(s.id) ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]" : "bg-white/[0.02] border-white/[0.04] text-slate-600"}`}>
+                  <button key={s.id} onClick={() => toggleSetup(s.id)} className={`text-[10px] px-3 py-1.5 rounded border font-bold transition-colors ${cfgEnabledSetups.includes(s.id) ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]" : "bg-white/[0.02] border-white/[0.04] text-slate-400"}`}>
                     {s.label}
                   </button>
                 ))}
@@ -401,7 +405,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
 
             {/* Indicators */}
             <div>
-              <label className="block text-[10px] text-slate-600 uppercase tracking-widest mb-2">Indicators</label>
+              <label className="block text-[10px] text-slate-400 uppercase tracking-widest mb-2">Indicators</label>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   { id: "elliott_wave", label: "Elliott Wave" },
@@ -410,7 +414,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                   { id: "bollinger", label: "Bollinger" },
                   { id: "support_resistance", label: "S/R" },
                 ].map((ind) => (
-                  <button key={ind.id} onClick={() => toggleIndicator(ind.id)} className={`text-[10px] px-3 py-1.5 rounded border font-bold transition-colors ${cfgEnabledIndicators.includes(ind.id) ? "bg-[#00ff88]/10 border-[#00ff88]/30 text-[#00ff88]" : "bg-white/[0.02] border-white/[0.04] text-slate-600"}`}>
+                  <button key={ind.id} onClick={() => toggleIndicator(ind.id)} className={`text-[10px] px-3 py-1.5 rounded border font-bold transition-colors ${cfgEnabledIndicators.includes(ind.id) ? "bg-[#00ff88]/10 border-[#00ff88]/30 text-[#00ff88]" : "bg-white/[0.02] border-white/[0.04] text-slate-400"}`}>
                     {ind.label}
                   </button>
                 ))}
@@ -430,9 +434,9 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
               </div>
               {cfgConfluenceMode === "THRESHOLD" && (
                 <div className="flex items-center gap-2">
-                  <input type="range" min="1" max={cfgEnabledIndicators.length || 5} step="1" value={cfgMinConfluence} onChange={(e) => setCfgMinConfluence(e.target.value)} className="flex-1 accent-purple-500" />
+                  <input type="range" min="1" aria-label="Minimum confluence" max={cfgEnabledIndicators.length || 5} step="1" value={cfgMinConfluence} onChange={(e) => setCfgMinConfluence(e.target.value)} className="flex-1 accent-purple-500" />
                   <span className="text-sm font-bold text-purple-400 font-mono-nums w-8 text-center">{cfgMinConfluence}</span>
-                  <span className="text-[10px] text-slate-600 font-mono-nums">/ {cfgEnabledIndicators.length}</span>
+                  <span className="text-[10px] text-slate-400 font-mono-nums">/ {cfgEnabledIndicators.length}</span>
                 </div>
               )}
             </div>
@@ -447,7 +451,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
             )}
 
             <button onClick={handleStart} disabled={starting}
-              className="w-full sm:w-auto px-6 py-2.5 bg-[#00ff88] hover:bg-[#00e07a] disabled:bg-slate-800 disabled:text-slate-600 text-black font-bold rounded-lg transition-colors font-display">
+              className="w-full sm:w-auto px-6 py-2.5 bg-[#00ff88] hover:bg-[#00e07a] disabled:bg-slate-800 disabled:text-slate-400 text-black font-bold rounded-lg transition-colors font-display">
               {starting ? "Starting..." : "Start Bot"}
             </button>
           </div>
@@ -487,15 +491,15 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                   { label: "Monthly Target %", value: cfgMonthlyTarget, set: setCfgMonthlyTarget, step: "0.5", min: "0", max: "100" },
                 ].map((field) => (
                   <div key={field.label}>
-                    <label className="block text-[9px] text-slate-600 uppercase tracking-wider mb-1">{field.label}</label>
-                    <input type="number" step={field.step} min={field.min} max={field.max} value={field.value} onChange={(e) => field.set(e.target.value)}
+                    <label className="block text-[9px] text-slate-400 uppercase tracking-wider mb-1">{field.label}</label>
+                    <input type="number" aria-label={field.label} step={field.step} min={field.min} max={field.max} value={field.value} onChange={(e) => field.set(e.target.value)}
                       className="w-full bg-[#0d1117] border border-white/[0.06] rounded px-2.5 py-1.5 text-xs font-mono-nums focus:border-[#00f0ff]/30 focus:outline-none" />
                   </div>
                 ))}
               </div>
 
               <button onClick={handleSaveConfig} disabled={savingConfig}
-                className="px-5 py-2 bg-[#00f0ff] hover:bg-[#00d4e0] disabled:bg-slate-800 disabled:text-slate-600 text-black font-bold rounded-lg transition-colors text-xs font-display">
+                className="px-5 py-2 bg-[#00f0ff] hover:bg-[#00d4e0] disabled:bg-slate-800 disabled:text-slate-400 text-black font-bold rounded-lg transition-colors text-xs font-display">
                 {savingConfig ? "Saving..." : "Apply Settings"}
               </button>
             </div>
@@ -505,7 +509,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                 render={
                   <button
                     disabled={stopping}
-                    className="w-full sm:w-auto px-6 py-2.5 bg-[#ff3366] hover:bg-[#e02d5a] disabled:bg-slate-800 disabled:text-slate-600 text-white font-bold rounded-lg transition-colors font-display"
+                    className="w-full sm:w-auto px-6 py-2.5 bg-[#ff3366] hover:bg-[#e02d5a] disabled:bg-slate-800 disabled:text-slate-400 text-white font-bold rounded-lg transition-colors font-display"
                   >
                     {stopping ? "Stopping..." : "Kill Switch"}
                   </button>

@@ -24,7 +24,7 @@ export default function LiveTrades() {
       <div className="flex flex-col gap-1 p-0.5">
         <div className="grid grid-cols-5 gap-2 px-2 pb-1.5 border-b border-white/[0.04]">
           {["Symbol", "Dir", "Entry", "Current", "PnL%"].map((h) => (
-            <span key={h} className="text-[9px] font-medium text-slate-600 uppercase tracking-wider">
+            <span key={h} className="text-[9px] font-medium text-slate-400 uppercase tracking-wider">
               {h}
             </span>
           ))}
@@ -42,7 +42,7 @@ export default function LiveTrades() {
 
   if (!data || data.length === 0) {
     return (
-      <div className="flex items-center justify-center py-6 text-[10px] text-slate-600 font-medium">
+      <div className="flex items-center justify-center py-6 text-[10px] text-slate-400 font-medium">
         No open trades
       </div>
     );
@@ -53,7 +53,7 @@ export default function LiveTrades() {
       {/* Header */}
       <div className="grid grid-cols-5 gap-2 px-2.5 pb-1.5 border-b border-white/[0.04]">
         {["Symbol", "Dir", "Entry", "Current", "PnL%"].map((h) => (
-          <span key={h} className="text-[9px] font-medium text-slate-600 uppercase tracking-wider">
+          <span key={h} className="text-[9px] font-medium text-slate-400 uppercase tracking-wider">
             {h}
           </span>
         ))}

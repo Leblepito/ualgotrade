@@ -109,7 +109,7 @@ export default function PortfolioPage() {
                 <ExposureBar label="ETH" current={12} max={25} />
                 <ExposureBar label="SOL" current={5} max={25} />
               </div>
-              <p className="text-[9px] text-slate-600 mt-3 font-mono-nums">Max per asset: 25%</p>
+              <p className="text-[9px] text-slate-400 mt-3 font-mono-nums">Max per asset: 25%</p>
             </div>
           </div>
         )}

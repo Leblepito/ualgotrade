@@ -41,7 +41,7 @@ export const TimeframeSelector: React.FC<TimeframeSelectorProps> = ({
         </div>
 
         <svg
-          className={`absolute right-4 w-5 h-5 text-slate-600 transition-transform duration-300 ${
+          className={`absolute right-4 w-5 h-5 text-slate-400 transition-transform duration-300 ${
             isOpen ? "rotate-180" : ""
           }`}
           fill="none"

@@ -45,7 +45,7 @@ export function PlatformShell({ children }: PlatformShellProps) {
               placeholder="Search markets, bots, signals..."
               value={searchValue}
               onChange={(e) => setSearchValue(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 rounded-xl bg-white/[0.03] border border-white/[0.06] text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-[#00f0ff]/30 focus:bg-white/[0.04] transition-all"
+              className="w-full pl-9 pr-4 py-2 rounded-xl bg-white/[0.03] border border-white/[0.06] text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#00f0ff]/30 focus:bg-white/[0.04] transition-all"
             />
           </div>
 

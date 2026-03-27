@@ -114,7 +114,7 @@ function LessonIcon({ status }: { status: Lesson["status"] }) {
   }
   return (
     <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 border-2 border-white/[0.10] bg-white/[0.03]">
-      <Lock size={14} className="text-slate-600" />
+      <Lock size={14} className="text-slate-400" />
     </div>
   );
 }
@@ -258,7 +258,7 @@ export default function LearningPathTimeline({
 
                   {/* Locked message */}
                   {isLocked && (
-                    <p className="text-[11px] text-slate-600 mb-2">
+                    <p className="text-[11px] text-slate-400 mb-2">
                       Unlock after completing previous lesson
                     </p>
                   )}

@@ -138,7 +138,7 @@ export function BotStatusCard(props: BotStatusCardProps) {
                 <span className="tabular-nums" style={{ color: t.pnl >= 0 ? "#00ff88" : "#ff3366" }}>
                   {t.pnl >= 0 ? "+" : ""}${Math.abs(t.pnl).toFixed(1)}
                 </span>
-                <span className="text-slate-600 text-[10px]">{t.time}</span>
+                <span className="text-slate-400 text-[10px]">{t.time}</span>
               </div>
             </div>
           ))}
@@ -163,7 +163,7 @@ export function BotStatusCard(props: BotStatusCardProps) {
             {paused ? "Resume" : "Pause"}
           </button>
           <div className="ml-auto">
-            <Power className="w-3.5 h-3.5 text-slate-600" />
+            <Power className="w-3.5 h-3.5 text-slate-400" />
           </div>
         </div>
       </div>

@@ -49,7 +49,7 @@ export function SwarmTopology({ agents }: { agents: AgentInfo[] }) {
           <div className="flex justify-center">
             <AgentNode agent={quantLab} size="sm" />
           </div>
-          <p className="text-center text-xs text-slate-600 mt-1">Nightly optimization</p>
+          <p className="text-center text-xs text-slate-400 mt-1">Nightly optimization</p>
         </>
       )}
     </div>
@@ -71,7 +71,7 @@ function AgentNode({ agent, size }: { agent: AgentInfo; size: "sm" | "lg" }) {
       <p className={`${isLg ? "text-sm" : "text-xs"} font-bold text-white capitalize font-display`}>
         {agent.name.replace("_", " ")}
       </p>
-      <p className={`${isLg ? "text-xs" : "text-[10px]"} text-slate-600 capitalize`}>
+      <p className={`${isLg ? "text-xs" : "text-[10px]"} text-slate-400 capitalize`}>
         {agent.status}
       </p>
     </div>

@@ -938,7 +938,7 @@ function RiskDojo({
               } else if (i === selected && i !== currentQ.correctIndex) {
                 btnClass = "border-[#ff3366]/50 bg-[#ff3366]/10 text-[#ff3366]";
               } else {
-                btnClass = "border-white/[0.03] bg-white/[0.01] text-slate-600";
+                btnClass = "border-white/[0.03] bg-white/[0.01] text-slate-400";
               }
             }
 

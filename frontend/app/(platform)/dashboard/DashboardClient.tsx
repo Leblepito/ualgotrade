@@ -254,7 +254,7 @@ export default function DashboardClient() {
                       {t.pnl >= 0 ? "+" : ""}${Math.abs(t.pnl).toFixed(2)}
                     </td>
                     <td className="px-3 py-3 text-slate-400 text-xs">{t.bot}</td>
-                    <td className="px-5 py-3 text-right text-slate-600 text-xs">{t.time}</td>
+                    <td className="px-5 py-3 text-right text-slate-400 text-xs">{t.time}</td>
                   </tr>
                 ))}
               </tbody>

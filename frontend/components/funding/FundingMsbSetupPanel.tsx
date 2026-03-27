@@ -118,7 +118,7 @@ export default function FundingMsbSetupPanel({
 
         <div className="flex items-center gap-1 ml-auto">
           {/* HTF selector */}
-          <span className="text-[10px] text-slate-600">HTF:</span>
+          <span className="text-[10px] text-slate-400">HTF:</span>
           {HTF_OPTIONS.map((tf) => (
             <button
               key={tf}
@@ -127,17 +127,17 @@ export default function FundingMsbSetupPanel({
               className={`px-1.5 py-0.5 text-[10px] rounded ${
                 htf === tf
                   ? "bg-[#00f0ff]/20 text-[#00f0ff] font-semibold"
-                  : "text-slate-600 hover:text-slate-300"
+                  : "text-slate-400 hover:text-slate-300"
               }`}
             >
               {tf}
             </button>
           ))}
 
-          <span className="text-slate-600 mx-1">|</span>
+          <span className="text-slate-400 mx-1">|</span>
 
           {/* LTF selector */}
-          <span className="text-[10px] text-slate-600">LTF:</span>
+          <span className="text-[10px] text-slate-400">LTF:</span>
           {LTF_OPTIONS.map((tf) => (
             <button
               key={tf}
@@ -146,7 +146,7 @@ export default function FundingMsbSetupPanel({
               className={`px-1.5 py-0.5 text-[10px] rounded ${
                 ltf === tf
                   ? "bg-[#00f0ff]/20 text-[#00f0ff] font-semibold"
-                  : "text-slate-600 hover:text-slate-300"
+                  : "text-slate-400 hover:text-slate-300"
               }`}
             >
               {tf}
@@ -183,7 +183,7 @@ export default function FundingMsbSetupPanel({
               />
               {result.setupPhaseActive ? "BUY PHASE ACTIVE" : "NO SETUP PHASE"}
             </span>
-            <span className="text-slate-600">
+            <span className="text-slate-400">
               Funding: {" "}
               <span className={result.lastFundingRate < 0 ? "text-[#ff3366]" : "text-[#00ff88]"}>
                 {result.lastFundingRate >= 0 ? "+" : ""}
@@ -219,40 +219,40 @@ export default function FundingMsbSetupPanel({
                         {setup.msbType} MSB on {setup.ltfTimeframe}
                       </span>
                     </div>
-                    <span className="text-[10px] text-slate-600">
+                    <span className="text-[10px] text-slate-400">
                       R:R 1:{setup.riskRewardRatio.toFixed(0)}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 text-[10px]">
                     <div>
-                      <span className="text-slate-600">Entry</span>
+                      <span className="text-slate-400">Entry</span>
                       <div className="text-blue-400 font-mono font-semibold">
                         {formatPrice(setup.entryPrice)}
                       </div>
                     </div>
                     <div>
-                      <span className="text-slate-600">Stop Loss</span>
+                      <span className="text-slate-400">Stop Loss</span>
                       <div className="text-red-400 font-mono font-semibold">
                         {formatPrice(setup.stopLoss)}
                       </div>
                     </div>
                     <div>
-                      <span className="text-slate-600">Take Profit</span>
+                      <span className="text-slate-400">Take Profit</span>
                       <div className="text-emerald-400 font-mono font-semibold">
                         {formatPrice(setup.takeProfit)}
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-1 text-[9px] text-slate-600">
+                  <div className="mt-1 text-[9px] text-slate-400">
                     Risk: {setup.riskPercent.toFixed(2)}% | Funding: {setup.fundingRate.toFixed(4)}%
                   </div>
                 </button>
               ))}
             </div>
           ) : result.setupPhaseActive ? (
-            <div className="text-[10px] text-slate-600 text-center py-2">
+            <div className="text-[10px] text-slate-400 text-center py-2">
               Buy phase active but no bullish MSB found on {ltf}
             </div>
           ) : null}

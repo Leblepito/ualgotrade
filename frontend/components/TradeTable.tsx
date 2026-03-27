@@ -16,7 +16,7 @@ type SortDirection = "asc" | "desc";
 
 function SortIcon({ field, activeField, direction }: { field: SortField; activeField: SortField; direction: SortDirection }) {
   if (activeField !== field) {
-    return <span className="text-slate-600 ml-1">{"\u2195"}</span>;
+    return <span className="text-slate-400 ml-1">{"\u2195"}</span>;
   }
   return <span className="text-[#00f0ff] ml-1">{direction === "asc" ? "\u2191" : "\u2193"}</span>;
 }
@@ -92,7 +92,7 @@ export function TradeTable({ trades }: TradeTableProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <span className="text-xs text-slate-600 font-display">Filter:</span>
+        <span className="text-xs text-slate-400 font-display">Filter:</span>
         {(["all", "wins", "losses"] as const).map((f) => (
           <button
             key={f}
@@ -175,7 +175,7 @@ export function TradeTable({ trades }: TradeTableProps) {
                   <td className={`px-3 py-2.5 text-right font-medium font-mono-nums ${isProfit ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
                     {formatPercent(trade.pnLPercent)}
                   </td>
-                  <td className="px-3 py-2.5 text-slate-600 text-xs hidden lg:table-cell max-w-[200px] truncate">
+                  <td className="px-3 py-2.5 text-slate-400 text-xs hidden lg:table-cell max-w-[200px] truncate">
                     {trade.signalSource}
                   </td>
                 </tr>
@@ -185,7 +185,7 @@ export function TradeTable({ trades }: TradeTableProps) {
         </table>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-slate-600">
+      <div className="flex items-center justify-between text-xs text-slate-400">
         <span className="font-mono-nums">
           Showing {sortedTrades.length} of {trades.length} trades
         </span>

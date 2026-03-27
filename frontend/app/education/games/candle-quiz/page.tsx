@@ -200,7 +200,7 @@ export default function CandleQuizPage() {
                 <div>
                   <h3 className="text-base font-bold text-rose-300 mb-1">
                     {GAME_LORE.indicator.metaphor}{" "}
-                    <span className="text-xs font-normal text-slate-600">
+                    <span className="text-xs font-normal text-slate-400">
                       ({GAME_LORE.indicator.name})
                     </span>
                   </h3>
@@ -215,7 +215,7 @@ export default function CandleQuizPage() {
                 <div>
                   <h3 className="text-base font-bold text-amber-400 mb-1">
                     {GAME_LORE.mechanic.metaphor}{" "}
-                    <span className="text-xs font-normal text-slate-600">
+                    <span className="text-xs font-normal text-slate-400">
                       ({GAME_LORE.mechanic.name})
                     </span>
                   </h3>
@@ -272,11 +272,11 @@ export default function CandleQuizPage() {
 
                 <div className="grid grid-cols-2 gap-2 mb-4">
                   <div className="bg-white/[0.02] rounded-xl p-2 text-center">
-                    <p className="text-xs text-slate-600">Streak</p>
+                    <p className="text-xs text-slate-400">Streak</p>
                     <p className="text-lg font-bold text-[#ffaa00]">{streak}</p>
                   </div>
                   <div className="bg-white/[0.02] rounded-xl p-2 text-center">
-                    <p className="text-xs text-slate-600">Time</p>
+                    <p className="text-xs text-slate-400">Time</p>
                     <p className="text-lg font-bold text-white">
                       {Math.floor(timeLeft / 60)}:
                       {String(timeLeft % 60).padStart(2, "0")}

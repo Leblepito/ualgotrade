@@ -317,7 +317,7 @@ export default function LeaderboardTable({
                         )}
                         {rankChange === "same" && (
                           <Minus
-                            className="w-3 h-3 text-slate-600 shrink-0"
+                            className="w-3 h-3 text-slate-400 shrink-0"
                             strokeWidth={2}
                           />
                         )}
@@ -364,7 +364,7 @@ export default function LeaderboardTable({
                           🔥{entry.streak}
                         </span>
                       ) : (
-                        <span className="text-xs text-slate-600">—</span>
+                        <span className="text-xs text-slate-400">—</span>
                       )}
                     </td>
 

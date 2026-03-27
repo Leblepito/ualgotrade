@@ -48,10 +48,10 @@ export function SignalFeed({ signals, livePrices, onSignalClick }: SignalFeedPro
     return (
       <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
         <div className="w-12 h-12 rounded-lg bg-[#0d1117] border border-white/[0.06] flex items-center justify-center mb-4">
-          <Radio className="w-5 h-5 text-slate-600" />
+          <Radio className="w-5 h-5 text-slate-400" />
         </div>
         <h3 className="text-sm font-bold font-display text-slate-400 mb-1">No signals yet</h3>
-        <p className="text-[10px] text-slate-600">Run a scan to generate trading signals.</p>
+        <p className="text-[10px] text-slate-400">Run a scan to generate trading signals.</p>
       </div>
     );
   }
@@ -59,7 +59,7 @@ export function SignalFeed({ signals, livePrices, onSignalClick }: SignalFeedPro
   return (
     <div className="space-y-1.5" aria-live="polite" aria-label="Trading signals feed">
       {/* Header row */}
-      <div className="hidden sm:grid sm:grid-cols-[60px_1fr_120px_80px_80px_60px] gap-2 px-3 py-2 text-[9px] text-slate-600 uppercase tracking-widest font-display">
+      <div className="hidden sm:grid sm:grid-cols-[60px_1fr_120px_80px_80px_60px] gap-2 px-3 py-2 text-[9px] text-slate-400 uppercase tracking-widest font-display">
         <span>Dir</span>
         <span>Symbol / Levels</span>
         <span className="text-right">Live Price</span>
@@ -99,8 +99,8 @@ export function SignalFeed({ signals, livePrices, onSignalClick }: SignalFeedPro
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-bold text-white font-display">{signal.symbol.replace("USDT", "")}</span>
-                  <span className="text-[10px] text-slate-600 font-mono-nums">{signal.symbol}</span>
-                  <span className="text-[10px] text-slate-700 font-mono-nums">{signal.timeframe}</span>
+                  <span className="text-[10px] text-slate-400 font-mono-nums">{signal.symbol}</span>
+                  <span className="text-[10px] text-slate-500 font-mono-nums">{signal.timeframe}</span>
                   {signal.sentiment_momentum != null && Math.abs(signal.sentiment_momentum) > 0.15 && (
                     <span
                       className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold ${
@@ -115,7 +115,7 @@ export function SignalFeed({ signals, livePrices, onSignalClick }: SignalFeedPro
                     </span>
                   )}
                 </div>
-                <div className="text-[10px] text-slate-600 mt-0.5 flex flex-wrap items-center gap-x-3 font-mono-nums">
+                <div className="text-[10px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-3 font-mono-nums">
                   {signal.entry_price ? <span>Entry <span className="text-slate-400">${formatPrice(signal.entry_price)}</span></span> : null}
                   {signal.stop_loss ? <span>SL <span className="text-[#ff3366]/70">${formatPrice(signal.stop_loss)}</span></span> : null}
                   {signal.take_profit ? <span>TP <span className="text-[#00ff88]/70">${formatPrice(signal.take_profit)}</span></span> : null}
@@ -128,7 +128,7 @@ export function SignalFeed({ signals, livePrices, onSignalClick }: SignalFeedPro
                 {currentPrice ? (
                   <span className="text-xs font-bold font-mono-nums text-[#00f0ff]">${formatPrice(currentPrice)}</span>
                 ) : (
-                  <span className="text-[10px] text-slate-700">—</span>
+                  <span className="text-[10px] text-slate-500">—</span>
                 )}
               </div>
 
@@ -139,12 +139,12 @@ export function SignalFeed({ signals, livePrices, onSignalClick }: SignalFeedPro
                     <div className={`text-xs font-bold font-mono-nums ${pnlData.pnlPct >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
                       {pnlData.pnlPct >= 0 ? "+" : ""}{pnlData.pnlPct.toFixed(2)}%
                     </div>
-                    <div className="text-[9px] text-slate-600 font-mono-nums">
+                    <div className="text-[9px] text-slate-400 font-mono-nums">
                       {pnlData.pnl >= 0 ? "+" : ""}${formatPrice(Math.abs(pnlData.pnl))}
                     </div>
                   </>
                 ) : (
-                  <span className="text-[10px] text-slate-700">—</span>
+                  <span className="text-[10px] text-slate-500">—</span>
                 )}
               </div>
 
@@ -160,7 +160,7 @@ export function SignalFeed({ signals, livePrices, onSignalClick }: SignalFeedPro
                 <span className={`inline-flex px-1.5 py-0.5 rounded-sm text-[9px] font-bold uppercase border ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}>
                   {signal.status}
                 </span>
-                <span className="text-[9px] text-slate-700 font-mono-nums">
+                <span className="text-[9px] text-slate-500 font-mono-nums">
                   {new Date(signal.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 </span>
               </div>

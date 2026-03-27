@@ -196,7 +196,7 @@ export default function ShinobiTemplePage() {
                 &ldquo;Follow the rhythm of Fibonacci to reach the Scroll of
                 Truth.&rdquo;
               </p>
-              <p className="text-xs text-slate-600 mb-6">
+              <p className="text-xs text-slate-400 mb-6">
                 5 levels &bull; Trading concepts &bull; Skill-based puzzles
               </p>
 
@@ -259,7 +259,7 @@ export default function ShinobiTemplePage() {
                     className="bg-[#161b22]/60 border border-slate-700/40 hover:border-indigo-500/30 rounded-xl p-2 text-center transition-colors"
                   >
                     <p className="text-base mb-0.5">{c.icon}</p>
-                    <p className="text-[9px] text-slate-600">Lv.{i + 1}</p>
+                    <p className="text-[9px] text-slate-400">Lv.{i + 1}</p>
                     <p className="text-[10px] font-bold text-indigo-300 leading-tight">
                       {c.name}
                     </p>
@@ -276,7 +276,7 @@ export default function ShinobiTemplePage() {
                 </span>
                 <div className="absolute inset-0 h-full w-full scale-0 rounded-2xl transition-all duration-300 ease-out group-hover:scale-100 group-hover:bg-white/5" />
               </button>
-              <p className="mt-3 text-xs text-slate-600">
+              <p className="mt-3 text-xs text-slate-400">
                 Keyboard &bull; 5 Levels &bull; +{XP_TABLE.shinobi_level_clear}{" "}
                 XP per level
               </p>
@@ -299,14 +299,14 @@ export default function ShinobiTemplePage() {
 
                 <div className="grid grid-cols-2 gap-2 mb-4">
                   <div className="bg-white/[0.02] rounded-xl p-2 text-center">
-                    <p className="text-xs text-slate-600">Time</p>
+                    <p className="text-xs text-slate-400">Time</p>
                     <p className="text-lg font-bold text-white">
                       {Math.floor(timeLeft / 60)}:
                       {String(timeLeft % 60).padStart(2, "0")}
                     </p>
                   </div>
                   <div className="bg-white/[0.02] rounded-xl p-2 text-center">
-                    <p className="text-xs text-slate-600">Correct</p>
+                    <p className="text-xs text-slate-400">Correct</p>
                     <p className="text-lg font-bold text-[#00ff88]">
                       {correct}
                     </p>
@@ -446,7 +446,7 @@ export default function ShinobiTemplePage() {
               </div>
 
               {/* Level info */}
-              <div className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-600">
+              <div className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-400">
                 <span>
                   Lv.{lvlInfo.level} &mdash; {lvlInfo.title}
                 </span>

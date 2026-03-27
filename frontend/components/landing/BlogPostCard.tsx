@@ -91,7 +91,7 @@ function PostCard({ post, index }: { post: BlogPostCardProps; index: number }) {
                 <span className="text-sm">{post.authorAvatar}</span>
                 <span className="text-[11px] text-slate-500">{post.author}</span>
               </div>
-              <div className="flex items-center gap-2 text-[10px] text-slate-600">
+              <div className="flex items-center gap-2 text-[10px] text-slate-400">
                 <span>{formattedDate}</span>
                 <span className="w-px h-3 bg-white/[0.08]" />
                 <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{post.readTime} min</span>

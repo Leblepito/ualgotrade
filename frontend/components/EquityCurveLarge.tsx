@@ -9,7 +9,7 @@ interface EquityCurveLargeProps {
 export function EquityCurveLarge({ data }: EquityCurveLargeProps) {
   if (!data.length) {
     return (
-      <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg p-6 text-center text-slate-600">
+      <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg p-6 text-center text-slate-400">
         No performance data available yet.
       </div>
     );
@@ -62,7 +62,7 @@ export function EquityCurveLarge({ data }: EquityCurveLargeProps) {
           strokeLinejoin="round"
         />
       </svg>
-      <div className="flex justify-between text-xs text-slate-600 mt-2 font-mono-nums">
+      <div className="flex justify-between text-xs text-slate-400 mt-2 font-mono-nums">
         <span>{data[0]?.date}</span>
         <span>{data[data.length - 1]?.date}</span>
       </div>

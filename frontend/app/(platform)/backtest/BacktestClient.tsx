@@ -227,14 +227,14 @@ export default function BacktestClient() {
                           type="button"
                           onClick={() => setCompareQueue((prev) => prev.filter((_, j) => j !== i))}
                           disabled={compareRunning}
-                          className="text-slate-600 hover:text-[#ff3366] text-xs leading-none ml-1 disabled:opacity-30"
+                          className="text-slate-400 hover:text-[#ff3366] text-xs leading-none ml-1 disabled:opacity-30"
                         >
                           ×
                         </button>
                       </div>
                     ))}
                     {compareQueue.length === 0 && (
-                      <span className="text-[10px] text-slate-600 italic">Queue is empty — add strategies below</span>
+                      <span className="text-[10px] text-slate-400 italic">Queue is empty — add strategies below</span>
                     )}
                   </div>
                   {compareRunning && (
@@ -337,7 +337,7 @@ export default function BacktestClient() {
                 <BacktestResults result={result} />
               ) : (
                 <div className="flex flex-col items-center justify-center h-96 rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)]">
-                  <svg className="w-16 h-16 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-16 h-16 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                   </svg>
                   <h3 className="mt-4 text-lg font-medium text-[var(--u2-text-secondary)] font-display">No Backtest Results</h3>

@@ -28,7 +28,7 @@ function Input({ className, type, label, size: _size, error, ...props }: InputPr
     return (
       <div className="flex flex-col gap-1 w-full">
         {label && (
-          <label className="text-[10px] uppercase text-slate-600 font-bold tracking-wider">{label}</label>
+          <label className="text-[10px] uppercase text-slate-400 font-bold tracking-wider">{label}</label>
         )}
         {input}
         {error && <p className="text-xs text-rose-400">{error}</p>}

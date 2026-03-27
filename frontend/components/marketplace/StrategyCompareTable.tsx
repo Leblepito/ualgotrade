@@ -101,7 +101,7 @@ function MetricRow({ label, values, mode, format, icon: Icon }: {
   return (
     <div className="grid gap-3" style={{ gridTemplateColumns: `140px repeat(${values.length}, 1fr)` }}>
       <div className="flex items-center gap-2 text-[11px] text-slate-500">
-        <Icon className="w-3.5 h-3.5 text-slate-600" />
+        <Icon className="w-3.5 h-3.5 text-slate-400" />
         {label}
       </div>
       {values.map((v, i) => (
@@ -144,7 +144,7 @@ export function StrategyCompareTable({ strategies }: StrategyCompareTableProps) 
         {/* Equity curves */}
         <div className="grid gap-3" style={{ gridTemplateColumns: `140px repeat(${cols}, 1fr)` }}>
           <div className="flex items-center text-[11px] text-slate-500">
-            <Activity className="w-3.5 h-3.5 text-slate-600 mr-2" />
+            <Activity className="w-3.5 h-3.5 text-slate-400 mr-2" />
             Equity Curve
           </div>
           {strats.map((s, i) => {

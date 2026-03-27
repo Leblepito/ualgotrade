@@ -141,7 +141,7 @@ export function BotTypeShowcase() {
               </div>
               <div className="flex flex-col items-center justify-center gap-4">
                 <MiniSparkline data={activeBot.sparkline} color={activeBot.color} active />
-                <p className="text-[10px] text-slate-600">Simulated equity curve (not financial advice)</p>
+                <p className="text-[10px] text-slate-400">Simulated equity curve (not financial advice)</p>
               </div>
             </div>
           </div>

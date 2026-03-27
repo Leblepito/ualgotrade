@@ -244,7 +244,7 @@ export function BreedingPanel({
                   </>
                 ) : (
                   <div className="flex items-center justify-center h-20">
-                    <div className="text-slate-600 text-sm">Select a partner</div>
+                    <div className="text-slate-400 text-sm">Select a partner</div>
                   </div>
                 )}
               </div>
@@ -259,7 +259,7 @@ export function BreedingPanel({
             <div className="mt-4">
               <div className="text-[10px] text-slate-500 mb-2">NEARBY ROOSTERS ({eligiblePartners.length})</div>
               {eligiblePartners.length === 0 && (
-                <p className="text-xs text-slate-600 text-center py-4">
+                <p className="text-xs text-slate-400 text-center py-4">
                   No eligible partners nearby (need Lv.{MIN_LEVEL}+)
                 </p>
               )}
@@ -283,7 +283,7 @@ export function BreedingPanel({
                       <div className="text-[10px] text-slate-500">Lv.{p.level} • {p.breed}</div>
                     </div>
                     {p.clanTag && (
-                      <span className="text-[9px] text-slate-600 flex-shrink-0">{p.clanTag}</span>
+                      <span className="text-[9px] text-slate-400 flex-shrink-0">{p.clanTag}</span>
                     )}
                     <span className="text-[10px] text-[#00f0ff] flex-shrink-0">Propose</span>
                   </button>

@@ -121,7 +121,7 @@ export function ClanPanel({ u2coinBalance, onClose }: ClanPanelProps) {
                 <div className="text-center py-8">
                   <div className="text-3xl mb-2">🛡️</div>
                   <p className="text-slate-400 text-sm">You don&apos;t have a clan yet</p>
-                  <p className="text-xs text-slate-600 mt-1">Search for a clan or create your own</p>
+                  <p className="text-xs text-slate-400 mt-1">Search for a clan or create your own</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -228,7 +228,7 @@ export function ClanPanel({ u2coinBalance, onClose }: ClanPanelProps) {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                   placeholder="Search by name or tag..."
-                  className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:outline-none"
+                  className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:outline-none"
                 />
                 <button
                   onClick={handleSearch}
@@ -268,7 +268,7 @@ export function ClanPanel({ u2coinBalance, onClose }: ClanPanelProps) {
                   </div>
                 ))}
                 {searchResults.length === 0 && (
-                  <p className="text-center text-xs text-slate-600 py-4">No clans found</p>
+                  <p className="text-center text-xs text-slate-400 py-4">No clans found</p>
                 )}
               </div>
             </div>
@@ -280,7 +280,7 @@ export function ClanPanel({ u2coinBalance, onClose }: ClanPanelProps) {
               {myClan ? (
                 <div className="text-center py-8">
                   <p className="text-slate-400 text-sm">You&apos;re already in a clan</p>
-                  <p className="text-xs text-slate-600">Leave your current clan first</p>
+                  <p className="text-xs text-slate-400">Leave your current clan first</p>
                 </div>
               ) : (
                 <>
@@ -291,7 +291,7 @@ export function ClanPanel({ u2coinBalance, onClose }: ClanPanelProps) {
                       value={clanName}
                       onChange={(e) => setClanName(e.target.value.slice(0, 24))}
                       placeholder="Enter clan name..."
-                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:outline-none"
+                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:outline-none"
                     />
                   </div>
                   <div>
@@ -301,7 +301,7 @@ export function ClanPanel({ u2coinBalance, onClose }: ClanPanelProps) {
                       value={clanTag}
                       onChange={(e) => setClanTag(e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4))}
                       placeholder="PHNX"
-                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:outline-none font-mono"
+                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:outline-none font-mono"
                     />
                   </div>
                   <div>
@@ -311,7 +311,7 @@ export function ClanPanel({ u2coinBalance, onClose }: ClanPanelProps) {
                       onChange={(e) => setClanMotto(e.target.value.slice(0, 100))}
                       placeholder="Your clan's battle cry..."
                       rows={2}
-                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:outline-none resize-none"
+                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:outline-none resize-none"
                     />
                   </div>
                   <button

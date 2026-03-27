@@ -67,7 +67,7 @@ function StarDisplay({ rating, count }: { rating: number; count: number }) {
         ))}
       </span>
       <span className="text-[10px] text-[#ffaa00] font-bold tabular-nums">{rating.toFixed(1)}</span>
-      <span className="text-[10px] text-slate-600">({count})</span>
+      <span className="text-[10px] text-slate-400">({count})</span>
     </span>
   );
 }
@@ -164,7 +164,7 @@ export default function MarketplaceClient() {
           {/* Search */}
           <div className="relative">
             <svg
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600"
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -195,7 +195,7 @@ export default function MarketplaceClient() {
       <div className="flex flex-wrap items-center gap-3">
         {/* Category */}
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-slate-600 uppercase tracking-wider font-semibold mr-1">Category</span>
+          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold mr-1">Category</span>
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
@@ -215,7 +215,7 @@ export default function MarketplaceClient() {
 
         {/* Sort */}
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-slate-600 uppercase tracking-wider font-semibold mr-1">Sort</span>
+          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold mr-1">Sort</span>
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as SortOption)}
@@ -231,7 +231,7 @@ export default function MarketplaceClient() {
 
         {/* Price */}
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-slate-600 uppercase tracking-wider font-semibold mr-1">Price</span>
+          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold mr-1">Price</span>
           {PRICES.map((p) => (
             <button
               key={p}
@@ -281,11 +281,11 @@ export default function MarketplaceClient() {
               {/* Metrics row */}
               <div className="flex items-center gap-4 mb-4 text-xs">
                 <div>
-                  <span className="text-slate-600">WR</span>{" "}
+                  <span className="text-slate-400">WR</span>{" "}
                   <span className="font-bold text-white tabular-nums">{strategy.winRate}%</span>
                 </div>
                 <div>
-                  <span className="text-slate-600">Sharpe</span>{" "}
+                  <span className="text-slate-400">Sharpe</span>{" "}
                   <span className="font-bold text-white tabular-nums">{strategy.sharpe.toFixed(1)}</span>
                 </div>
               </div>
@@ -312,7 +312,7 @@ export default function MarketplaceClient() {
 
       {/* Compare Placeholder */}
       <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-6 py-8 text-center">
-        <p className="text-sm text-slate-600">Select strategies to compare</p>
+        <p className="text-sm text-slate-400">Select strategies to compare</p>
       </div>
     </div>
   );

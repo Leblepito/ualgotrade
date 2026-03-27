@@ -84,7 +84,7 @@ export function PageClient() {
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </button>
             </Link>
-            <p className="text-[10px] text-slate-600 mt-3">No credit card required</p>
+            <p className="text-[10px] text-slate-400 mt-3">No credit card required</p>
           </div>
         </ScrollReveal>
       </section>

@@ -48,7 +48,7 @@ function formatRate(rate: number | undefined): string {
 }
 
 function getRateColor(rate: number | undefined): string {
-  if (rate === undefined || rate === null) return "text-slate-600";
+  if (rate === undefined || rate === null) return "text-slate-400";
   if (rate > 0) return "text-[#00ff88]";
   if (rate < 0) return "text-[#ff3366]";
   return "text-slate-400";
@@ -112,7 +112,7 @@ export default function FundingRatePanel() {
           BTC Funding Rate and <span className="text-[#00f0ff]">Predicted</span> Funding Rate
         </h2>
         {lastUpdate && (
-          <span className="text-xs text-slate-600">
+          <span className="text-xs text-slate-400">
             Updated: {lastUpdate.toLocaleTimeString()}
           </span>
         )}
@@ -123,11 +123,11 @@ export default function FundingRatePanel() {
         <div className="mb-4 bg-[#12121f] rounded-lg p-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">OI-Weighted Avg</span>
-            <span className="text-[9px] text-slate-600 italic">({data.current.count} exchanges)</span>
+            <span className="text-[9px] text-slate-400 italic">({data.current.count} exchanges)</span>
           </div>
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-slate-600">Current:</span>
+              <span className="text-xs text-slate-400">Current:</span>
               <span className={`text-sm font-mono font-bold ${getRateColor(data.aggregated.oiWeightedCurrent)}`}>
                 {data.aggregated.oiWeightedCurrentFormatted}
               </span>
@@ -148,7 +148,7 @@ export default function FundingRatePanel() {
         </div>
         <div className="flex items-center gap-2 mb-2">
           <div className="w-20 text-right">
-            <span className="text-xs text-slate-600">CURRENT:</span>
+            <span className="text-xs text-slate-400">CURRENT:</span>
           </div>
           <div className="flex-1 overflow-x-auto">
             <div className="min-w-[720px] grid grid-cols-8 gap-2">
@@ -169,7 +169,7 @@ export default function FundingRatePanel() {
         </div>
         <div className="flex items-center gap-2">
           <div className="w-20 text-right">
-            <span className="text-xs text-slate-600">PREDICTED:</span>
+            <span className="text-xs text-slate-400">PREDICTED:</span>
           </div>
           <div className="flex-1 overflow-x-auto">
             <div className="min-w-[720px] grid grid-cols-8 gap-2">
@@ -181,7 +181,7 @@ export default function FundingRatePanel() {
                     {loading ? (
                       <ValueSkeleton className="h-4 w-16" />
                     ) : (
-                      <div className={`text-sm font-mono ${isNA ? "text-slate-600" : getRateColor(predicted)}`}>
+                      <div className={`text-sm font-mono ${isNA ? "text-slate-400" : getRateColor(predicted)}`}>
                         {isNA ? "n/a" : formatRate(predicted)}
                       </div>
                     )}
@@ -199,7 +199,7 @@ export default function FundingRatePanel() {
         </div>
         <div className="flex items-center gap-2 mb-2">
           <div className="w-20 text-right">
-            <span className="text-xs text-slate-600">CURRENT:</span>
+            <span className="text-xs text-slate-400">CURRENT:</span>
           </div>
           <div className="flex-1 overflow-x-auto">
             <div className="min-w-[620px] grid grid-cols-7 gap-2">
@@ -220,7 +220,7 @@ export default function FundingRatePanel() {
         </div>
         <div className="flex items-center gap-2">
           <div className="w-20 text-right">
-            <span className="text-xs text-slate-600">PREDICTED:</span>
+            <span className="text-xs text-slate-400">PREDICTED:</span>
           </div>
           <div className="flex-1 overflow-x-auto">
             <div className="min-w-[620px] grid grid-cols-7 gap-2">
@@ -232,7 +232,7 @@ export default function FundingRatePanel() {
                     {loading ? (
                       <ValueSkeleton className="h-4 w-16" />
                     ) : (
-                      <div className={`text-sm font-mono ${isNA ? "text-slate-600" : getRateColor(predicted)}`}>
+                      <div className={`text-sm font-mono ${isNA ? "text-slate-400" : getRateColor(predicted)}`}>
                         {isNA ? "n/a" : formatRate(predicted)}
                       </div>
                     )}
@@ -244,7 +244,7 @@ export default function FundingRatePanel() {
         </div>
       </div>
 
-      <div className="mt-4 text-xs text-slate-600 italic">
+      <div className="mt-4 text-xs text-slate-400 italic">
         * All funding rates normalized to 8 hours
       </div>
     </div>

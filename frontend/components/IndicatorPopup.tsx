@@ -249,7 +249,7 @@ export function IndicatorPopup({
           <button
             type="button"
             onClick={(e) => toggleFavorite(ind.id, e)}
-            className="pl-2 pr-1 py-2 text-slate-700 hover:text-yellow-400 transition-colors flex-shrink-0"
+            className="pl-2 pr-1 py-2 text-slate-500 hover:text-yellow-400 transition-colors flex-shrink-0"
             aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
           >
             {isFav ? (
@@ -296,7 +296,7 @@ export function IndicatorPopup({
             <button
               type="button"
               onClick={() => setExpandedId(isExpanded ? null : ind.id)}
-              className={`px-3 py-2 text-slate-600 hover:text-white transition-colors ${isExpanded ? "text-[#00f0ff]" : ""} ${isLocked && !isOn ? "opacity-50 pointer-events-none" : ""}`}
+              className={`px-3 py-2 text-slate-400 hover:text-white transition-colors ${isExpanded ? "text-[#00f0ff]" : ""} ${isLocked && !isOn ? "opacity-50 pointer-events-none" : ""}`}
               title="Settings"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -337,7 +337,7 @@ export function IndicatorPopup({
         <button
           type="button"
           onClick={onClose}
-          className="text-slate-600 hover:text-white text-lg leading-none"
+          className="text-slate-400 hover:text-white text-lg leading-none"
           aria-label="Close"
         >
           {"\u00D7"}
@@ -350,7 +350,7 @@ export function IndicatorPopup({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search..."
-          className="w-full rounded-md border border-white/[0.06] bg-black/50 px-2.5 py-1.5 text-sm text-slate-200 placeholder:text-slate-700 outline-none focus:border-[#00f0ff]/40"
+          className="w-full rounded-md border border-white/[0.06] bg-black/50 px-2.5 py-1.5 text-sm text-slate-200 placeholder:text-slate-500 outline-none focus:border-[#00f0ff]/40"
         />
       </div>
 
@@ -359,7 +359,7 @@ export function IndicatorPopup({
         {!isSearching && favoriteIndicators.length > 0 && (
           <div>
             <div className="px-3 pt-2 pb-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">Favorites</span>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Favorites</span>
             </div>
             {favoriteIndicators.map((ind) => renderIndicatorRow(ind, true))}
             <div className="border-b border-white/[0.06] mx-3 my-1" />
@@ -370,7 +370,7 @@ export function IndicatorPopup({
         {!isSearching && recentIndicators.length > 0 && (
           <div>
             <div className="px-3 pt-2 pb-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">Recently Used</span>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Recently Used</span>
             </div>
             {recentIndicators.map((ind) => renderIndicatorRow(ind, false))}
             <div className="border-b border-white/[0.06] mx-3 my-1" />
@@ -380,12 +380,12 @@ export function IndicatorPopup({
         {/* All indicators */}
         {!isSearching && (favoriteIndicators.length > 0 || recentIndicators.length > 0) && (
           <div className="px-3 pt-2 pb-1">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">All</span>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">All</span>
           </div>
         )}
 
         {filtered.length === 0 ? (
-          <div className="px-3 py-4 text-sm text-slate-600 text-center">
+          <div className="px-3 py-4 text-sm text-slate-400 text-center">
             No indicators found
           </div>
         ) : (

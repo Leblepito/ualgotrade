@@ -84,7 +84,7 @@ export function LiveTickerBar({ tickers, status, symbols }: LiveTickerBarProps) 
                   : "bg-slate-600"
             }`}
           />
-          <span className="text-[9px] font-bold text-slate-600 uppercase tracking-widest font-display">
+          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest font-display">
             Binance Live
           </span>
         </div>
@@ -103,7 +103,7 @@ export function LiveTickerBar({ tickers, status, symbols }: LiveTickerBarProps) 
                 className="flex items-center gap-2 px-3 py-1.5 rounded border border-white/[0.06] bg-white/[0.02] shrink-0"
               >
                 <span className="text-[10px] font-bold text-white font-display">{sym.replace("USDT", "")}</span>
-                <span className="text-[10px] text-slate-700 animate-pulse font-mono-nums">---</span>
+                <span className="text-[10px] text-slate-500 animate-pulse font-mono-nums">---</span>
               </div>
             ))}
       </div>

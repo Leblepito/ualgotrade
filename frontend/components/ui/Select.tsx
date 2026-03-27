@@ -30,7 +30,7 @@ function LegacySelect({ label, size: _size, options, value, onChange, className,
   return (
     <div className={cn("flex flex-col gap-1", className)}>
       {label && (
-        <label className="text-[10px] uppercase text-slate-600 font-bold tracking-wider">{label}</label>
+        <label className="text-[10px] uppercase text-slate-400 font-bold tracking-wider">{label}</label>
       )}
       <select
         value={value}

@@ -329,7 +329,7 @@ export default function MatchmakingPanel({
                 className={`w-full py-2 rounded-xl font-semibold text-sm transition-all ${
                   canAfford
                     ? "bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-lg shadow-purple-500/20"
-                    : "bg-white/5 text-slate-600 cursor-not-allowed"
+                    : "bg-white/5 text-slate-400 cursor-not-allowed"
                 }`}
               >
                 {canAfford ? `Join — ${t.entryFee} u2coin` : "Not enough u2coin"}
@@ -357,7 +357,7 @@ export default function MatchmakingPanel({
           className={`px-6 py-2.5 rounded-xl font-semibold text-sm transition-all ${
             challengeName.trim()
               ? "bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white"
-              : "bg-white/5 text-slate-600 cursor-not-allowed"
+              : "bg-white/5 text-slate-400 cursor-not-allowed"
           }`}
         >
           Send Challenge
@@ -377,7 +377,7 @@ export default function MatchmakingPanel({
           <div className="flex items-center gap-3">
             <span className="inline-block w-2 h-2 rounded-full bg-red-500 animate-pulse" />
             <span className="text-white text-sm font-medium">{m.p1}</span>
-            <span className="text-slate-600 text-xs">vs</span>
+            <span className="text-slate-400 text-xs">vs</span>
             <span className="text-white text-sm font-medium">{m.p2}</span>
           </div>
           <div className="flex items-center gap-3">

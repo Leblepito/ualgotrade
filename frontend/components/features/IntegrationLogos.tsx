@@ -53,7 +53,7 @@ export function IntegrationLogos() {
                 </div>
                 <span className="text-[11px] font-semibold text-slate-400 group-hover:text-white transition-colors">{ex.name}</span>
                 {ex.status === "soon" && (
-                  <span className="absolute top-2 right-2 text-[8px] font-bold text-slate-600 bg-white/[0.04] px-1 py-0.5 rounded">Soon</span>
+                  <span className="absolute top-2 right-2 text-[8px] font-bold text-slate-400 bg-white/[0.04] px-1 py-0.5 rounded">Soon</span>
                 )}
                 {ex.status === "live" && (
                   <span className="absolute top-2 right-2 flex items-center gap-1">

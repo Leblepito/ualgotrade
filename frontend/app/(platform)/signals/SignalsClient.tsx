@@ -165,15 +165,18 @@ export default function SignalsClient() {
     });
   }, [signals, direction, timeframe, confidence]);
 
-  // Computed performance stats from real data
-  const hitRate =
-    signals.length > 0
-      ? `${Math.round((signals.filter((s) => s.confidence >= 80).length / signals.length) * 100)}%`
-      : "\u2014";
-  const avgConfidence =
-    signals.length > 0
-      ? `${Math.round(signals.reduce((sum, s) => sum + s.confidence, 0) / signals.length)}%`
-      : "\u2014";
+  // Computed performance stats from real data — memoized
+  const { hitRate, avgConfidence, longCount, shortCount } = useMemo(() => {
+    if (signals.length === 0) return { hitRate: "\u2014", avgConfidence: "\u2014", longCount: 0, shortCount: 0 };
+    const highConf = signals.filter((s) => s.confidence >= 80).length;
+    const avgConf = signals.reduce((sum, s) => sum + s.confidence, 0) / signals.length;
+    return {
+      hitRate: `${Math.round((highConf / signals.length) * 100)}%`,
+      avgConfidence: `${Math.round(avgConf)}%`,
+      longCount: signals.filter((s) => s.direction === "long").length,
+      shortCount: signals.filter((s) => s.direction === "short").length,
+    };
+  }, [signals]);
 
   return (
     <div className="min-h-screen bg-black text-white">
@@ -289,7 +292,7 @@ export default function SignalsClient() {
             {/* Empty state — filters match nothing */}
             {!loading && signals.length > 0 && filtered.length === 0 && (
               <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-12 text-center">
-                <Target className="w-10 h-10 text-slate-600 mx-auto mb-3" />
+                <Target className="w-10 h-10 text-slate-400 mx-auto mb-3" />
                 <p className="text-slate-400 text-sm">
                   No signals match your current filters.
                 </p>
@@ -310,7 +313,7 @@ export default function SignalsClient() {
 
             {/* Signal count */}
             {filtered.length > 0 && (
-              <p className="text-center text-xs text-slate-600 mt-4">
+              <p className="text-center text-xs text-slate-400 mt-4">
                 Showing {filtered.length} of {signals.length} signals
               </p>
             )}
@@ -336,7 +339,7 @@ export default function SignalsClient() {
                   label="Long / Short"
                   value={
                     signals.length > 0
-                      ? `${signals.filter((s) => s.direction === "long").length} / ${signals.filter((s) => s.direction === "short").length}`
+                      ? `${longCount} / ${shortCount}`
                       : "\u2014"
                   }
                 />

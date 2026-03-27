@@ -81,7 +81,7 @@ export default function PrivacyPolicyPage() {
             <p className="mt-2 text-sm text-slate-400">
               This policy explains how U2Algo processes personal data when you use the site.
             </p>
-            <p className="mt-1 text-xs text-slate-600 font-mono">
+            <p className="mt-1 text-xs text-slate-400 font-mono">
               Last updated: March 2026
             </p>
 

@@ -83,7 +83,7 @@ export function SellerProfileCard(props: SellerProfileCardProps) {
               )}
             </div>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <Calendar className="w-3 h-3 text-slate-600" />
+              <Calendar className="w-3 h-3 text-slate-400" />
               <span className="text-[10px] text-slate-500">Member since {memberDate}</span>
             </div>
           </div>

@@ -180,7 +180,7 @@ export default function BotDashboardClient() {
                 className={`ml-1 text-[10px] px-1.5 py-0.5 rounded-full ${
                   activeTab === key
                     ? "bg-[#00f0ff]/20 text-[#00f0ff]"
-                    : "bg-white/[0.04] text-slate-600"
+                    : "bg-white/[0.04] text-slate-400"
                 }`}
               >
                 {tabCount(key)}
@@ -211,7 +211,7 @@ export default function BotDashboardClient() {
           /* Empty state */
           <div className="flex flex-col items-center justify-center py-16 rounded-xl border border-white/[0.06] bg-white/[0.02]">
             <div className="w-14 h-14 rounded-xl border border-white/[0.06] bg-white/[0.03] flex items-center justify-center mb-4">
-              <Inbox className="w-6 h-6 text-slate-600" />
+              <Inbox className="w-6 h-6 text-slate-400" />
             </div>
             <p className="text-sm text-slate-500 font-medium">
               No bots match the selected filter.

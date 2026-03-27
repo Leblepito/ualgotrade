@@ -103,8 +103,10 @@ function StatusBar({
     const tick = () => {
       const diffMs = Date.now() - lastRefresh.getTime();
       const diffS = Math.round(diffMs / 1000);
-      setAgoText(diffS < 2 ? "just now" : `${diffS}s ago`);
-      setIsStale(diffS > 10);
+      const newText = diffS < 2 ? "just now" : `${diffS}s ago`;
+      const newStale = diffS > 10;
+      setAgoText(prev => prev === newText ? prev : newText);
+      setIsStale(prev => prev === newStale ? prev : newStale);
     };
     tick();
     const iv = setInterval(tick, 1000);
@@ -112,7 +114,7 @@ function StatusBar({
   }, [lastRefresh]);
 
   return (
-    <div className="mt-6 flex items-center justify-between text-[9px] text-slate-700 border-t border-white/[0.04] pt-3 font-mono-nums">
+    <div className="mt-6 flex items-center justify-between text-[9px] text-slate-500 border-t border-white/[0.04] pt-3 font-mono-nums">
       <div className="flex items-center gap-4">
         <span className="flex items-center gap-1.5">
           <span className={`h-1 w-1 rounded-full ${
@@ -128,7 +130,7 @@ function StatusBar({
         {isTestnet && <span className="text-[#ffaa00]">DEMO</span>}
       </div>
       <div className="flex items-center gap-2">
-        <span className={`flex items-center gap-1.5 ${isStale ? "text-[#ffaa00]" : "text-slate-600"}`}>
+        <span className={`flex items-center gap-1.5 ${isStale ? "text-[#ffaa00]" : "text-slate-400"}`}>
           <span className={`h-1 w-1 rounded-full ${isStale ? "bg-[#ffaa00] animate-pulse" : "bg-[#00ff88]"}`} />
           {isStale ? "Stale" : "Live"} · {agoText}
         </span>
@@ -233,6 +235,24 @@ export default function BotDashboard() {
   }, [swarmSignals, status]);
   const { tickers, status: binanceStatus } = useBinanceStream(activeSymbols);
 
+  // Fast refresh: status + positions (5s)
+  const refreshFast = useCallback(async () => {
+    const [s, oo] = await Promise.all([fetchBotStatus(), fetchOpenOrders()]);
+    setStatus(s);
+    setOpenOrders(oo);
+    setEngineHealth(getEngineHealth());
+    setLastRefresh(new Date());
+    if (loading) {
+      // First load — also fetch slow data
+      const [t, b, w] = await Promise.all([fetchTrades(), fetchBalance(), fetchWallet()]);
+      setTrades(t);
+      setBalance(b);
+      setWallet(w);
+      setLoading(false);
+    }
+  }, [loading]);
+
+  // Full refresh: both fast + slow (used after user actions)
   const refresh = useCallback(async () => {
     const [s, t, b, w, oo] = await Promise.all([fetchBotStatus(), fetchTrades(), fetchBalance(), fetchWallet(), fetchOpenOrders()]);
     setStatus(s);
@@ -243,16 +263,25 @@ export default function BotDashboard() {
     setLoading(false);
     setEngineHealth(getEngineHealth());
     setLastRefresh(new Date());
-    // Gateway status (non-blocking)
+    fetcher<typeof gateway>("/api/bot?action=gateway-status").then(setGateway).catch(() => setGateway(null));
+  }, []);
+
+  // Slow refresh: trades + balance + wallet + gateway (30s)
+  const refreshSlow = useCallback(async () => {
+    const [t, b, w] = await Promise.all([fetchTrades(), fetchBalance(), fetchWallet()]);
+    setTrades(t);
+    setBalance(b);
+    setWallet(w);
     fetcher<typeof gateway>("/api/bot?action=gateway-status").then(setGateway).catch(() => setGateway(null));
   }, []);
 
   useEffect(() => {
-     
-    refresh();
-    const iv = setInterval(refresh, 3_000);
-    return () => clearInterval(iv);
-  }, [refresh]);
+    refreshFast();
+    refreshSlow();
+    const fastIv = setInterval(refreshFast, 5_000);
+    const slowIv = setInterval(refreshSlow, 30_000);
+    return () => { clearInterval(fastIv); clearInterval(slowIv); };
+  }, [refreshFast, refreshSlow]);
 
   const closePosition = async (symbol: string, positionSide: string) => {
     setClosingSymbol(symbol);
@@ -479,7 +508,7 @@ export default function BotDashboard() {
                     Make sure your <code className="text-[#00f0ff]">BINANCE_TRADE_API_KEY</code> and <code className="text-[#00f0ff]">BINANCE_TRADE_API_SECRET</code> are
                     {status.is_testnet ? " demo keys (from demo.binance.com)" : " live Binance keys"}.
                   </p>
-                  <p className="text-[10px] text-slate-600 mt-2">
+                  <p className="text-[10px] text-slate-400 mt-2">
                     Railway: Settings &rarr; Variables &rarr; <code className="text-[#00f0ff]/70">U2ALGO_BINANCE_TRADE_API_KEY</code>
                   </p>
                 </div>
@@ -490,48 +519,48 @@ export default function BotDashboard() {
             <div className="mt-4 mb-5 rounded-xl border border-white/[0.06] bg-gradient-to-br from-[#0d1117] via-[#0a0e17] to-[#0d1117] p-5 sm:p-6 animate-stagger-in animate-glow-border" style={{ animationDelay: "100ms" }}>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-slate-600 font-medium mb-1">Total Balance</p>
+                  <p className="text-[10px] uppercase tracking-widest text-slate-400 font-medium mb-1">Total Balance</p>
                   <p className="text-2xl sm:text-3xl font-bold font-mono-nums text-white animate-count-up">
                     ${fmtUsd(totalBalance)}
                   </p>
-                  <p className="text-[10px] text-slate-600 mt-1">
+                  <p className="text-[10px] text-slate-400 mt-1">
                     {wallet?.testnet ? "Demo" : "Live"} · {wallet?.market_type === "futures" ? "USD-M" : "Spot"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-slate-600 font-medium mb-1">Available</p>
+                  <p className="text-[10px] uppercase tracking-widest text-slate-400 font-medium mb-1">Available</p>
                   <p className="text-2xl sm:text-3xl font-bold font-mono-nums text-[#00f0ff] animate-count-up" style={{ animationDelay: "100ms" }}>
                     ${fmtUsd(availableBalance)}
                   </p>
-                  <p className="text-[10px] text-slate-600 mt-1">
+                  <p className="text-[10px] text-slate-400 mt-1">
                     {marginPct.toFixed(1)}% margin used
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-slate-600 font-medium mb-1">Unrealized P&L</p>
+                  <p className="text-[10px] uppercase tracking-widest text-slate-400 font-medium mb-1">Unrealized P&L</p>
                   <p className={`text-2xl sm:text-3xl font-bold font-mono-nums animate-count-up ${pnlColor(unrealizedPnl)}`} style={{ animationDelay: "200ms" }}>
                     {unrealizedPnl >= 0 ? "+" : ""}${fmtUsd(unrealizedPnl)}
                   </p>
-                  <p className="text-[10px] text-slate-600 mt-1">
+                  <p className="text-[10px] text-slate-400 mt-1">
                     {positions.length} position{positions.length !== 1 ? "s" : ""} open
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-slate-600 font-medium mb-1">Margin Used</p>
+                  <p className="text-[10px] uppercase tracking-widest text-slate-400 font-medium mb-1">Margin Used</p>
                   <p className="text-2xl sm:text-3xl font-bold font-mono-nums text-[#ffaa00] animate-count-up" style={{ animationDelay: "300ms" }}>
                     ${fmtUsd(marginUsed)}
                   </p>
                   {wallet?.total_maint_margin && wallet.total_maint_margin > 0 ? (
-                    <p className="text-[10px] text-slate-600 mt-1">Maint: ${fmtUsd(wallet.total_maint_margin)}</p>
+                    <p className="text-[10px] text-slate-400 mt-1">Maint: ${fmtUsd(wallet.total_maint_margin)}</p>
                   ) : (
-                    <p className="text-[10px] text-slate-600 mt-1">Initial margin</p>
+                    <p className="text-[10px] text-slate-400 mt-1">Initial margin</p>
                   )}
                 </div>
               </div>
 
               {totalBalance > 0 && (
                 <div className="mt-4 pt-4 border-t border-white/[0.04]">
-                  <div className="flex items-center justify-between text-[10px] text-slate-600 mb-1.5">
+                  <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1.5">
                     <span>Margin Usage</span>
                     <span className="font-mono-nums">{marginPct.toFixed(1)}%</span>
                   </div>
@@ -595,7 +624,7 @@ export default function BotDashboard() {
                 >
                   {t.label}
                   {(t.count ?? 0) > 0 && (
-                    <span className={`ml-1.5 text-[9px] px-1.5 py-0.5 rounded-full font-mono-nums ${tab === t.key ? "bg-[#00f0ff]/10 text-[#00f0ff]" : "bg-white/5 text-slate-600"}`}>
+                    <span className={`ml-1.5 text-[9px] px-1.5 py-0.5 rounded-full font-mono-nums ${tab === t.key ? "bg-[#00f0ff]/10 text-[#00f0ff]" : "bg-white/5 text-slate-400"}`}>
                       {t.count}
                     </span>
                   )}

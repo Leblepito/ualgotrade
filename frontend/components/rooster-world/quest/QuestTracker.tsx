@@ -100,7 +100,7 @@ export function QuestTracker({ activeQuest, onClick }: QuestTrackerProps) {
           {completedFlash ? (
             <span className="text-[10px] text-[#00ff88]">{"\u2714"}</span>
           ) : (
-            <span className="text-[10px] text-slate-600">{"\u25CB"}</span>
+            <span className="text-[10px] text-slate-400">{"\u25CB"}</span>
           )}
           <p className="truncate text-[10px] text-slate-400">{activeQuest.currentObjective}</p>
         </div>
@@ -122,7 +122,7 @@ export function QuestTracker({ activeQuest, onClick }: QuestTrackerProps) {
       </button>
 
       {/* Hint */}
-      <p className="mt-1 text-center text-[8px] text-slate-600">Click to open Quest Log</p>
+      <p className="mt-1 text-center text-[8px] text-slate-400">Click to open Quest Log</p>
     </div>
   );
 }

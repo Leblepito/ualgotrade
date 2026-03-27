@@ -77,7 +77,7 @@ export function BreedSelector({ selectedBreedId, onSelect }: BreedSelectorProps)
                   <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
                 </svg>
                 <span className="text-slate-500 text-lg font-bold">???</span>
-                <span className="text-slate-600 text-[9px] mt-1">Unlock via Level 30+ Breeding</span>
+                <span className="text-slate-400 text-[9px] mt-1">Unlock via Level 30+ Breeding</span>
               </div>
             )}
 
@@ -106,7 +106,7 @@ export function BreedSelector({ selectedBreedId, onSelect }: BreedSelectorProps)
             </div>
 
             {/* Lore excerpt */}
-            <p className="text-[10px] text-slate-600 leading-tight line-clamp-1">
+            <p className="text-[10px] text-slate-400 leading-tight line-clamp-1">
               {breed.lore.split(".")[0]}.
             </p>
           </button>

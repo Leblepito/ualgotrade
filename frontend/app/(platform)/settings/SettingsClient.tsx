@@ -387,7 +387,7 @@ export default function SettingsClient() {
 
               {twoFAEnabled && (
                 <div className="mt-4 w-48 h-48 rounded-xl border-2 border-dashed border-slate-700 bg-white/[0.02] flex items-center justify-center">
-                  <span className="text-xs text-slate-600 text-center px-4">
+                  <span className="text-xs text-slate-400 text-center px-4">
                     Scan QR Code<br />(placeholder)
                   </span>
                 </div>

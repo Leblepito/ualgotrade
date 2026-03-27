@@ -130,7 +130,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({ activeTool, onTo
                                         <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
                                     </svg>
                                 </button>
-                                <span className="text-[10px] text-slate-600 font-mono px-1 flex-shrink-0">{drawingCount}</span>
+                                <span className="text-[10px] text-slate-400 font-mono px-1 flex-shrink-0">{drawingCount}</span>
                             </>
                         )}
                     </>
