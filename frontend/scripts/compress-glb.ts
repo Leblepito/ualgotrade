@@ -15,7 +15,7 @@ import { readdirSync, statSync, existsSync, mkdirSync, renameSync, unlinkSync } 
 import { join, relative, basename } from "path";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { draco, textureResize, quantize, dedup, prune } from "@gltf-transform/functions";
+import { draco, quantize, dedup, prune } from "@gltf-transform/functions";
 
 const MODELS_DIR = join(__dirname, "..", "public", "models", "rooster-world");
 const BACKUP_DIR = join(MODELS_DIR, "_originals");
@@ -70,12 +70,11 @@ async function compressFile(filePath: string, dryRun: boolean): Promise<Compress
     const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
     const document = await io.read(filePath);
 
-    // Apply optimizations
+    // Apply optimizations (no textureResize — voxel models have minimal/no textures)
     await document.transform(
       dedup(),
       prune(),
       quantize(),
-      textureResize({ size: [512, 512] }),
       draco(),
     );
 
