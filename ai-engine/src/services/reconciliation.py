@@ -230,8 +230,8 @@ class ReconciliationService:
 
     async def _place_order(self, seal: OrderSeal, purpose: str, price: float, qty: float) -> str:
         # Safety: if seal was already placed (last_placed_at > 0), orders existed at some point.
-        # Don't auto-re-place — they may have been filled, or the exchange API doesn't show
-        # algo orders (demo API returns 404 for /fapi/v1/openAlgoOrders).
+        # Don't auto-re-place — they may have been filled.
+        # SL/TP are now placed as regular orders, visible in /fapi/v1/openOrders.
         if seal.last_placed_at > 0:
             logger.warning(
                 "RECONCILE_SKIP_REPLATE: %s %s — seal was already placed (last_placed_at=%.0f), "

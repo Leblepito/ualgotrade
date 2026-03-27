@@ -100,6 +100,8 @@ class OrderReconciler:
                 # ════════════════════════════════════════════════════
                 all_orders: dict[str, list[dict]] = {}  # symbol -> orders
                 try:
+                    # SL/TP are now regular orders, visible in get_open_orders().
+                    # No algo order fetch needed.
                     raw_orders = await self._client.get_open_orders()
                     for o in raw_orders:
                         sym = o.get("symbol", "")
@@ -107,16 +109,6 @@ class OrderReconciler:
                             all_orders.setdefault(sym, []).append(o)
                 except Exception:
                     pass
-                # Also fetch algo orders (SL/TP)
-                for symbol in set(list(pos_map.keys()) + list(all_orders.keys())):
-                    real_sym = symbol.split("_")[0] if "_" in symbol else symbol
-                    if real_sym not in all_orders:
-                        all_orders[real_sym] = []
-                    try:
-                        algo = await self._client.get_open_algo_orders(real_sym)
-                        all_orders[real_sym].extend(algo)
-                    except Exception:
-                        pass
 
                 # ════════════════════════════════════════════════════
                 #  STEP 3: COMPARE — reconcile positions vs orders

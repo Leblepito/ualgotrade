@@ -427,6 +427,8 @@ class LifecycleMixin:
                         pos_key = f"{p['symbol']}_{ps}"
                     pos_map[pos_key] = p
 
+                # SL/TP are now regular STOP_MARKET/TAKE_PROFIT_MARKET orders,
+                # visible in get_open_orders(). No algo order fetch needed.
                 all_orders: dict[str, list[dict]] = {}
                 try:
                     raw_orders = await self._trading_client.get_open_orders()
@@ -436,20 +438,6 @@ class LifecycleMixin:
                             all_orders.setdefault(sym, []).append(o)
                 except (ConnectionError, TimeoutError, OSError):
                     pass
-
-                _algo_api_available = True
-                try:
-                    all_algo = await self._trading_client.get_open_algo_orders()
-                    if all_algo:
-                        for ao in all_algo:
-                            sym = ao.get("symbol", "")
-                            if sym:
-                                all_orders.setdefault(sym, []).append(ao)
-                    else:
-                        # Algo API returned empty — may be 404 on demo
-                        _algo_api_available = False
-                except Exception:
-                    _algo_api_available = False
 
                 now = time.time()
                 state_changed = False
@@ -562,7 +550,7 @@ class LifecycleMixin:
                                 # ── ATOMIC SEAL UPDATE: cancel SL → place SL → update seal ──
                                 async def _atomic_tp1_trail():
                                     for sl_o in sl_orders:
-                                        oid = sl_o.get("algoId") or sl_o.get("orderId")
+                                        oid = sl_o.get("orderId")
                                         if oid:
                                             logger.info(
                                                 "ORDER_AUDIT: CANCEL SL %s id=%s pos_side=%s caller=lifecycle_tp1_trail",
@@ -643,7 +631,7 @@ class LifecycleMixin:
                                     # ── ATOMIC SEAL UPDATE: cancel SL → place SL → update seal ──
                                     async def _atomic_tp2_trail():
                                         for sl_o in sl_orders:
-                                            oid = sl_o.get("algoId") or sl_o.get("orderId")
+                                            oid = sl_o.get("orderId")
                                             if oid:
                                                 logger.info(
                                                     "ORDER_AUDIT: CANCEL SL %s id=%s pos_side=%s caller=lifecycle_tp2_trail",
@@ -703,11 +691,12 @@ class LifecycleMixin:
                         pass
 
                     elif sl_count == 0 and tp_count == 0:
-                        # If algo API is unavailable (demo 404), 0 orders may be a false negative.
-                        # Don't re-place if orders were already placed.
-                        if not _algo_api_available and getattr(trade, '_orders_placed_once', False):
-                            logger.info(
-                                "[reconcile] %s 0 SL 0 TP but algo API unavailable + _orders_placed_once — skipping",
+                        # Orders were placed before — they may have been filled.
+                        # Do NOT re-place; only log warning.
+                        if getattr(trade, '_orders_placed_once', False):
+                            logger.warning(
+                                "[reconcile] %s _orders_placed_once=True but 0 SL 0 TP — "
+                                "NOT re-placing (orders may have been filled)",
                                 symbol,
                             )
                         else:
@@ -737,7 +726,7 @@ class LifecycleMixin:
                                     )
                                 if hasattr(self, '_seal_service') and self._seal_service:
                                     await self._seal_service.record_placement(trade.trade_id)
-                        state_changed = True
+                                state_changed = True
 
                     elif sl_count == 0 and tp_count >= 1:
                         pass
