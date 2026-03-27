@@ -274,7 +274,7 @@ async def test_no_active_seals_is_noop():
     client.get_open_orders.assert_not_called()
     client.get_position.assert_not_called()
     bus.publish.assert_called_once_with(
-        "reconciliation.cycle_complete", {"checked": 0, "fixes": 0}
+        "reconciliation.cycle_complete", {"checked": 0, "fixes": 0, "skipped_grace": 0}
     )
 
 
