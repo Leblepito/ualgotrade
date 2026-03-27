@@ -53,10 +53,14 @@ class BinanceTradingClient:
         self._exchange_info_cache: dict[str, dict] = {}
         self._base_tested = False
 
-        # Set initial base URL
+        # Set initial base URL — config-driven for demo/testnet
         if testnet:
             if market_type == "futures":
-                self.base_url = DEMO_FUTURES
+                try:
+                    from src.config import settings
+                    self.base_url = settings.binance_testnet_base_url or DEMO_FUTURES
+                except ImportError:
+                    self.base_url = DEMO_FUTURES
                 self._api_prefix = "/fapi/v1"
             else:
                 self.base_url = DEMO_SPOT

@@ -1202,17 +1202,37 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
         """Place a single SL or TP order and update trade state."""
         try:
             if is_sl:
-                o = await self._trading_client.create_stop_loss_order(
-                    symbol=trade.symbol, side=side, quantity=qty,
-                    stop_price=price, position_side=pos_side,
-                )
+                if self._order_gateway:
+                    o = await self._order_gateway.place_sl_order(
+                        symbol=trade.symbol, side=side, quantity=qty,
+                        stop_price=price, position_side=pos_side,
+                        caller="orchestrator_place_sl",
+                    )
+                    if o.get("rejected"):
+                        logger.warning("SL rejected by gateway for %s: %s", trade.symbol, o["reason"])
+                        return
+                else:
+                    o = await self._trading_client.create_stop_loss_order(
+                        symbol=trade.symbol, side=side, quantity=qty,
+                        stop_price=price, position_side=pos_side,
+                    )
                 trade.sl_order_id = o.get("algoId", o.get("orderId", 0))
                 trade._sl_last_placed = now
             else:
-                o = await self._trading_client.create_take_profit_order(
-                    symbol=trade.symbol, side=side, quantity=qty,
-                    stop_price=price, position_side=pos_side,
-                )
+                if self._order_gateway:
+                    o = await self._order_gateway.place_tp_order(
+                        symbol=trade.symbol, side=side, quantity=qty,
+                        stop_price=price, position_side=pos_side,
+                        caller="orchestrator_place_tp",
+                    )
+                    if o.get("rejected"):
+                        logger.warning("TP rejected by gateway for %s: %s", trade.symbol, o["reason"])
+                        return
+                else:
+                    o = await self._trading_client.create_take_profit_order(
+                        symbol=trade.symbol, side=side, quantity=qty,
+                        stop_price=price, position_side=pos_side,
+                    )
                 oid = o.get("algoId", o.get("orderId", 0))
                 if "2" in label:
                     trade.tp2_order_id = oid
@@ -1862,17 +1882,29 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
 
                         _now = time.time()
                         try:
-                            sl_o = await self._trading_client.create_stop_loss_order(
-                                symbol=symbol, side=sl_side, quantity=trade.quantity,
-                                stop_price=self._trading_client.round_price(actual_sl, info),
-                                position_side=pos_side_val,
-                            )
-                            eid = sl_o.get("algoId", sl_o.get("orderId", 0))
-                            trade.sl_order_id = eid
-                            trade._sl_last_placed = _now
-                            if trade.entries:
-                                trade.entries[0].sl_order_id = eid
-                            logger.info("SL placed %s: id=%s qty=%.6f", symbol, eid, trade.quantity)
+                            if self._order_gateway:
+                                sl_o = await self._order_gateway.place_sl_order(
+                                    symbol=symbol, side=sl_side, quantity=trade.quantity,
+                                    stop_price=self._trading_client.round_price(actual_sl, info),
+                                    position_side=pos_side_val,
+                                    caller="orchestrator_setup_sl",
+                                )
+                                if sl_o.get("rejected"):
+                                    logger.warning("SL rejected by gateway for %s: %s", symbol, sl_o["reason"])
+                                    sl_o = None
+                            else:
+                                sl_o = await self._trading_client.create_stop_loss_order(
+                                    symbol=symbol, side=sl_side, quantity=trade.quantity,
+                                    stop_price=self._trading_client.round_price(actual_sl, info),
+                                    position_side=pos_side_val,
+                                )
+                            if sl_o:
+                                eid = sl_o.get("algoId", sl_o.get("orderId", 0))
+                                trade.sl_order_id = eid
+                                trade._sl_last_placed = _now
+                                if trade.entries:
+                                    trade.entries[0].sl_order_id = eid
+                                logger.info("SL placed %s: id=%s qty=%.6f", symbol, eid, trade.quantity)
                         except (ConnectionError, TimeoutError, OSError, ValueError) as e:
                             logger.error("SL failed %s: %s", symbol, e)
 
@@ -1898,10 +1930,21 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                                 rounded_tp = self._trading_client.round_price(tp_price, info)
                                 if tp_qty * rounded_tp < min_notional:
                                     continue
-                                tp_o = await self._trading_client.create_take_profit_order(
-                                    symbol=symbol, side=sl_side, quantity=tp_qty,
-                                    stop_price=rounded_tp, position_side=pos_side_val,
-                                )
+                                if self._order_gateway:
+                                    tp_o = await self._order_gateway.place_tp_order(
+                                        symbol=symbol, side=sl_side, quantity=tp_qty,
+                                        stop_price=rounded_tp, position_side=pos_side_val,
+                                        caller="orchestrator_setup_tp",
+                                    )
+                                    if tp_o.get("rejected"):
+                                        logger.warning("%s rejected by gateway for %s: %s",
+                                                       tp_label, symbol, tp_o["reason"])
+                                        continue
+                                else:
+                                    tp_o = await self._trading_client.create_take_profit_order(
+                                        symbol=symbol, side=sl_side, quantity=tp_qty,
+                                        stop_price=rounded_tp, position_side=pos_side_val,
+                                    )
                                 eid = tp_o.get("algoId", tp_o.get("orderId", 0))
                                 if "1" in tp_label or tp_label == "TP":
                                     trade.tp1_order_id = eid

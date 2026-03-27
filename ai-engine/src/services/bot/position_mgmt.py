@@ -278,15 +278,28 @@ class PositionMgmtMixin:
                     elif trade.direction == "SHORT" and sl_price <= mark:
                         sl_price = mark * 1.03
 
-                    sl_o = await self._trading_client.create_stop_loss_order(
-                        symbol=trade.symbol, side=sl_side, quantity=trade.quantity,
-                        stop_price=self._trading_client.round_price(sl_price, info),
-                        position_side=pos_side,
-                    )
-                    trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
-                    trade.stop_loss = sl_price
-                    logger.info("Re-created SL for %s: id=%s price=%.4f",
-                                trade.symbol, trade.sl_order_id, sl_price)
+                    if self._order_gateway:
+                        sl_o = await self._order_gateway.place_sl_order(
+                            symbol=trade.symbol, side=sl_side, quantity=trade.quantity,
+                            stop_price=self._trading_client.round_price(sl_price, info),
+                            position_side=pos_side,
+                            caller="position_mgmt_sl_recovery",
+                        )
+                        if sl_o.get("rejected"):
+                            logger.warning("SL recovery rejected by gateway for %s: %s",
+                                           trade.symbol, sl_o["reason"])
+                            sl_o = None
+                    else:
+                        sl_o = await self._trading_client.create_stop_loss_order(
+                            symbol=trade.symbol, side=sl_side, quantity=trade.quantity,
+                            stop_price=self._trading_client.round_price(sl_price, info),
+                            position_side=pos_side,
+                        )
+                    if sl_o:
+                        trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
+                        trade.stop_loss = sl_price
+                        logger.info("Re-created SL for %s: id=%s price=%.4f",
+                                    trade.symbol, trade.sl_order_id, sl_price)
             except (ConnectionError, TimeoutError, OSError, ValueError) as e:
                 logger.error("Failed to re-create SL for %s: %s", trade.symbol, e)
 

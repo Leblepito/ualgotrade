@@ -322,16 +322,33 @@ class TradeExecutor:
             _dca_now = time.time()
             _new_sl_oid = ""
             try:
-                sl_o = await self._client.create_stop_loss_order(
-                    symbol=symbol, side=close_side, quantity=total_qty,
-                    stop_price=self._client.round_price(esl, info),
-                    position_side=pos_side,
-                )
-                trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
-                _new_sl_oid = str(trade.sl_order_id)
-                trade._sl_last_placed = _dca_now
-                trade.stop_loss = esl
-                logger.info("DCA SL re-placed %s: id=%s qty=%.6f", symbol, trade.sl_order_id, total_qty)
+                if self._gateway:
+                    sl_o = await self._gateway.place_sl_order(
+                        symbol=symbol, side=close_side, quantity=total_qty,
+                        stop_price=self._client.round_price(esl, info),
+                        position_side=pos_side,
+                        caller="executor_dca_sl",
+                        force=True,
+                    )
+                    if sl_o.get("rejected"):
+                        logger.warning("DCA SL rejected by gateway %s: %s", symbol, sl_o["reason"])
+                    else:
+                        trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
+                        _new_sl_oid = str(trade.sl_order_id)
+                        trade._sl_last_placed = _dca_now
+                        trade.stop_loss = esl
+                        logger.info("DCA SL re-placed %s: id=%s qty=%.6f", symbol, trade.sl_order_id, total_qty)
+                else:
+                    sl_o = await self._client.create_stop_loss_order(
+                        symbol=symbol, side=close_side, quantity=total_qty,
+                        stop_price=self._client.round_price(esl, info),
+                        position_side=pos_side,
+                    )
+                    trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
+                    _new_sl_oid = str(trade.sl_order_id)
+                    trade._sl_last_placed = _dca_now
+                    trade.stop_loss = esl
+                    logger.info("DCA SL re-placed %s: id=%s qty=%.6f", symbol, trade.sl_order_id, total_qty)
             except Exception as e:
                 logger.error("DCA SL failed %s: %s", symbol, e)
 
@@ -345,16 +362,32 @@ class TradeExecutor:
             _new_tp1_oid = ""
             if tp_notional >= min_notional:
                 try:
-                    tp_o = await self._client.create_take_profit_order(
-                        symbol=symbol, side=close_side, quantity=total_qty,
-                        stop_price=self._client.round_price(etp, info),
-                        position_side=pos_side,
-                    )
-                    trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
-                    _new_tp1_oid = str(trade.tp1_order_id)
-                    trade._tp_last_placed = _dca_now
-                    trade.take_profit_1 = etp
-                    logger.info("DCA TP re-placed %s: id=%s qty=%.6f", symbol, trade.tp1_order_id, total_qty)
+                    if self._gateway:
+                        tp_o = await self._gateway.place_tp_order(
+                            symbol=symbol, side=close_side, quantity=total_qty,
+                            stop_price=self._client.round_price(etp, info),
+                            position_side=pos_side,
+                            caller="executor_dca_tp",
+                        )
+                        if tp_o.get("rejected"):
+                            logger.warning("DCA TP rejected by gateway %s: %s", symbol, tp_o["reason"])
+                        else:
+                            trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
+                            _new_tp1_oid = str(trade.tp1_order_id)
+                            trade._tp_last_placed = _dca_now
+                            trade.take_profit_1 = etp
+                            logger.info("DCA TP re-placed %s: id=%s qty=%.6f", symbol, trade.tp1_order_id, total_qty)
+                    else:
+                        tp_o = await self._client.create_take_profit_order(
+                            symbol=symbol, side=close_side, quantity=total_qty,
+                            stop_price=self._client.round_price(etp, info),
+                            position_side=pos_side,
+                        )
+                        trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
+                        _new_tp1_oid = str(trade.tp1_order_id)
+                        trade._tp_last_placed = _dca_now
+                        trade.take_profit_1 = etp
+                        logger.info("DCA TP re-placed %s: id=%s qty=%.6f", symbol, trade.tp1_order_id, total_qty)
                 except Exception as e:
                     logger.error("DCA TP failed %s: %s", symbol, e)
             else:
@@ -659,17 +692,34 @@ class TradeExecutor:
                         # Place exactly 1 SL
                         _now = time.time()
                         try:
-                            sl_o = await self._client.create_stop_loss_order(
-                                symbol=symbol, side=sl_side, quantity=trade.quantity,
-                                stop_price=self._client.round_price(actual_sl, info),
-                                position_side=pos_side,
-                            )
-                            eid = sl_o.get("algoId", sl_o.get("orderId", 0))
-                            trade.sl_order_id = eid
-                            trade._sl_last_placed = _now
-                            if trade.entries:
-                                trade.entries[0].sl_order_id = eid
-                            logger.info("SL placed %s: id=%s qty=%.6f", symbol, eid, trade.quantity)
+                            if self._gateway:
+                                sl_o = await self._gateway.place_sl_order(
+                                    symbol=symbol, side=sl_side, quantity=trade.quantity,
+                                    stop_price=self._client.round_price(actual_sl, info),
+                                    position_side=pos_side,
+                                    caller="executor_initial_sl",
+                                )
+                                if sl_o.get("rejected"):
+                                    logger.warning("Initial SL rejected by gateway %s: %s", symbol, sl_o["reason"])
+                                else:
+                                    eid = sl_o.get("algoId", sl_o.get("orderId", 0))
+                                    trade.sl_order_id = eid
+                                    trade._sl_last_placed = _now
+                                    if trade.entries:
+                                        trade.entries[0].sl_order_id = eid
+                                    logger.info("SL placed %s: id=%s qty=%.6f", symbol, eid, trade.quantity)
+                            else:
+                                sl_o = await self._client.create_stop_loss_order(
+                                    symbol=symbol, side=sl_side, quantity=trade.quantity,
+                                    stop_price=self._client.round_price(actual_sl, info),
+                                    position_side=pos_side,
+                                )
+                                eid = sl_o.get("algoId", sl_o.get("orderId", 0))
+                                trade.sl_order_id = eid
+                                trade._sl_last_placed = _now
+                                if trade.entries:
+                                    trade.entries[0].sl_order_id = eid
+                                logger.info("SL placed %s: id=%s qty=%.6f", symbol, eid, trade.quantity)
                         except Exception as e:
                             logger.error("SL failed %s: %s", symbol, e)
 
@@ -693,10 +743,21 @@ class TradeExecutor:
                                     logger.warning("%s SKIPPED %s: notional $%.2f < min $%.2f",
                                                    tp_label, symbol, tp_qty * rounded_tp, min_notional)
                                     continue
-                                tp_o = await self._client.create_take_profit_order(
-                                    symbol=symbol, side=sl_side, quantity=tp_qty,
-                                    stop_price=rounded_tp, position_side=pos_side,
-                                )
+                                _tp_caller = f"executor_initial_{tp_label.lower()}"
+                                if self._gateway:
+                                    tp_o = await self._gateway.place_tp_order(
+                                        symbol=symbol, side=sl_side, quantity=tp_qty,
+                                        stop_price=rounded_tp, position_side=pos_side,
+                                        caller=_tp_caller,
+                                    )
+                                    if tp_o.get("rejected"):
+                                        logger.warning("%s rejected by gateway %s: %s", tp_label, symbol, tp_o["reason"])
+                                        continue
+                                else:
+                                    tp_o = await self._client.create_take_profit_order(
+                                        symbol=symbol, side=sl_side, quantity=tp_qty,
+                                        stop_price=rounded_tp, position_side=pos_side,
+                                    )
                                 eid = tp_o.get("algoId", tp_o.get("orderId", 0))
                                 if "1" in tp_label or tp_label == "TP":
                                     trade.tp1_order_id = eid
