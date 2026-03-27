@@ -16,6 +16,7 @@ import { join, relative, basename } from "path";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { draco, quantize, dedup, prune } from "@gltf-transform/functions";
+import draco3d from "draco3d";
 
 const MODELS_DIR = join(__dirname, "..", "public", "models", "rooster-world");
 const BACKUP_DIR = join(MODELS_DIR, "_originals");
@@ -67,7 +68,9 @@ async function compressFile(filePath: string, dryRun: boolean): Promise<Compress
   }
 
   try {
-    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+    const io = new NodeIO()
+      .registerExtensions(ALL_EXTENSIONS)
+      .registerDependencies({ "draco3d.encoder": await draco3d.createEncoderModule() });
     const document = await io.read(filePath);
 
     // Apply optimizations (no textureResize — voxel models have minimal/no textures)
@@ -78,14 +81,19 @@ async function compressFile(filePath: string, dryRun: boolean): Promise<Compress
       draco(),
     );
 
-    // Backup original
+    // Write compressed to temp file first, then swap
+    const tmpPath = filePath + ".compressed";
+    await io.write(tmpPath, document);
+
+    // Backup original (only after successful compression)
     const backupPath = join(BACKUP_DIR, relPath);
     const backupDir = join(backupPath, "..");
     if (!existsSync(backupDir)) mkdirSync(backupDir, { recursive: true });
-    renameSync(filePath, backupPath);
+    if (!existsSync(backupPath)) renameSync(filePath, backupPath);
+    else unlinkSync(filePath);
 
-    // Write compressed
-    await io.write(filePath, document);
+    // Move compressed to final path
+    renameSync(tmpPath, filePath);
 
     const compressedSize = statSync(filePath).size;
     const ratio = compressedSize / originalSize;
