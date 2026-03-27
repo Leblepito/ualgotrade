@@ -399,26 +399,22 @@ class BinanceTradingClient:
         stop_price: float, limit_price: float | None = None,
         position_side: str | None = None,
     ) -> dict:
-        """Place a stop-loss via Binance Algo Order API (/fapi/v1/algoOrder).
+        """Place a stop-loss via regular STOP_MARKET order (/fapi/v1/order).
 
-        Since 2025-12-09, Binance requires conditional orders (STOP_MARKET etc.)
-        to use the Algo Order endpoint instead of /fapi/v1/order.
+        Migrated from algo endpoint — regular orders are reliably visible
+        in /fapi/v1/openOrders, preventing SL/TP verify-loop issues.
         """
         await self._ensure_connectivity()
         exchange_info = await self.get_exchange_info(symbol)
 
         if self.market_type == "futures":
-            # STOP (stop-limit) via Algo endpoint — 0.1% offset to avoid slippage
-            offset = 1 - 0.001 if side.upper() == "SELL" else 1 + 0.001
-            sl_limit_price = stop_price * offset
             order_params: dict = {
-                "algoType": "CONDITIONAL",
                 "symbol": symbol,
                 "side": side.upper(),
-                "type": "STOP",
+                "type": "STOP_MARKET",
+                "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
                 "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
-                "triggerPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
-                "price": f"{sl_limit_price:.{exchange_info['price_precision']}f}",
+                "newOrderRespType": "RESULT",
             }
             if self._hedge_mode:
                 ps = position_side.upper() if position_side else ("LONG" if side.upper() == "BUY" else "SHORT")
@@ -427,7 +423,7 @@ class BinanceTradingClient:
 
             async with httpx.AsyncClient(timeout=10) as c:
                 r = await c.post(
-                    f"{self.base_url}/fapi/v1/algoOrder",
+                    f"{self.base_url}{self._api_prefix}/order",
                     params=params,
                     headers=self._headers(),
                 )
@@ -461,8 +457,9 @@ class BinanceTradingClient:
             logger.error(error_msg)
             raise Exception(error_msg)
         order = r.json()
-        logger.info("SL_ALGO %s %s qty=%s trigger=%s → algoId=%s",
-                    side, symbol, quantity, stop_price, order.get("algoId", order.get("orderId")))
+        oid = order.get("orderId", order.get("algoId", "?"))
+        logger.info("SL_ORDER %s %s qty=%s trigger=%s → orderId=%s",
+                    side, symbol, quantity, stop_price, oid)
         return order
 
     async def create_take_profit_order(
@@ -470,21 +467,22 @@ class BinanceTradingClient:
         stop_price: float,
         position_side: str | None = None,
     ) -> dict:
-        """Place a take-profit via Binance Algo Order API (/fapi/v1/algoOrder).
+        """Place a take-profit via regular TAKE_PROFIT_MARKET order (/fapi/v1/order).
 
-        Since 2025-12-09, Binance requires conditional orders to use Algo endpoint.
+        Migrated from algo endpoint — regular orders are reliably visible
+        in /fapi/v1/openOrders, preventing SL/TP verify-loop issues.
         """
         await self._ensure_connectivity()
         exchange_info = await self.get_exchange_info(symbol)
 
         if self.market_type == "futures":
             order_params: dict = {
-                "algoType": "CONDITIONAL",
                 "symbol": symbol,
                 "side": side.upper(),
                 "type": "TAKE_PROFIT_MARKET",
+                "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
                 "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
-                "triggerPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
+                "newOrderRespType": "RESULT",
             }
             if self._hedge_mode:
                 ps = position_side.upper() if position_side else ("LONG" if side.upper() == "BUY" else "SHORT")
@@ -493,7 +491,7 @@ class BinanceTradingClient:
 
             async with httpx.AsyncClient(timeout=10) as c:
                 r = await c.post(
-                    f"{self.base_url}/fapi/v1/algoOrder",
+                    f"{self.base_url}{self._api_prefix}/order",
                     params=params,
                     headers=self._headers(),
                 )
@@ -522,100 +520,52 @@ class BinanceTradingClient:
             logger.error(error_msg)
             raise Exception(error_msg)
         order = r.json()
-        logger.info("TP_ALGO %s %s qty=%s trigger=%s → algoId=%s",
-                    side, symbol, quantity, stop_price, order.get("algoId", order.get("orderId")))
+        oid = order.get("orderId", order.get("algoId", "?"))
+        logger.info("TP_ORDER %s %s qty=%s trigger=%s → orderId=%s",
+                    side, symbol, quantity, stop_price, oid)
         return order
 
     async def cancel_order(self, symbol: str, order_id: int) -> dict:
-        """Cancel an open order — tries regular endpoint first, then algo order."""
+        """Cancel an open order via regular endpoint."""
         await self._ensure_connectivity()
 
-        # Try regular order cancel
-        try:
-            params = self._sign({"symbol": symbol, "orderId": order_id})
-            async with httpx.AsyncClient(timeout=10) as c:
-                r = await c.delete(
-                    f"{self.base_url}{self._api_prefix}/order",
-                    params=params,
-                    headers=self._headers(),
-                )
-                if r.is_success:
-                    logger.info("Cancelled order %s on %s", order_id, symbol)
-                    return r.json()
-        except Exception:
-            pass
+        params = self._sign({"symbol": symbol, "orderId": order_id})
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.delete(
+                f"{self.base_url}{self._api_prefix}/order",
+                params=params,
+                headers=self._headers(),
+            )
+            if r.is_success:
+                logger.info("Cancelled order %s on %s", order_id, symbol)
+                return r.json()
 
-        # Try algo order cancel (SL/TP created via /fapi/v1/algoOrder)
-        try:
-            params = self._sign({"algoId": order_id})
-            async with httpx.AsyncClient(timeout=10) as c:
-                r = await c.delete(
-                    f"{self.base_url}/fapi/v1/algoOrder",
-                    params=params,
-                    headers=self._headers(),
-                )
-                if r.is_success:
-                    logger.info("Cancelled algo order %s on %s", order_id, symbol)
-                    return r.json()
-                error_body = r.text
-                try:
-                    ej = r.json()
-                    error_body = f"code={ej.get('code')} msg={ej.get('msg')}"
-                except Exception:
-                    pass
-                # -2011 = already cancelled/filled — benign, log at debug
-                if "2011" in str(error_body):
-                    logger.debug("Algo cancel skipped %s %s (already done): %s", symbol, order_id, error_body)
-                else:
-                    logger.warning("Algo cancel failed %s %s: %s", symbol, order_id, error_body)
-        except Exception as e:
-            logger.warning("Algo cancel exception %s %s: %s", symbol, order_id, e)
+            error_body = r.text
+            try:
+                ej = r.json()
+                error_body = f"code={ej.get('code')} msg={ej.get('msg')}"
+            except Exception:
+                pass
 
-        raise Exception(f"Failed to cancel order {order_id} on {symbol}")
+            # -2011 = already cancelled/filled — benign
+            if "2011" in str(error_body):
+                logger.debug("Cancel skipped %s %s (already done): %s", symbol, order_id, error_body)
+                return {"status": "already_done", "orderId": order_id}
+
+            raise Exception(f"Failed to cancel order {order_id} on {symbol}: {error_body}")
 
     async def get_order(self, symbol: str, order_id: int) -> dict:
-        """Query an order's status — tries regular order first, then algo order."""
+        """Query an order's status via regular endpoint."""
         await self._ensure_connectivity()
-        # Try regular order
-        try:
-            params = self._sign({"symbol": symbol, "orderId": order_id})
-            async with httpx.AsyncClient(timeout=10) as c:
-                r = await c.get(
-                    f"{self.base_url}{self._api_prefix}/order",
-                    params=params,
-                    headers=self._headers(),
-                )
-                if r.is_success:
-                    return r.json()
-        except Exception:
-            pass
-
-        # Try algo order
-        try:
-            params = self._sign({"algoId": order_id})
-            async with httpx.AsyncClient(timeout=10) as c:
-                r = await c.get(
-                    f"{self.base_url}/fapi/v1/algoOrder",
-                    params=params,
-                    headers=self._headers(),
-                )
-                if r.is_success:
-                    data = r.json()
-                    # Normalize algo order status to match regular order format
-                    algo_status = data.get("algoStatus", data.get("status", ""))
-                    # Algo statuses: NEW, TRIGGERED, FILLED, CANCELED, EXPIRED, ERROR
-                    status_map = {
-                        "TRIGGERED": "FILLED",
-                        "FILLED": "FILLED",
-                        "CANCELED": "CANCELED",
-                        "CANCELLED": "CANCELED",
-                        "EXPIRED": "EXPIRED",
-                        "ERROR": "EXPIRED",
-                    }
-                    data["status"] = status_map.get(algo_status, algo_status)
-                    return data
-        except Exception:
-            pass
+        params = self._sign({"symbol": symbol, "orderId": order_id})
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(
+                f"{self.base_url}{self._api_prefix}/order",
+                params=params,
+                headers=self._headers(),
+            )
+            if r.is_success:
+                return r.json()
 
         return {"status": "UNKNOWN", "orderId": order_id}
 
@@ -636,9 +586,11 @@ class BinanceTradingClient:
             return r.json()
 
     async def get_open_algo_orders(self, symbol: str | None = None) -> list[dict]:
-        """Get all open algo orders (SL/TP conditional orders).
+        """DEPRECATED: Get open algo orders — kept for backward compatibility.
 
-        Returns list of algo orders with algoId, symbol, side, type, triggerPrice etc.
+        SL/TP orders are now placed via regular endpoint and visible in
+        /fapi/v1/openOrders. This method will be removed in a future release.
+        Use get_open_orders() instead.
         """
         await self._ensure_connectivity()
         p: dict = {}
@@ -665,27 +617,16 @@ class BinanceTradingClient:
             return []
 
     async def get_all_open_orders(self, symbol: str | None = None) -> list[dict]:
-        """Get ALL open orders (regular + algo) for a symbol.
+        """Get all open orders for a symbol.
 
-        Returns unified list with 'order_id' and 'type' fields.
-        Algo orders include algoId as order_id, type = STOP_MARKET / TAKE_PROFIT_MARKET.
+        Since SL/TP are now placed via regular endpoint, this simply
+        delegates to get_open_orders() — no algo merge needed.
         """
-        regular = []
-        algo = []
         try:
-            regular = await self.get_open_orders(symbol)
+            return await self.get_open_orders(symbol)
         except Exception as e:
-            logger.warning("get_open_orders failed (symbol=%s): %s", symbol, e)
-        try:
-            algo = await self.get_open_algo_orders(symbol)
-        except Exception as e:
-            logger.warning("get_open_algo_orders failed (symbol=%s): %s", symbol, e)
-
-        # Normalize algo orders to have orderId field
-        for ao in algo:
-            if "orderId" not in ao and "algoId" in ao:
-                ao["orderId"] = ao["algoId"]
-        return regular + algo
+            logger.warning("get_all_open_orders failed (symbol=%s): %s", symbol, e)
+            return []
 
     async def cancel_all_orders(self, symbol: str) -> list[dict]:
         """Cancel all open orders for a symbol."""
@@ -703,10 +644,11 @@ class BinanceTradingClient:
             return r.json()
 
     async def cancel_all_symbol_orders(self, symbol: str) -> int:
-        """Cancel ALL orders for a symbol — regular + algo. Returns count cancelled."""
+        """Cancel ALL orders for a symbol via regular endpoint. Returns count cancelled."""
         cancelled = 0
 
-        # 1. DELETE /fapi/v1/allOpenOrders — cancels ALL regular orders for symbol
+        # DELETE /fapi/v1/allOpenOrders — cancels ALL regular orders for symbol
+        # Since SL/TP are now regular orders, this single call covers everything.
         try:
             params = self._sign({"symbol": symbol})
             async with httpx.AsyncClient(timeout=15) as c:
@@ -719,57 +661,12 @@ class BinanceTradingClient:
                     data = r.json() if r.content else []
                     count = len(data) if isinstance(data, list) else 1
                     if count > 0:
-                        logger.info("Cancelled %d regular orders for %s", count, symbol)
+                        logger.info("Cancelled %d orders for %s", count, symbol)
                     else:
-                        logger.debug("No regular orders to cancel for %s", symbol)
+                        logger.debug("No orders to cancel for %s", symbol)
                     cancelled += count
         except Exception as e:
             logger.warning("allOpenOrders cancel failed for %s: %s", symbol, e)
-
-        # 2. Cancel each algo order individually
-        try:
-            list_params = self._sign({"symbol": symbol})
-            async with httpx.AsyncClient(timeout=15) as c:
-                r = await c.get(
-                    f"{self.base_url}/fapi/v1/openAlgoOrders",
-                    params=list_params,
-                    headers=self._headers(),
-                )
-                if not r.is_success:
-                    logger.warning("Failed to list algo orders for %s: %s %s", symbol, r.status_code, r.text[:100])
-                    return cancelled
-
-                raw = r.json()
-                algo_orders = raw.get("orders", []) if isinstance(raw, dict) else raw if isinstance(raw, list) else []
-                if not algo_orders:
-                    return cancelled
-
-                logger.info("Found %d algo orders for %s to cancel", len(algo_orders), symbol)
-
-                for ao in algo_orders:
-                    algo_id = ao.get("algoId")
-                    if not algo_id:
-                        continue
-
-                    # Try DELETE with algoId
-                    try:
-                        cp = self._sign({"algoId": int(algo_id)})
-                        r2 = await c.delete(
-                            f"{self.base_url}/fapi/v1/algoOrder",
-                            params=cp,
-                            headers=self._headers(),
-                        )
-                        if r2.is_success:
-                            cancelled += 1
-                        else:
-                            # Log the exact error for debugging
-                            logger.warning("Algo cancel %s status=%d body=%s",
-                                           algo_id, r2.status_code, r2.text[:150])
-                    except Exception as e:
-                        logger.error("Algo cancel %s exception: %s", algo_id, e)
-
-        except Exception as e:
-            logger.error("cancel_all_symbol_orders failed for %s: %s", symbol, e)
 
         return cancelled
 
@@ -795,82 +692,29 @@ class BinanceTradingClient:
                             await self.cancel_order(symbol, int(order_id))
                             cancelled += 1
                     except Exception as e:
-                        logger.warning("cancel_orders_for_position_side regular %s/%s: %s",
+                        logger.warning("cancel_orders_for_position_side %s/%s: %s",
                                        symbol, order_id, e)
         except Exception as e:
-            logger.warning("Failed to list regular orders for %s: %s", symbol, e)
+            logger.warning("Failed to list orders for %s: %s", symbol, e)
 
-        # 2. Cancel matching algo orders (client-side positionSide filter)
-        try:
-            algo_orders = await self.get_open_algo_orders(symbol)
-            for ao in algo_orders:
-                if ao.get("positionSide", "") == position_side:
-                    algo_id = ao.get("algoId")
-                    if not algo_id:
-                        continue
-                    try:
-                        cp = self._sign({"algoId": int(algo_id)})
-                        async with httpx.AsyncClient(timeout=15) as c:
-                            r = await c.delete(
-                                f"{self.base_url}/fapi/v1/algoOrder",
-                                params=cp,
-                                headers=self._headers(),
-                            )
-                            if r.is_success:
-                                cancelled += 1
-                            else:
-                                logger.warning("Algo cancel positionSide %s/%s: %s %s",
-                                               symbol, algo_id, r.status_code, r.text[:150])
-                    except Exception as e:
-                        logger.error("Algo cancel positionSide %s/%s: %s", symbol, algo_id, e)
-        except Exception as e:
-            logger.warning("Failed to list algo orders for %s: %s", symbol, e)
-
-        # 3. Post-cancel verification — retry any stragglers
+        # 2. Post-cancel verification — retry any stragglers
         await asyncio.sleep(0.5)
         try:
-            remaining_regular = await self.get_open_orders(symbol)
-            for order in remaining_regular:
+            remaining = await self.get_open_orders(symbol)
+            for order in remaining:
                 if order.get("positionSide", "") == position_side:
                     order_id = order.get("orderId")
                     if order_id:
                         try:
                             await self.cancel_order(symbol, int(order_id))
                             cancelled += 1
-                            logger.info("Retry-cancelled regular order %s for %s/%s",
+                            logger.info("Retry-cancelled order %s for %s/%s",
                                         order_id, symbol, position_side)
                         except Exception as e:
-                            logger.warning("Retry cancel regular %s/%s failed: %s",
+                            logger.warning("Retry cancel %s/%s failed: %s",
                                            symbol, order_id, e)
         except Exception as e:
-            logger.warning("Post-cancel regular order check failed for %s: %s", symbol, e)
-
-        try:
-            remaining_algo = await self.get_open_algo_orders(symbol)
-            for ao in remaining_algo:
-                if ao.get("positionSide", "") == position_side:
-                    algo_id = ao.get("algoId")
-                    if not algo_id:
-                        continue
-                    try:
-                        cp = self._sign({"algoId": int(algo_id)})
-                        async with httpx.AsyncClient(timeout=15) as c:
-                            r = await c.delete(
-                                f"{self.base_url}/fapi/v1/algoOrder",
-                                params=cp,
-                                headers=self._headers(),
-                            )
-                            if r.is_success:
-                                cancelled += 1
-                                logger.info("Retry-cancelled algo order %s for %s/%s",
-                                            algo_id, symbol, position_side)
-                            else:
-                                logger.warning("Retry algo cancel %s/%s: %s %s",
-                                               symbol, algo_id, r.status_code, r.text[:150])
-                    except Exception as e:
-                        logger.warning("Retry algo cancel %s/%s failed: %s", symbol, algo_id, e)
-        except Exception as e:
-            logger.warning("Post-cancel algo order check failed for %s: %s", symbol, e)
+            logger.warning("Post-cancel order check failed for %s: %s", symbol, e)
 
         logger.info("Cancelled %d orders for %s positionSide=%s", cancelled, symbol, position_side)
         return cancelled
