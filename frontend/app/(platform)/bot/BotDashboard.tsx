@@ -312,7 +312,7 @@ export default function BotDashboard() {
               <span className="text-[10px] font-bold bg-slate-800 text-slate-500 px-2.5 py-1 rounded-full">STOPPED</span>
             )}
             {status?.is_testnet && (
-              <span className="text-[10px] font-bold bg-[#ffaa00]/10 text-[#ffaa00] px-2 py-1 rounded-full border border-[#ffaa00]/20">TESTNET</span>
+              <span className="text-[10px] font-bold bg-[#ffaa00]/10 text-[#ffaa00] px-2 py-1 rounded-full border border-[#ffaa00]/20">DEMO</span>
             )}
             {status?.kill_switch_triggered && (
               <span className="text-[10px] font-bold bg-[#ff3366]/10 text-[#ff3366] px-2 py-1 rounded-full border border-[#ff3366]/20">KILL SWITCH</span>
@@ -336,12 +336,12 @@ export default function BotDashboard() {
         {/* ── Testnet Banner ────────────────────────────── */}
         {status?.is_testnet && !loading && (
           <div className="mt-3 mb-2 rounded-lg border border-[#ffaa00]/25 bg-[#ffaa00]/[0.04] px-4 py-2.5 flex items-center gap-3 animate-stagger-in">
-            <span className="text-[#ffaa00] font-mono text-xs font-bold px-2 py-0.5 rounded bg-[#ffaa00]/15 border border-[#ffaa00]/20">TESTNET</span>
+            <span className="text-[#ffaa00] font-mono text-xs font-bold px-2 py-0.5 rounded bg-[#ffaa00]/15 border border-[#ffaa00]/20">DEMO</span>
             <div className="flex-1">
-              <p className="text-xs text-[#ffaa00]/90">Demo mode — using Binance Testnet. Trades are simulated, no real funds at risk.</p>
+              <p className="text-xs text-[#ffaa00]/90">Demo mode — trades are simulated, no real funds at risk.</p>
             </div>
             <div className="text-right shrink-0">
-              <p className="text-[10px] text-slate-500">Testnet Balance</p>
+              <p className="text-[10px] text-slate-500">Demo Balance</p>
               <p className="text-sm font-bold font-mono-nums text-[#ffaa00]">${fmtUsd(totalBalance)}</p>
             </div>
           </div>
@@ -409,7 +409,7 @@ export default function BotDashboard() {
                   <p className="text-xs text-slate-400">{status.wallet_error}</p>
                   <p className="text-xs text-slate-500 mt-1">
                     Make sure your <code className="text-[#00f0ff]">BINANCE_TRADE_API_KEY</code> and <code className="text-[#00f0ff]">BINANCE_TRADE_API_SECRET</code> are
-                    {status.is_testnet ? " testnet keys (from testnet.binancefuture.com)" : " live Binance keys"}.
+                    {status.is_testnet ? " demo keys (from demo.binance.com)" : " live Binance keys"}.
                   </p>
                 </div>
               </div>
@@ -424,7 +424,7 @@ export default function BotDashboard() {
                     ${fmtUsd(totalBalance)}
                   </p>
                   <p className="text-[10px] text-slate-600 mt-1">
-                    {wallet?.testnet ? "Testnet" : "Live"} · {wallet?.market_type === "futures" ? "USD-M" : "Spot"}
+                    {wallet?.testnet ? "Demo" : "Live"} · {wallet?.market_type === "futures" ? "USD-M" : "Spot"}
                   </p>
                 </div>
                 <div>
@@ -567,7 +567,7 @@ export default function BotDashboard() {
                           className={`px-3 py-1.5 rounded text-xs ${isDemo ? "bg-amber-500/20 text-amber-400 border border-amber-500/30" : "bg-white/5 text-slate-400"}`}
                           onClick={() => handleModeSwitch(true)}
                         >
-                          DEMO (Testnet)
+                          Demo Mode
                         </button>
                         <button
                           disabled={modeSwitching}
@@ -652,7 +652,7 @@ export default function BotDashboard() {
             <span>WS: {wsStatus}</span>
             <span>Binance: {binanceStatus}</span>
             <span>Bot: {isRunning ? "running" : "stopped"}</span>
-            {status?.is_testnet && <span className="text-[#ffaa00]">TESTNET</span>}
+            {status?.is_testnet && <span className="text-[#ffaa00]">DEMO</span>}
           </div>
           <div className="flex items-center gap-4">
             <span>Reconciled: {lastRefresh ? lastRefresh.toLocaleTimeString() : "—"}</span>

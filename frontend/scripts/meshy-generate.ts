@@ -360,9 +360,9 @@ async function createTask(apiKey: string, prompt: string): Promise<string> {
   const data = await meshyFetch<MeshyTaskResponse>(apiKey, "/openapi/v2/text-to-3d", {
     method: "POST",
     body: JSON.stringify({
-      mode: "refine",
+      mode: "preview",
       prompt,
-      art_style: "voxel",
+      art_style: "realistic",
       topology: "triangle",
       target_polycount: 30000,
     }),

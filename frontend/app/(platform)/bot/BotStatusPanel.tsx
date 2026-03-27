@@ -478,7 +478,7 @@ export default function BotStatusPanel({
       {balance && !balance.configured && !wallet?.configured && (
         <div className="rounded-xl border border-[#ffaa00]/20 bg-[#ffaa00]/5 p-4">
           <p className="text-xs text-[#ffaa00] font-medium">
-            Binance API keys not configured. Set U2ALGO_BINANCE_TRADE_API_KEY and U2ALGO_BINANCE_TRADE_API_SECRET for live/testnet trading.
+            Binance API keys not configured. Set U2ALGO_BINANCE_TRADE_API_KEY and U2ALGO_BINANCE_TRADE_API_SECRET for live/demo trading.
           </p>
         </div>
       )}

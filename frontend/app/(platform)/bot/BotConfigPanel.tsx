@@ -441,7 +441,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
             {mode === "live" && (
               <div className={`border rounded-lg p-3 ${balance?.testnet ? "bg-[#ffaa00]/5 border-[#ffaa00]/20" : "bg-[#ff3366]/5 border-[#ff3366]/20"}`}>
                 <p className={`text-[10px] font-medium ${balance?.testnet ? "text-[#ffaa00]" : "text-[#ff3366]"}`}>
-                  {balance?.testnet ? "TESTNET: Demo account, no real money." : "LIVE MODE: Real orders via Binance API."}
+                  {balance?.testnet ? "DEMO: Demo account, no real money." : "LIVE MODE: Real orders via Binance API."}
                 </p>
               </div>
             )}
