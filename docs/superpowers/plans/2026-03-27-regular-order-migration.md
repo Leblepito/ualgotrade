@@ -366,7 +366,24 @@ git add ai-engine/src/services/reconciliation.py
 git commit -m "fix(ai-engine): reconciliation remove algo references"
 ```
 
-### Task 9: get_open_algo_orders() — Keep but deprecate
+### Task 9a: get_all_open_orders() — Remove algo merge
+
+**Files:**
+
+- Modify: `ai-engine/src/services/binance_trading.py:667-688` (approx)
+
+- [ ] **Step 1: Simplify get_all_open_orders() to only call get_open_orders()**
+
+Remove the `get_open_algo_orders()` call and the algoId→orderId normalization. Just return `get_open_orders()` directly.
+
+- [ ] **Step 2: Commit**
+
+```bash
+git add ai-engine/src/services/binance_trading.py
+git commit -m "fix(ai-engine): get_all_open_orders remove algo merge"
+```
+
+### Task 9b: get_open_algo_orders() — Keep but deprecate
 
 **Files:**
 
