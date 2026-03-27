@@ -64,6 +64,7 @@ export default function MarketPacmanPage() {
       width: 19 * 32,
       height: 13 * 32 + 30,
       backgroundColor: "#0a0e17",
+      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_HORIZONTALLY },
       physics: {
         default: "arcade" as const,
         arcade: { gravity: { x: 0, y: 0 }, debug: false },
@@ -110,7 +111,7 @@ export default function MarketPacmanPage() {
             </h1>
             <p className="mt-2 text-sm text-slate-300">
               Navigate the market maze, collect u2Coins, avoid bear ghosts. Eat bull power-ups to chase the bears!
-              Arrow keys or WASD to move.
+              Arrow keys, WASD, or swipe to move.
             </p>
           </section>
 
@@ -146,12 +147,12 @@ export default function MarketPacmanPage() {
                 <span className="text-sm text-slate-400">Lives <span className="text-cyan-300 font-bold">{"♥".repeat(Math.max(lives, 0))}</span></span>
               </div>
 
-              <div className="rounded-2xl overflow-hidden border border-white/10 flex justify-center bg-[#0a0e17] relative" style={{ minHeight: 460 }}>
+              <div className="rounded-2xl overflow-hidden border border-white/10 flex justify-center bg-[#0a0e17] relative w-full" style={{ minHeight: 300 }}>
                 <FPSMonitor />
                 <PhaserGame key={gameKey} configFactory={configFactory} />
               </div>
 
-              <p className="text-xs text-slate-500 text-center">Arrow keys or WASD to move</p>
+              <p className="text-xs text-slate-500 text-center">Arrow keys, WASD, or swipe to move</p>
             </>
           )}
 

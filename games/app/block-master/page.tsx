@@ -8,6 +8,7 @@ import { getMe, signOut, type MeResult } from "@/lib/auth";
 import { useCoinBalance } from "@/hooks/useCoinBalance";
 import { addXP } from "@/lib/xp";
 import ShareButtons from "@/components/games/ShareButtons";
+import FPSMonitor from "@/components/FPSMonitor";
 
 type GameState = "menu" | "playing" | "gameover";
 type CandleType = "bullish" | "bearish";
@@ -44,6 +45,7 @@ export default function BlockMasterPage() {
   const [streak, setStreak] = useState(0);
   const [feedback, setFeedback] = useState<{ correct: boolean; msg: string } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     (async () => {
@@ -53,10 +55,22 @@ export default function BlockMasterPage() {
 
   const drawCandles = useCallback((challenge: Challenge) => {
     const canvas = canvasRef.current;
+    const container = containerRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const W = canvas.width, H = canvas.height;
+
+    // Responsive canvas sizing — fit container width
+    const dpr = window.devicePixelRatio || 1;
+    const containerWidth = container ? container.clientWidth : 640;
+    const logicalW = Math.min(containerWidth, 640);
+    const logicalH = Math.round(logicalW * 0.5); // 2:1 aspect ratio
+    canvas.width = logicalW * dpr;
+    canvas.height = logicalH * dpr;
+    canvas.style.width = `${logicalW}px`;
+    canvas.style.height = `${logicalH}px`;
+    ctx.scale(dpr, dpr);
+    const W = logicalW, H = logicalH;
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = "#0a0a1a";
     ctx.fillRect(0, 0, W, H);
@@ -147,9 +161,12 @@ export default function BlockMasterPage() {
                 </div>
                 {streak > 0 && <span className="text-xs px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-semibold">{streak}x Streak</span>}
               </div>
-              <section className="glass-panel rounded-2xl p-4 sm:p-5">
+              <section className="glass-panel rounded-2xl p-4 sm:p-5 relative">
+                <FPSMonitor />
                 <p className="text-sm text-slate-300 mb-3">{current.description}</p>
-                <canvas ref={canvasRef} width={640} height={320} className="w-full rounded-xl border border-white/10" />
+                <div ref={containerRef} className="w-full">
+                  <canvas ref={canvasRef} className="w-full rounded-xl border border-white/10" />
+                </div>
               </section>
               <section className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {(["bullish_ob","bearish_ob","fvg_up","fvg_down","none"] as PatternType[]).map((pt) => (

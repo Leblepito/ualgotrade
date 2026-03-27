@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import SiteNav from "@/components/SiteNav";
@@ -18,6 +18,27 @@ const PhaserGame = dynamic(
 
 type GameState = "menu" | "playing" | "gameover";
 
+function useContainerSize() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 640, h: 380 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      const isPortrait = window.innerHeight > window.innerWidth;
+      const h = isPortrait ? Math.round(w * 0.7) : Math.round(w * 0.594);
+      setSize({ w: Math.min(w, 800), h: Math.min(h, 500) });
+    };
+    update();
+    window.addEventListener("resize", update);
+    const mo = new ResizeObserver(update);
+    mo.observe(el);
+    return () => { window.removeEventListener("resize", update); mo.disconnect(); };
+  }, []);
+  return { ref, size };
+}
+
 export default function BollingerStormPage() {
   const [me, setMe] = useState<MeResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -26,6 +47,7 @@ export default function BollingerStormPage() {
   const [score, setScore] = useState(0);
   const [roundInfo, setRoundInfo] = useState({ round: 0, total: 5 });
   const [gameKey, setGameKey] = useState(0);
+  const { ref: containerRef, size: containerSize } = useContainerSize();
 
   useEffect(() => {
     (async () => { try { setMe(await getMe()); } catch { setMe(null); } finally { setLoading(false); } })();
@@ -43,11 +65,12 @@ export default function BollingerStormPage() {
       else await addXP("bollinger_storm_complete");
     };
     return {
-      type: Phaser.AUTO, width: 640, height: 380, backgroundColor: "#0a0e17",
+      type: Phaser.AUTO, width: containerSize.w, height: containerSize.h, backgroundColor: "#0a0e17",
+      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_HORIZONTALLY },
       physics: { default: "arcade" as const, arcade: { gravity: { x: 0, y: 0 }, debug: false } },
       scene: [scene],
     };
-  }, [gameKey]);
+  }, [gameKey, containerSize.w, containerSize.h]);
 
   const startGame = () => { setScore(0); setRoundInfo({ round: 1, total: 5 }); setGameKey((k) => k + 1); setGameState("playing"); };
   const handleSignOut = async () => { await signOut(); setMe(null); };
@@ -82,7 +105,7 @@ export default function BollingerStormPage() {
                 <span className="text-sm text-slate-400">Round <span className="text-white font-bold">{roundInfo.round}/{roundInfo.total}</span></span>
                 <span className="text-sm text-slate-400">Score <span className="text-yellow-300 font-bold">{score}</span></span>
               </div>
-              <div className="rounded-2xl overflow-hidden border border-white/10 relative" style={{ height: 380 }}>
+              <div ref={containerRef} className="rounded-2xl overflow-hidden border border-white/10 relative" style={{ minHeight: 240 }}>
                 <FPSMonitor />
                 <PhaserGame key={gameKey} configFactory={configFactory} />
               </div>

@@ -265,8 +265,14 @@ export default function TradingArenaPage() {
                 <p className="text-sm text-white mb-3">{current.scenario}</p>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs px-2 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 font-semibold">{current.marketHint}</span>
-                  <span className="text-xs px-2 py-1 rounded-lg bg-white/5 text-slate-400 font-mono">R:R {current.riskReward.toFixed(1)}</span>
+                  <span className={`text-xs px-2 py-1 rounded-lg font-mono ${current.confidence >= BOT_CONFIG.normal.minConfidence ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>
+                    Conf: {(current.confidence * 100).toFixed(0)}%
+                  </span>
+                  <span className={`text-xs px-2 py-1 rounded-lg font-mono ${current.riskReward >= BOT_CONFIG.normal.minRR ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>
+                    R:R {current.riskReward.toFixed(1)}
+                  </span>
                 </div>
+                <p className="text-[10px] text-slate-500 mt-2">Bot thresholds: conf &ge;65%, R:R &ge;1.5, confluence &ge;2</p>
               </section>
 
               {/* Roosters */}

@@ -64,6 +64,18 @@ const lessons = [
     href: "/modules/risk-management",
   },
   {
+    title: "How the Bot Works",
+    level: "Intermediate",
+    icon: "BOT",
+    color: "cyan",
+    items: [
+      "Understand Elliott Wave + SMC dual-framework scanning.",
+      "Learn the consensus mechanism: how AI agents vote on trades.",
+      "Master risk management: SL/TP, position sizing, kill switch.",
+    ],
+    href: "/modules/bot-how-it-works",
+  },
+  {
     title: "Portfolio Theory",
     level: "Advanced",
     icon: "PT",
