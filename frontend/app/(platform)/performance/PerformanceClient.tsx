@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useTradingContext } from "@/contexts/TradingContext";
 import { PerformanceHeatmap } from "@/components/trading/PerformanceHeatmap";
 
 // ------------------------------------------------------------------
@@ -75,6 +76,7 @@ function generateHeatmapData(): DayData[] {
 
 // ------------------------------------------------------------------
 // Monthly PnL mock data
+// TODO: Replace with real historical data when API provides it
 // ------------------------------------------------------------------
 const _MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -98,6 +100,7 @@ const MONTHLY_DATA: MonthlyRow[] = [
 
 // ------------------------------------------------------------------
 // Best / worst trades mock data
+// TODO: Replace with real historical data when API provides it
 // ------------------------------------------------------------------
 const BEST_TRADES: TradeRow[] = [
   { date: "2025-06-12", symbol: "BTCUSDT", side: "Long", entry: 68420, exit: 71890, pnl: 3470 },
@@ -224,9 +227,17 @@ function DonutChart({
 // Main Client Component
 // ------------------------------------------------------------------
 export default function PerformanceClient() {
+  const { botStatus } = useTradingContext();
   const [activePeriod, setActivePeriod] = useState<number>(365);
 
   const heatmapData = useMemo(() => generateHeatmapData(), []);
+
+  // Real bot stats (fallback to 0 when no data)
+  const winCount = botStatus?.win_count ?? 0;
+  const lossCount = botStatus?.loss_count ?? 0;
+  const totalTrades = winCount + lossCount;
+  const winPct = totalTrades > 0 ? Math.round((winCount / totalTrades) * 100) : 50;
+  const lossPct = 100 - winPct;
 
   // Compute monthly totals
   const monthlyTotal = useMemo(() => {
@@ -246,9 +257,19 @@ export default function PerformanceClient() {
         {/* ── Header ── */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-8">
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-              Trading <span className="text-[#00f0ff]">Performance</span>
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                Trading <span className="text-[#00f0ff]">Performance</span>
+              </h1>
+              {botStatus ? (
+                <span className="text-[10px] text-[#00ff88] flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#00ff88] animate-pulse" />
+                  Live Data
+                </span>
+              ) : (
+                <span className="text-[10px] text-slate-500">Demo Data</span>
+              )}
+            </div>
             <p className="text-[11px] text-slate-500 mt-1 uppercase tracking-wider">
               Comprehensive portfolio analytics & trade history
             </p>
@@ -276,7 +297,34 @@ export default function PerformanceClient() {
           </div>
         </div>
 
+        {/* ── Live KPI Cards (from botStatus) ── */}
+        {botStatus && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-8">
+            {[
+              { label: "Win Rate", value: botStatus.win_rate?.toFixed(1) ?? "—", suffix: "%", color: (botStatus.win_rate ?? 0) >= 50 ? "text-[#00ff88]" : "text-[#ff3366]" },
+              { label: "Profit Factor", value: botStatus.profit_factor?.toFixed(2) ?? "—", suffix: "", color: (botStatus.profit_factor ?? 0) >= 1 ? "text-[#00ff88]" : "text-[#ff3366]" },
+              { label: "Total P&L", value: `$${botStatus.total_pnl?.toFixed(2) ?? "0.00"}`, suffix: "", color: (botStatus.total_pnl ?? 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]" },
+              { label: "Avg Win", value: `$${botStatus.avg_win?.toFixed(0) ?? "0"}`, suffix: "", color: "text-[#00ff88]" },
+              { label: "Avg Loss", value: `$${botStatus.avg_loss?.toFixed(0) ?? "0"}`, suffix: "", color: "text-[#ff3366]" },
+              { label: "Closed Trades", value: String(botStatus.closed_trades ?? 0), suffix: "", color: "text-[#00f0ff]" },
+            ].map((kpi) => (
+              <div
+                key={kpi.label}
+                className="bg-white/[0.03] border border-white/[0.06] rounded-xl px-4 py-3 flex flex-col gap-1"
+              >
+                <span className="text-[10px] text-slate-500 uppercase tracking-wider font-medium">
+                  {kpi.label}
+                </span>
+                <span className={`text-lg font-bold font-mono ${kpi.color}`}>
+                  {kpi.value}{kpi.suffix}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* ── Performance Heatmap ── */}
+        {/* TODO: Replace with real historical data when API provides it */}
         <div className="mb-8">
           <PerformanceHeatmap data={heatmapData} title="Daily PnL Heatmap" />
         </div>
@@ -375,10 +423,10 @@ export default function PerformanceClient() {
               />
               <DonutChart
                 label="Outcome"
-                value1={73}
+                value1={winPct}
                 label1="Won"
                 color1="#00ff88"
-                value2={27}
+                value2={lossPct}
                 label2="Lost"
                 color2="#ff3366"
               />
