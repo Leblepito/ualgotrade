@@ -132,39 +132,37 @@ class BinanceUserDataStream:
         except Exception as e:
             logger.error("Failed to load positions: %s", e)
 
-        # Open algo orders
+        # Open orders (SL/TP now placed as regular STOP_MARKET/TAKE_PROFIT_MARKET)
         try:
             async with httpx.AsyncClient(timeout=10) as c:
                 params = self._sign({})
                 r = await c.get(
-                    f"{self.base_url}/fapi/v1/openAlgoOrders",
+                    f"{self.base_url}/fapi/v1/openOrders",
                     params=params, headers=self._headers(),
                 )
                 if r.is_success:
-                    raw = r.json()
-                    # Binance may return {"orders": [...]} or just [...]
-                    algo_list = raw.get("orders", []) if isinstance(raw, dict) else raw if isinstance(raw, list) else []
-                    for o in algo_list:
+                    order_list = r.json() if isinstance(r.json(), list) else []
+                    for o in order_list:
                         sym = o.get("symbol", "")
                         order = LiveOrder(
                             order_id=o.get("orderId", 0),
-                            algo_id=o.get("algoId", 0),
+                            algo_id=0,
                             symbol=sym,
                             side=o.get("side", ""),
-                            order_type=o.get("type", o.get("algoType", "")),
-                            quantity=float(o.get("quantity", 0)),
+                            order_type=o.get("type", ""),
+                            quantity=float(o.get("origQty", 0)),
                             price=float(o.get("price", 0)),
-                            trigger_price=float(o.get("triggerPrice", 0)),
-                            status="NEW",
+                            trigger_price=float(o.get("stopPrice", 0)),
+                            status=o.get("status", "NEW"),
                         )
                         if sym not in self.orders:
                             self.orders[sym] = []
                         self.orders[sym].append(order)
 
                     total = sum(len(v) for v in self.orders.values())
-                    logger.info("Loaded %d algo orders from REST", total)
+                    logger.info("Loaded %d open orders from REST", total)
         except Exception as e:
-            logger.error("Failed to load algo orders: %s", e)
+            logger.error("Failed to load open orders: %s", e)
 
     def _sign(self, params: dict) -> dict:
         params["timestamp"] = int(time.time() * 1000)
