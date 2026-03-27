@@ -1982,6 +1982,36 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                         except Exception as e:
                             logger.error("TP plan FAILED %s: %s", symbol, e)
 
+                        # Mark orders as placed — prevent verify loop from touching
+                        trade._orders_placed_once = True
+
+                        # Auto-seal: lock SL/TP so verify loop + reconciliation don't re-place
+                        if self._seal_service and trade.sl_order_id:
+                            try:
+                                await self._seal_service.seal(
+                                    trade_id=trade.trade_id,
+                                    symbol=symbol,
+                                    position_side=pos_side_val or "BOTH",
+                                    entry_price=trade.entry_price,
+                                    stop_loss=trade.stop_loss,
+                                    tp1=trade.take_profit_1,
+                                    tp2=trade.take_profit_2 or 0.0,
+                                    sl_order_id=str(trade.sl_order_id),
+                                    tp1_order_id=str(trade.tp1_order_id) if trade.tp1_order_id else "0",
+                                    tp2_order_id=str(trade.tp2_order_id) if trade.tp2_order_id else "0",
+                                    actual_sl_qty=trade.quantity,
+                                    actual_tp1_qty=trade.quantity * 0.50,
+                                    actual_tp2_qty=trade.quantity * 0.50,
+                                )
+                                trade._sealed = True
+                                await self._seal_service.record_placement(trade.trade_id)
+                                logger.info(
+                                    "SEALED after _execute_trade: %s SL=%s TP1=%s TP2=%s",
+                                    symbol, trade.sl_order_id, trade.tp1_order_id, trade.tp2_order_id,
+                                )
+                            except Exception as seal_err:
+                                logger.warning("Seal failed for %s (orders still placed): %s", symbol, seal_err)
+
                         self.save_state()
 
                     except Exception as e:

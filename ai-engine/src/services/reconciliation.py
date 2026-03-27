@@ -229,6 +229,27 @@ class ReconciliationService:
         return getattr(order, 'positionSide', '') == seal_position_side
 
     async def _place_order(self, seal: OrderSeal, purpose: str, price: float, qty: float) -> str:
+        # Safety: if seal was already placed (last_placed_at > 0), orders existed at some point.
+        # Don't auto-re-place — they may have been filled, or the exchange API doesn't show
+        # algo orders (demo API returns 404 for /fapi/v1/openAlgoOrders).
+        if seal.last_placed_at > 0:
+            logger.warning(
+                "RECONCILE_SKIP_REPLATE: %s %s — seal was already placed (last_placed_at=%.0f), "
+                "NOT auto-re-placing. Orders may have been filled or invisible to API.",
+                seal.symbol, purpose, seal.last_placed_at,
+            )
+            try:
+                from src.services.telegram_notifier import send_alert as _tg_alert
+                await _tg_alert(
+                    f"⚠️ <b>Reconciliation: {purpose} missing</b>\n"
+                    f"{seal.symbol}/{seal.position_side}\n"
+                    f"Seal exists but order not found on exchange.\n"
+                    f"<i>NOT auto-replacing — check manually</i>"
+                )
+            except Exception:
+                pass
+            return ""
+
         # Derive side from position_side
         if seal.position_side == "LONG" or seal.position_side == "BOTH":
             side = "SELL"

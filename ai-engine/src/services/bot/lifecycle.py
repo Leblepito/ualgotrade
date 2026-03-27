@@ -437,14 +437,19 @@ class LifecycleMixin:
                 except (ConnectionError, TimeoutError, OSError):
                     pass
 
+                _algo_api_available = True
                 try:
                     all_algo = await self._trading_client.get_open_algo_orders()
-                    for ao in all_algo:
-                        sym = ao.get("symbol", "")
-                        if sym:
-                            all_orders.setdefault(sym, []).append(ao)
-                except (ConnectionError, TimeoutError, OSError):
-                    pass
+                    if all_algo:
+                        for ao in all_algo:
+                            sym = ao.get("symbol", "")
+                            if sym:
+                                all_orders.setdefault(sym, []).append(ao)
+                    else:
+                        # Algo API returned empty — may be 404 on demo
+                        _algo_api_available = False
+                except Exception:
+                    _algo_api_available = False
 
                 now = time.time()
                 state_changed = False
@@ -508,11 +513,32 @@ class LifecycleMixin:
 
                     # Seal guard: skip sealed trades — SL/TP immutable
                     if getattr(trade, '_sealed', False):
+                        logger.debug("[reconcile] SEALED (cached): %s — skipping", symbol)
                         continue
                     if hasattr(self, '_seal_guard') and self._seal_guard and trade.trade_id:
                         if not await self._seal_guard.can_modify_orders(trade.trade_id):
-                            logger.debug("[reconcile] SEALED: %s — skipping SL/TP verification", symbol)
+                            logger.debug("[reconcile] SEALED (DB): %s — skipping SL/TP verification", symbol)
                             trade._sealed = True  # Cache for next cycle
+                            continue
+
+                    # Orders already placed — don't cancel/re-place, only allow TP trail
+                    if getattr(trade, '_orders_placed_once', False):
+                        # Still allow TP1/TP2 trail (SL→BE, SL→TP1) but block
+                        # "NO orders" path which cancels everything and re-places
+                        if sl_count >= 1 and tp_count >= 1:
+                            # Normal state: orders exist, check for TP hit trail only
+                            pass  # fall through to TP hit detection below
+                        elif sl_count == 0 and tp_count == 0:
+                            # Orders may have been filled or disappeared — DON'T re-place
+                            logger.warning(
+                                "[reconcile] %s _orders_placed_once=True but 0 SL 0 TP on exchange — "
+                                "NOT re-placing (may be filled or demo API limitation)",
+                                symbol,
+                            )
+                            continue
+                        else:
+                            # Partial orders exist — don't touch
+                            logger.debug("[reconcile] %s _orders_placed_once: sl=%d tp=%d — keeping", symbol, sl_count, tp_count)
                             continue
 
                     if sl_count >= 1 and tp_count >= 1:
@@ -677,34 +703,40 @@ class LifecycleMixin:
                         pass
 
                     elif sl_count == 0 and tp_count == 0:
-                        if trade.stop_loss <= 0:
-                            if trade.direction == "LONG":
-                                trade.stop_loss = trade.entry_price * 0.97
-                                trade.take_profit_1 = trade.take_profit_1 or trade.entry_price * 1.04
-                            else:
-                                trade.stop_loss = trade.entry_price * 1.03
-                                trade.take_profit_1 = trade.take_profit_1 or trade.entry_price * 0.96
-
-                        # Check if seal was recently placed (lifecycle or reconciliation just did it)
-                        _skip_placement = False
-                        if hasattr(self, '_seal_service') and self._seal_service:
-                            _skip_placement = await self._seal_service.is_recently_placed(
-                                trade.trade_id, grace_seconds=60.0,
+                        # If algo API is unavailable (demo 404), 0 orders may be a false negative.
+                        # Don't re-place if orders were already placed.
+                        if not _algo_api_available and getattr(trade, '_orders_placed_once', False):
+                            logger.info(
+                                "[reconcile] %s 0 SL 0 TP but algo API unavailable + _orders_placed_once — skipping",
+                                symbol,
                             )
-                        if _skip_placement:
-                            logger.info("[reconcile] %s NO orders but recently placed — skipping", symbol)
                         else:
-                            # Acquire coordination lock to prevent race with ReconciliationService
-                            _has_coord = hasattr(self, '_seal_service') and self._seal_service
-                            _coord_ctx = self._seal_service.coordination() if _has_coord else _noop_ctx()
-                            async with _coord_ctx:
-                                logger.info("[reconcile] %s NO orders — placing 1 SL + 2 TP", symbol)
-                                await self._replace_orders_for_trade(
-                                    trade, position_qty, sl_side, pos_side, info, now,
-                                )
-                            # Record placement so reconciliation skips during grace period
+                            if trade.stop_loss <= 0:
+                                if trade.direction == "LONG":
+                                    trade.stop_loss = trade.entry_price * 0.97
+                                    trade.take_profit_1 = trade.take_profit_1 or trade.entry_price * 1.04
+                                else:
+                                    trade.stop_loss = trade.entry_price * 1.03
+                                    trade.take_profit_1 = trade.take_profit_1 or trade.entry_price * 0.96
+
+                            # Check if seal was recently placed
+                            _skip_placement = False
                             if hasattr(self, '_seal_service') and self._seal_service:
-                                await self._seal_service.record_placement(trade.trade_id)
+                                _skip_placement = await self._seal_service.is_recently_placed(
+                                    trade.trade_id, grace_seconds=60.0,
+                                )
+                            if _skip_placement:
+                                logger.info("[reconcile] %s NO orders but recently placed — skipping", symbol)
+                            else:
+                                _has_coord = hasattr(self, '_seal_service') and self._seal_service
+                                _coord_ctx = self._seal_service.coordination() if _has_coord else _noop_ctx()
+                                async with _coord_ctx:
+                                    logger.info("[reconcile] %s NO orders — placing 1 SL + 2 TP", symbol)
+                                    await self._replace_orders_for_trade(
+                                        trade, position_qty, sl_side, pos_side, info, now,
+                                    )
+                                if hasattr(self, '_seal_service') and self._seal_service:
+                                    await self._seal_service.record_placement(trade.trade_id)
                         state_changed = True
 
                     elif sl_count == 0 and tp_count >= 1:
