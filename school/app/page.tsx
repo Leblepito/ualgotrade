@@ -52,6 +52,30 @@ const lessons = [
     ],
   },
   {
+    title: "Risk Management",
+    level: "Intermediate",
+    icon: "RM",
+    color: "yellow",
+    items: [
+      "Calculate position sizing with the 2% rule.",
+      "Understand drawdown math and recovery requirements.",
+      "Apply Kelly Criterion and Half-Kelly for bet sizing.",
+    ],
+    href: "/modules/risk-management",
+  },
+  {
+    title: "Portfolio Theory",
+    level: "Advanced",
+    icon: "PT",
+    color: "purple",
+    items: [
+      "Measure correlation between assets for diversification.",
+      "Calculate and interpret Sharpe and Sortino ratios.",
+      "Construct portfolios using risk budgeting principles.",
+    ],
+    href: "/modules/portfolio-theory",
+  },
+  {
     title: "Market Structure: MSB / OB / BB",
     level: "Advanced",
     icon: "SMC",
@@ -143,11 +167,11 @@ export default function SchoolPage() {
           <section className="glass-panel rounded-2xl sm:rounded-3xl p-5 sm:p-7 mb-6 sm:mb-8 animate-fade-in">
             <p className="text-xs sm:text-sm uppercase tracking-[0.2em] text-cyan-300/80 mb-2">U2Algo Academy</p>
             <h1 className="font-space text-2xl sm:text-4xl font-bold text-white leading-tight">
-              Trading School: <span className="text-gradient">5 Core Modules</span>
+              Trading School: <span className="text-gradient">7 Core Modules</span>
             </h1>
             <p className="mt-3 text-sm sm:text-base text-slate-300 max-w-3xl">
-              Master support &amp; resistance, Fibonacci, Elliott Waves, divergence patterns, and Smart Money Concepts.
-              Pro and Premium plans unlock all modules and Dr. Wave AI tutor.
+              Master support &amp; resistance, Fibonacci, Elliott Waves, divergence, risk management, portfolio theory, and Smart Money Concepts.
+              Pro and Premium plans unlock all modules. Dr. Wave AI tutor is free for all users.
             </p>
           </section>
 

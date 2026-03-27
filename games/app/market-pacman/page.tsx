@@ -8,6 +8,7 @@ import SiteFooter from "@/components/SiteFooter";
 import { getMe, signOut, type MeResult } from "@/lib/auth";
 import { useCoinBalance } from "@/hooks/useCoinBalance";
 import { addXP } from "@/lib/xp";
+import ShareButtons from "@/components/games/ShareButtons";
 
 const PhaserGame = dynamic(
   () => import("@/components/PhaserGame").then((m) => ({ default: m.PhaserGame })),
@@ -159,8 +160,9 @@ export default function MarketPacmanPage() {
               </h2>
               <p className="text-4xl font-bold text-yellow-300 tabular-nums mb-1">{score}</p>
               <p className="text-sm text-slate-400 mb-1">Total Points</p>
-              <p className="text-xs text-emerald-300 mb-6">+75 XP earned!</p>
-              <div className="flex items-center justify-center gap-3">
+              <p className="text-xs text-emerald-300 mb-4">+75 XP earned!</p>
+              <ShareButtons game="Market Pacman" score={score} path="/market-pacman" />
+              <div className="flex items-center justify-center gap-3 mt-4">
                 <button
                   type="button"
                   onClick={startGame}

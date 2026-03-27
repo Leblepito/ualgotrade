@@ -156,15 +156,15 @@ export default function LeaderboardPage() {
           </div>
 
           {/* Table */}
-          <section className="glass-panel rounded-2xl overflow-hidden">
+          <section className="glass-panel rounded-2xl overflow-hidden" role="table" aria-label="Leaderboard rankings">
             {/* Header row */}
-            <div className="grid grid-cols-[60px_1fr_80px_80px_80px_100px] gap-2 px-4 py-3 border-b border-white/5 text-xs text-slate-500 font-semibold uppercase tracking-wide">
-              <span>Rank</span>
-              <span>Trader</span>
-              <span className="text-right">Wins</span>
-              <span className="text-right">Bets</span>
-              <span className="text-right">Win %</span>
-              <span className="text-right">Net P&L</span>
+            <div className="grid grid-cols-[60px_1fr_80px_80px_80px_100px] gap-2 px-4 py-3 border-b border-white/5 text-xs text-slate-500 font-semibold uppercase tracking-wide" role="row">
+              <span role="columnheader">Rank</span>
+              <span role="columnheader">Trader</span>
+              <span role="columnheader" className="text-right">Wins</span>
+              <span role="columnheader" className="text-right">Bets</span>
+              <span role="columnheader" className="text-right">Win %</span>
+              <span role="columnheader" className="text-right">Net P&L</span>
             </div>
 
             {fetching && !data ? (

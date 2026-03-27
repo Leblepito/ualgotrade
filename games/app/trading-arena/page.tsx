@@ -7,6 +7,7 @@ import SiteFooter from "@/components/SiteFooter";
 import { getMe, signOut, type MeResult } from "@/lib/auth";
 import { useCoinBalance } from "@/hooks/useCoinBalance";
 import { addXP } from "@/lib/xp";
+import ShareButtons from "@/components/games/ShareButtons";
 
 type GameState = "menu" | "playing" | "result" | "gameover";
 type Decision = "long" | "short" | "skip";
@@ -319,8 +320,9 @@ export default function TradingArenaPage() {
               <h2 className="text-2xl font-bold text-white mb-2">Arena Complete!</h2>
               <p className="text-4xl font-bold text-yellow-300 tabular-nums mb-1">{score}</p>
               <p className="text-sm text-slate-400 mb-1">Total Points</p>
-              <p className="text-xs text-emerald-300 mb-6">+75 XP earned!</p>
-              <div className="flex items-center justify-center gap-3">
+              <p className="text-xs text-emerald-300 mb-4">+75 XP earned!</p>
+              <ShareButtons game="Trading Arena" score={score} path="/trading-arena" />
+              <div className="flex items-center justify-center gap-3 mt-4">
                 <button type="button" onClick={startGame} className="inline-flex justify-center rounded-xl bg-gradient-to-r from-orange-500 to-red-600 px-6 py-3 text-sm font-bold text-white hover:from-orange-400 hover:to-red-500 transition-colors">Play Again</button>
                 <Link href="/" className="inline-flex justify-center rounded-xl border border-white/10 bg-white/5 px-6 py-3 text-sm font-semibold text-slate-200 hover:bg-white/10 transition-colors">Back to Games</Link>
               </div>
