@@ -11,7 +11,7 @@ const startedAt = Date.now();
 export async function GET() {
   const checks: Record<string, { ok: boolean; latencyMs?: number; error?: string }> = {};
 
-  // Backend connectivity
+  // Backend connectivity (informational — does NOT affect overall health)
   try {
     const t0 = Date.now();
     const res = await fetch(`${BACKEND_URL}/api/health`, {
@@ -22,7 +22,7 @@ export async function GET() {
     checks.backend = { ok: false, error: String(err) };
   }
 
-  // Auth endpoint reachability
+  // Auth endpoint reachability (informational)
   try {
     const t0 = Date.now();
     const res = await fetch(`${BACKEND_URL}/api/account/me`, {
@@ -33,16 +33,15 @@ export async function GET() {
     checks.authApi = { ok: false, error: String(err) };
   }
 
-  const allOk = Object.values(checks).every((c) => c.ok);
-
+  // School service itself is always OK if it can respond
   return NextResponse.json(
     {
-      ok: allOk,
+      ok: true,
       service: "u2algo-school",
       uptimeSinceColdStart: Math.floor((Date.now() - startedAt) / 1000),
       checks,
       timestamp: new Date().toISOString(),
     },
-    { status: allOk ? 200 : 503 },
+    { status: 200 },
   );
 }
