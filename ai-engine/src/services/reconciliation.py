@@ -130,13 +130,24 @@ class ReconciliationService:
                     )
                     continue
 
-                new_oid = await self._place_order(seal, purpose, sealed_price, sealed_qty)
-                await self._update_seal_oid(seal, purpose, new_oid)
-                self._last_fix[cooldown_key] = now
-                await self._log(seal.id, "MISSING_ORDER_PLACED", {
-                    "purpose": purpose, "price": str(sealed_price), "new_order_id": str(new_oid),
-                })
-                fixes += 1
+                # Acquire coordination lock to prevent race with lifecycle verify loop
+                async with self._seal_service.coordination():
+                    # Re-check grace period under lock (lifecycle may have just placed)
+                    if await self._seal_service.is_recently_placed(seal.trade_id, grace_seconds=30.0):
+                        logger.info(
+                            "RECONCILE_COORD_SKIP: %s %s — placed under lock by lifecycle",
+                            seal.symbol, purpose,
+                        )
+                        continue
+                    new_oid = await self._place_order(seal, purpose, sealed_price, sealed_qty)
+                    if not new_oid:
+                        continue  # Gateway rejected
+                    await self._update_seal_oid(seal, purpose, new_oid)
+                    self._last_fix[cooldown_key] = now
+                    await self._log(seal.id, "MISSING_ORDER_PLACED", {
+                        "purpose": purpose, "price": str(sealed_price), "new_order_id": str(new_oid),
+                    })
+                    fixes += 1
             elif sealed_qty > 0 and abs(float(exchange_order.quantity) - float(sealed_qty)) / float(sealed_qty) > 0.02:
                 logger.warning(
                     "RECONCILE_QTY_MISMATCH: %s %s exchange=%.6f sealed=%.6f diff=%.2f%%",
@@ -144,16 +155,19 @@ class ReconciliationService:
                     float(exchange_order.quantity), float(sealed_qty),
                     abs(float(exchange_order.quantity) - float(sealed_qty)) / float(sealed_qty) * 100,
                 )
-                await self._client.cancel_order(seal.symbol, exchange_order.order_id)
-                new_oid = await self._place_order(seal, purpose, sealed_price, sealed_qty)
-                await self._update_seal_oid(seal, purpose, new_oid)
-                self._last_fix[cooldown_key] = now
-                await self._log(seal.id, "QUANTITY_FIXED", {
-                    "purpose": purpose,
-                    "old_qty": str(exchange_order.quantity),
-                    "correct_qty": str(sealed_qty),
-                })
-                fixes += 1
+                async with self._seal_service.coordination():
+                    await self._client.cancel_order(seal.symbol, exchange_order.order_id)
+                    new_oid = await self._place_order(seal, purpose, sealed_price, sealed_qty)
+                    if not new_oid:
+                        continue  # Gateway rejected
+                    await self._update_seal_oid(seal, purpose, new_oid)
+                    self._last_fix[cooldown_key] = now
+                    await self._log(seal.id, "QUANTITY_FIXED", {
+                        "purpose": purpose,
+                        "old_qty": str(exchange_order.quantity),
+                        "correct_qty": str(sealed_qty),
+                    })
+                    fixes += 1
 
         # Excess orders (same position_side only)
         # Include both seal OIDs AND price-matched OIDs to avoid killing valid orders

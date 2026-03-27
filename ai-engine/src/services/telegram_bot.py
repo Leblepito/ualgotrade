@@ -1010,7 +1010,7 @@ async def start_telegram_bot(message_bus=None) -> None:
         async with httpx.AsyncClient(timeout=5.0) as c:
             await c.post(
                 f"https://api.telegram.org/bot{settings.telegram_bot_token}/deleteWebhook",
-                json={"drop_pending_updates": False},
+                json={"drop_pending_updates": True},
             )
             logger.info("Telegram webhook cleared before polling start")
     except Exception as e:

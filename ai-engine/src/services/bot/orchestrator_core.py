@@ -746,8 +746,22 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                     continue
 
                 if confidence < self.config.min_confidence:
+                    try:
+                        await db_pool.execute(
+                            "UPDATE ualgo_signal SET status = 'approved' WHERE id = $1 AND status = 'executing'",
+                            signal_id,
+                        )
+                    except Exception:
+                        pass
                     continue
                 if risk_reward and risk_reward > 0 and risk_reward < self.config.min_risk_reward:
+                    try:
+                        await db_pool.execute(
+                            "UPDATE ualgo_signal SET status = 'approved' WHERE id = $1 AND status = 'executing'",
+                            signal_id,
+                        )
+                    except Exception:
+                        pass
                     continue
 
                 if direction in ("BUY", "LONG"):
@@ -755,6 +769,13 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                 elif direction in ("SELL", "SHORT"):
                     direction = "SHORT"
                 else:
+                    try:
+                        await db_pool.execute(
+                            "UPDATE ualgo_signal SET status = 'rejected' WHERE id = $1 AND status = 'executing'",
+                            signal_id,
+                        )
+                    except Exception:
+                        pass
                     continue
 
                 sl_distance = abs(entry_price - stop_loss)

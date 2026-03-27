@@ -571,6 +571,8 @@ class LifecycleMixin:
                                             new_sl_price=be_price,
                                             new_sl_qty=position_qty,
                                         )
+                                        # Record placement INSIDE atomic_update to prevent race
+                                        await self._seal_service.record_placement(trade.trade_id)
 
                                 try:
                                     if hasattr(self, '_seal_service') and self._seal_service:
@@ -589,9 +591,6 @@ class LifecycleMixin:
                                         f"🎯 <b>TP1 HIT {symbol}</b> — SL → breakeven\n"
                                         f"New SL: <code>${be_price:,.4f}</code> (entry ±0.1%)"
                                     )
-                                    # Record placement so reconciliation skips during grace period
-                                    if hasattr(self, '_seal_service') and self._seal_service:
-                                        await self._seal_service.record_placement(trade.trade_id)
                                     try:
                                         await message_bus.broadcast("ew-smc-bot", TOPIC_POSITION_TP1_HIT, {
                                             "symbol": symbol,
@@ -653,6 +652,8 @@ class LifecycleMixin:
                                                 new_sl_price=tp1_price,
                                                 new_sl_qty=position_qty,
                                             )
+                                            # Record placement INSIDE atomic_update to prevent race
+                                            await self._seal_service.record_placement(trade.trade_id)
 
                                     try:
                                         if hasattr(self, '_seal_service') and self._seal_service:
@@ -667,9 +668,6 @@ class LifecycleMixin:
 
                                         logger.info("[reconcile] %s TP2 hit — SL moved to TP1 $%.4f",
                                                     symbol, tp1_price)
-                                        # Record placement so reconciliation skips during grace period
-                                        if hasattr(self, '_seal_service') and self._seal_service:
-                                            await self._seal_service.record_placement(trade.trade_id)
                                         await send_alert(
                                             f"🎯 <b>TP2 HIT {symbol}</b> — SL → TP1\n"
                                             f"New SL: <code>${tp1_price:,.4f}</code> (locked profit)"
