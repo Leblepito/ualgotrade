@@ -101,8 +101,7 @@ def _make_service(
 
     # Gateway mock — reconciliation uses self._gateway directly
     gateway = AsyncMock()
-    gateway_result = MagicMock()
-    gateway_result.get = MagicMock(side_effect=lambda k, d=None: {"orderId": "NEW001", "algoId": "NEW001"}.get(k, d))
+    gateway_result = {"orderId": "NEW001", "algoId": "NEW001", "status": "NEW"}
     gateway.place_sl_order = AsyncMock(return_value=gateway_result)
     gateway.place_tp_order = AsyncMock(return_value=gateway_result)
 
