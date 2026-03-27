@@ -1,17 +1,29 @@
 "use client";
 
-import { useRef, useMemo } from "react";
+import { useRef, useMemo, useEffect, Suspense, Component, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
+import { useGLTF, useAnimations } from "@react-three/drei";
 import * as THREE from "three";
+import { clone as cloneSkinnedMesh } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { seededRandom } from "@/lib/rooster-world/random";
 import type { AnimationState, RoosterAppearance } from "@/lib/rooster-world/types";
+import { AttachedItem } from "./AttachedItem";
 
 // ---------------------------------------------------------------------------
-// Props
+// Props & Equipment types
 // ---------------------------------------------------------------------------
+interface RoosterEquipment {
+  leftSpur?: { modelPath: string } | null;
+  rightSpur?: { modelPath: string } | null;
+  leftWing?: { modelPath: string } | null;
+  rightWing?: { modelPath: string } | null;
+  head?: { modelPath: string } | null;
+}
+
 interface RoosterModelProps {
   appearance: RoosterAppearance;
   animation: AnimationState;
+  equipment?: RoosterEquipment;
 }
 
 // ---------------------------------------------------------------------------
@@ -382,9 +394,9 @@ function SilkieFur({ color }: { color: string }) {
 }
 
 // ---------------------------------------------------------------------------
-// Main Component
+// Primitive Geometry Fallback (original implementation)
 // ---------------------------------------------------------------------------
-export function RoosterModel({ appearance, animation }: RoosterModelProps) {
+export function RoosterModelPrimitive({ appearance, animation }: RoosterModelProps) {
   // Derived styles
   const combStyle = resolveCombStyle(appearance);
   const tailStyle = resolveTailStyle(appearance);
@@ -929,5 +941,129 @@ export function RoosterModel({ appearance, animation }: RoosterModelProps) {
         />
       </group>
     </group>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// BREED → GLB PATH MAPPING
+// ---------------------------------------------------------------------------
+const BREED_GLB: Record<string, string> = {
+  shamo: "/models/rooster-world/roosters/shamo.glb",
+  silkie: "/models/rooster-world/roosters/silkie.glb",
+  ogye: "/models/rooster-world/roosters/ogye.glb",
+  betong: "/models/rooster-world/roosters/betong.glb",
+  onagadori: "/models/rooster-world/roosters/onagadori.glb",
+  malay: "/models/rooster-world/roosters/malay.glb",
+  cochin: "/models/rooster-world/roosters/cochin.glb",
+  sumatra: "/models/rooster-world/roosters/sumatra.glb",
+};
+
+// Animation name mapping (GLB animation names → our AnimationState)
+const ANIM_MAP: Partial<Record<AnimationState, string>> = {
+  idle: "idle",
+  walk: "walk",
+  run: "run",
+  attack_claw: "attack",
+  defend: "defend",
+  dodge: "dodge",
+  hurt: "hurt",
+  peck: "peck",
+};
+
+// ---------------------------------------------------------------------------
+// Error Boundary — catches GLB loading failures gracefully
+// ---------------------------------------------------------------------------
+class RoosterModelGLBErrorBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    return this.state.hasError ? this.props.fallback : this.props.children;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// GLB-BASED ROOSTER MODEL
+// ---------------------------------------------------------------------------
+interface RoosterModelGLBProps {
+  breed: string;
+  appearance: RoosterAppearance;
+  animation: AnimationState;
+  equipment?: RoosterEquipment;
+}
+
+function RoosterModelGLB({ breed, appearance, animation, equipment }: RoosterModelGLBProps) {
+  const glbPath = BREED_GLB[breed] || BREED_GLB.betong;
+  const gltf = useGLTF(glbPath);
+
+  // Clone scene per-instance to avoid shared skeleton conflicts in multiplayer
+  const clonedScene = useMemo(() => cloneSkinnedMesh(gltf.scene), [gltf.scene]);
+  const { actions } = useAnimations(gltf.animations, clonedScene);
+
+  // Apply body scale from appearance
+  const bodyScale = resolveBodyScale(appearance);
+
+  // Play animation — crossfade between states
+  useEffect(() => {
+    const animName = ANIM_MAP[animation] || "idle";
+    const action = actions[animName];
+    if (action) {
+      action.reset().fadeIn(0.3).play();
+      return () => {
+        action.fadeOut(0.3);
+      };
+    }
+  }, [animation, actions]);
+
+  return (
+    <group scale={bodyScale}>
+      <primitive object={clonedScene} dispose={null} />
+      {/* Equipment attached as children of bone nodes */}
+      {equipment?.leftSpur && (
+        <AttachedItem scene={clonedScene} boneName="attach_left_spur" modelPath={equipment.leftSpur.modelPath} />
+      )}
+      {equipment?.rightSpur && (
+        <AttachedItem scene={clonedScene} boneName="attach_right_spur" modelPath={equipment.rightSpur.modelPath} mirror />
+      )}
+      {equipment?.leftWing && (
+        <AttachedItem scene={clonedScene} boneName="attach_left_wing" modelPath={equipment.leftWing.modelPath} />
+      )}
+      {equipment?.rightWing && (
+        <AttachedItem scene={clonedScene} boneName="attach_right_wing" modelPath={equipment.rightWing.modelPath} mirror />
+      )}
+      {equipment?.head && (
+        <AttachedItem scene={clonedScene} boneName="attach_head" modelPath={equipment.head.modelPath} />
+      )}
+    </group>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// EXPORTED COMPONENT — tries GLB first, falls back to primitive geometry
+// ---------------------------------------------------------------------------
+export function RoosterModel(props: RoosterModelProps) {
+  const breed = props.appearance?.breed || "betong";
+  const glbPath = BREED_GLB[breed];
+
+  // If no GLB path mapped for this breed, use primitive directly
+  if (!glbPath) {
+    return <RoosterModelPrimitive {...props} />;
+  }
+
+  return (
+    <Suspense fallback={<RoosterModelPrimitive {...props} />}>
+      <RoosterModelGLBErrorBoundary fallback={<RoosterModelPrimitive {...props} />}>
+        <RoosterModelGLB
+          breed={breed}
+          appearance={props.appearance}
+          animation={props.animation}
+          equipment={props.equipment}
+        />
+      </RoosterModelGLBErrorBoundary>
+    </Suspense>
   );
 }
