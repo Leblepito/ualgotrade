@@ -4,8 +4,9 @@ import { useRef, useMemo, useState, useEffect } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import * as THREE from "three";
+import { seededRandom } from "@/lib/rooster-world/random";
 import { RoosterModel } from "../player/RoosterModel";
-import type { RoosterAppearance, AnimationState, Breed, BREED_INFO } from "@/lib/rooster-world/types";
+import type { RoosterAppearance, AnimationState } from "@/lib/rooster-world/types";
 
 // ============================================================
 // TYPES
@@ -122,6 +123,7 @@ function Crowd() {
   const COUNT = 60;
 
   const { positions, colors } = useMemo(() => {
+    const rng = seededRandom(801);
     const pos: { x: number; y: number; z: number; tier: number }[] = [];
     const cols: THREE.Color[] = [];
     const crowdColors = ["#cc8844", "#886644", "#aa6633", "#775533", "#996655", "#bb7744", "#dd9955"];
@@ -132,12 +134,12 @@ function Crowd() {
       const radius = 10.5 + tier * 1.2;
       const height = 1.5 + tier * 1.0;
       pos.push({
-        x: Math.cos(angle) * radius + (Math.random() - 0.5) * 0.6,
+        x: Math.cos(angle) * radius + (rng() - 0.5) * 0.6,
         y: height,
-        z: Math.sin(angle) * radius + (Math.random() - 0.5) * 0.6,
+        z: Math.sin(angle) * radius + (rng() - 0.5) * 0.6,
         tier,
       });
-      cols.push(new THREE.Color(crowdColors[Math.floor(Math.random() * crowdColors.length)]));
+      cols.push(new THREE.Color(crowdColors[Math.floor(rng() * crowdColors.length)]));
     }
     return { positions: pos, colors: cols };
   }, []);
@@ -262,7 +264,8 @@ export default function ArenaScene({
     const goal = comboActive ? 35 : 50;
     targetFov.current += (goal - targetFov.current) * 0.05;
     if (Math.abs(perspCam.fov - targetFov.current) > 0.1) {
-      perspCam.fov = targetFov.current;
+      // R3F requires direct camera mutation for FOV tweening
+      Object.assign(perspCam, { fov: targetFov.current });
       perspCam.updateProjectionMatrix();
     }
   });

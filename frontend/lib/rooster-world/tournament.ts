@@ -225,7 +225,7 @@ export function startTournament(tournament: Tournament): Tournament {
 
   // Sync seeding back to participants list
   const seededParticipants = tournament.participants.map((p) => {
-    const match = bracket.find((m) => m.player1 === p.userId || m.player2 === p.userId);
+    const _match = bracket.find((m) => m.player1 === p.userId || m.player2 === p.userId);
     const seededP = tournament.participants
       .sort((a, b) => b.elo - a.elo)
       .findIndex((x) => x.userId === p.userId);

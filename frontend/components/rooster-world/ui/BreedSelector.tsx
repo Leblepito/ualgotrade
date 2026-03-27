@@ -1,6 +1,6 @@
 "use client";
 
-import { BREEDS, type Breed } from "@/lib/rooster-world/breeds";
+import { BREEDS } from "@/lib/rooster-world/breeds";
 
 interface BreedSelectorProps {
   selectedBreedId: string | null;

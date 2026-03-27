@@ -5,7 +5,7 @@ import { Canvas } from "@react-three/fiber";
 import ArenaScene from "./ArenaScene";
 import BattleHUD from "./BattleHUD";
 import BattleAnimation from "./BattleAnimation";
-import { getSkillById, type Skill } from "@/lib/rooster-world/skills";
+import { getSkillById } from "@/lib/rooster-world/skills";
 
 // ============================================================
 // TYPES

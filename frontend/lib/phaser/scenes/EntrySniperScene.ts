@@ -376,7 +376,7 @@ export class EntrySniperScene extends BaseGameScene {
   // Zone computation
   // ---------------------------------------------------------------------------
 
-  private buildZones(support: number, resistance: number, atr: number): ZoneBounds[] {
+  private buildZones(support: number, resistance: number, _atr: number): ZoneBounds[] {
     const zones: ZoneBounds[] = [];
 
     // Green: within 1% of support (ideal bounce)
@@ -589,7 +589,7 @@ export class EntrySniperScene extends BaseGameScene {
   private handleChartClick(clickX: number, clickY: number): void {
     const dim = this.chartDim;
     const entryPrice = yToPrice(clickY, dim);
-    const { support, atr, resistance } = this.roundState;
+    const { support, atr, resistance: _resistance } = this.roundState;
 
     // Compute SL and TP
     const slPrice = support - atr * 1.0;
@@ -761,7 +761,7 @@ export class EntrySniperScene extends BaseGameScene {
 
   private showZoneFeedback(entryPrice: number, message: string, color: string): void {
     const W = this.scale.width;
-    const H = this.scale.height;
+    const _H = this.scale.height;
     const dim = this.chartDim;
     const entryY = priceToY(entryPrice, dim);
 

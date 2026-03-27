@@ -3,6 +3,7 @@
 import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { seededRandom } from "@/lib/rooster-world/random";
 
 const CX = 30;
 const CZ = 25;
@@ -12,16 +13,17 @@ const SPARK_ORANGE = "#FF6600";
 
 function BambooStalks({ center }: { center: [number, number, number] }) {
   const stalks = useMemo(() => {
+    const rng = seededRandom(501);
     const arr = [];
     for (let i = 0; i < 20; i++) {
-      const angle = (i / 20) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
-      const r = 1 + Math.random() * 6;
+      const angle = (i / 20) * Math.PI * 2 + (rng() - 0.5) * 0.5;
+      const r = 1 + rng() * 6;
       arr.push({
         x: center[0] + Math.cos(angle) * r,
         z: center[2] + Math.sin(angle) * r,
-        height: 3 + Math.random() * 4,
-        lean: (Math.random() - 0.5) * 0.12,
-        radius: 0.04 + Math.random() * 0.03,
+        height: 3 + rng() * 4,
+        lean: (rng() - 0.5) * 0.12,
+        radius: 0.04 + rng() * 0.03,
       });
     }
     return arr;
@@ -48,16 +50,17 @@ function SparkParticles({ position }: { position: [number, number, number] }) {
   const groupRef = useRef<THREE.Group>(null);
 
   const sparks = useMemo(() => {
+    const rng = seededRandom(523);
     const arr = [];
     for (let i = 0; i < 12; i++) {
       arr.push({
-        x: (Math.random() - 0.5) * 0.6,
-        y: Math.random() * 1.5,
-        z: (Math.random() - 0.5) * 0.6,
-        speed: 0.8 + Math.random() * 1.2,
-        phase: Math.random() * Math.PI * 2,
-        dx: (Math.random() - 0.5) * 0.5,
-        dz: (Math.random() - 0.5) * 0.5,
+        x: (rng() - 0.5) * 0.6,
+        y: rng() * 1.5,
+        z: (rng() - 0.5) * 0.6,
+        speed: 0.8 + rng() * 1.2,
+        phase: rng() * Math.PI * 2,
+        dx: (rng() - 0.5) * 0.5,
+        dz: (rng() - 0.5) * 0.5,
       });
     }
     return arr;

@@ -40,5 +40,23 @@ All game pages under `frontend/app/education/games/*/page.tsx` follow:
 - Market Pacman ghost names use Turkish: "Balina-1/2/3" (whale) — intentional lore, keep as-is
 - Kids page uses `LOCALES`/`LOCALE_FLAGS` from `@/lib/i18n/locales` (not translations)
 
-**Why:** Established during initial code audit on 2026-03-18.
-**How to apply:** When adding new games or education features, follow these patterns.
+## Academy Lesson Page Pattern
+All lesson pages under `frontend/app/education/academy/*/page.tsx` follow:
+1. Import `"katex/dist/katex.min.css"` at top with `// eslint-disable-next-line @typescript-eslint/no-require-imports`
+2. Import the dedicated interactive component from `@/components/education/academy/`
+3. Import `MathFormula` from `@/components/education/MathFormula` (renders KaTeX, handles errors gracefully)
+4. Quiz state: `quizAnswers: Record<number, number>`, `showResults: boolean`, `lessonDone: boolean`
+5. Quiz answers show `explanation` field when `showResults` is true
+6. Complete Lesson button toggles `lessonDone` state to show confirmation text
+7. Interactive components: `InteractiveMatrix`, `ProbabilitySimulator`, `EfficientFrontier`, `VolatilityChart`
+8. Pages also include inline sub-components (e.g., `EVCalculator`, `PositionSizer`, `ATRCalculator`, `AllocationDonut`) defined in the same file
+
+**Why:** Established while writing full content for all 4 skeleton lesson pages on 2026-03-25.
+**How to apply:** When adding new academy lessons, follow these patterns exactly.
+
+## RoosterVerse Multiplayer Module (added 2026-03-26)
+- `frontend/lib/rooster-world/multiplayer.ts` — standalone `MultiplayerClient` class + `getMultiplayerClient()` singleton; falls back to mock mode (5 animated fake players) when WS unavailable
+- `frontend/components/rooster-world/multiplayer/MultiplayerManager.tsx` — render-prop component that owns connect/disconnect lifecycle, position broadcast (10Hz), zone change, and chat/emote callbacks
+- `frontend/components/rooster-world/multiplayer/OtherPlayer.tsx` — Three.js component for remote players; LOD culling at 40 units, low-detail at 20, lerp at 8Hz; imports `PlayerUpdate` from `multiplayer.ts`
+- `frontend/components/rooster-world/multiplayer/OtherRooster.tsx` — legacy component, kept for backward compat, uses `PlayerSnapshot` from `types.ts`
+- WS URL pattern: `wss://{host}/ws/game/rooster-world` (auto-detects https vs http)

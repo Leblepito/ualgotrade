@@ -14,7 +14,7 @@ import { GameHUD } from "./ui/GameHUD";
 import { NPCPanel } from "./ui/NPCPanel";
 import { BreedingPanel } from "./ui/BreedingPanel";
 import { QuestPanel } from "./ui/QuestPanel";
-import { MultiplayerManager, type ChatMsg } from "./multiplayer/MultiplayerManager";
+import { MultiplayerManager } from "./multiplayer/MultiplayerManager";
 import { OtherPlayer } from "./multiplayer/OtherPlayer";
 import { ChatSystem } from "./multiplayer/ChatSystem";
 import { WORLD } from "@/lib/rooster-world/constants";

@@ -1,6 +1,6 @@
 "use client";
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+ 
 import "katex/dist/katex.min.css";
 import { useState } from "react";
 import { Navbar } from "@/components/layout/Navbar";
@@ -263,7 +263,7 @@ export default function ProbabilityLesson() {
               <li className="flex gap-2">
                 <span className="text-[#00f0ff] font-bold shrink-0">01.</span>
                 <span className="text-slate-400">
-                  Never take a trade with negative EV, regardless of how good it "feels." Math beats intuition over 1000 trades.
+                  Never take a trade with negative EV, regardless of how good it &quot;feels.&quot; Math beats intuition over 1000 trades.
                 </span>
               </li>
               <li className="flex gap-2">

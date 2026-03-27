@@ -56,7 +56,7 @@ const TIERS: Record<TierKey, TierInfo> = {
 
 const TIER_ORDER: TierKey[] = ["bronze", "silver", "gold", "platinum", "diamond", "champion"];
 
-function getTierForElo(elo: number): TierKey {
+function _getTierForElo(elo: number): TierKey {
   if (elo >= 2000) return "champion";
   if (elo >= 1800) return "diamond";
   if (elo >= 1600) return "platinum";

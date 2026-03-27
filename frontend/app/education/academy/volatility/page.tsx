@@ -1,6 +1,6 @@
 "use client";
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+ 
 import "katex/dist/katex.min.css";
 import { useState } from "react";
 import { Navbar } from "@/components/layout/Navbar";
@@ -171,7 +171,7 @@ export default function VolatilityLesson() {
           <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-6">
             <h2 className="text-lg font-bold text-white mb-3">True Range — The Building Block</h2>
             <p className="text-sm text-slate-400 mb-4">
-              Simple High - Low doesn't capture overnight gaps. True Range (TR) fixes this by taking the maximum of
+              Simple High - Low doesn&apos;t capture overnight gaps. True Range (TR) fixes this by taking the maximum of
               three values, ensuring you always capture the full range of price movement between candles.
             </p>
 
@@ -190,13 +190,13 @@ export default function VolatilityLesson() {
               <div className="rounded-lg bg-white/[0.02] border border-white/[0.04] p-3">
                 <div className="text-xs font-semibold text-[#ffaa00] mb-1">|H - C_prev|</div>
                 <div className="text-[10px] text-slate-400">
-                  Captures bullish gaps — when today opens and trades above yesterday's close.
+                  Captures bullish gaps — when today opens and trades above yesterday&apos;s close.
                 </div>
               </div>
               <div className="rounded-lg bg-white/[0.02] border border-white/[0.04] p-3">
                 <div className="text-xs font-semibold text-[#ff3366] mb-1">|L - C_prev|</div>
                 <div className="text-[10px] text-slate-400">
-                  Captures bearish gaps — when today opens and trades below yesterday's close.
+                  Captures bearish gaps — when today opens and trades below yesterday&apos;s close.
                 </div>
               </div>
             </div>
@@ -206,7 +206,7 @@ export default function VolatilityLesson() {
           <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-6">
             <h2 className="text-lg font-bold text-white mb-3">Average True Range (ATR)</h2>
             <p className="text-sm text-slate-400 mb-4">
-              ATR smooths True Range over N candles using Wilder's smoothing (similar to EMA). The default period
+              ATR smooths True Range over N candles using Wilder&apos;s smoothing (similar to EMA). The default period
               is 14. ATR does not tell you direction — only the size of recent price swings.
             </p>
 

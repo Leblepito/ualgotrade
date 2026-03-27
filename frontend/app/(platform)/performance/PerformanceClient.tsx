@@ -76,7 +76,7 @@ function generateHeatmapData(): DayData[] {
 // ------------------------------------------------------------------
 // Monthly PnL mock data
 // ------------------------------------------------------------------
-const MONTH_NAMES = [
+const _MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
@@ -143,7 +143,7 @@ function DonutChart({
   const r = 32;
   const circumference = 2 * Math.PI * r;
   const dash1 = (pct1 / 100) * circumference;
-  const dash2 = (pct2 / 100) * circumference;
+  const _dash2 = (pct2 / 100) * circumference;
 
   return (
     <div className="flex flex-col items-center gap-3">

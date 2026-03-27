@@ -77,9 +77,11 @@ export function CameraController({ target }: CameraControllerProps) {
     const desiredZ = target.z + dist * Math.cos(theta) * Math.cos(phi);
 
     const lerp = 1 - Math.exp(-CAMERA.LERP_SPEED * delta);
-    camera.position.x += (desiredX - camera.position.x) * lerp;
-    camera.position.y += (desiredY - camera.position.y) * lerp;
-    camera.position.z += (desiredZ - camera.position.z) * lerp;
+    camera.position.set(
+      camera.position.x + (desiredX - camera.position.x) * lerp,
+      camera.position.y + (desiredY - camera.position.y) * lerp,
+      camera.position.z + (desiredZ - camera.position.z) * lerp,
+    );
 
     camera.lookAt(
       target.x,

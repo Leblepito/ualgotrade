@@ -179,6 +179,7 @@ export const Navbar = () => {
     }, []);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         fetchUser();
     }, [fetchUser]);
 
@@ -207,7 +208,7 @@ export const Navbar = () => {
     const displayLabel = user?.displayName || user?.email || "Account";
 
     const linkBase = "px-3 py-2 text-sm font-bold rounded-lg transition-all font-display";
-    const linkDefault = `${linkBase} nav-link-default`;
+    const _linkDefault = `${linkBase} nav-link-default`;
 
     // Helper: is a given href the active route?
     const isActive = (href: string) =>

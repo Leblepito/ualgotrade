@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Play, Star } from "lucide-react";
+import { seededRandom } from "@/lib/rooster-world/random";
 import { ScrollReveal } from "@/components/shared/ScrollReveal";
 import { PexelsImage } from "@/components/shared/PexelsImage";
 
@@ -53,6 +54,12 @@ function VideoCard({ testimonial }: { testimonial: VideoTestimonialProps }) {
   const [playing, setPlaying] = useState(false);
   const { name, role, avatar, rating, quote, thumbnailGradient, imageQuery } = testimonial;
 
+  // Pre-compute waveform bar heights to avoid Math.random() during render
+  const waveformHeights = useMemo(() => {
+    const rng = seededRandom(name.length * 137 + rating);
+    return Array.from({ length: 30 }, (_, i) => 20 + Math.sin(i * 0.8) * 60 + rng() * 20);
+  }, [name, rating]);
+
   return (
     <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] overflow-hidden group hover:border-white/[0.12] transition-all duration-300">
       {/* Thumbnail / Video */}
@@ -73,8 +80,8 @@ function VideoCard({ testimonial }: { testimonial: VideoTestimonialProps }) {
             </div>
             {/* Waveform decoration */}
             <div className="absolute bottom-3 left-3 right-3 flex items-end gap-[2px] h-6 opacity-30">
-              {Array.from({ length: 30 }).map((_, i) => (
-                <div key={i} className="flex-1 bg-white/40 rounded-full" style={{ height: `${20 + Math.sin(i * 0.8) * 60 + Math.random() * 20}%` }} />
+              {waveformHeights.map((h, i) => (
+                <div key={i} className="flex-1 bg-white/40 rounded-full" style={{ height: `${h}%` }} />
               ))}
             </div>
           </>

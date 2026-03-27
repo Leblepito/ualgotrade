@@ -3,32 +3,34 @@
 import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { seededRandom } from "@/lib/rooster-world/random";
 
 // ── Sakura Petals (Niwatori Village) ──
 export function SakuraPetals({ count = 40, area = 30 }: { count?: number; area?: number }) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
-  const particles = useMemo(() => {
+  const particlesRef = useRef((() => {
+    const rng = seededRandom(42);
     return Array.from({ length: count }, () => ({
-      x: (Math.random() - 0.5) * area,
-      y: 5 + Math.random() * 10,
-      z: (Math.random() - 0.5) * area,
-      rotSpeed: 0.5 + Math.random() * 2,
-      fallSpeed: 0.3 + Math.random() * 0.4,
-      swayAmp: 0.5 + Math.random() * 1.5,
-      swayFreq: 0.3 + Math.random() * 0.5,
-      phase: Math.random() * Math.PI * 2,
-      scale: 0.08 + Math.random() * 0.06,
+      x: (rng() - 0.5) * area,
+      y: 5 + rng() * 10,
+      z: (rng() - 0.5) * area,
+      rotSpeed: 0.5 + rng() * 2,
+      fallSpeed: 0.3 + rng() * 0.4,
+      swayAmp: 0.5 + rng() * 1.5,
+      swayFreq: 0.3 + rng() * 0.5,
+      phase: rng() * Math.PI * 2,
+      scale: 0.08 + rng() * 0.06,
     }));
-  }, [count, area]);
+  })());
 
   useFrame((state) => {
     if (!meshRef.current) return;
     const time = state.clock.elapsedTime;
 
     for (let i = 0; i < count; i++) {
-      const p = particles[i];
+      const p = particlesRef.current[i];
       // Fall and sway
       p.y -= p.fallSpeed * 0.016;
       if (p.y < -0.5) {
@@ -68,15 +70,16 @@ export function Fireflies({ count = 25, area = 20 }: { count?: number; area?: nu
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   const particles = useMemo(() => {
+    const rng = seededRandom(137);
     return Array.from({ length: count }, () => ({
-      x: (Math.random() - 0.5) * area,
-      y: 0.5 + Math.random() * 3,
-      z: (Math.random() - 0.5) * area,
-      speed: 0.3 + Math.random() * 0.5,
-      phase: Math.random() * Math.PI * 2,
-      phaseY: Math.random() * Math.PI * 2,
-      flickerSpeed: 2 + Math.random() * 4,
-      baseScale: 0.03 + Math.random() * 0.02,
+      x: (rng() - 0.5) * area,
+      y: 0.5 + rng() * 3,
+      z: (rng() - 0.5) * area,
+      speed: 0.3 + rng() * 0.5,
+      phase: rng() * Math.PI * 2,
+      phaseY: rng() * Math.PI * 2,
+      flickerSpeed: 2 + rng() * 4,
+      baseScale: 0.03 + rng() * 0.02,
     }));
   }, [count, area]);
 
@@ -119,25 +122,26 @@ export function ForgeSparks({
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
-  const particles = useMemo(() => {
+  const particlesRef = useRef((() => {
+    const rng = seededRandom(271);
     return Array.from({ length: count }, () => ({
-      x: origin[0] + (Math.random() - 0.5) * 2,
+      x: origin[0] + (rng() - 0.5) * 2,
       y: origin[1],
-      z: origin[2] + (Math.random() - 0.5) * 2,
-      vx: (Math.random() - 0.5) * 3,
-      vy: 2 + Math.random() * 4,
-      vz: (Math.random() - 0.5) * 3,
-      life: Math.random(), // 0-1, resets
-      maxLife: 0.8 + Math.random() * 0.7,
-      scale: 0.02 + Math.random() * 0.015,
+      z: origin[2] + (rng() - 0.5) * 2,
+      vx: (rng() - 0.5) * 3,
+      vy: 2 + rng() * 4,
+      vz: (rng() - 0.5) * 3,
+      life: rng(), // 0-1, resets
+      maxLife: 0.8 + rng() * 0.7,
+      scale: 0.02 + rng() * 0.015,
     }));
-  }, [count, origin]);
+  })());
 
   useFrame((_, delta) => {
     if (!meshRef.current) return;
 
     for (let i = 0; i < count; i++) {
-      const p = particles[i];
+      const p = particlesRef.current[i];
       p.life += delta;
       if (p.life > p.maxLife) {
         // Reset
@@ -177,13 +181,14 @@ export function VolumeFog({ count = 15, area = 40 }: { count?: number; area?: nu
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   const particles = useMemo(() => {
+    const rng = seededRandom(389);
     return Array.from({ length: count }, () => ({
-      x: (Math.random() - 0.5) * area,
-      y: 0.5 + Math.random() * 2,
-      z: (Math.random() - 0.5) * area,
-      speed: 0.05 + Math.random() * 0.1,
-      phase: Math.random() * Math.PI * 2,
-      scale: 3 + Math.random() * 4,
+      x: (rng() - 0.5) * area,
+      y: 0.5 + rng() * 2,
+      z: (rng() - 0.5) * area,
+      speed: 0.05 + rng() * 0.1,
+      phase: rng() * Math.PI * 2,
+      scale: 3 + rng() * 4,
     }));
   }, [count, area]);
 

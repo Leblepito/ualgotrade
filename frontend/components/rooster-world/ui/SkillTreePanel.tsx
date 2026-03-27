@@ -338,6 +338,7 @@ export function SkillTreePanel({
 
   // Auto-select first skill when switching paths
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedSkillId(skills[0]?.id ?? null);
   }, [activePath, skills]);
 

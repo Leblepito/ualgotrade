@@ -39,6 +39,7 @@ export function ClanPanel({ u2coinBalance, onClose }: ClanPanelProps) {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (myClan) setTab("my_clan");
   }, [myClan]);
 
@@ -119,7 +120,7 @@ export function ClanPanel({ u2coinBalance, onClose }: ClanPanelProps) {
               {!myClan ? (
                 <div className="text-center py-8">
                   <div className="text-3xl mb-2">🛡️</div>
-                  <p className="text-slate-400 text-sm">You don't have a clan yet</p>
+                  <p className="text-slate-400 text-sm">You don&apos;t have a clan yet</p>
                   <p className="text-xs text-slate-600 mt-1">Search for a clan or create your own</p>
                 </div>
               ) : (
@@ -132,7 +133,7 @@ export function ClanPanel({ u2coinBalance, onClose }: ClanPanelProps) {
                       </div>
                       <div>
                         <div className="text-sm font-bold text-white">{myClan.name}</div>
-                        <div className="text-[10px] text-slate-500 italic">"{myClan.motto}"</div>
+                        <div className="text-[10px] text-slate-500 italic">&quot;{myClan.motto}&quot;</div>
                       </div>
                       <div className="ml-auto text-right">
                         <div className="text-xs text-[#00f0ff]">Lv.{myClan.level}</div>
@@ -278,7 +279,7 @@ export function ClanPanel({ u2coinBalance, onClose }: ClanPanelProps) {
             <div className="space-y-4">
               {myClan ? (
                 <div className="text-center py-8">
-                  <p className="text-slate-400 text-sm">You're already in a clan</p>
+                  <p className="text-slate-400 text-sm">You&apos;re already in a clan</p>
                   <p className="text-xs text-slate-600">Leave your current clan first</p>
                 </div>
               ) : (

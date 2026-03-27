@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { PlatformShell } from "@/components/layout/PlatformShell";
 import { AdminKPICard } from "@/components/admin/AdminKPICard";
 import { BotStatusCard } from "@/components/trading/BotStatusCard";
@@ -55,15 +56,14 @@ const RECENT_TRADES = [
 /* ------------------------------------------------------------------ */
 
 export default function DashboardClient() {
-  const now = new Date();
-  const greeting =
-    now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
-  const dateStr = now.toLocaleDateString("en-US", {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const { greeting, dateStr, nowTs } = useMemo(() => {
+    const d = new Date();
+    return {
+      greeting: d.getHours() < 12 ? "Good morning" : d.getHours() < 18 ? "Good afternoon" : "Good evening",
+      dateStr: d.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" }),
+      nowTs: d.getTime(),
+    };
+  }, []);
 
   return (
     <PlatformShell>
@@ -173,7 +173,7 @@ export default function DashboardClient() {
               stopLoss={85800}
               takeProfit={91200}
               timeframe="4h"
-              timestamp={new Date(Date.now() - 120_000).toISOString()}
+              timestamp={new Date(nowTs - 120_000).toISOString()}
               agents={4}
               totalAgents={5}
             />
@@ -185,7 +185,7 @@ export default function DashboardClient() {
               stopLoss={3380}
               takeProfit={3050}
               timeframe="1h"
-              timestamp={new Date(Date.now() - 600_000).toISOString()}
+              timestamp={new Date(nowTs - 600_000).toISOString()}
               agents={3}
               totalAgents={5}
             />
@@ -197,7 +197,7 @@ export default function DashboardClient() {
               stopLoss={136.00}
               takeProfit={155.00}
               timeframe="4h"
-              timestamp={new Date(Date.now() - 1_800_000).toISOString()}
+              timestamp={new Date(nowTs - 1_800_000).toISOString()}
               agents={5}
               totalAgents={5}
             />

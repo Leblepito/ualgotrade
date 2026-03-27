@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { getItemById, RARITY_COLORS, ITEMS } from "@/lib/rooster-world/items";
+import { getItemById, RARITY_COLORS } from "@/lib/rooster-world/items";
 import type { ItemDef, ItemCategory } from "@/lib/rooster-world/items";
 import type { Rarity } from "@/lib/rooster-world/types";
 
@@ -140,7 +140,7 @@ function ContextMenu({
 
   // Dismiss on outside click
   useEffect(() => {
-    function handle(e: MouseEvent) {
+    function handle(_e: MouseEvent) {
       onDismiss();
     }
     // Delay to avoid immediate dismissal
@@ -313,7 +313,7 @@ export function InventoryGrid({ items, onUse, onEquip, onDrop, onClose }: Invent
     return () => window.removeEventListener("keydown", handleKey);
   }, [onClose, contextMenu]);
 
-  const handleCellClick = useCallback(
+  const _handleCellClick = useCallback(
     (itemId: string, e: React.MouseEvent) => {
       e.stopPropagation();
       setSelectedItemId(itemId);

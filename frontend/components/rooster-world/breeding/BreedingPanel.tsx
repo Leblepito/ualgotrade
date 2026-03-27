@@ -21,6 +21,56 @@ interface BreedingPanelProps {
   onClose: () => void;
 }
 
+// Stat radar for mini display — declared outside component to avoid re-creation during render
+function MiniRadar({ stats, color }: { stats: Record<string, number>; color: string }) {
+  const keys = ["str", "def", "agi", "wis", "cha", "crit"];
+  const max = Math.max(...keys.map((k) => stats[k] ?? 10));
+  const size = 80;
+  const center = size / 2;
+  const radius = size / 2 - 8;
+
+  const points = keys.map((_, i) => {
+    const angle = (Math.PI * 2 * i) / keys.length - Math.PI / 2;
+    const val = (stats[keys[i]] ?? 5) / Math.max(max, 1);
+    return [center + Math.cos(angle) * radius * val, center + Math.sin(angle) * radius * val];
+  });
+
+  const pathD = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p[0]} ${p[1]}`).join(" ") + " Z";
+
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+      {/* Grid */}
+      {[0.33, 0.66, 1].map((r) => (
+        <polygon
+          key={r}
+          points={keys
+            .map((_, i) => {
+              const angle = (Math.PI * 2 * i) / keys.length - Math.PI / 2;
+              return `${center + Math.cos(angle) * radius * r},${center + Math.sin(angle) * radius * r}`;
+            })
+            .join(" ")}
+          fill="none"
+          stroke="rgba(255,255,255,0.08)"
+          strokeWidth={0.5}
+        />
+      ))}
+      {/* Data */}
+      <path d={pathD} fill={color} fillOpacity={0.3} stroke={color} strokeWidth={1.5} />
+      {/* Labels */}
+      {keys.map((k, i) => {
+        const angle = (Math.PI * 2 * i) / keys.length - Math.PI / 2;
+        const x = center + Math.cos(angle) * (radius + 7);
+        const y = center + Math.sin(angle) * (radius + 7);
+        return (
+          <text key={k} x={x} y={y} textAnchor="middle" dominantBaseline="central" fill="#94a3b8" fontSize={6}>
+            {k.toUpperCase()}
+          </text>
+        );
+      })}
+    </svg>
+  );
+}
+
 const BREED_COST = 500;
 const BREED_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 hours
 const MIN_LEVEL = 25;
@@ -43,11 +93,12 @@ export function BreedingPanel({
   const [selectedPartner, setSelectedPartner] = useState<string | null>(null);
   const [breedingState, setBreedingState] = useState<"idle" | "proposing" | "animating" | "result">("idle");
 
+  const [mountTime] = useState(() => Date.now());
   const isLotusSpring = currentZone === "hot_springs" || currentZone === "lotus_spring";
   const levelLocked = playerLevel < MIN_LEVEL;
   const happinessLocked = playerHappiness < MIN_HAPPINESS;
   const cooldownRemaining = lastBreedTime
-    ? Math.max(0, BREED_COOLDOWN_MS - (Date.now() - lastBreedTime))
+    ? Math.max(0, BREED_COOLDOWN_MS - (mountTime - lastBreedTime))
     : 0;
   const onCooldown = cooldownRemaining > 0;
   const canAfford = u2coinBalance >= BREED_COST / 2; // 250 each
@@ -122,56 +173,6 @@ export function BreedingPanel({
         setBreedingState("result");
       }, 3000);
     }, 1500);
-  }
-
-  // Stat radar for mini display
-  function MiniRadar({ stats, color }: { stats: Record<string, number>; color: string }) {
-    const keys = ["str", "def", "agi", "wis", "cha", "crit"];
-    const max = Math.max(...keys.map((k) => stats[k] ?? 10));
-    const size = 80;
-    const center = size / 2;
-    const radius = size / 2 - 8;
-
-    const points = keys.map((_, i) => {
-      const angle = (Math.PI * 2 * i) / keys.length - Math.PI / 2;
-      const val = (stats[keys[i]] ?? 5) / Math.max(max, 1);
-      return [center + Math.cos(angle) * radius * val, center + Math.sin(angle) * radius * val];
-    });
-
-    const pathD = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p[0]} ${p[1]}`).join(" ") + " Z";
-
-    return (
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        {/* Grid */}
-        {[0.33, 0.66, 1].map((r) => (
-          <polygon
-            key={r}
-            points={keys
-              .map((_, i) => {
-                const angle = (Math.PI * 2 * i) / keys.length - Math.PI / 2;
-                return `${center + Math.cos(angle) * radius * r},${center + Math.sin(angle) * radius * r}`;
-              })
-              .join(" ")}
-            fill="none"
-            stroke="rgba(255,255,255,0.08)"
-            strokeWidth={0.5}
-          />
-        ))}
-        {/* Data */}
-        <path d={pathD} fill={color} fillOpacity={0.3} stroke={color} strokeWidth={1.5} />
-        {/* Labels */}
-        {keys.map((k, i) => {
-          const angle = (Math.PI * 2 * i) / keys.length - Math.PI / 2;
-          const x = center + Math.cos(angle) * (radius + 7);
-          const y = center + Math.sin(angle) * (radius + 7);
-          return (
-            <text key={k} x={x} y={y} textAnchor="middle" dominantBaseline="central" fill="#94a3b8" fontSize={6}>
-              {k.toUpperCase()}
-            </text>
-          );
-        })}
-      </svg>
-    );
   }
 
   return (

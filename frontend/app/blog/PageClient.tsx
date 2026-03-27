@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Clock, ArrowRight, Search } from "lucide-react";
+import { Clock } from "lucide-react";
 import { getAllPosts, getFeaturedPost, CATEGORIES, type BlogPost } from "@/lib/blog-data";
 import { PexelsImage } from "@/components/shared/PexelsImage";
 

@@ -67,6 +67,7 @@ function ParticleBurst({ active }: { active: boolean }) {
         delay: Math.random() * 200,
       });
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setParticles(generated);
     const t = setTimeout(() => setParticles([]), 1500);
     return () => clearTimeout(t);

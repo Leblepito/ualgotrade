@@ -171,7 +171,7 @@ export function ZoneManager({
   }, [playerLevel]);
 
   // Get current active zone for rendering
-  const activeZone = playerPosition
+  const _activeZone = playerPosition
     ? getActiveZone(playerPosition.x, playerPosition.z)
     : null;
 

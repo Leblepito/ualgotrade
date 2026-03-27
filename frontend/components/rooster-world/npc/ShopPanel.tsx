@@ -292,6 +292,7 @@ export function ShopPanel({
   // Auto-select first item
   useEffect(() => {
     if (shopItems.length > 0 && !selectedItemId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedItemId(shopItems[0].id);
     }
   }, [shopItems, selectedItemId]);

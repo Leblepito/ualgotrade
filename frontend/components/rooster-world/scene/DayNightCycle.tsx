@@ -3,6 +3,7 @@
 import { useRef, useMemo, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { seededRandom } from "@/lib/rooster-world/random";
 import { getGameTime } from "@/components/rooster-world/npc/NPCScheduler";
 import type { GameTime } from "@/components/rooster-world/npc/NPCScheduler";
 
@@ -92,16 +93,17 @@ export function DayNightCycle({ onTimeChange }: DayNightCycleProps) {
 
   // Generate star positions
   const starMatrices = useMemo(() => {
+    const rng = seededRandom(1001);
     const matrices: THREE.Matrix4[] = [];
     for (let i = 0; i < STAR_COUNT; i++) {
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
+      const theta = rng() * Math.PI * 2;
+      const phi = Math.acos(2 * rng() - 1);
       // Stars only on upper hemisphere
       const adjustedPhi = phi * 0.4; // compress to upper half
       const x = STAR_RADIUS * Math.sin(adjustedPhi) * Math.cos(theta);
       const y = STAR_RADIUS * Math.cos(adjustedPhi) + 10; // offset upward
       const z = STAR_RADIUS * Math.sin(adjustedPhi) * Math.sin(theta);
-      const scale = 0.05 + Math.random() * 0.12;
+      const scale = 0.05 + rng() * 0.12;
       const mat = new THREE.Matrix4();
       mat.makeTranslation(x, y, z);
       mat.scale(new THREE.Vector3(scale, scale, scale));

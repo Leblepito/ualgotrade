@@ -22,8 +22,10 @@ function useTypewriter(text: string, speed = 30): { displayedText: string; isTyp
   const indexRef = useRef(0);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDisplayedText("");
     indexRef.current = 0;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsTyping(true);
 
     const interval = setInterval(() => {

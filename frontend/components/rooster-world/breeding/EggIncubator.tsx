@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { GeneticProfile } from "@/lib/rooster-world/genetics";
+import { seededRandom } from "@/lib/rooster-world/random";
 
 interface EggData {
   id: string;
@@ -59,6 +60,16 @@ function Egg3D({
     return new THREE.Color(color1).offsetHSL(0.1, 0, -0.2);
   }, [color1]);
 
+  // Pre-compute speckle positions to avoid Math.random() during render
+  const speckleData = useMemo(() => {
+    const rng = seededRandom(137);
+    return Array.from({ length: 8 }, (_, i) => ({
+      theta: (i / 8) * Math.PI * 2,
+      phi: 0.3 + rng() * 1,
+      size: 0.03 + rng() * 0.02,
+    }));
+  }, []);
+
   return (
     <group ref={eggRef}>
       {/* Egg body (ellipsoid) */}
@@ -72,24 +83,19 @@ function Egg3D({
         <meshStandardMaterial color={eggColor} roughness={0.3} metalness={0.1} />
       </mesh>
       {/* Speckles */}
-      {Array.from({ length: 8 }).map((_, i) => {
-        const theta = (i / 8) * Math.PI * 2;
-        const phi = 0.3 + Math.random() * 1;
-        const r = 0.38;
-        return (
-          <mesh
-            key={i}
-            position={[
-              Math.sin(phi) * Math.cos(theta) * r,
-              Math.cos(phi) * r * 0.7,
-              Math.sin(phi) * Math.sin(theta) * r,
-            ]}
-          >
-            <sphereGeometry args={[0.03 + Math.random() * 0.02, 6, 6]} />
-            <meshStandardMaterial color={speckleColor} roughness={0.5} />
-          </mesh>
-        );
-      })}
+      {speckleData.map((s, i) => (
+        <mesh
+          key={i}
+          position={[
+            Math.sin(s.phi) * Math.cos(s.theta) * 0.38,
+            Math.cos(s.phi) * 0.38 * 0.7,
+            Math.sin(s.phi) * Math.sin(s.theta) * 0.38,
+          ]}
+        >
+          <sphereGeometry args={[s.size, 6, 6]} />
+          <meshStandardMaterial color={speckleColor} roughness={0.5} />
+        </mesh>
+      ))}
       {/* Crack lines when ready */}
       {isReady && (
         <mesh ref={crackRef} position={[0, 0.1, 0.35]}>
@@ -117,8 +123,35 @@ function Egg3D({
   );
 }
 
+// Pre-computed particle positions for hatch animation
+const HATCH_PARTICLES = (() => {
+  const rng = seededRandom(999);
+  return Array.from({ length: 20 }, () => ({
+    pos: [(rng() - 0.5) * 1.5, rng() * 1, (rng() - 0.5) * 1.5] as [number, number, number],
+    colorIdx: rng() < 0.5 ? 0 : 1,
+  }));
+})();
+
+function HatchParticles({ color1, color2 }: { color1: string; color2: string }) {
+  const colors = [color1, color2];
+  return (
+    <group>
+      {HATCH_PARTICLES.map((p, i) => (
+        <mesh key={i} position={p.pos}>
+          <boxGeometry args={[0.05, 0.05, 0.05]} />
+          <meshStandardMaterial
+            color={colors[p.colorIdx]}
+            emissive="#FFD700"
+            emissiveIntensity={0.5}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export function EggIncubator({ eggs, onHatch, onNameChick }: EggIncubatorProps) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [hatchingId, setHatchingId] = useState<string | null>(null);
   const [hatchedId, setHatchedId] = useState<string | null>(null);
   const [chickName, setChickName] = useState("");
@@ -195,25 +228,7 @@ export function EggIncubator({ eggs, onHatch, onNameChick }: EggIncubatorProps) 
                 )}
                 {isHatching && (
                   // Particle explosion effect
-                  <group>
-                    {Array.from({ length: 20 }).map((_, i) => (
-                      <mesh
-                        key={i}
-                        position={[
-                          (Math.random() - 0.5) * 1.5,
-                          Math.random() * 1,
-                          (Math.random() - 0.5) * 1.5,
-                        ]}
-                      >
-                        <boxGeometry args={[0.05, 0.05, 0.05]} />
-                        <meshStandardMaterial
-                          color={egg.parentColors[Math.floor(Math.random() * 2)]}
-                          emissive="#FFD700"
-                          emissiveIntensity={0.5}
-                        />
-                      </mesh>
-                    ))}
-                  </group>
+                  <HatchParticles color1={egg.parentColors[0]} color2={egg.parentColors[1]} />
                 )}
               </Canvas>
 

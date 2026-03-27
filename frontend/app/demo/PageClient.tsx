@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Navbar } from "@/components/layout/Navbar";
@@ -11,7 +11,6 @@ const Footer = dynamic(
 import {
   X,
   TrendingUp,
-  TrendingDown,
   Target,
   Trophy,
   ArrowUpRight,
@@ -114,17 +113,17 @@ function pnlColor(n: number): string {
 /* ------------------------------------------------------------------ */
 
 function PieChart({ assets }: { assets: PortfolioAsset[] }) {
-  let cumulativeDeg = 0;
-  const stops: string[] = [];
-
-  for (const asset of assets) {
-    const startDeg = cumulativeDeg;
-    const endDeg = cumulativeDeg + (asset.allocation / 100) * 360;
-    stops.push(`${asset.color} ${startDeg}deg ${endDeg}deg`);
-    cumulativeDeg = endDeg;
-  }
-
-  const gradient = `conic-gradient(${stops.join(", ")})`;
+  const gradient = useMemo(() => {
+    let cumulativeDeg = 0;
+    const stops: string[] = [];
+    for (const asset of assets) {
+      const startDeg = cumulativeDeg;
+      const endDeg = cumulativeDeg + (asset.allocation / 100) * 360;
+      stops.push(`${asset.color} ${startDeg}deg ${endDeg}deg`);
+      cumulativeDeg = endDeg;
+    }
+    return `conic-gradient(${stops.join(", ")})`;
+  }, [assets]);
 
   return (
     <div className="relative mx-auto w-52 h-52 sm:w-60 sm:h-60">

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Clock, ArrowLeft, Share2, Twitter, Send, Copy, Check } from "lucide-react";
+import { Clock, ArrowLeft, Twitter, Send, Copy, Check } from "lucide-react";
 import { useState } from "react";
 import { getPostBySlug, getRelatedPosts } from "@/lib/blog-data";
 import { PexelsImage } from "@/components/shared/PexelsImage";

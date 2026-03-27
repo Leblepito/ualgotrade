@@ -239,7 +239,7 @@ function PositionRow({
   );
 }
 
-function OrderEntryPanel({ symbol, side, onSideChange }: {
+function OrderEntryPanel({ symbol: _symbol, side, onSideChange }: {
   symbol: string;
   side: "buy" | "sell";
   onSideChange: (s: "buy" | "sell") => void;

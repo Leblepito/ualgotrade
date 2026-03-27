@@ -7,7 +7,8 @@ import { fetcher, postApi } from "@/lib/fetcher";
 import { BotGrid } from "@/components/BotGrid";
 import BotDashboard from "./BotDashboard";
 import HedgeBotDetail from "@/components/HedgeBotDetail";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+// Card components available for future use
+// import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import Link from "next/link";
 

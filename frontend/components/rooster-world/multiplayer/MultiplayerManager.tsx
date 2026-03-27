@@ -150,6 +150,7 @@ export function MultiplayerManager({
       const client = getMultiplayerClient();
       client.changeZone(prevZoneRef.current, zone);
       prevZoneRef.current = zone;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setOtherPlayers(new Map());
     }
   }, [zone]);

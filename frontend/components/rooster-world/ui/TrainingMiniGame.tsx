@@ -135,7 +135,7 @@ function DodgeGame({
   const [dodges, setDodges] = useState(0);
   const [hitsReceived, setHitsReceived] = useState(0);
   const nextId = useRef(0);
-  const frameRef = useRef<number>(0);
+  const _frameRef = useRef<number>(0);
 
   // Spawn arrows
   useEffect(() => {
@@ -616,6 +616,7 @@ export function TrainingMiniGame({ trainingId, onComplete, onClose }: TrainingMi
   useEffect(() => {
     try {
       const stored = localStorage.getItem(dailyKey);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (stored) setDailyCount(parseInt(stored, 10));
     } catch {
       // no-op

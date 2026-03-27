@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+// React imports removed — no hooks used in this component
 import type { ClanWar as ClanWarType, ClanWarFighter, ClanWarMatch } from "@/lib/rooster-world/clan";
 
 interface ClanWarProps {
@@ -45,7 +45,7 @@ function generateMockWar(): ClanWarType {
   };
 }
 
-export function ClanWar({ war: warProp, myClanId, onClose }: ClanWarProps) {
+export function ClanWar({ war: warProp, myClanId: _myClanId, onClose }: ClanWarProps) {
   const war = warProp ?? generateMockWar();
 
   const clan1Wins = war.matches.filter((m) => {

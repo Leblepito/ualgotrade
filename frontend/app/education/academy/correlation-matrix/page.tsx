@@ -1,6 +1,6 @@
 "use client";
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+ 
 import "katex/dist/katex.min.css";
 import { useState } from "react";
 import { Navbar } from "@/components/layout/Navbar";

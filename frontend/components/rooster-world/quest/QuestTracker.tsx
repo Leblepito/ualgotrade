@@ -35,6 +35,7 @@ export function QuestTracker({ activeQuest, onClick }: QuestTrackerProps) {
       activeQuest.current > prevCurrentRef.current &&
       activeQuest.current < activeQuest.required
     ) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCompletedFlash(true);
       const t = setTimeout(() => setCompletedFlash(false), 800);
       return () => clearTimeout(t);

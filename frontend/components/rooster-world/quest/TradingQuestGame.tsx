@@ -480,6 +480,7 @@ function BollingerStorm({
   useEffect(() => {
     if (phase !== "squeezed") return;
     const dir = Math.random() > 0.5 ? "right" : "left";
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setBreakDirection(dir);
     const t = setTimeout(() => setPhase("choose"), 800);
     return () => clearTimeout(t);

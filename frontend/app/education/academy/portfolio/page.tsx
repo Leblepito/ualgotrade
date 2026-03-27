@@ -1,8 +1,8 @@
 "use client";
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+ 
 import "katex/dist/katex.min.css";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import EfficientFrontier from "@/components/education/academy/EfficientFrontier";
 import MathFormula from "@/components/education/MathFormula";
@@ -37,13 +37,13 @@ function AllocationDonut() {
   const hoveredItem = ALLOCATIONS.find((a) => a.symbol === hovered);
 
   // Build conic-gradient stops
-  let cumulative = 0;
-  const stops = ALLOCATIONS.map((a) => {
-    const start = cumulative;
-    const end = cumulative + a.pct;
-    cumulative = end;
-    return { ...a, start, end };
-  });
+  const stops = useMemo(() =>
+    ALLOCATIONS.reduce<Array<typeof ALLOCATIONS[number] & { start: number; end: number }>>((acc, a) => {
+      const start = acc.length > 0 ? acc[acc.length - 1].end : 0;
+      acc.push({ ...a, start, end: start + a.pct });
+      return acc;
+    }, []),
+  []);
 
   const gradient = stops.map((s) => `${s.color} ${s.start}% ${s.end}%`).join(", ");
 

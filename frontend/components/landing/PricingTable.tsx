@@ -106,7 +106,7 @@ const COMPARISON: ComparisonRow[] = [
 function PricingButton({
   cta,
   style,
-  highlighted,
+  highlighted: _highlighted,
 }: {
   cta: string;
   style: Plan["ctaStyle"];

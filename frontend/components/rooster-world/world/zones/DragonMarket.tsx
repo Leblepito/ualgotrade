@@ -3,6 +3,7 @@
 import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { seededRandom } from "@/lib/rooster-world/random";
 
 const CX = -35;
 const CZ = 20;
@@ -89,14 +90,15 @@ function SteamParticles({ position }: { position: [number, number, number] }) {
   const groupRef = useRef<THREE.Group>(null);
 
   const particles = useMemo(() => {
+    const rng = seededRandom(601);
     const arr = [];
     for (let i = 0; i < 10; i++) {
       arr.push({
-        x: (Math.random() - 0.5) * 2,
-        y: Math.random() * 2,
-        z: (Math.random() - 0.5) * 2,
-        speed: 0.3 + Math.random() * 0.4,
-        phase: Math.random() * Math.PI * 2,
+        x: (rng() - 0.5) * 2,
+        y: rng() * 2,
+        z: (rng() - 0.5) * 2,
+        speed: 0.3 + rng() * 0.4,
+        phase: rng() * Math.PI * 2,
       });
     }
     return arr;

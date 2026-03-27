@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef } from "react";
 
 // ============================================================
 // TYPES
@@ -339,6 +339,44 @@ function BattleLog({ entries }: { entries: BattleLogEntry[] }) {
 }
 
 // ============================================================
+// FIGHTER CARD
+// ============================================================
+
+function FighterCard({
+  fighter,
+  mirrored = false,
+}: {
+  fighter: FighterState;
+  mirrored?: boolean;
+}) {
+  return (
+    <div
+      className="flex flex-col gap-1 w-[220px]"
+      style={{ alignItems: mirrored ? "flex-end" : "flex-start" }}
+    >
+      <div className="flex items-center gap-2" style={{ flexDirection: mirrored ? "row-reverse" : "row" }}>
+        <span className="text-white font-bold text-sm truncate max-w-[140px]">
+          {fighter.name}
+        </span>
+        <span
+          className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
+          style={{
+            background: "rgba(255,215,0,0.15)",
+            color: "#FFD700",
+            border: "1px solid rgba(255,215,0,0.3)",
+          }}
+        >
+          Lv.{fighter.level}
+        </span>
+      </div>
+      <span className="text-[10px] text-slate-500 capitalize">{fighter.breed}</span>
+      <HPBar current={fighter.hp} max={fighter.maxHp} mirrored={mirrored} />
+      <STABar current={fighter.sta} max={fighter.maxSta} mirrored={mirrored} />
+    </div>
+  );
+}
+
+// ============================================================
 // MAIN HUD
 // ============================================================
 
@@ -348,41 +386,6 @@ export default function BattleHUD({ state, onAction, playerSkills }: BattleHUDPr
 
   const playerSta = state.player.sta;
   const staCosts = { attack: 10, defend: 5, skill: 0, dodge: 8 };
-
-  // Fighter info card
-  function FighterCard({
-    fighter,
-    mirrored = false,
-  }: {
-    fighter: FighterState;
-    mirrored?: boolean;
-  }) {
-    return (
-      <div
-        className="flex flex-col gap-1 w-[220px]"
-        style={{ alignItems: mirrored ? "flex-end" : "flex-start" }}
-      >
-        <div className="flex items-center gap-2" style={{ flexDirection: mirrored ? "row-reverse" : "row" }}>
-          <span className="text-white font-bold text-sm truncate max-w-[140px]">
-            {fighter.name}
-          </span>
-          <span
-            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-            style={{
-              background: "rgba(255,215,0,0.15)",
-              color: "#FFD700",
-              border: "1px solid rgba(255,215,0,0.3)",
-            }}
-          >
-            Lv.{fighter.level}
-          </span>
-        </div>
-        <span className="text-[10px] text-slate-500 capitalize">{fighter.breed}</span>
-        <HPBar current={fighter.hp} max={fighter.maxHp} mirrored={mirrored} />
-        <STABar current={fighter.sta} max={fighter.maxSta} mirrored={mirrored} />
-      </div>
-    );
-  }
 
   return (
     <div className="fixed inset-0 z-40 pointer-events-none flex flex-col justify-between">

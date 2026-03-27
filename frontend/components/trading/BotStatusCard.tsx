@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Bot, Power, Pause, Play, AlertTriangle, TrendingUp, TrendingDown } from "lucide-react";
+import { useState, useId } from "react";
+import { Bot, Power, Pause, Play, AlertTriangle } from "lucide-react";
+import { seededRandom } from "@/lib/rooster-world/random";
 
 interface BotStatusCardProps {
   botName: string;
@@ -29,7 +30,8 @@ const STATUS_CONFIG: Record<string, { color: string; bg: string; label: string }
   error: { color: "#ff3366", bg: "rgba(255,51,102,0.15)", label: "Error" },
 };
 
-const MOCK_SPARKLINE = Array.from({ length: 30 }, (_, i) => 1000 + Math.sin(i * 0.4) * 200 + i * 15 + (Math.random() - 0.3) * 80);
+const _mockRng = seededRandom(42);
+const MOCK_SPARKLINE = Array.from({ length: 30 }, (_, i) => 1000 + Math.sin(i * 0.4) * 200 + i * 15 + (_mockRng() - 0.3) * 80);
 
 const MOCK_TRADES = [
   { symbol: "BTCUSDT", side: "BUY" as const, pnl: 234.5, time: "2m ago" },
@@ -40,6 +42,7 @@ const MOCK_TRADES = [
 ];
 
 function Sparkline({ data, width = 200, height = 50 }: { data: number[]; width?: number; height?: number }) {
+  const gradId = useId();
   if (data.length < 2) return null;
   const min = Math.min(...data);
   const max = Math.max(...data);
@@ -48,7 +51,6 @@ function Sparkline({ data, width = 200, height = 50 }: { data: number[]; width?:
   const areaPath = `M0,${height} L${points.split(" ").map((p) => p).join(" L")} L${width},${height} Z`;
   const isUp = data[data.length - 1] >= data[0];
   const color = isUp ? "#00ff88" : "#ff3366";
-  const gradId = `spark-${Math.random().toString(36).slice(2, 8)}`;
 
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="w-full" style={{ height }}>

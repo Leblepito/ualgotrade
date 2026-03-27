@@ -12,6 +12,7 @@ export function useRoosterWorldSocket() {
   const [chatMessages, setChatMessages] = useState<Array<{ senderId: string; name: string; text: string; timestamp: number }>>([]);
   const [clientId, setClientId] = useState<string | null>(null);
   const reconnectRef = useRef<NodeJS.Timeout | null>(null);
+  const connectRef = useRef<() => void>();
 
   const connect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
@@ -75,11 +76,13 @@ export function useRoosterWorldSocket() {
 
     ws.onclose = () => {
       setConnected(false);
-      reconnectRef.current = setTimeout(connect, 3000);
+      reconnectRef.current = setTimeout(() => connectRef.current?.(), 3000);
     };
 
     ws.onerror = () => ws.close();
   }, []);
+
+  useEffect(() => { connectRef.current = connect; }, [connect]);
 
   const send = useCallback((msg: ClientMessage) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {

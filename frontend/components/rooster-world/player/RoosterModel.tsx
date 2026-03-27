@@ -3,6 +3,7 @@
 import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { seededRandom } from "@/lib/rooster-world/random";
 import type { AnimationState, RoosterAppearance } from "@/lib/rooster-world/types";
 
 // ---------------------------------------------------------------------------
@@ -130,6 +131,10 @@ function Comb({ style, color }: { style: string; color: string }) {
 // ---------------------------------------------------------------------------
 function Tail({ style, color, isOnagadori }: { style: string; color: string; isOnagadori?: boolean }) {
   const mat = useMat(color);
+  const plumeRadii = useMemo(() => {
+    const rng = seededRandom(901);
+    return Array.from({ length: 10 }, () => 0.03 + rng() * 0.02);
+  }, []);
 
   if (style === "fan") {
     const count = 7;
@@ -220,7 +225,7 @@ function Tail({ style, color, isOnagadori }: { style: string; color: string; isO
       <group>
         {Array.from({ length: 10 }).map((_, i) => {
           const theta = (i / 10) * Math.PI * 2;
-          const r = 0.03 + Math.random() * 0.02;
+          const r = plumeRadii[i];
           const size = 0.03 + (i % 3) * 0.008;
           return (
             <mesh
@@ -349,16 +354,17 @@ function Eye({ side, eyeColor }: { side: "left" | "right"; eyeColor: string }) {
 function SilkieFur({ color }: { color: string }) {
   const mat = useMat(color, { roughness: 0.8 });
   const positions = useMemo(() => {
+    const rng = seededRandom(911);
     const pts: [number, number, number, number][] = [];
     for (let i = 0; i < 40; i++) {
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.random() * Math.PI * 0.8;
-      const r = 0.22 + Math.random() * 0.06;
+      const theta = rng() * Math.PI * 2;
+      const phi = rng() * Math.PI * 0.8;
+      const r = 0.22 + rng() * 0.06;
       pts.push([
         Math.sin(phi) * Math.cos(theta) * r,
         Math.cos(phi) * r * 0.8,
         Math.sin(phi) * Math.sin(theta) * r,
-        0.015 + Math.random() * 0.01,
+        0.015 + rng() * 0.01,
       ]);
     }
     return pts;
@@ -405,14 +411,14 @@ export function RoosterModel({ appearance, animation }: RoosterModelProps) {
   const auralightRef = useRef<THREE.PointLight>(null);
 
   // Emissive refs for hurt flash + phoenix
-  const allMeshRefs = useRef<THREE.MeshStandardMaterial[]>([]);
+  const _allMeshRefs = useRef<THREE.MeshStandardMaterial[]>([]);
 
   // Animation state tracker
   const animRef = useRef<AnimTracker>({
     state: animation,
     prevState: animation,
     startTime: 0,
-    peckTimer: 3 + Math.random() * 2,
+    peckTimer: 3 + seededRandom(921)() * 2,
     peckActive: false,
     hurtFlash: 0,
     dodgeDir: 1,

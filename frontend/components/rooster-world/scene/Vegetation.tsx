@@ -4,6 +4,7 @@ import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Sparkles } from "@react-three/drei";
 import * as THREE from "three";
+import { seededRandom } from "@/lib/rooster-world/random";
 import { COLORS } from "@/lib/rooster-world/constants";
 
 function CherryBlossomTree({
@@ -54,12 +55,13 @@ function BambooCluster({
   position: [number, number, number];
 }) {
   const stalks = useMemo(() => {
+    const rng = seededRandom(1101);
     const s = [];
     for (let i = 0; i < 7; i++) {
       const angle = (i / 7) * Math.PI * 2;
-      const r = 0.3 + Math.random() * 0.4;
-      const h = 4 + Math.random() * 3;
-      const lean = (Math.random() - 0.5) * 0.15;
+      const r = 0.3 + rng() * 0.4;
+      const h = 4 + rng() * 3;
+      const lean = (rng() - 0.5) * 0.15;
       s.push({
         x: Math.cos(angle) * r,
         z: Math.sin(angle) * r,

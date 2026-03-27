@@ -95,7 +95,7 @@ const MATCH_H = SLOT_H * 2 + MATCH_GAP;
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
 
-function getStatusBorder(status: BracketMatch["status"]): string {
+function _getStatusBorder(status: BracketMatch["status"]): string {
   if (status === "active") return "#facc15";
   if (status === "completed") return "rgba(255,255,255,0.08)";
   return "rgba(255,255,255,0.06)";
@@ -268,7 +268,7 @@ export default function TournamentBracket({
       for (let mi = 0; mi < matchesInRound; mi += 2) {
         const topMatch = rounds.get(r)?.find((m) => m.matchIndex === mi);
         const botMatch = rounds.get(r)?.find((m) => m.matchIndex === mi + 1);
-        const nextMatch = rounds.get(r + 1)?.find((m) => m.matchIndex === Math.floor(mi / 2));
+        const _nextMatch = rounds.get(r + 1)?.find((m) => m.matchIndex === Math.floor(mi / 2));
 
         const x1 = getMatchX(r) + SLOT_W;
         const topY = getMatchY(r, mi) + MATCH_H / 2;
@@ -306,9 +306,9 @@ export default function TournamentBracket({
   /*  Final match highlight                                            */
   /* ---------------------------------------------------------------- */
 
-  const finalMatch = rounds.get(totalRounds)?.[0];
-  const finalX = getMatchX(totalRounds);
-  const finalY = getMatchY(totalRounds, 0);
+  const _finalMatch = rounds.get(totalRounds)?.[0];
+  const _finalX = getMatchX(totalRounds);
+  const _finalY = getMatchY(totalRounds, 0);
 
   /* ---------------------------------------------------------------- */
   /*  Main render                                                      */

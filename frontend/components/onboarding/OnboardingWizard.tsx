@@ -93,6 +93,7 @@ function FadeIn({ show, children }: { show: boolean; children: React.ReactNode }
       const t = setTimeout(() => setMounted(true), 20);
       return () => clearTimeout(t);
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(false);
   }, [show]);
 

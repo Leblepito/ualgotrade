@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { TrendingUp, BarChart3, ShieldAlert, Activity } from "lucide-react";
 
 interface StrategyMetrics {
@@ -59,13 +60,13 @@ const MOCK_STRATEGIES: StrategyMetrics[] = [
 ];
 
 function MiniEquityCurve({ data, color }: { data: number[]; color: string }) {
+  const gid = useId();
   const w = 160, h = 40;
   const min = Math.min(...data);
   const max = Math.max(...data);
   const range = max - min || 1;
   const pts = data.map((v, i) => `${(i / (data.length - 1)) * w},${h - ((v - min) / range) * h}`).join(" ");
   const area = `M0,${h} L${pts.split(" ").map(p => p).join(" L")} L${w},${h} Z`;
-  const gid = `eq-${Math.random().toString(36).slice(2, 8)}`;
 
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="w-full" style={{ height: h }}>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo } from "react";
+
 /* ═══════════════════════════════════════════════════════════
    Marketing Analytics Dashboard — SEO & campaign analytics
    All mock data — no real API calls
@@ -149,6 +151,15 @@ function KpiCard({
 function TrafficSourceChart() {
   const total = TRAFFIC_SOURCES.reduce((s, t) => s + t.value, 0);
 
+  const trafficWithOffset = useMemo(() =>
+    TRAFFIC_SOURCES.reduce<Array<{ label: string; value: number; color: string; pct: number; offset: number }>>((acc, src) => {
+      const pct = (src.value / total) * 100;
+      const prevEnd = acc.length > 0 ? acc[acc.length - 1].offset + acc[acc.length - 1].pct : 0;
+      acc.push({ ...src, pct, offset: prevEnd });
+      return acc;
+    }, []),
+  [total]);
+
   return (
     <div
       className="rounded-xl p-5 h-full"
@@ -173,29 +184,24 @@ function TrafficSourceChart() {
       <div className="flex items-center justify-center mb-5">
         <div className="relative w-24 h-24">
           <svg viewBox="0 0 36 36" className="w-24 h-24 -rotate-90">
-            {(() => {
-              let offset = 0;
-              return TRAFFIC_SOURCES.map((src) => {
-                const pct = (src.value / total) * 100;
-                const circumference = 2 * Math.PI * 15.9155;
-                const strokeDasharray = `${(pct / 100) * circumference} ${circumference}`;
-                const strokeDashoffset = -((offset / 100) * circumference);
-                offset += pct;
-                return (
-                  <circle
-                    key={src.label}
-                    cx="18"
-                    cy="18"
-                    r="15.9155"
-                    fill="transparent"
-                    stroke={src.color}
-                    strokeWidth="3.5"
-                    strokeDasharray={strokeDasharray}
-                    strokeDashoffset={strokeDashoffset}
-                  />
-                );
-              });
-            })()}
+            {trafficWithOffset.map((src) => {
+              const circumference = 2 * Math.PI * 15.9155;
+              const strokeDasharray = `${(src.pct / 100) * circumference} ${circumference}`;
+              const strokeDashoffset = -((src.offset / 100) * circumference);
+              return (
+                <circle
+                  key={src.label}
+                  cx="18"
+                  cy="18"
+                  r="15.9155"
+                  fill="transparent"
+                  stroke={src.color}
+                  strokeWidth="3.5"
+                  strokeDasharray={strokeDasharray}
+                  strokeDashoffset={strokeDashoffset}
+                />
+              );
+            })}
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <span className="text-lg font-bold font-mono" style={{ color: "var(--u2-text-primary)" }}>

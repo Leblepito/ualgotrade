@@ -331,7 +331,7 @@ export class RiskRouletteScene extends BaseGameScene {
     this.questionContainer.removeAll(true);
 
     const W = this.scale.width;
-    const H = this.scale.height;
+    const _H = this.scale.height;
     const q = QUESTIONS[idx];
 
     // Question text panel — positioned below wheel

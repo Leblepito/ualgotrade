@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 interface AdminKPICardProps {
@@ -14,12 +15,12 @@ interface AdminKPICardProps {
 }
 
 function MiniSparkline({ data, color, width = 80, height = 28 }: { data: number[]; color: string; width?: number; height?: number }) {
+  const gid = useId();
   if (data.length < 2) return null;
   const min = Math.min(...data);
   const max = Math.max(...data);
   const range = max - min || 1;
   const pts = data.map((v, i) => `${(i / (data.length - 1)) * width},${height - ((v - min) / range) * (height - 4) - 2}`).join(" ");
-  const gid = `kpi-${Math.random().toString(36).slice(2, 8)}`;
 
   return (
     <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} className="shrink-0">
