@@ -55,7 +55,7 @@ class RiskSentinelAgent(BaseAgent):
         self.kill_switch_activated_at: datetime | None = None
 
         # Risk thresholds (sourced from settings, with safe defaults)
-        self.max_drawdown_pct: float = getattr(settings, "kill_switch_drawdown", 0.10)
+        self.max_drawdown_pct: float = getattr(settings, "kill_switch_drawdown", 0.15)
         self.max_risk_per_trade: float = getattr(settings, "max_risk_per_trade", 0.02)
         self.max_open_positions: int = 20
         self.max_daily_loss_pct: float = 0.03        # 3% daily loss limit

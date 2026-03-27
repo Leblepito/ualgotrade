@@ -49,7 +49,7 @@ class BotConfig:
     max_daily_trades: int = 8              # 10→8: quality over quantity
     max_open_positions: int = 5            # 5 concurrent — diversification
     # ── Risk Management ──
-    max_drawdown_pct: float = 10.0         # Kill switch at 10% drawdown
+    max_drawdown_pct: float = 15.0         # Kill switch at 15% drawdown
     cooldown_after_loss_seconds: int = 600  # 0→600: 10min cooldown after loss (anti-tilt)
     monthly_target_pct: float = 0.0        # disabled (0 = no cap)
     # ── Leverage and Market ──
