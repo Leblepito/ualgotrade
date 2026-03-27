@@ -383,7 +383,11 @@ namespace FinancePlatform.API.Controllers
 
         /// <summary>Get leaderboard for a specific age group.</summary>
         [HttpGet("leaderboard")]
-        public async Task<IActionResult> GetLeaderboard([FromQuery] string ageGroup = null, [FromQuery][Range(1, 100)] int limit = 20, CancellationToken ct = default)
+        public async Task<IActionResult> GetLeaderboard(
+            [FromQuery] string ageGroup = null,
+            [FromQuery][Range(1, 100)] int limit = 20,
+            [FromQuery][Range(0, 10000)] int offset = 0,
+            CancellationToken ct = default)
         {
             if (!string.IsNullOrEmpty(ageGroup) && !Array.Exists(ValidAgeGroups, x => x == ageGroup))
                 return BadRequest(new { error = "Invalid ageGroup. Must be kids, teens, or adults." });
@@ -399,35 +403,78 @@ namespace FinancePlatform.API.Controllers
             {
                 sql += " AND uep.age_group = $1";
                 cmd.Parameters.AddWithValue(ageGroup);
-                sql += " ORDER BY uep.xp_total DESC LIMIT $2";
+                sql += " ORDER BY uep.xp_total DESC LIMIT $2 OFFSET $3";
                 cmd.Parameters.AddWithValue(limit);
+                cmd.Parameters.AddWithValue(offset);
             }
             else
             {
-                sql += " ORDER BY uep.xp_total DESC LIMIT $1";
+                sql += " ORDER BY uep.xp_total DESC LIMIT $1 OFFSET $2";
                 cmd.Parameters.AddWithValue(limit);
+                cmd.Parameters.AddWithValue(offset);
             }
 
             cmd.CommandText = sql;
 
             var board = new List<object>();
             await using var reader = await cmd.ExecuteReaderAsync(ct);
-            var rank = 1;
+            var rank = offset + 1;
             while (await reader.ReadAsync(ct))
             {
+                var currentRank = rank;
                 board.Add(new
                 {
-                    rank = rank++,
-                    displayName = reader.IsDBNull(0) ? $"Trader #{rank - 1}" : reader.GetString(0),
+                    rank = currentRank,
+                    displayName = reader.IsDBNull(0) ? $"Trader #{currentRank}" : reader.GetString(0),
                     avatarEmoji = reader.GetString(1),
                     xpTotal = reader.GetInt32(2),
                     level = reader.GetInt32(3),
                     streakDays = reader.GetInt32(4),
                     ageGroup = reader.GetString(5),
                 });
+                rank++;
             }
 
-            return Ok(board);
+            return Ok(new { data = board, offset, limit, hasMore = board.Count == limit });
+        }
+
+        [AllowAnonymous]
+        [HttpGet("/api/health/education")]
+        public async Task<IActionResult> HealthCheck(CancellationToken ct = default)
+        {
+            try
+            {
+                await using var conn = await _db.OpenConnectionAsync(ct);
+
+                await using var cmd1 = conn.CreateCommand();
+                cmd1.CommandText = "SELECT COUNT(*) FROM education_module";
+                var moduleCount = await cmd1.ExecuteScalarAsync(ct);
+
+                await using var cmd2 = conn.CreateCommand();
+                cmd2.CommandText = "SELECT COUNT(*) FROM education_lesson";
+                var lessonCount = await cmd2.ExecuteScalarAsync(ct);
+
+                return Ok(new
+                {
+                    status = "healthy",
+                    service = "education",
+                    database = true,
+                    modules = moduleCount,
+                    lessons = lessonCount,
+                    timestamp = DateTime.UtcNow,
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(503, new
+                {
+                    status = "unhealthy",
+                    service = "education",
+                    database = false,
+                    error = ex.Message,
+                    timestamp = DateTime.UtcNow,
+                });
+            }
         }
     }
 
