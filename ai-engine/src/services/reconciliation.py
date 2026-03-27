@@ -14,12 +14,13 @@ class ReconciliationService:
     INTERVAL = 30  # seconds
     _REPLACE_COOLDOWN = 120.0  # Don't re-place same order purpose within 120s
 
-    def __init__(self, db, client, order_placer, seal_service, message_bus):
+    def __init__(self, db, client, order_placer, seal_service, message_bus, gateway=None):
         self._db = db
         self._client = client
         self._order_placer = order_placer
         self._seal_service = seal_service
         self._bus = message_bus
+        self._gateway = gateway  # OrderGateway — centralizes dedup + rate limit
         self._last_fix: dict[str, float] = {}  # "seal_id:purpose" → timestamp
 
     async def start(self):
@@ -36,11 +37,21 @@ class ReconciliationService:
 
     async def run_cycle(self):
         active_seals = await self._db.get_active_seals()
-        stats = {"checked": 0, "fixes": 0}
+        stats = {"checked": 0, "fixes": 0, "skipped_grace": 0}
 
         for seal in active_seals:
-            async with self._order_placer.get_symbol_lock(seal.symbol):
+            async with self._order_placer.get_symbol_lock(seal.symbol, seal.position_side):
                 try:
+                    # Grace period: skip seals with very recent placements
+                    # (lifecycle may have just placed orders that haven't appeared on exchange yet)
+                    if await self._seal_service.is_recently_placed(seal.trade_id):
+                        stats["skipped_grace"] += 1
+                        logger.debug(
+                            "RECONCILE_GRACE: %s/%s — recently placed, skipping",
+                            seal.symbol, seal.position_side,
+                        )
+                        continue
+
                     exchange_orders = await self._client.get_open_orders(seal.symbol)
                     position = await self._client.get_position(seal.symbol)
 
@@ -62,7 +73,7 @@ class ReconciliationService:
         seal = await self._db.get_seal_by_trade(trade_id)
         if not seal or not seal.is_active:
             return
-        async with self._order_placer.get_symbol_lock(seal.symbol):
+        async with self._order_placer.get_symbol_lock(seal.symbol, seal.position_side):
             exchange_orders = await self._client.get_open_orders(seal.symbol)
             await self._reconcile_orders(seal, exchange_orders)
 
@@ -88,7 +99,7 @@ class ReconciliationService:
                 continue
 
             # Per-purpose cooldown: don't replace the same order type within 120s
-            cooldown_key = f"{seal.id}:{purpose}"
+            cooldown_key = f"{seal.id}:{seal.position_side}:{purpose}"
             last_fix_time = self._last_fix.get(cooldown_key, 0.0)
             if now - last_fix_time < self._REPLACE_COOLDOWN:
                 logger.debug("RECONCILE_COOLDOWN: %s %s — skipping (%.0fs ago)",
@@ -97,6 +108,28 @@ class ReconciliationService:
 
             exchange_order = exchange_map.get(purpose)
             if not exchange_order:
+                # Double-check: re-fetch orders to avoid race with lifecycle placing them
+                try:
+                    fresh_orders = await self._client.get_open_orders(seal.symbol)
+                    fresh_side = [
+                        o for o in fresh_orders
+                        if self._matches_position_side(o, seal.position_side)
+                    ]
+                    fresh_map = self._categorize(fresh_side, seal)
+                    if fresh_map.get(purpose):
+                        logger.info(
+                            "RECONCILE_RACE_AVOIDED: %s %s found on re-fetch — skipping placement",
+                            seal.symbol, purpose,
+                        )
+                        continue
+                except (ConnectionError, TimeoutError, OSError) as e:
+                    # Network error on re-fetch: skip placement to be safe (avoid duplicate)
+                    logger.warning(
+                        "RECONCILE_REFETCH_FAILED: %s %s — skipping placement to avoid duplicate: %s",
+                        seal.symbol, purpose, e,
+                    )
+                    continue
+
                 new_oid = await self._place_order(seal, purpose, sealed_price, sealed_qty)
                 await self._update_seal_oid(seal, purpose, new_oid)
                 self._last_fix[cooldown_key] = now
@@ -129,6 +162,10 @@ class ReconciliationService:
         known_oids = seal_oids | matched_oids
         for order in side_orders:
             if str(order.order_id) not in known_oids:
+                logger.info(
+                    "ORDER_AUDIT: CANCEL excess %s id=%s pos_side=%s seal=%s caller=reconciliation_excess",
+                    seal.symbol, order.order_id, seal.position_side, seal.id,
+                )
                 await self._client.cancel_order(seal.symbol, order.order_id)
                 await self._log(seal.id, "EXCESS_ORDER_CANCELLED", {
                     "order_id": str(order.order_id), "type": getattr(order, 'type', 'unknown'),
@@ -187,15 +224,46 @@ class ReconciliationService:
             logger.error(f"Ambiguous position_side '{seal.position_side}' for {seal.symbol}")
             raise ValueError(f"Cannot determine order side for position_side={seal.position_side}")
 
-        if purpose == "STOP_LOSS":
-            result = await self._client.create_stop_loss_order(
-                seal.symbol, side, qty, price
-            )
+        # Route through OrderGateway if available (centralized dedup + rate limit)
+        if self._gateway:
+            caller = f"reconciliation_{purpose.lower()}"
+            if purpose == "STOP_LOSS":
+                result = await self._gateway.place_sl_order(
+                    symbol=seal.symbol, side=side, quantity=qty,
+                    stop_price=price, position_side=seal.position_side,
+                    caller=caller,
+                )
+            else:
+                result = await self._gateway.place_tp_order(
+                    symbol=seal.symbol, side=side, quantity=qty,
+                    stop_price=price, position_side=seal.position_side,
+                    caller=caller,
+                )
+            if result.get("rejected"):
+                logger.warning(
+                    "RECONCILE_GATEWAY_REJECTED: %s %s — %s",
+                    seal.symbol, purpose, result.get("reason", "unknown"),
+                )
+                return ""
         else:
-            result = await self._client.create_take_profit_order(
-                seal.symbol, side, qty, price
-            )
-        return str(getattr(result, 'order_id', result.get('orderId', '') if isinstance(result, dict) else ''))
+            # Fallback: direct client call
+            if purpose == "STOP_LOSS":
+                result = await self._client.create_stop_loss_order(
+                    seal.symbol, side, qty, price
+                )
+            else:
+                result = await self._client.create_take_profit_order(
+                    seal.symbol, side, qty, price
+                )
+
+        oid = str(getattr(result, 'order_id', result.get('orderId', '') if isinstance(result, dict) else ''))
+        logger.info(
+            "ORDER_AUDIT: PLACED %s %s side=%s pos_side=%s qty=%.6f price=%.4f id=%s seal=%s caller=reconciliation",
+            purpose, seal.symbol, side, seal.position_side, qty, price, oid, seal.id,
+        )
+        # Record placement timestamp so the other loop skips this seal during grace period
+        await self._seal_service.record_placement(seal.trade_id)
+        return oid
 
     async def _update_seal_oid(self, seal: OrderSeal, purpose: str, new_oid: str):
         if purpose == "STOP_LOSS":

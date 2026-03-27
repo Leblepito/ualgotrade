@@ -45,9 +45,11 @@ class TradeExecutor:
         last_funding_rate_ref=None,
         trade_counter_ref: list | None = None,
         risk_manager: PortfolioRiskManager | None = None,
+        order_gateway=None,
     ):
         self._client = trading_client
         self._order_placer = order_placer
+        self._gateway = order_gateway
         self._state = state
         self._config = config
         self._notifier = notifier_module
@@ -218,12 +220,21 @@ class TradeExecutor:
             if add_qty <= 0:
                 return
 
-            # Place MARKET order to add to position
+            # Place MARKET order to add to position (DCA)
             side = "BUY" if trade.direction == "LONG" else "SELL"
             pos_side = trade.position_side or None
-            order = await self._client.create_market_order(
-                symbol=symbol, side=side, quantity=add_qty, position_side=pos_side,
-            )
+            if self._gateway:
+                order = await self._gateway.place_entry_order(
+                    symbol=symbol, side=side, quantity=add_qty, position_side=pos_side,
+                    caller="executor_dca",
+                )
+                if order.get("rejected"):
+                    logger.warning("DCA rejected by gateway: %s", order["reason"])
+                    return
+            else:
+                order = await self._client.create_market_order(
+                    symbol=symbol, side=side, quantity=add_qty, position_side=pos_side,
+                )
 
             order_status = order.get("status", "")
             if order_status not in ("FILLED", "PARTIALLY_FILLED"):
@@ -260,8 +271,15 @@ class TradeExecutor:
             trade.position_size_usdt += position_size_usdt
 
             # Cancel existing SL/TP and re-place for TOTAL position quantity
+            # DCA is seal-aware: deactivate old seal → cancel → place → new seal
             close_side = "SELL" if trade.direction == "LONG" else "BUY"
             pos_side = trade.position_side or None
+
+            # Deactivate existing seal before DCA order changes
+            _seal_service = getattr(self, '_seal_service', None)
+            if _seal_service:
+                await _seal_service.deactivate(trade.trade_id)
+                logger.info("DCA: deactivated seal for %s before order replacement", symbol)
 
             # Cancel old SL
             if trade.sl_order_id:
@@ -279,6 +297,14 @@ class TradeExecutor:
                     pass
                 trade.tp1_order_id = 0
 
+            # Cancel TP2 if present
+            if getattr(trade, 'tp2_order_id', 0) and trade.tp2_order_id:
+                try:
+                    await self._client.cancel_order(symbol, trade.tp2_order_id)
+                except Exception:
+                    pass
+                trade.tp2_order_id = 0
+
             try:
                 mark_price = await self._client.get_mark_price(symbol)
             except Exception:
@@ -294,6 +320,7 @@ class TradeExecutor:
 
             # Place single SL for total position
             _dca_now = time.time()
+            _new_sl_oid = ""
             try:
                 sl_o = await self._client.create_stop_loss_order(
                     symbol=symbol, side=close_side, quantity=total_qty,
@@ -301,6 +328,7 @@ class TradeExecutor:
                     position_side=pos_side,
                 )
                 trade.sl_order_id = sl_o.get("algoId", sl_o.get("orderId", 0))
+                _new_sl_oid = str(trade.sl_order_id)
                 trade._sl_last_placed = _dca_now
                 trade.stop_loss = esl
                 logger.info("DCA SL re-placed %s: id=%s qty=%.6f", symbol, trade.sl_order_id, total_qty)
@@ -314,6 +342,7 @@ class TradeExecutor:
 
             min_notional = info.get("min_notional", 5.0)
             tp_notional = total_qty * etp
+            _new_tp1_oid = ""
             if tp_notional >= min_notional:
                 try:
                     tp_o = await self._client.create_take_profit_order(
@@ -322,6 +351,7 @@ class TradeExecutor:
                         position_side=pos_side,
                     )
                     trade.tp1_order_id = tp_o.get("algoId", tp_o.get("orderId", 0))
+                    _new_tp1_oid = str(trade.tp1_order_id)
                     trade._tp_last_placed = _dca_now
                     trade.take_profit_1 = etp
                     logger.info("DCA TP re-placed %s: id=%s qty=%.6f", symbol, trade.tp1_order_id, total_qty)
@@ -329,6 +359,29 @@ class TradeExecutor:
                     logger.error("DCA TP failed %s: %s", symbol, e)
             else:
                 logger.warning("DCA TP SKIPPED %s: notional $%.2f < min $%.2f", symbol, tp_notional, min_notional)
+
+            # Create new seal after DCA order replacement
+            if _seal_service and _new_sl_oid:
+                try:
+                    await _seal_service.seal(
+                        trade_id=trade.trade_id,
+                        symbol=symbol,
+                        position_side=pos_side or "BOTH",
+                        entry_price=trade.entry_price,
+                        stop_loss=esl,
+                        tp1=etp,
+                        tp2=getattr(trade, 'take_profit_2', 0) or 0,
+                        sl_order_id=_new_sl_oid,
+                        tp1_order_id=_new_tp1_oid,
+                        tp2_order_id="",
+                        actual_sl_qty=total_qty,
+                        actual_tp1_qty=total_qty,
+                        actual_tp2_qty=0,
+                    )
+                    await _seal_service.record_placement(trade.trade_id)
+                    logger.info("DCA: new seal created for %s", symbol)
+                except Exception as e:
+                    logger.error("DCA: seal creation failed for %s: %s", symbol, e)
 
             self._save_state()
 
@@ -498,14 +551,22 @@ class TradeExecutor:
 
                 rounded_entry = self._client.round_price(entry_price, info)
 
-                # 1. Place MARKET order for immediate fill
+                # 1. Place MARKET order for immediate fill (via gateway)
                 side = "BUY" if setup["direction"] == "LONG" else "SELL"
-                order = await self._client.create_market_order(
-                    symbol=symbol,
-                    side=side,
-                    quantity=qty,
-                    position_side=pos_side or None,
-                )
+                if self._gateway:
+                    order = await self._gateway.place_entry_order(
+                        symbol=symbol, side=side, quantity=qty,
+                        position_side=pos_side or None,
+                        caller="executor_entry",
+                    )
+                    if order.get("rejected"):
+                        logger.warning("Entry rejected by gateway: %s %s — %s", symbol, side, order["reason"])
+                        return
+                else:
+                    order = await self._client.create_market_order(
+                        symbol=symbol, side=side, quantity=qty,
+                        position_side=pos_side or None,
+                    )
                 order_id = order.get("orderId", 0)
                 order_status = order.get("status", "")
 
@@ -547,7 +608,7 @@ class TradeExecutor:
 
                     # SL/TP calculation + placement (wrapped in try-except)
                     sl_tp_ok = False
-                    actual_sl = actual_tp1 = actual_tp2 = actual_tp3 = 0.0
+                    actual_sl = actual_tp1 = actual_tp2 = 0.0
                     try:
                         original_entry = setup["entry_price"]
                         actual_entry = trade.entry_price
@@ -556,9 +617,7 @@ class TradeExecutor:
                         actual_sl = setup["stop_loss"] * ratio
                         actual_tp1 = setup["take_profit_1"] * ratio
                         actual_tp2 = setup.get("take_profit_2", 0)
-                        actual_tp3 = setup.get("take_profit_3", 0)
                         if actual_tp2: actual_tp2 *= ratio
-                        if actual_tp3: actual_tp3 *= ratio
 
                         # Validate SL/TP against MARK PRICE
                         mark_price = actual_entry
@@ -585,7 +644,6 @@ class TradeExecutor:
                         trade.stop_loss = actual_sl
                         trade.take_profit_1 = actual_tp1
                         if actual_tp2: trade.take_profit_2 = actual_tp2
-                        if actual_tp3: trade.take_profit_3 = actual_tp3
 
                         sl_side = "SELL" if setup["direction"] == "LONG" else "BUY"
 
@@ -615,17 +673,12 @@ class TradeExecutor:
                         except Exception as e:
                             logger.error("SL failed %s: %s", symbol, e)
 
-                        # Place TP orders (multi-level: TP1 + TP2 + TP3 = full qty)
+                        # Place TP orders (max 2: TP1 60% + TP2 40% — TP3 REMOVED per invariant)
                         try:
                             min_notional = info.get("min_notional", 5.0)
                             total_qty = trade.quantity
                             tp_plans: list[tuple[str, float, float]] = []
-                            if actual_tp1 > 0 and actual_tp2 > 0 and actual_tp3 > 0:
-                                tp1_qty = self._client.round_quantity(total_qty * 0.50, info)
-                                tp2_qty = self._client.round_quantity(total_qty * 0.30, info)
-                                tp3_qty = self._client.round_quantity(total_qty - tp1_qty - tp2_qty, info)
-                                tp_plans = [("TP1", actual_tp1, tp1_qty), ("TP2", actual_tp2, tp2_qty), ("TP3", actual_tp3, tp3_qty)]
-                            elif actual_tp1 > 0 and actual_tp2 > 0:
+                            if actual_tp1 > 0 and actual_tp2 > 0:
                                 tp1_qty = self._client.round_quantity(total_qty * 0.60, info)
                                 tp2_qty = self._client.round_quantity(total_qty - tp1_qty, info)
                                 tp_plans = [("TP1", actual_tp1, tp1_qty), ("TP2", actual_tp2, tp2_qty)]
@@ -649,8 +702,6 @@ class TradeExecutor:
                                     trade.tp1_order_id = eid
                                 elif "2" in tp_label:
                                     trade.tp2_order_id = eid
-                                elif "3" in tp_label:
-                                    trade.tp3_order_id = eid
                                 trade._tp_last_placed = _now
                                 logger.info("%s placed %s: id=%s qty=%.6f price=%.4f",
                                             tp_label, symbol, eid, tp_qty, rounded_tp)
@@ -672,7 +723,7 @@ class TradeExecutor:
                         _sl_pct = abs(actual_sl - _ep) / max(0.0001, _ep) * 100 if actual_sl else 0
                         _tp1_pct = abs(actual_tp1 - _ep) / max(0.0001, _ep) * 100 if actual_tp1 else 0
                         _tp2_pct = abs(actual_tp2 - _ep) / max(0.0001, _ep) * 100 if actual_tp2 else 0
-                        _tp3_pct = abs(actual_tp3 - _ep) / max(0.0001, _ep) * 100 if actual_tp3 else 0
+                        # TP3 removed — max 2 TP per invariant
                         _rr = _tp1_pct / max(0.01, _sl_pct) if _sl_pct > 0 else 0
                         _notional = trade.quantity * _ep
                         _portfolio = self._state.portfolio_usdt
@@ -867,11 +918,9 @@ class TradeExecutor:
             _sl_p = setup["stop_loss"]
             _tp1_p = setup["take_profit_1"]
             _tp2_p = setup.get("take_profit_2", 0)
-            _tp3_p = setup.get("take_profit_3", 0)
             _sl_pct_p = abs(_sl_p - _ep_p) / max(0.0001, _ep_p) * 100
             _tp1_pct_p = abs(_tp1_p - _ep_p) / max(0.0001, _ep_p) * 100
             _tp2_pct_p = abs(_tp2_p - _ep_p) / max(0.0001, _ep_p) * 100 if _tp2_p else 0
-            _tp3_pct_p = abs(_tp3_p - _ep_p) / max(0.0001, _ep_p) * 100 if _tp3_p else 0
             _rr_p = _tp1_pct_p / max(0.01, _sl_pct_p) if _sl_pct_p > 0 else 0
             _qty_p = trade.quantity if trade.quantity > 0 else position_size_usdt / max(0.0001, _ep_p)
             _notional_p = _qty_p * _ep_p
@@ -885,12 +934,10 @@ class TradeExecutor:
                 f"Leverage: <code>{self._config.leverage}x</code>\n"
                 f"\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
                 f"SL: <code>${_sl_p:,.4f} ({_sl_sign_p}{_sl_pct_p:.1f}%)</code>\n"
-                f"TP1: <code>${_tp1_p:,.4f} ({_tp_sign_p}{_tp1_pct_p:.1f}%)</code> \u2014 50%\n"
+                f"TP1: <code>${_tp1_p:,.4f} ({_tp_sign_p}{_tp1_pct_p:.1f}%)</code> \u2014 60%\n"
             )
             if _tp2_p:
-                _msg_p += f"TP2: <code>${_tp2_p:,.4f} ({_tp_sign_p}{_tp2_pct_p:.1f}%)</code> \u2014 30%\n"
-            if _tp3_p:
-                _msg_p += f"TP3: <code>${_tp3_p:,.4f} ({_tp_sign_p}{_tp3_pct_p:.1f}%)</code> \u2014 20%\n"
+                _msg_p += f"TP2: <code>${_tp2_p:,.4f} ({_tp_sign_p}{_tp2_pct_p:.1f}%)</code> \u2014 40%\n"
             _msg_p += (
                 f"R:R: <code>{_rr_p:.1f}x</code> | Conf: <code>{setup['confidence']:.0%}</code>\n"
                 f"Setup: <i>{setup['setup_type']}</i>\n"
@@ -982,11 +1029,20 @@ class TradeExecutor:
                 "status": "PENDING",
             }
 
-        # -- MARKET ORDER -> immediate fill --
-        order = await self._client.create_market_order(
-            symbol=symbol, side=side, quantity=qty,
-            position_side=pos_side or None,
-        )
+        # -- MARKET ORDER -> immediate fill (via gateway) --
+        if self._gateway:
+            order = await self._gateway.place_entry_order(
+                symbol=symbol, side=side, quantity=qty,
+                position_side=pos_side or None,
+                caller="executor_manual",
+            )
+            if order.get("rejected"):
+                raise Exception(f"Manual order rejected by gateway: {order['reason']}")
+        else:
+            order = await self._client.create_market_order(
+                symbol=symbol, side=side, quantity=qty,
+                position_side=pos_side or None,
+            )
         order_status = order.get("status", "")
         if order_status not in ("FILLED", "PARTIALLY_FILLED"):
             raise Exception(f"Market order not filled: {order_status}")

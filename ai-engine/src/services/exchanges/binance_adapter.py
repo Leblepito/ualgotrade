@@ -12,7 +12,7 @@ from src.services.exchanges.base import ExchangeAdapter
 
 logger = structlog.get_logger()
 
-TESTNET_URL = "https://testnet.binance.vision"
+TESTNET_URL = "https://demo-fapi.binance.com"
 LIVE_URL = "https://api.binance.com"
 
 

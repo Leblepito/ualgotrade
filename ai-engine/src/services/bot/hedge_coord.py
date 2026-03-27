@@ -286,12 +286,22 @@ class HedgeCoordMixin:
             self.save_state()
 
             order_side = "BUY" if hs.direction == "LONG" else "SELL"
-            order = await self._trading_client.create_market_order(
-                symbol=hs.symbol,
-                side=order_side,
-                quantity=hedge_qty,
-                position_side=hs.direction,
-            )
+            if hasattr(self, '_order_gateway') and self._order_gateway:
+                order = await self._order_gateway.place_entry_order(
+                    symbol=hs.symbol, side=order_side, quantity=hedge_qty,
+                    position_side=hs.direction,
+                    caller="hedge_open",
+                )
+                if order.get("rejected"):
+                    self.state.active_trades.remove(sentinel)
+                    self.save_state()
+                    logger.warning("[hedge] Entry rejected by gateway: %s", order["reason"])
+                    return
+            else:
+                order = await self._trading_client.create_market_order(
+                    symbol=hs.symbol, side=order_side, quantity=hedge_qty,
+                    position_side=hs.direction,
+                )
 
             if not order or order.get("status") not in ("FILLED", "PARTIALLY_FILLED", "NEW"):
                 self.state.active_trades.remove(sentinel)

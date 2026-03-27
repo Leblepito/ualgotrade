@@ -69,8 +69,8 @@ class ExchangeManager:
                 if self.market_type == 'futures':
                     exchange_options['urls'] = {
                         'api': {
-                            'public': 'https://testnet.binancefuture.com/fapi/v1',
-                            'private': 'https://testnet.binancefuture.com/fapi/v1',
+                            'public': 'https://demo-fapi.binance.com/fapi/v1',
+                            'private': 'https://demo-fapi.binance.com/fapi/v1',
                         }
                     }
             

@@ -18,7 +18,7 @@ public class SecurityHeadersMiddleware
             $"script-src 'self' 'nonce-{nonce}'",
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: https:",
-            "connect-src 'self' wss: https://api.binance.com https://api1.binance.com https://api2.binance.com https://api3.binance.com https://api4.binance.com https://fapi.binance.com https://dapi.binance.com https://data-api.binance.vision https://testnet.binance.vision https://testnet.binancefuture.com https://api.coingecko.com https://api.u2algo.com https://*.u2algo.com https://*.sentry.io https://*.ingest.sentry.io https://api.stripe.com",
+            "connect-src 'self' wss: https://api.binance.com https://api1.binance.com https://api2.binance.com https://api3.binance.com https://api4.binance.com https://fapi.binance.com https://dapi.binance.com https://data-api.binance.vision https://demo-fapi.binance.com https://demo.binance.com https://testnet.binance.vision https://testnet.binancefuture.com https://api.coingecko.com https://api.u2algo.com https://*.u2algo.com https://*.sentry.io https://*.ingest.sentry.io https://api.stripe.com",
             "frame-ancestors 'none'",
             "base-uri 'self'",
             "form-action 'self'",

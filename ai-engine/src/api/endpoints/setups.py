@@ -504,6 +504,19 @@ async def get_bot_status():
     status = await bot_status()
     status["cooperative_mode"] = _cooperative_mode_active
 
+    # Attach gateway summary to bot status
+    from src.services.ew_smc_bot import _bot_instance
+    if _bot_instance:
+        gw = getattr(_bot_instance, '_order_gateway', None)
+        if gw:
+            gw_status = gw.get_status()
+            status["gateway"] = {
+                "kill_switch": gw_status.get("kill_switch_active", False),
+                "orders_last_minute": gw_status.get("orders_last_minute", 0),
+                "rate_limit": gw_status.get("rate_limit", 0),
+                "active_locks": len(gw_status.get("active_locks", [])),
+            }
+
     if _cooperative_mode_active:
         try:
             hedge_status = await hedge_bot_status()
@@ -534,6 +547,20 @@ async def get_bot_status():
         except Exception as e:
             logger.debug("Failed to get hedge status for combined view: %s", e)
 
+    return status
+
+
+@router.get("/bot/gateway-status")
+async def get_gateway_status():
+    """Get OrderGateway status: rate limits, kill switch, locks, recent entries."""
+    from src.services.ew_smc_bot import _bot_instance
+    if not _bot_instance:
+        raise HTTPException(status_code=404, detail="Bot not initialized")
+    gw = getattr(_bot_instance, '_order_gateway', None)
+    if not gw:
+        return {"available": False, "message": "OrderGateway not initialized"}
+    status = gw.get_status()
+    status["available"] = True
     return status
 
 

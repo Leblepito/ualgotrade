@@ -982,16 +982,39 @@ async def _polling_loop() -> None:
 # ── Public API ────────────────────────────────────────────────────────────
 
 async def start_telegram_bot(message_bus=None) -> None:
-    """Start the background polling task. Call from FastAPI lifespan."""
+    """Start the background polling task. Call from FastAPI lifespan.
+
+    Set TELEGRAM_DISABLE_POLLING=1 to disable long-polling (avoids 409 Conflict
+    when another instance — e.g. Railway — is already polling the same bot token).
+    Notifications via send_alert() still work; only interactive commands are disabled.
+    """
     global _polling_task, _stop_flag
+    import os
 
     if not settings.telegram_bot_token:
         logger.info("Telegram bot token not configured — skipping")
         return
 
+    if os.environ.get("TELEGRAM_DISABLE_POLLING", "").strip() in ("1", "true", "yes"):
+        logger.info("Telegram polling DISABLED (TELEGRAM_DISABLE_POLLING=1) — send-only mode")
+        return
+
     if _polling_task and not _polling_task.done():
         logger.info("Telegram bot already running")
         return
+
+    # Delete any existing webhook before starting long-polling
+    # This prevents 409 Conflict with stale webhook configurations
+    try:
+        import httpx
+        async with httpx.AsyncClient(timeout=5.0) as c:
+            await c.post(
+                f"https://api.telegram.org/bot{settings.telegram_bot_token}/deleteWebhook",
+                json={"drop_pending_updates": False},
+            )
+            logger.info("Telegram webhook cleared before polling start")
+    except Exception as e:
+        logger.warning("Failed to clear Telegram webhook: %s", e)
 
     _stop_flag = False
     _polling_task = asyncio.create_task(_polling_loop(), name="telegram_bot_polling")

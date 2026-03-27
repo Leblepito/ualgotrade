@@ -51,6 +51,7 @@ from src.services.bot.order_placer import OrderPlacer, classify_orders
 from src.services.bot.executor import TradeExecutor
 from src.services.bot.scanner import SetupScanner
 from src.services.order_seal import OrderSealGuard, OrderSealService
+from src.services.order_gateway import OrderGateway
 from src.services.reconciliation import ReconciliationService
 
 from src.core.message_bus import (
@@ -118,7 +119,10 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                 )
                 self.config.mode = BotMode.PAPER
 
-        self._order_placer = OrderPlacer(self._trading_client) if self._trading_client else None
+        # OrderGateway — the SINGLE entry point for ALL order placement
+        self._order_gateway = OrderGateway(self._trading_client) if self._trading_client else None
+
+        self._order_placer = OrderPlacer(self._trading_client, gateway=self._order_gateway) if self._trading_client else None
 
         # UNIFIED symbol locks — shared between orchestrator, order_placer, reconciliation
         # This prevents race conditions where multiple loops cancel/place orders simultaneously
@@ -139,9 +143,43 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             order_placer=self._order_placer,
             seal_service=self._seal_service,
             message_bus=message_bus,
+            gateway=self._order_gateway,
         )
         if self._order_placer is not None:
             self._order_placer._reconciliation = self._reconciliation_service
+
+    # ── Gateway-Aware Order Helpers ─────────────────────────────────────
+
+    async def _gateway_entry_order(
+        self, symbol: str, side: str, quantity: float,
+        position_side: str | None = None, *, caller: str = "orchestrator",
+    ) -> dict:
+        """Place entry order via OrderGateway (or direct client as fallback)."""
+        if self._order_gateway:
+            result = await self._order_gateway.place_entry_order(
+                symbol=symbol, side=side, quantity=quantity,
+                position_side=position_side, caller=caller,
+            )
+            if result.get("rejected"):
+                logger.warning("GATEWAY: Entry rejected %s %s — %s", symbol, side, result["reason"])
+            return result
+        return await self._trading_client.create_market_order(
+            symbol=symbol, side=side, quantity=quantity, position_side=position_side,
+        )
+
+    async def _gateway_close_position(
+        self, symbol: str, side: str, quantity: float,
+        position_side: str | None = None, *, caller: str = "orchestrator",
+    ) -> dict:
+        """Close position via OrderGateway (or direct client as fallback)."""
+        if self._order_gateway:
+            return await self._order_gateway.close_position(
+                symbol=symbol, side=side, quantity=quantity,
+                position_side=position_side, caller=caller,
+            )
+        return await self._trading_client.create_market_order(
+            symbol=symbol, side=side, quantity=quantity, position_side=position_side,
+        )
 
     # ── Exchange Order Helpers ──────────────────────────────────────────
 
@@ -641,6 +679,16 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             for row in rows:
                 symbol = row["symbol"]
                 direction = row["direction"]
+                signal_id = row["id"]
+
+                # Mark signal as 'executing' IMMEDIATELY to prevent duplicate pickup
+                try:
+                    await db_pool.execute(
+                        "UPDATE ualgo_signal SET status = 'executing' WHERE id = $1 AND status = 'approved'",
+                        signal_id,
+                    )
+                except Exception as e:
+                    logger.warning("Failed to mark signal %d as executing: %s", signal_id, e)
 
                 if symbol in pending_symbols:
                     continue
@@ -687,6 +735,14 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                     logger.warning(
                         "[orchestrator] Signal %d missing entry/sl/tp — skipping", row["id"]
                     )
+                    # Revert to approved so it can be retried (data might be filled later)
+                    try:
+                        await db_pool.execute(
+                            "UPDATE ualgo_signal SET status = 'approved' WHERE id = $1 AND status = 'executing'",
+                            signal_id,
+                        )
+                    except Exception:
+                        pass
                     continue
 
                 if confidence < self.config.min_confidence:
@@ -1531,9 +1587,13 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
 
             side = "BUY" if trade.direction == "LONG" else "SELL"
             pos_side = trade.position_side or None
-            order = await self._trading_client.create_market_order(
+            order = await self._gateway_entry_order(
                 symbol=symbol, side=side, quantity=add_qty, position_side=pos_side,
+                caller="orchestrator_dca",
             )
+            if order.get("rejected"):
+                logger.warning("DCA rejected: %s", order["reason"])
+                return
 
             order_status = order.get("status", "")
             if order_status not in ("FILLED", "PARTIALLY_FILLED"):
@@ -1698,10 +1758,14 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                     return
 
                 side = "BUY" if setup["direction"] == "LONG" else "SELL"
-                order = await self._trading_client.create_market_order(
+                order = await self._gateway_entry_order(
                     symbol=symbol, side=side, quantity=qty,
                     position_side=pos_side or None,
+                    caller="orchestrator_entry",
                 )
+                if order.get("rejected"):
+                    logger.warning("Entry rejected: %s %s — %s", symbol, side, order["reason"])
+                    return
                 order_id = order.get("orderId", 0)
                 order_status = order.get("status", "")
 
@@ -1991,9 +2055,12 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                 "entry_price": rounded_price, "quantity": qty, "status": "PENDING",
             }
 
-        order = await self._trading_client.create_market_order(
+        order = await self._gateway_entry_order(
             symbol=symbol, side=side, quantity=qty, position_side=pos_side or None,
+            caller="orchestrator_manual",
         )
+        if order.get("rejected"):
+            raise RuntimeError(f"Manual order rejected: {order['reason']}")
         order_status = order.get("status", "")
         if order_status not in ("FILLED", "PARTIALLY_FILLED"):
             raise RuntimeError(f"Market order not filled: {order_status}")
@@ -2112,8 +2179,9 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
         except (ConnectionError, TimeoutError, OSError, ValueError) as e:
             logger.warning("Cancel orders failed for %s: %s", symbol, e)
 
-        order = await self._trading_client.create_market_order(
+        order = await self._gateway_close_position(
             symbol=symbol, side=close_side, quantity=qty, position_side=pos_side,
+            caller="orchestrator_close",
         )
 
         fill_price = float(order.get("avgPrice", 0))
@@ -2187,8 +2255,9 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
         if close_qty <= 0:
             raise ValueError("Close quantity too small")
 
-        order = await self._trading_client.create_market_order(
+        order = await self._gateway_close_position(
             symbol=symbol, side=close_side, quantity=close_qty, position_side=pos_side,
+            caller="orchestrator_partial_close",
         )
 
         if order.get("status") not in ("FILLED", "PARTIALLY_FILLED"):

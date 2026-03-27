@@ -37,20 +37,30 @@ def classify_orders(orders: list[dict]) -> tuple[list[dict], list[dict]]:
 
 
 class OrderPlacer:
-    """Manages SL/TP order placement on Binance."""
+    """Manages SL/TP order placement on Binance.
 
-    def __init__(self, trading_client, seal_guard=None, reconciliation=None):
+    All order operations go through OrderGateway if available,
+    ensuring centralized deduplication, rate limiting, and invariant enforcement.
+    """
+
+    def __init__(self, trading_client, seal_guard=None, reconciliation=None, gateway=None):
         self._client = trading_client
+        self._gateway = gateway  # OrderGateway — single entry point
         self._symbol_locks: dict[str, asyncio.Lock] = {}
         self._seal_guard = seal_guard
         self._reconciliation = reconciliation
         self._last_order_replace: dict[str, float] = {}  # cooldown tracker per symbol
 
-    def get_symbol_lock(self, symbol: str) -> asyncio.Lock:
-        """Get or create a per-symbol asyncio.Lock for order operations."""
-        if symbol not in self._symbol_locks:
-            self._symbol_locks[symbol] = asyncio.Lock()
-        return self._symbol_locks[symbol]
+    def get_symbol_lock(self, symbol: str, position_side: str | None = None) -> asyncio.Lock:
+        """Get or create a per-(symbol, positionSide) asyncio.Lock.
+
+        In hedge mode, LONG and SHORT on the same symbol MUST have
+        independent locks to prevent race conditions.
+        """
+        key = f"{symbol}_{position_side}" if position_side else symbol
+        if key not in self._symbol_locks:
+            self._symbol_locks[key] = asyncio.Lock()
+        return self._symbol_locks[key]
 
     # ── Exchange Query ─────────────────────────────────────────────
 
@@ -166,11 +176,11 @@ class OrderPlacer:
             return
         self._last_order_replace[trade.symbol] = time.time()
 
-        async with self.get_symbol_lock(trade.symbol):
+        async with self.get_symbol_lock(trade.symbol, pos_side):
             min_notional = info.get("min_notional", 5.0)
 
             # Step 1: Cancel ALL existing orders
-            for oid in [trade.sl_order_id, trade.tp1_order_id, trade.tp2_order_id, trade.tp3_order_id]:
+            for oid in [trade.sl_order_id, trade.tp1_order_id, trade.tp2_order_id]:
                 if oid and oid > 0:
                     try:
                         await self._client.cancel_order(trade.symbol, oid)
@@ -187,7 +197,6 @@ class OrderPlacer:
             trade.sl_order_id = 0
             trade.tp1_order_id = 0
             trade.tp2_order_id = 0
-            trade.tp3_order_id = 0
 
             await asyncio.sleep(1)
 
@@ -232,25 +241,88 @@ class OrderPlacer:
         side: str, pos_side: str | None, info: dict,
         is_sl: bool, now: float, save_state_fn=None,
     ):
-        """Place a single SL or TP order and update trade state."""
+        """Place a single SL or TP order and update trade state.
+
+        Max 2 TP hard guard: refuses TP3+ placement.
+        Exchange duplicate guard: refuses placement if same type already exists.
+        """
+        # ── Max 2 TP hard guard ──
+        if not is_sl:
+            active_tp_count = sum(1 for oid in [
+                getattr(trade, 'tp1_order_id', 0),
+                getattr(trade, 'tp2_order_id', 0),
+            ] if oid and oid > 0)
+            if active_tp_count >= 2:
+                logger.warning(
+                    "MAX_TP_GUARD: %s already has %d TPs — refusing %s placement",
+                    trade.symbol, active_tp_count, label,
+                )
+                return
+            if "3" in label:
+                logger.warning("TP3_REJECTED: %s — max 2 TP per invariant", trade.symbol)
+                return
+
+        # ── Exchange duplicate guard: check if same order type already exists ──
+        try:
+            existing_sl, existing_tp = await self.count_exchange_protection_orders(
+                trade.symbol, pos_side, hedge_mode=bool(pos_side),
+            )
+            if is_sl and len(existing_sl) >= 1:
+                logger.warning(
+                    "EXCHANGE_DUP_GUARD: %s already has %d SL on exchange — refusing %s",
+                    trade.symbol, len(existing_sl), label,
+                )
+                # Update trade with existing order ID if missing
+                if not getattr(trade, 'sl_order_id', 0) and existing_sl:
+                    oid = existing_sl[0].get("algoId") or existing_sl[0].get("orderId", 0)
+                    if oid:
+                        trade.sl_order_id = oid
+                return
+            if not is_sl and len(existing_tp) >= 2:
+                logger.warning(
+                    "EXCHANGE_DUP_GUARD: %s already has %d TPs on exchange — refusing %s",
+                    trade.symbol, len(existing_tp), label,
+                )
+                return
+        except Exception as e:
+            logger.debug("Exchange duplicate check failed for %s: %s — proceeding", trade.symbol, e)
+
         try:
             if is_sl:
-                o = await self._client.create_stop_loss_order(
-                    symbol=trade.symbol, side=side, quantity=qty,
-                    stop_price=price, position_side=pos_side,
-                )
+                if self._gateway:
+                    o = await self._gateway.place_sl_order(
+                        symbol=trade.symbol, side=side, quantity=qty,
+                        stop_price=price, position_side=pos_side,
+                        caller=f"order_placer_{label}",
+                    )
+                    if o.get("rejected"):
+                        logger.warning("ORDER_PLACER: SL rejected by gateway: %s", o["reason"])
+                        return
+                else:
+                    o = await self._client.create_stop_loss_order(
+                        symbol=trade.symbol, side=side, quantity=qty,
+                        stop_price=price, position_side=pos_side,
+                    )
                 trade.sl_order_id = o.get("algoId", o.get("orderId", 0))
                 trade._sl_last_placed = now
             else:
-                o = await self._client.create_take_profit_order(
-                    symbol=trade.symbol, side=side, quantity=qty,
-                    stop_price=price, position_side=pos_side,
-                )
+                if self._gateway:
+                    o = await self._gateway.place_tp_order(
+                        symbol=trade.symbol, side=side, quantity=qty,
+                        stop_price=price, position_side=pos_side,
+                        caller=f"order_placer_{label}",
+                    )
+                    if o.get("rejected"):
+                        logger.warning("ORDER_PLACER: TP rejected by gateway: %s", o["reason"])
+                        return
+                else:
+                    o = await self._client.create_take_profit_order(
+                        symbol=trade.symbol, side=side, quantity=qty,
+                        stop_price=price, position_side=pos_side,
+                    )
                 oid = o.get("algoId", o.get("orderId", 0))
                 if "2" in label:
                     trade.tp2_order_id = oid
-                elif "3" in label:
-                    trade.tp3_order_id = oid
                 else:
                     trade.tp1_order_id = oid
                 trade._tp_last_placed = now
@@ -262,10 +334,9 @@ class OrderPlacer:
                 save_state_fn()
             oid_display = trade.sl_order_id if is_sl else (
                 trade.tp2_order_id if "2" in label else
-                trade.tp3_order_id if "3" in label else
                 trade.tp1_order_id
             )
-            logger.info("[orders] %s PLACED %s: qty=%.6f price=%.4f id=%s",
-                        label, trade.symbol, qty, price, oid_display)
+            logger.info("ORDER_AUDIT: PLACED %s %s side=%s pos_side=%s qty=%.6f price=%.4f id=%s",
+                        label, trade.symbol, side, pos_side, qty, price, oid_display)
         except Exception as e:
             logger.error("[orders] %s place failed %s: %s", label, trade.symbol, e)

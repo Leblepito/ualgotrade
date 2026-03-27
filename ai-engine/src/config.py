@@ -17,11 +17,11 @@ class Settings(BaseSettings):
     binance_api_secret: str = ""
     binance_ws_url: str = "wss://stream.binance.com:9443/ws"
 
-    # Binance Trading (Testnet by default)
-    binance_testnet: bool = True
+    # Binance Trading (Demo by default)
+    binance_testnet: bool = True  # True = demo mode (demo-fapi.binance.com)
     binance_trade_api_key: str = ""
     binance_trade_api_secret: str = ""
-    binance_testnet_base_url: str = "https://testnet.binance.vision"
+    binance_testnet_base_url: str = "https://demo-fapi.binance.com"
 
     # Telegram
     telegram_bot_token: str = ""
@@ -76,7 +76,7 @@ class Settings(BaseSettings):
     cowork_bridge_url: str = "http://localhost:8888"
     cowork_bridge_enabled: bool = True
 
-    model_config = {"env_prefix": "U2ALGO_", "env_file": ".env"}
+    model_config = {"env_prefix": "U2ALGO_", "env_file": [".env", "../.env"], "extra": "ignore"}
 
 
 import os as _os

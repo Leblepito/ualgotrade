@@ -14,10 +14,17 @@ import asyncio
 import json
 import logging
 import time
+from contextlib import asynccontextmanager
 
 from src.core.message_bus import message_bus, TOPIC_POSITION_TP1_HIT
 
 logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def _noop_ctx():
+    """No-op async context manager used when seal_service is unavailable."""
+    yield
 
 
 class LifecycleMixin:
@@ -40,6 +47,23 @@ class LifecycleMixin:
                 self.state.kill_switch_triggered = False
                 self.state.initial_portfolio = portfolio_usdt
                 self.state.max_portfolio = portfolio_usdt
+
+            # Reset daily counters on restart if the day has changed
+            from datetime import datetime
+            today = datetime.utcnow().strftime("%Y-%m-%d")
+            if self.state.current_day != today:
+                logger.info(
+                    "DAILY_RESET_ON_START: day changed %s → %s (trades: %d → 0, pnl: $%.2f → 0)",
+                    self.state.current_day, today, self.state.daily_trades, self.state.daily_pnl,
+                )
+                self.state.current_day = today
+                self.state.daily_trades = 0
+                self.state.daily_pnl = 0.0
+            else:
+                logger.info(
+                    "Resuming same day %s: daily_trades=%d, daily_pnl=$%.2f",
+                    today, self.state.daily_trades, self.state.daily_pnl,
+                )
         else:
             self.state.portfolio_usdt = portfolio_usdt
             self.state.initial_portfolio = portfolio_usdt
@@ -146,21 +170,26 @@ class LifecycleMixin:
             try:
                 from src.services.binance_user_stream import start_user_stream
                 self._user_stream = await start_user_stream(
-                    self._trading_client,
-                    on_order_update=self._on_ws_order_update,
-                    on_position_update=self._on_ws_position_update,
+                    api_key=self._trading_client.api_key,
+                    api_secret=self._trading_client.api_secret,
+                    testnet=self._trading_client.testnet,
                 )
+                # Register callbacks if stream supports them
+                if self._user_stream and hasattr(self._user_stream, 'on_order_update'):
+                    self._user_stream.on_order_update = self._on_ws_order_update
+                if self._user_stream and hasattr(self._user_stream, 'on_position_update'):
+                    self._user_stream.on_position_update = self._on_ws_position_update
                 logger.info("User data stream started")
-            except (ImportError, ConnectionError, OSError) as e:
+            except (ImportError, ConnectionError, OSError, TypeError) as e:
                 logger.warning("User stream start failed: %s", e)
 
             try:
                 from src.services.binance_user_stream import start_market_stream
                 self._market_stream = await start_market_stream(
-                    symbols=self.config.symbols,
+                    testnet=settings.binance_testnet,
                 )
                 logger.info("Market data stream started")
-            except (ImportError, ConnectionError, OSError) as e:
+            except (ImportError, ConnectionError, OSError, TypeError) as e:
                 logger.warning("Market stream start failed: %s", e)
 
         logger.info(
@@ -512,41 +541,57 @@ class LifecycleMixin:
                                     1.001 if trade.direction == "LONG" else 0.999
                                 )
                                 be_price = self._trading_client.round_price(be_price, info)
-                                for sl_o in sl_orders:
-                                    oid = sl_o.get("algoId") or sl_o.get("orderId")
-                                    if oid:
-                                        try:
-                                            await self._trading_client.cancel_order(symbol, int(oid))
-                                        except (ConnectionError, TimeoutError, OSError, ValueError):
-                                            pass
-                                try:
+
+                                # ── ATOMIC SEAL UPDATE: cancel SL → place SL → update seal ──
+                                async def _atomic_tp1_trail():
+                                    for sl_o in sl_orders:
+                                        oid = sl_o.get("algoId") or sl_o.get("orderId")
+                                        if oid:
+                                            logger.info(
+                                                "ORDER_AUDIT: CANCEL SL %s id=%s pos_side=%s caller=lifecycle_tp1_trail",
+                                                symbol, oid, pos_side,
+                                            )
+                                            try:
+                                                await self._trading_client.cancel_order(symbol, int(oid))
+                                            except (ConnectionError, TimeoutError, OSError, ValueError):
+                                                pass
                                     await self._place_sl_tp_order(
                                         trade, "SL", position_qty, be_price,
                                         sl_side, pos_side, info, True, now,
                                     )
                                     trade.stop_loss = be_price
-                                    # Update seal: mark TP1 filled + update SL order ID
                                     if hasattr(self, '_seal_service') and self._seal_service:
-                                        try:
-                                            await self._seal_service.mark_tp_filled(
-                                                trade.trade_id, tp_number=1,
-                                                remaining_qty=position_qty,
-                                            )
-                                            await self._seal_service.update_sl_after_trail(
-                                                trade.trade_id,
-                                                new_sl_order_id=str(trade.sl_order_id),
-                                                new_sl_price=be_price,
-                                                new_sl_qty=position_qty,
-                                            )
-                                        except Exception as _se:
-                                            logger.warning("[reconcile] seal update failed on TP1: %s", _se)
+                                        await self._seal_service.mark_tp_filled(
+                                            trade.trade_id, tp_number=1,
+                                            remaining_qty=position_qty,
+                                        )
+                                        await self._seal_service.update_sl_after_trail(
+                                            trade.trade_id,
+                                            new_sl_order_id=str(trade.sl_order_id),
+                                            new_sl_price=be_price,
+                                            new_sl_qty=position_qty,
+                                        )
+
+                                try:
+                                    if hasattr(self, '_seal_service') and self._seal_service:
+                                        seal = await self._seal_service._db.get_seal_by_trade(trade.trade_id)
+                                        if seal and seal.id:
+                                            async with self._seal_service.atomic_update(seal.id):
+                                                await _atomic_tp1_trail()
+                                        else:
+                                            await _atomic_tp1_trail()
+                                    else:
+                                        await _atomic_tp1_trail()
+
                                     logger.info("[reconcile] %s TP1 hit — SL moved to breakeven $%.4f",
                                                 symbol, be_price)
                                     await send_alert(
                                         f"🎯 <b>TP1 HIT {symbol}</b> — SL → breakeven\n"
                                         f"New SL: <code>${be_price:,.4f}</code> (entry ±0.1%)"
                                     )
-                                    # Publish TP1 hit for cooperative bots (live mode)
+                                    # Record placement so reconciliation skips during grace period
+                                    if hasattr(self, '_seal_service') and self._seal_service:
+                                        await self._seal_service.record_placement(trade.trade_id)
                                     try:
                                         await message_bus.broadcast("ew-smc-bot", TOPIC_POSITION_TP1_HIT, {
                                             "symbol": symbol,
@@ -577,38 +622,54 @@ class LifecycleMixin:
                                     state_changed = True
                                 else:
                                     tp1_price = self._trading_client.round_price(trade.take_profit_1, info)
-                                    # Recompute qty for current position size
                                     position_qty = self._trading_client.round_quantity(pos_amt, info)
-                                    for sl_o in sl_orders:
-                                        oid = sl_o.get("algoId") or sl_o.get("orderId")
-                                        if oid:
-                                            try:
-                                                await self._trading_client.cancel_order(symbol, int(oid))
-                                            except (ConnectionError, TimeoutError, OSError, ValueError):
-                                                pass
-                                    try:
+
+                                    # ── ATOMIC SEAL UPDATE: cancel SL → place SL → update seal ──
+                                    async def _atomic_tp2_trail():
+                                        for sl_o in sl_orders:
+                                            oid = sl_o.get("algoId") or sl_o.get("orderId")
+                                            if oid:
+                                                logger.info(
+                                                    "ORDER_AUDIT: CANCEL SL %s id=%s pos_side=%s caller=lifecycle_tp2_trail",
+                                                    symbol, oid, pos_side,
+                                                )
+                                                try:
+                                                    await self._trading_client.cancel_order(symbol, int(oid))
+                                                except (ConnectionError, TimeoutError, OSError, ValueError):
+                                                    pass
                                         await self._place_sl_tp_order(
                                             trade, "SL", position_qty, tp1_price,
                                             sl_side, pos_side, info, True, now,
                                         )
                                         trade.stop_loss = tp1_price
-                                        # Update seal: mark TP2 filled + update SL order ID
                                         if hasattr(self, '_seal_service') and self._seal_service:
-                                            try:
-                                                await self._seal_service.mark_tp_filled(
-                                                    trade.trade_id, tp_number=2,
-                                                    remaining_qty=position_qty,
-                                                )
-                                                await self._seal_service.update_sl_after_trail(
-                                                    trade.trade_id,
-                                                    new_sl_order_id=str(trade.sl_order_id),
-                                                    new_sl_price=tp1_price,
-                                                    new_sl_qty=position_qty,
-                                                )
-                                            except Exception as _se:
-                                                logger.warning("[reconcile] seal update failed on TP2: %s", _se)
+                                            await self._seal_service.mark_tp_filled(
+                                                trade.trade_id, tp_number=2,
+                                                remaining_qty=position_qty,
+                                            )
+                                            await self._seal_service.update_sl_after_trail(
+                                                trade.trade_id,
+                                                new_sl_order_id=str(trade.sl_order_id),
+                                                new_sl_price=tp1_price,
+                                                new_sl_qty=position_qty,
+                                            )
+
+                                    try:
+                                        if hasattr(self, '_seal_service') and self._seal_service:
+                                            seal = await self._seal_service._db.get_seal_by_trade(trade.trade_id)
+                                            if seal and seal.id:
+                                                async with self._seal_service.atomic_update(seal.id):
+                                                    await _atomic_tp2_trail()
+                                            else:
+                                                await _atomic_tp2_trail()
+                                        else:
+                                            await _atomic_tp2_trail()
+
                                         logger.info("[reconcile] %s TP2 hit — SL moved to TP1 $%.4f",
                                                     symbol, tp1_price)
+                                        # Record placement so reconciliation skips during grace period
+                                        if hasattr(self, '_seal_service') and self._seal_service:
+                                            await self._seal_service.record_placement(trade.trade_id)
                                         await send_alert(
                                             f"🎯 <b>TP2 HIT {symbol}</b> — SL → TP1\n"
                                             f"New SL: <code>${tp1_price:,.4f}</code> (locked profit)"
@@ -634,11 +695,27 @@ class LifecycleMixin:
                             else:
                                 trade.stop_loss = trade.entry_price * 1.03
                                 trade.take_profit_1 = trade.take_profit_1 or trade.entry_price * 0.96
-                        logger.info("[reconcile] %s NO orders — placing 1 SL + 2 TP (force)", symbol)
-                        await self._replace_orders_for_trade(
-                            trade, position_qty, sl_side, pos_side, info, now,
-                            force=True,
-                        )
+
+                        # Check if seal was recently placed (lifecycle or reconciliation just did it)
+                        _skip_placement = False
+                        if hasattr(self, '_seal_service') and self._seal_service:
+                            _skip_placement = await self._seal_service.is_recently_placed(
+                                trade.trade_id, grace_seconds=60.0,
+                            )
+                        if _skip_placement:
+                            logger.info("[reconcile] %s NO orders but recently placed — skipping", symbol)
+                        else:
+                            # Acquire coordination lock to prevent race with ReconciliationService
+                            _has_coord = hasattr(self, '_seal_service') and self._seal_service
+                            _coord_ctx = self._seal_service.coordination() if _has_coord else _noop_ctx()
+                            async with _coord_ctx:
+                                logger.info("[reconcile] %s NO orders — placing 1 SL + 2 TP", symbol)
+                                await self._replace_orders_for_trade(
+                                    trade, position_qty, sl_side, pos_side, info, now,
+                                )
+                            # Record placement so reconciliation skips during grace period
+                            if hasattr(self, '_seal_service') and self._seal_service:
+                                await self._seal_service.record_placement(trade.trade_id)
                         state_changed = True
 
                     elif sl_count == 0 and tp_count >= 1:

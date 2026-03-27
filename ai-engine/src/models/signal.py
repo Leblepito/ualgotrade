@@ -86,6 +86,8 @@ class OrderSeal(BaseModel):
     tp1_filled: bool = False
     tp2_filled: bool = False
     is_active: bool = True
+    last_placed_at: float = 0.0  # timestamp of last order placement on this seal
+    seq: int = 0  # monotonic sequence number — incremented on every order change
 
 
 class ReconciliationLogEntry(BaseModel):

@@ -141,7 +141,10 @@ class BinanceUserDataStream:
                     params=params, headers=self._headers(),
                 )
                 if r.is_success:
-                    for o in r.json().get("orders", []):
+                    raw = r.json()
+                    # Binance may return {"orders": [...]} or just [...]
+                    algo_list = raw.get("orders", []) if isinstance(raw, dict) else raw if isinstance(raw, list) else []
+                    for o in algo_list:
                         sym = o.get("symbol", "")
                         order = LiveOrder(
                             order_id=o.get("orderId", 0),

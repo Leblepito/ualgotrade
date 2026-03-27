@@ -1,6 +1,6 @@
 """Lightweight async Binance trading client using httpx + HMAC-SHA256.
 
-Supports Spot Testnet (https://testnet.binance.vision) and Live.
+Supports Binance Demo (https://demo-fapi.binance.com) and Live.
 No external dependencies beyond httpx (already used for market data).
 """
 
@@ -15,8 +15,11 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-TESTNET_SPOT = "https://testnet.binance.vision"
-TESTNET_FUTURES = "https://demo-fapi.binance.com"
+DEMO_SPOT = "https://testnet.binance.vision"
+DEMO_FUTURES = "https://demo-fapi.binance.com"
+# Legacy aliases
+TESTNET_SPOT = DEMO_SPOT
+TESTNET_FUTURES = DEMO_FUTURES
 LIVE_BASES = [
     "https://data-api.binance.vision",
     "https://api1.binance.com",
@@ -29,7 +32,7 @@ LIVE_BASES = [
 class BinanceTradingClient:
     """Async Binance trading client with HMAC signing.
 
-    Supports Spot (testnet & live) and Futures testnet.
+    Supports Spot and Futures in demo (testnet) and live modes.
     Automatically detects region blocks (HTTP 451) and selects working endpoint.
     """
 
@@ -53,10 +56,10 @@ class BinanceTradingClient:
         # Set initial base URL
         if testnet:
             if market_type == "futures":
-                self.base_url = TESTNET_FUTURES
+                self.base_url = DEMO_FUTURES
                 self._api_prefix = "/fapi/v1"
             else:
-                self.base_url = TESTNET_SPOT
+                self.base_url = DEMO_SPOT
                 self._api_prefix = "/api/v3"
         else:
             self.base_url = LIVE_BASES[0]
@@ -93,13 +96,13 @@ class BinanceTradingClient:
             except (ConnectionError, TimeoutError, httpx.ConnectError, httpx.TimeoutException) as e:
                 logger.warning("Binance connection failed: %s", e)
 
-            # If testnet spot is blocked, try futures testnet
+            # If demo spot is blocked, try futures demo
             if self.testnet and self.market_type == "spot":
                 try:
-                    r = await c.get(f"{TESTNET_FUTURES}/fapi/v1/ping")
+                    r = await c.get(f"{DEMO_FUTURES}/fapi/v1/ping")
                     if r.status_code == 200:
-                        logger.info("Spot testnet blocked, switching to Futures testnet")
-                        self.base_url = TESTNET_FUTURES
+                        logger.info("Spot demo blocked, switching to Futures demo")
+                        self.base_url = DEMO_FUTURES
                         self._api_prefix = "/fapi/v1"
                         self.market_type = "futures"
                         self._base_tested = True
