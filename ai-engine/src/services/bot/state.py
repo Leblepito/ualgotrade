@@ -41,17 +41,17 @@ class BotConfig:
     scan_interval_seconds: int = 60        # 1 minute
     # Raised to filter C-grade setups (see setup grading system)
     min_confidence: float = 0.55
-    min_risk_reward: float = 1.0
+    min_risk_reward: float = 0.8            # Lowered from 1.0 to capture more valid setups
     max_risk_per_trade_pct: float = 2.0    # 2% of total balance max loss per trade (when SL hits)
     max_position_pct: float = 10.0        # Position size as % of available balance
-    reserved_balance_pct: float = 30.0    # Reserve 30% for hedge bot
+    reserved_balance_pct: float = 50.0    # Reserve 50% for hedge bot + safety margin
     max_daily_trades: int = 10             # 10 trades/day max — prevent tilt trading
-    max_open_positions: int = 6            # 6 concurrent positions — risk distribution
-    max_drawdown_pct: float = 15.0         # Kill switch at 15% drawdown (CLAUDE.md invariant)
+    max_open_positions: int = 5            # 5 concurrent positions — tighter risk distribution
+    max_drawdown_pct: float = 10.0         # Kill switch at 10% drawdown — conservative production
     cooldown_after_loss_seconds: int = 300  # 5 min cooldown after loss — anti-tilt
     monthly_target_pct: float = 0.0        # disabled (0 = no cap)
     # Leverage and market type
-    leverage: int = 3                      # 3x leverage — controlled by 2% risk per trade
+    leverage: int = 1                      # 1x leverage — safe production default
     market_type: str = "futures"           # "spot" or "futures"
     hedge_mode: bool = True               # Hedge system enabled (7 modules)
     # Hedge defense config
