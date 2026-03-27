@@ -151,6 +151,9 @@ export async function GET(request: NextRequest) {
       path = `${botPathPrefix}/sealed-orders?symbol=${symbol}`;
       break;
     }
+    case "gateway-status":
+      path = `${botPathPrefix}/gateway-status`;
+      break;
     case "trade-history": {
       const thSymbol = request.nextUrl.searchParams.get("symbol") || "";
       const thLimit = request.nextUrl.searchParams.get("limit") || "20";

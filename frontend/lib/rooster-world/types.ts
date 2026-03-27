@@ -1,7 +1,7 @@
 // ============================================================
 // BREEDS
 // ============================================================
-export type Breed = "shamo" | "aseel" | "thai_game" | "silkie" | "ogye" | "betong" | "onagadori" | "malay" | "cochin" | "sumatra";
+export type Breed = "shamo" | "aseel" | "thai_game" | "silkie" | "ogye" | "betong" | "onagadori" | "malay" | "cochin" | "sumatra" | "meshy_custom";
 
 export type AnimationState =
   | "idle"

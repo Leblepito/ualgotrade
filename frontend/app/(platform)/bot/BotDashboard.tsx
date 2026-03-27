@@ -120,6 +120,14 @@ export default function BotDashboard() {
   const [engineHealth, setEngineHealth] = useState<EngineHealth>(getEngineHealth());
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
 
+  // Gateway status
+  const [gateway, setGateway] = useState<{
+    rate_limit?: { remaining: number; limit: number; reset_at?: string };
+    active_locks?: number;
+    kill_switch?: { triggered: boolean; reason?: string };
+    queue_depth?: number;
+  } | null>(null);
+
   // Demo/Live mode switch
   const [liveModeConfirmOpen, setLiveModeConfirmOpen] = useState(false);
   const [modeSwitching, setModeSwitching] = useState(false);
@@ -178,6 +186,8 @@ export default function BotDashboard() {
     setLoading(false);
     setEngineHealth(getEngineHealth());
     setLastRefresh(new Date());
+    // Gateway status (non-blocking)
+    fetcher<typeof gateway>("/api/bot?action=gateway-status").then(setGateway).catch(() => setGateway(null));
   }, []);
 
   useEffect(() => {
@@ -485,6 +495,32 @@ export default function BotDashboard() {
               <KpiCard label="Drawdown" value={`${(status?.current_drawdown_pct ?? 0).toFixed(2)}%`} accent={(status?.current_drawdown_pct ?? 0) > 3 ? "red" : "cyan"} delay={300} />
               <KpiCard label="Signals" value={status?.signals_generated ?? 0} sub={`${status?.active_trades ?? 0} active`} accent="purple" delay={350} />
             </div>
+
+            {/* ── Gateway Status Strip ──────────────────────── */}
+            {gateway && (
+              <div className="flex items-center gap-3 mb-5 px-3 py-2 rounded-lg border border-white/[0.06] bg-white/[0.02] text-[10px] font-mono-nums animate-stagger-in" style={{ animationDelay: "400ms" }}>
+                <span className="text-slate-500 font-display font-semibold uppercase tracking-wider">Gateway</span>
+                <span className="flex items-center gap-1.5">
+                  <span className={`h-1.5 w-1.5 rounded-full ${gateway.kill_switch?.triggered ? "bg-[#ff3366]" : "bg-[#00ff88]"}`} />
+                  <span className={gateway.kill_switch?.triggered ? "text-[#ff3366]" : "text-[#00ff88]"}>
+                    {gateway.kill_switch?.triggered ? "Kill Switch" : "Healthy"}
+                  </span>
+                </span>
+                {gateway.rate_limit && (
+                  <span className="text-slate-400">
+                    Rate: {gateway.rate_limit.remaining}/{gateway.rate_limit.limit}
+                  </span>
+                )}
+                {gateway.active_locks != null && (
+                  <span className={gateway.active_locks > 0 ? "text-[#ffaa00]" : "text-slate-500"}>
+                    Locks: {gateway.active_locks}
+                  </span>
+                )}
+                {gateway.queue_depth != null && gateway.queue_depth > 0 && (
+                  <span className="text-[#ffaa00]">Queue: {gateway.queue_depth}</span>
+                )}
+              </div>
+            )}
 
             {/* ── Tab Navigation ────────────────────────────── */}
             <div className="flex gap-1 mb-5 overflow-x-auto border-b border-white/[0.06] pb-0">

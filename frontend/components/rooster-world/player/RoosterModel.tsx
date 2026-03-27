@@ -24,6 +24,8 @@ interface RoosterModelProps {
   appearance: RoosterAppearance;
   animation: AnimationState;
   equipment?: RoosterEquipment;
+  /** Custom GLB URL (e.g. from Meshy API) — overrides breed-based path */
+  customGlbUrl?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -956,6 +958,7 @@ const BREED_GLB: Record<string, string> = {
   malay: "/models/rooster-world/roosters/malay.glb",
   cochin: "/models/rooster-world/roosters/cochin.glb",
   sumatra: "/models/rooster-world/roosters/sumatra.glb",
+  meshy_custom: "/models/rooster-world/roosters/meshy-custom.glb",
 };
 
 // Animation name mapping (GLB animation names → our AnimationState)
@@ -994,10 +997,11 @@ interface RoosterModelGLBProps {
   appearance: RoosterAppearance;
   animation: AnimationState;
   equipment?: RoosterEquipment;
+  customGlbUrl?: string;
 }
 
-function RoosterModelGLB({ breed, appearance, animation, equipment }: RoosterModelGLBProps) {
-  const glbPath = BREED_GLB[breed] || BREED_GLB.betong;
+function RoosterModelGLB({ breed, appearance, animation, equipment, customGlbUrl }: RoosterModelGLBProps) {
+  const glbPath = customGlbUrl || BREED_GLB[breed] || BREED_GLB.betong;
   const gltf = useGLTF(glbPath);
 
   // Clone scene per-instance to avoid shared skeleton conflicts in multiplayer
@@ -1047,7 +1051,8 @@ function RoosterModelGLB({ breed, appearance, animation, equipment }: RoosterMod
 // ---------------------------------------------------------------------------
 export function RoosterModel(props: RoosterModelProps) {
   const breed = props.appearance?.breed || "betong";
-  const glbPath = BREED_GLB[breed];
+  // Custom GLB URL (e.g. Meshy-generated) takes priority over breed mapping
+  const glbPath = props.customGlbUrl || BREED_GLB[breed];
 
   // If no GLB path mapped for this breed, use primitive directly
   if (!glbPath) {
@@ -1062,6 +1067,7 @@ export function RoosterModel(props: RoosterModelProps) {
           appearance={props.appearance}
           animation={props.animation}
           equipment={props.equipment}
+          customGlbUrl={props.customGlbUrl}
         />
       </RoosterModelGLBErrorBoundary>
     </Suspense>
