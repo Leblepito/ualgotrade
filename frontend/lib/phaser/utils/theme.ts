@@ -3,7 +3,7 @@
  * Use these constants in all Phaser scenes for visual consistency.
  */
 
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 
 /** Numeric color values for Phaser graphics */
 export const COLORS = {

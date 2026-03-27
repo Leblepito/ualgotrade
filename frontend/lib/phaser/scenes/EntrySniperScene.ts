@@ -13,7 +13,7 @@
  * Right sidebar: running avg R:R, accuracy %, best entry distance.
  */
 
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { BaseGameScene } from "./BaseGameScene";
 import { COLORS, HEX_COLORS, FONTS, createParticleBurst } from "../utils/theme";
 import { EventBus } from "../EventBus";

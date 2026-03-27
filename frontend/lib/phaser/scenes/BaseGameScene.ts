@@ -3,7 +3,7 @@
  * Provides: score tracking, streak, timer, pause, floating score text, camera shake.
  */
 
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { EventBus } from "../EventBus";
 import { COLORS, HEX_COLORS, FONTS, createParticleBurst } from "../utils/theme";
 
@@ -241,7 +241,7 @@ export abstract class BaseGameScene extends Phaser.Scene {
     const gap = 5;
 
     // D-pad directional buttons (semi-transparent)
-    const dirs: Array<{ key: keyof typeof this.touchControls; x: number; y: number; label: string }> = [
+    const dirs: Array<{ key: "up" | "down" | "left" | "right"; x: number; y: number; label: string }> = [
       { key: "up", x: padX, y: padY - btnSize - gap, label: "▲" },
       { key: "down", x: padX, y: padY + btnSize + gap, label: "▼" },
       { key: "left", x: padX - btnSize - gap, y: padY, label: "◀" },

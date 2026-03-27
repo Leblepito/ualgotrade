@@ -1,13 +1,11 @@
 /**
- * EventBus — Singleton event emitter for React ↔ Phaser communication.
- * Type-safe event map with on/off/emit/once pattern.
+ * EventBus — Lightweight event emitter for React ↔ Phaser communication.
+ * SSR-safe: no Phaser dependency at module level.
  */
-
-import Phaser from "phaser";
 
 /** Type-safe event map for all game events */
 export interface GameEventMap {
-  "scene-ready": Phaser.Scene;
+  "scene-ready": unknown;
   "score-update": { score: number; streak: number };
   "game-over": { score: number; xp: number; correct: number; total: number };
   "xp-earned": { amount: number; source: string };
@@ -16,15 +14,15 @@ export interface GameEventMap {
 }
 
 type EventKey = keyof GameEventMap;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Listener = (...args: any[]) => void;
 
-class GameEventBus extends Phaser.Events.EventEmitter {
+class GameEventBus {
   private static instance: GameEventBus;
+  private listeners = new Map<string, Set<Listener>>();
 
-  private constructor() {
-    super();
-  }
+  private constructor() {}
 
-  /** Get singleton instance */
   static getInstance(): GameEventBus {
     if (!GameEventBus.instance) {
       GameEventBus.instance = new GameEventBus();
@@ -32,29 +30,44 @@ class GameEventBus extends Phaser.Events.EventEmitter {
     return GameEventBus.instance;
   }
 
-  /** Type-safe event listener */
-  typedOn<K extends EventKey>(event: K, fn: (data: GameEventMap[K]) => void, context?: unknown): this {
-    return this.on(event, fn, context);
+  typedOn<K extends EventKey>(event: K, fn: (data: GameEventMap[K]) => void): this {
+    if (!this.listeners.has(event)) this.listeners.set(event, new Set());
+    this.listeners.get(event)!.add(fn as Listener);
+    return this;
   }
 
-  /** Type-safe one-time listener */
-  typedOnce<K extends EventKey>(event: K, fn: (data: GameEventMap[K]) => void, context?: unknown): this {
-    return this.once(event, fn, context);
+  typedOnce<K extends EventKey>(event: K, fn: (data: GameEventMap[K]) => void): this {
+    const wrapped = (data: GameEventMap[K]) => {
+      this.typedOff(event, wrapped);
+      fn(data);
+    };
+    return this.typedOn(event, wrapped);
   }
 
-  /** Type-safe event emission */
   typedEmit<K extends EventKey>(event: K, data: GameEventMap[K]): boolean {
-    return this.emit(event, data);
+    const set = this.listeners.get(event);
+    if (!set || set.size === 0) return false;
+    for (const fn of set) fn(data);
+    return true;
   }
 
-  /** Type-safe remove listener */
-  typedOff<K extends EventKey>(event: K, fn?: (data: GameEventMap[K]) => void, context?: unknown): this {
-    return this.off(event, fn, context);
+  typedOff<K extends EventKey>(event: K, fn?: (data: GameEventMap[K]) => void): this {
+    if (!fn) {
+      this.listeners.delete(event);
+    } else {
+      this.listeners.get(event)?.delete(fn as Listener);
+    }
+    return this;
   }
 
-  /** Remove all listeners — call on component unmount */
+  /** Phaser-compatible aliases */
+  on(event: string, fn: Listener): this { return this.typedOn(event as EventKey, fn as never); }
+  off(event: string, fn?: Listener): this { return this.typedOff(event as EventKey, fn as never); }
+  emit(event: string, ...args: unknown[]): boolean { return this.typedEmit(event as EventKey, args[0] as never); }
+  once(event: string, fn: Listener): this { return this.typedOnce(event as EventKey, fn as never); }
+
   cleanup(): void {
-    this.removeAllListeners();
+    this.listeners.clear();
   }
 }
 

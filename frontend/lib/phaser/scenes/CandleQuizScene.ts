@@ -5,7 +5,7 @@
  * Per-round timer: 15 s. Global timer: 60 s.
  */
 
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { BaseGameScene } from "./BaseGameScene";
 import { COLORS, HEX_COLORS, FONTS } from "../utils/theme";
 import { EventBus } from "../EventBus";

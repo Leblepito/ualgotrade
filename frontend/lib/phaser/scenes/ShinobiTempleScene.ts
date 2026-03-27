@@ -4,7 +4,7 @@
  * Extends BaseGameScene for score/timer/XP integration.
  */
 
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 import { BaseGameScene } from "./BaseGameScene";
 import { COLORS, HEX_COLORS, FONTS, createParticleBurst } from "../utils/theme";
 import { EventBus } from "../EventBus";
