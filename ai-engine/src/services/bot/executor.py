@@ -771,6 +771,31 @@ class TradeExecutor:
 
                         self._save_state()
 
+                        # SEAL immediately — prevent verify loop from touching these orders
+                        _seal_svc = getattr(self, '_seal_service', None) or getattr(self, '_order_placer', None) and getattr(self._order_placer, '_seal_guard', None)
+                        if hasattr(self, '_seal_service') and self._seal_service and trade.sl_order_id:
+                            try:
+                                await self._seal_service.seal(
+                                    trade_id=trade.trade_id,
+                                    symbol=symbol,
+                                    position_side=pos_side or "BOTH",
+                                    entry_price=trade.entry_price,
+                                    stop_loss=actual_sl,
+                                    tp1=actual_tp1,
+                                    tp2=actual_tp2 or 0.0,
+                                    sl_order_id=str(trade.sl_order_id),
+                                    tp1_order_id=str(trade.tp1_order_id) if trade.tp1_order_id else "0",
+                                    tp2_order_id=str(trade.tp2_order_id) if trade.tp2_order_id else "0",
+                                    actual_sl_qty=trade.quantity,
+                                    actual_tp1_qty=trade.quantity * 0.60 if actual_tp2 else trade.quantity,
+                                    actual_tp2_qty=trade.quantity * 0.40 if actual_tp2 else 0.0,
+                                )
+                                await self._seal_service.record_placement(trade.trade_id)
+                                trade._sealed = True
+                                logger.info("SEALED %s — SL/TP locked, no further modifications", symbol)
+                            except Exception as seal_err:
+                                logger.error("Seal failed %s: %s", symbol, seal_err)
+
                     except Exception as calc_err:
                         logger.error("SL/TP calculation failed for %s: %s", symbol, calc_err)
 
