@@ -108,6 +108,7 @@ def _make_service(
 
     seal_service = AsyncMock()
     seal_service.deactivate = AsyncMock()
+    seal_service.is_recently_placed = AsyncMock(return_value=False)
 
     bus = AsyncMock()
     bus.publish = AsyncMock()
