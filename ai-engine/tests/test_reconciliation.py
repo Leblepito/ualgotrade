@@ -98,12 +98,13 @@ def _make_service(
 
     order_placer = MagicMock()
     order_placer.get_symbol_lock = MagicMock(side_effect=_null_lock)
-    # Gateway mock — reconciliation routes through gateway if available
-    order_placer._gateway = AsyncMock()
+
+    # Gateway mock — reconciliation uses self._gateway directly
+    gateway = AsyncMock()
     gateway_result = MagicMock()
     gateway_result.get = MagicMock(side_effect=lambda k, d=None: {"orderId": "NEW001", "algoId": "NEW001"}.get(k, d))
-    order_placer._gateway.place_sl_order = AsyncMock(return_value=gateway_result)
-    order_placer._gateway.place_tp_order = AsyncMock(return_value=gateway_result)
+    gateway.place_sl_order = AsyncMock(return_value=gateway_result)
+    gateway.place_tp_order = AsyncMock(return_value=gateway_result)
 
     seal_service = AsyncMock()
     seal_service.deactivate = AsyncMock()
@@ -117,6 +118,7 @@ def _make_service(
         order_placer=order_placer,
         seal_service=seal_service,
         message_bus=bus,
+        gateway=gateway,
     )
     return svc, db, client, seal_service, bus
 
@@ -143,12 +145,8 @@ async def test_missing_sl_gets_replaced():
 
     await svc.run_cycle()
 
-    # SL is now placed via gateway (or direct client as fallback)
-    svc_order_placer = svc._order_placer
-    if hasattr(svc_order_placer, '_gateway') and svc_order_placer._gateway:
-        svc_order_placer._gateway.place_sl_order.assert_called_once()
-    else:
-        client.create_stop_loss_order.assert_called_once_with("BTCUSDT", "SELL", 0.1, 63000.0)
+    # SL is placed via gateway (reconciliation uses self._gateway)
+    svc._gateway.place_sl_order.assert_called_once()
     db.update_seal.assert_called()
     db.log_reconciliation.assert_any_call(
         seal_id=1,
