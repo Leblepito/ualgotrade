@@ -33,6 +33,32 @@ const ALL_PATTERNS: Question[] = [
   { question: "Five candles: long bullish → three small bearish inside range → long bullish. What pattern?", options: ["Rising Three Methods", "Three White Soldiers", "Bullish Flag", "Ascending Triangle"], correctIndex: 0, explanation: "Rising Three Methods: bullish continuation — three small pullback candles followed by another strong bullish candle." },
   { question: "A candle pattern where the second candle's close matches the first candle's open exactly.", options: ["Tweezer", "On-Neck Line", "In-Neck Line", "Thrusting"], correctIndex: 1, explanation: "On-Neck Line: bearish continuation — the bullish candle only recovers to the prior candle's close level." },
   { question: "Which pattern is most reliable when found at a key support level with high volume?", options: ["Spinning Top", "Doji", "Bullish Engulfing", "Marubozu"], correctIndex: 2, explanation: "Bullish Engulfing at support with volume confirmation is one of the highest-probability reversal signals." },
+  // --- Additional 25 questions (26-50) ---
+  { question: "Three consecutive dojis at resistance. What does this suggest?", options: ["Strong buying", "Strong selling", "Extreme indecision before breakdown", "Continuation up"], correctIndex: 2, explanation: "Tri-star doji at resistance = extreme indecision. Often precedes reversal. Wait for confirmation candle." },
+  { question: "A candle gaps up but closes below the open — leaving a long upper shadow at the top of a rally.", options: ["Hanging Man", "Shooting Star", "Gravestone Doji", "Bearish Engulfing"], correctIndex: 1, explanation: "Shooting Star: gaps up (or opens high), closes near the low — sellers took control." },
+  { question: "A bullish candle, then a small candle inside it, then another bullish candle above. Pattern?", options: ["Three Inside Up", "Morning Star", "Bullish Engulfing", "Rising Three Methods"], correctIndex: 0, explanation: "Three Inside Up: bullish → harami → confirmation bullish candle. Bullish reversal pattern." },
+  { question: "A bearish candle, then a small candle inside it, then another bearish candle below. Pattern?", options: ["Three Inside Down", "Evening Star", "Bearish Engulfing", "Dark Cloud Cover"], correctIndex: 0, explanation: "Three Inside Down: bearish → harami → confirmation bearish candle. Bearish reversal pattern." },
+  { question: "What is a 'Belt Hold' bullish pattern?", options: ["Opens at session low, closes near high with no lower shadow", "Doji at support", "Engulfing at trend start", "Hammer with gap"], correctIndex: 0, explanation: "Bullish Belt Hold: opens at the low, strong buying pushes price to close near the high — no lower shadow." },
+  { question: "What distinguishes a 'Meeting Lines' pattern from Piercing Line?", options: ["Both candles close at the same level", "Second candle gaps past midpoint", "It requires three candles", "Volume must double"], correctIndex: 0, explanation: "Meeting Lines (Counterattack): both candles close at approximately the same price — neither penetrates the midpoint." },
+  { question: "A series of candles with higher lows but the same highs. What is forming?", options: ["Ascending Triangle", "Falling Wedge", "Head and Shoulders", "Double Top"], correctIndex: 0, explanation: "Ascending Triangle: horizontal resistance + rising support. Bullish breakout pattern." },
+  { question: "What does a 'Kicker' pattern look like?", options: ["Gap in opposite direction from prior candle", "Two same-color candles", "Doji followed by marubozu", "Three consecutive reversals"], correctIndex: 0, explanation: "Kicker: most powerful 2-candle pattern. Second candle gaps completely away from the first in opposite direction." },
+  { question: "After a downtrend, a large green candle appears with no upper shadow and gaps above prior close.", options: ["Bullish Belt Hold", "Bullish Kicker", "Morning Star", "Three White Soldiers"], correctIndex: 1, explanation: "Bullish Kicker: massive gap-up marubozu after bearish candle — extreme sentiment shift." },
+  { question: "A hammer with a body that is less than 1/3 of the total candle range. Is this ideal?", options: ["Yes, smaller body = stronger signal", "No, body should be half the range", "Body size doesn't matter", "Only if at support"], correctIndex: 0, explanation: "Ideal hammer: body is small relative to range, long lower wick (2-3x body). Smaller body = more rejection." },
+  { question: "What makes a 'Concealing Baby Swallow' pattern?", options: ["Two marubozu, harami, then engulfing down", "Four candle bearish continuation", "Three dojis inside a channel", "Two engulfing patterns"], correctIndex: 0, explanation: "Rare four-candle bearish continuation: two black marubozu, small inside candle, then another large bearish." },
+  { question: "A gap up followed by a doji, then a gap down bearish candle. Complete pattern name?", options: ["Abandoned Baby (Bearish)", "Evening Star", "Evening Doji Star", "Island Reversal"], correctIndex: 2, explanation: "Evening Doji Star: bullish → doji with gaps on both sides → bearish. Stronger than regular Evening Star." },
+  { question: "What is the difference between Morning Star and Abandoned Baby?", options: ["Abandoned Baby has gaps on both sides of the middle candle", "Morning Star needs volume", "They are the same", "Abandoned Baby is bearish"], correctIndex: 0, explanation: "Abandoned Baby has gaps on BOTH sides of the middle candle (doji), making it rarer and more significant." },
+  { question: "How do you confirm a Doji pattern?", options: ["Wait for the next candle's close", "Check volume only", "It's confirmed immediately", "RSI must be extreme"], correctIndex: 0, explanation: "Doji alone means indecision. Confirmation = next candle closes in the expected reversal direction." },
+  { question: "A 'Ladder Bottom' consists of how many candles?", options: ["3", "4", "5", "2"], correctIndex: 2, explanation: "Ladder Bottom: 5-candle pattern — three declining bearish, then a candle with upper shadow, then bullish." },
+  { question: "What is a 'Rickshaw Man'?", options: ["Long-legged doji with body at exact center", "Hammer at resistance", "Bearish spinning top", "Engulfing with gap"], correctIndex: 0, explanation: "Rickshaw Man: long-legged doji where the body is exactly centered — extreme equal indecision." },
+  { question: "In a rising market, a small black body forms inside a large white body. Name the pattern.", options: ["Bearish Harami", "Bullish Harami", "Inside Day", "Dark Cloud Cover"], correctIndex: 0, explanation: "Bearish Harami in an uptrend: small bearish candle inside prior bullish body — warning of reversal." },
+  { question: "What is the key difference between a Spinning Top and a Doji?", options: ["Spinning Top has a visible body; Doji has virtually no body", "They are identical", "Spinning Top is bearish only", "Doji requires more volume"], correctIndex: 0, explanation: "Spinning Top has a small but visible body. Doji has open ≈ close (no/minimal body). Both show indecision." },
+  { question: "Two candles with identical lows after a downtrend. Name the pattern.", options: ["Tweezer Bottom", "Double Bottom", "Morning Star", "Bullish Engulfing"], correctIndex: 0, explanation: "Tweezer Bottom: two candles matching lows — support confirmed, bullish reversal signal." },
+  { question: "A marubozu in the direction of the trend is typically a:", options: ["Continuation signal", "Reversal signal", "Indecision signal", "No significance"], correctIndex: 0, explanation: "Marubozu (no wicks) in trend direction = strong conviction. Continuation, not reversal." },
+  { question: "What pattern is formed by: bearish → gap down doji → gap up bullish?", options: ["Morning Doji Star", "Abandoned Baby Bullish", "Three Inside Up", "Piercing Line"], correctIndex: 1, explanation: "Abandoned Baby Bullish: bearish → doji gapping below → bullish gapping above doji. Very rare, very strong." },
+  { question: "How many candles form the 'Three Line Strike' pattern?", options: ["3", "4", "5", "2"], correctIndex: 1, explanation: "Three Line Strike: 3 trend candles + 1 large opposite candle that engulfs all 3. Four candles total." },
+  { question: "What does 'closing marubozu' mean?", options: ["No shadow on the closing end of the candle", "Full body, no shadows at all", "A gap-up close", "Doji at close"], correctIndex: 0, explanation: "Closing Marubozu: no shadow at the close side. Bullish = no upper shadow. Bearish = no lower shadow." },
+  { question: "In a bearish trend, a bullish candle opens below the prior close but closes above its midpoint. Pattern?", options: ["Piercing Line", "Bullish Engulfing", "On-Neck Line", "Three Inside Up"], correctIndex: 0, explanation: "Piercing Line: gaps down but closes above 50% of prior bearish candle. Must cross midpoint for validity." },
+  { question: "What candlestick pattern is INVALID if Wave 4 overlaps Wave 1 in Elliott Wave?", options: ["Any pattern at Wave 4 top", "The impulse count itself is invalid", "Only reversal patterns", "Continuation patterns only"], correctIndex: 1, explanation: "If Wave 4 overlaps Wave 1's territory, the entire impulse count is invalid — reconsider the wave structure." },
 ];
 
 export default function CandleQuizPage() {
@@ -46,7 +72,7 @@ export default function CandleQuizPage() {
 
   const questions = useMemo(() => {
     const shuffled = [...ALL_PATTERNS].sort(() => Math.random() - 0.5);
-    return shuffled.slice(0, 25);
+    return shuffled.slice(0, 30);
   }, [started]);
 
   const handleSignOut = async () => { await signOut(); setMe(null); };
@@ -63,15 +89,15 @@ export default function CandleQuizPage() {
             <a href="/" className="text-xs text-slate-500 hover:text-slate-300 transition-colors mb-3 inline-block">&larr; Back to School</a>
             <p className="text-xs uppercase tracking-[0.2em] text-yellow-400/80 mb-2">Candlestick Pattern Quiz</p>
             <h1 className="font-space text-2xl sm:text-3xl font-bold text-white">Candle<span className="text-gradient">Quiz</span></h1>
-            <p className="mt-2 text-sm text-slate-300">25 questions on candlestick patterns — Doji, Hammer, Engulfing, Morning Star, and more.</p>
+            <p className="mt-2 text-sm text-slate-300">30 random questions from a pool of 50 candlestick patterns — Doji, Hammer, Engulfing, Morning Star, Kicker, and more.</p>
           </section>
 
           {!started ? (
             <section className="glass-panel rounded-2xl p-6 sm:p-8 text-center">
               <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-yellow-400 to-orange-500 flex items-center justify-center text-xl font-bold text-white mx-auto mb-4">CQ</div>
-              <h2 className="text-xl font-bold text-white mb-2">25 Candlestick Patterns</h2>
+              <h2 className="text-xl font-bold text-white mb-2">50 Candlestick Patterns</h2>
               <p className="text-sm text-slate-300 mb-6 max-w-md mx-auto">
-                Test your knowledge of Japanese candlestick patterns. Each question includes an explanation after you answer.
+                30 random questions from a pool of 50. Test your knowledge of Japanese candlestick patterns. Each question includes an explanation.
               </p>
               <button type="button" onClick={() => setStarted(true)} className="inline-flex justify-center rounded-xl bg-gradient-to-r from-yellow-500 to-orange-500 px-8 py-3 text-sm font-bold text-slate-950 hover:from-yellow-400 hover:to-orange-400 transition-colors">
                 Start Quiz

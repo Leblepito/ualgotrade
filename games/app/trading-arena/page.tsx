@@ -85,6 +85,78 @@ const ROUNDS: Round[] = [
     explanation: "News-driven moves without structure are gambling, not trading. Skip.",
     bullWins: false,
   },
+  {
+    scenario: "LINK breaks out of 6-month descending channel. Volume 3x average. Weekly close above.",
+    marketHint: "Major breakout + volume confirmation",
+    roosterA: { name: "Bull Rooster", style: "Breakout Fighter", strength: 88 },
+    roosterB: { name: "Bear Rooster", style: "Retreating", strength: 30 },
+    correctDecision: "long",
+    explanation: "Channel breakout with volume confirmation on weekly close = high-probability long.",
+    bullWins: true,
+  },
+  {
+    scenario: "BTC: CPI data release in 10 minutes. Market flat, implied volatility spiking.",
+    marketHint: "Pre-news uncertainty",
+    roosterA: { name: "Bull Rooster", style: "Nervous", strength: 50 },
+    roosterB: { name: "Bear Rooster", style: "Nervous", strength: 50 },
+    correctDecision: "skip",
+    explanation: "Never trade into high-impact macro events without edge. Wait for post-data structure.",
+    bullWins: false,
+  },
+  {
+    scenario: "UNI: Head & shoulders neckline break. Retest rejected. Volume on breakdown.",
+    marketHint: "Classic H&S bearish pattern",
+    roosterA: { name: "Bull Rooster", style: "Defeated", strength: 20 },
+    roosterB: { name: "Bear Rooster", style: "Textbook", strength: 85 },
+    correctDecision: "short",
+    explanation: "H&S neckline break + retest rejection = textbook short. Target: head height projected down.",
+    bullWins: false,
+  },
+  {
+    scenario: "MATIC: double bottom at 200-week MA. Bullish divergence on RSI. Accumulation pattern.",
+    marketHint: "Multi-timeframe confluence bullish",
+    roosterA: { name: "Bull Rooster", style: "Patient", strength: 82 },
+    roosterB: { name: "Bear Rooster", style: "Fading", strength: 38 },
+    correctDecision: "long",
+    explanation: "Double bottom + RSI divergence + 200W MA = strong confluence for swing long.",
+    bullWins: true,
+  },
+  {
+    scenario: "ADA: bearish flag forming after -30% drop. Lower highs, lower lows. No buyer interest.",
+    marketHint: "Bearish continuation pattern",
+    roosterA: { name: "Bull Rooster", style: "Absent", strength: 15 },
+    roosterB: { name: "Bear Rooster", style: "Dominant", strength: 90 },
+    correctDecision: "short",
+    explanation: "Bearish flag = continuation. No buying volume = shorts in control. Trend is your friend.",
+    bullWins: false,
+  },
+  {
+    scenario: "XRP: SEC announces favorable ruling. Gap up +25%. Thin order book above.",
+    marketHint: "Fundamental catalyst + thin liquidity",
+    roosterA: { name: "Bull Rooster", style: "Euphoric", strength: 75 },
+    roosterB: { name: "Bear Rooster", style: "Surprised", strength: 40 },
+    correctDecision: "long",
+    explanation: "Fundamental catalyst with thin sell-side liquidity = momentum long. Manage risk with trailing SL.",
+    bullWins: true,
+  },
+  {
+    scenario: "DOT: trading inside daily Bollinger Bands, both narrowing. ADX below 20.",
+    marketHint: "Low volatility, no trend",
+    roosterA: { name: "Bull Rooster", style: "Sleeping", strength: 45 },
+    roosterB: { name: "Bear Rooster", style: "Sleeping", strength: 45 },
+    correctDecision: "skip",
+    explanation: "ADX < 20 = no trend. Bollinger squeeze = wait for breakout direction before entering.",
+    bullWins: false,
+  },
+  {
+    scenario: "NEAR: Elliott Wave 3 extension underway. Price breaking ATH with increasing volume.",
+    marketHint: "Wave 3 momentum — strongest wave",
+    roosterA: { name: "Bull Rooster", style: "Unstoppable", strength: 95 },
+    roosterB: { name: "Bear Rooster", style: "Crushed", strength: 10 },
+    correctDecision: "long",
+    explanation: "Wave 3 is the strongest impulse wave. ATH break + volume = ride the momentum. Never short W3.",
+    bullWins: true,
+  },
 ];
 
 export default function TradingArenaPage() {
@@ -154,7 +226,7 @@ export default function TradingArenaPage() {
             <section className="glass-panel rounded-2xl p-6 sm:p-8 text-center">
               <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-orange-400 to-red-600 flex items-center justify-center text-2xl mx-auto mb-4">&#x1F413;</div>
               <h2 className="text-xl font-bold text-white mb-2">Enter the Arena</h2>
-              <p className="text-sm text-slate-300 mb-6 max-w-md mx-auto">7 trading scenarios. Each round: read the market, decide Long/Short/Skip, then watch Bull vs Bear roosters fight!</p>
+              <p className="text-sm text-slate-300 mb-6 max-w-md mx-auto">15 trading scenarios. Each round: read the market, decide Long/Short/Skip, then watch Bull vs Bear roosters fight!</p>
               <button type="button" onClick={startGame} className="inline-flex justify-center rounded-xl bg-gradient-to-r from-orange-500 to-red-600 px-8 py-3 text-sm font-bold text-white hover:from-orange-400 hover:to-red-500 transition-colors">Enter Arena</button>
             </section>
           )}
@@ -198,13 +270,13 @@ export default function TradingArenaPage() {
               {/* Decision Buttons */}
               {!battleAnimation && (
                 <section className="grid grid-cols-3 gap-3">
-                  <button type="button" onClick={() => handleDecision("long")} className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 py-4 text-sm font-bold text-emerald-300 hover:bg-emerald-500/20 transition-all">
+                  <button type="button" onClick={() => handleDecision("long")} className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 py-5 sm:py-4 text-base sm:text-sm font-bold text-emerald-300 hover:bg-emerald-500/20 active:scale-95 transition-all">
                     LONG
                   </button>
-                  <button type="button" onClick={() => handleDecision("skip")} className="rounded-xl border border-white/10 bg-slate-800/40 py-4 text-sm font-bold text-slate-300 hover:bg-white/10 transition-all">
+                  <button type="button" onClick={() => handleDecision("skip")} className="rounded-xl border border-white/10 bg-slate-800/40 py-5 sm:py-4 text-base sm:text-sm font-bold text-slate-300 hover:bg-white/10 active:scale-95 transition-all">
                     SKIP
                   </button>
-                  <button type="button" onClick={() => handleDecision("short")} className="rounded-xl border border-rose-500/30 bg-rose-500/10 py-4 text-sm font-bold text-rose-300 hover:bg-rose-500/20 transition-all">
+                  <button type="button" onClick={() => handleDecision("short")} className="rounded-xl border border-rose-500/30 bg-rose-500/10 py-5 sm:py-4 text-base sm:text-sm font-bold text-rose-300 hover:bg-rose-500/20 active:scale-95 transition-all">
                     SHORT
                   </button>
                 </section>
