@@ -20,11 +20,15 @@ def classify_orders(orders: list[dict]) -> tuple[list[dict], list[dict]]:
 
     Uses exact type matching against known Binance order types.
     Single source of truth — call this instead of inline string matching.
+
+    Handles both regular orders (field: "type") and algo/conditional orders
+    (field: "orderType") from Binance Futures API.
     """
     sl_orders = []
     tp_orders = []
     for o in orders:
-        otype = (o.get("type") or "").upper()
+        # Regular orders use "type", algo orders use "orderType"
+        otype = (o.get("type") or o.get("orderType") or "").upper()
         if otype in SL_TYPES:
             sl_orders.append(o)
         elif otype in TP_TYPES:

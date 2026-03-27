@@ -208,7 +208,7 @@ class ReconciliationService:
         # Price proximity fallback
         for order in unmatched:
             price = float(getattr(order, 'stop_price', 0) or 0)
-            otype = getattr(order, 'type', '')
+            otype = getattr(order, 'type', '') or getattr(order, 'orderType', '') or order.get('type', '') or order.get('orderType', '')
             if otype in ("STOP_MARKET", "STOP") and "STOP_LOSS" not in result:
                 if float(seal.stop_loss) > 0 and abs(price - float(seal.stop_loss)) / float(seal.stop_loss) < 0.001:
                     result["STOP_LOSS"] = order
