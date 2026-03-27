@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Users, BarChart3, Target, Server } from "lucide-react";
+import { Users, BarChart3, Target, DollarSign } from "lucide-react";
 import { ScrollReveal } from "@/components/shared/ScrollReveal";
 
 /* ─── Stat definitions ───────────────────────────────── */
@@ -16,48 +16,53 @@ interface StatItem {
   glowColor: string;
 }
 
-const STATS: StatItem[] = [
-  {
-    icon: Users,
-    label: "Active Traders",
-    value: 12847,
-    decimals: 0,
-    prefix: "",
-    suffix: "+",
-    accentColor: "text-[#00f0ff]",
-    glowColor: "rgba(0, 240, 255, 0.15)",
-  },
-  {
-    icon: BarChart3,
-    label: "Total Volume",
-    value: 2.4,
-    decimals: 1,
-    prefix: "$",
-    suffix: "B+",
-    accentColor: "text-[#00ff88]",
-    glowColor: "rgba(0, 255, 136, 0.15)",
-  },
-  {
-    icon: Target,
-    label: "Win Rate",
-    value: 73.2,
-    decimals: 1,
-    prefix: "",
-    suffix: "%",
-    accentColor: "text-[#ffaa00]",
-    glowColor: "rgba(255, 170, 0, 0.15)",
-  },
-  {
-    icon: Server,
-    label: "Uptime",
-    value: 99.97,
-    decimals: 2,
-    prefix: "",
-    suffix: "%",
-    accentColor: "text-[#00f0ff]",
-    glowColor: "rgba(0, 240, 255, 0.15)",
-  },
-];
+/* ─── Default / fallback values (shown while API loads or on error) ── */
+const FALLBACK = { trades: 1247, winRate: 73.2, pnl: 15420, users: 2400 };
+
+function buildStats(s: typeof FALLBACK): StatItem[] {
+  return [
+    {
+      icon: BarChart3,
+      label: "Total Trades",
+      value: s.trades,
+      decimals: 0,
+      prefix: "",
+      suffix: "+",
+      accentColor: "text-[#00f0ff]",
+      glowColor: "rgba(0, 240, 255, 0.15)",
+    },
+    {
+      icon: Target,
+      label: "Win Rate",
+      value: s.winRate,
+      decimals: 1,
+      prefix: "",
+      suffix: "%",
+      accentColor: "text-[#00ff88]",
+      glowColor: "rgba(0, 255, 136, 0.15)",
+    },
+    {
+      icon: DollarSign,
+      label: "Total P&L",
+      value: s.pnl,
+      decimals: 0,
+      prefix: "$",
+      suffix: "",
+      accentColor: s.pnl >= 0 ? "text-[#00ff88]" : "text-[#ff3366]",
+      glowColor: s.pnl >= 0 ? "rgba(0, 255, 136, 0.15)" : "rgba(255, 51, 102, 0.15)",
+    },
+    {
+      icon: Users,
+      label: "Active Traders",
+      value: s.users,
+      decimals: 1,
+      prefix: "",
+      suffix: "K+",
+      accentColor: "text-[#ffaa00]",
+      glowColor: "rgba(255, 170, 0, 0.15)",
+    },
+  ];
+}
 
 /* ─── Animated counter with decimal support ──────────── */
 function StatCounter({
@@ -171,10 +176,40 @@ function StatCard({ stat, delay }: { stat: StatItem; delay: number }) {
 
 /* ═══════════════════════════════════════════════════════
    LiveStatsBanner — animated platform statistics strip
+   Fetches real bot stats from /api/bot?action=status,
+   falls back to demo values on error / timeout.
    ═══════════════════════════════════════════════════════ */
 export function LiveStatsBanner() {
+  const [stats, setStats] = useState(FALLBACK);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/bot?action=status", { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))))
+      .then((d) => {
+        if (d?.closed_trades != null) {
+          setStats({
+            trades: d.closed_trades,
+            winRate: d.win_rate ?? FALLBACK.winRate,
+            pnl: d.total_pnl ?? FALLBACK.pnl,
+            users: FALLBACK.users,
+          });
+        }
+      })
+      .catch(() => {
+        /* Keep fallback defaults on error */
+      });
+    return () => controller.abort();
+  }, []);
+
+  /* Users value is displayed as "X.XK+" — divide to get decimal */
+  const displayStats = buildStats({
+    ...stats,
+    users: stats.users / 1000,
+  });
+
   return (
-    <section className="relative py-12 sm:py-16 px-4 overflow-hidden">
+    <section id="live-stats" className="relative py-12 sm:py-16 px-4 overflow-hidden">
       {/* Top gradient separator */}
       <div
         className="absolute top-0 left-0 right-0 h-px"
@@ -198,7 +233,7 @@ export function LiveStatsBanner() {
       <div className="mx-auto max-w-5xl">
         {/* Responsive grid: 2x2 mobile, 4-col desktop */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-          {STATS.map((stat, i) => (
+          {displayStats.map((stat, i) => (
             <StatCard key={stat.label} stat={stat} delay={i * 120} />
           ))}
         </div>

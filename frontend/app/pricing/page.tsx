@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { PLANS } from "@/lib/plan-config";
 import { MeshGradient } from "@/components/shared/MeshGradient";
 import { ScrollReveal } from "@/components/shared/ScrollReveal";
-import { Check, X, ArrowRight, Sparkles, Shield, Clock, Headphones } from "lucide-react";
+import { Check, X, ArrowRight, Sparkles, Shield, Clock, Lock } from "lucide-react";
 
 type Plan = {
   code: "free" | "pro" | "premium";
@@ -24,45 +24,56 @@ type Plan = {
   highlight?: boolean;
 };
 
-const plans: Plan[] = [
-  {
-    code: "free",
-    name: PLANS.free.name,
-    price: "$0",
-    period: "",
-    subtitle: "Get started with the basics",
-    bullets: [
-      "Support / Resistance indicator",
-      "BTC aggregated funding rate (blurred)",
-      "Backtest: not available",
-    ],
-  },
-  {
-    code: "pro",
-    name: PLANS.pro.name,
-    price: `$${PLANS.pro.price}`,
-    period: "/mo",
-    subtitle: "For serious retail traders",
-    bullets: [
-      "Order Block / Breaker Block + Elliott Wave",
-      "Unblur aggregated funding rate",
-      "Backtests per day: 20",
-    ],
-    highlight: true,
-  },
-  {
-    code: "premium",
-    name: PLANS.premium.name,
-    price: `$${PLANS.premium.price}`,
-    period: "/mo",
-    subtitle: "Higher limits for power users",
-    bullets: [
-      "Order Block / Breaker Block + Elliott Wave",
-      "Unblur aggregated funding rate",
-      "Backtests per day: 50",
-    ],
-  },
-];
+function getPlans(annual: boolean): Plan[] {
+  const proPrice = annual ? "$31.99" : `$${PLANS.pro.price}`;
+  const premiumPrice = annual ? "$47.99" : `$${PLANS.premium.price}`;
+  const periodSuffix = annual ? "/mo (billed yearly)" : "/mo";
+
+  return [
+    {
+      code: "free",
+      name: PLANS.free.name,
+      price: "$0",
+      period: "",
+      subtitle: "Get started with the basics",
+      bullets: [
+        "Support / Resistance indicator",
+        "BTC aggregated funding rate (blurred)",
+        "Community access",
+        "Education hub",
+      ],
+    },
+    {
+      code: "pro",
+      name: PLANS.pro.name,
+      price: proPrice,
+      period: periodSuffix,
+      subtitle: "For serious retail traders",
+      bullets: [
+        "Elliott Wave + SMC indicators",
+        "Unblur aggregated funding rate",
+        "AI Strategy Builder",
+        "50 backtests / day",
+        "20 alerts",
+      ],
+      highlight: true,
+    },
+    {
+      code: "premium",
+      name: PLANS.premium.name,
+      price: premiumPrice,
+      period: periodSuffix,
+      subtitle: "Full power for pros",
+      bullets: [
+        "Everything in Pro",
+        "Live bot trading (3 bots)",
+        "Unlimited backtests & alerts",
+        "Real-time signals",
+        "API access & priority support",
+      ],
+    },
+  ];
+}
 
 type PaymentMethod = "card" | "asia" | "crypto" | "paytr" | "iyzico";
 
@@ -74,6 +85,8 @@ function PricingContent() {
   const [loading, setLoading] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [openPaymentMenu, setOpenPaymentMenu] = useState<string | null>(null);
+  const [annual, setAnnual] = useState(false);
+  const plans = getPlans(annual);
 
   // Show success toast if returning from Stripe or crypto
   useEffect(() => {
@@ -271,23 +284,43 @@ function PricingContent() {
               </div>
             </ScrollReveal>
 
+            {/* ═══════ BILLING TOGGLE ═══════ */}
+            <ScrollReveal delay={80}>
+              <div className="flex items-center justify-center gap-3 mt-10 mb-8">
+                <span className={`text-sm transition-colors ${!annual ? "text-white font-semibold" : "text-slate-500"}`}>Monthly</span>
+                <button
+                  type="button"
+                  onClick={() => setAnnual(!annual)}
+                  className="relative w-12 h-6 rounded-full bg-white/[0.06] border border-white/[0.1] transition-colors hover:border-white/[0.15] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00f0ff]/50"
+                  aria-label="Toggle annual billing"
+                >
+                  <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-[#00f0ff] transition-all duration-200 ${annual ? "left-6" : "left-0.5"}`} />
+                </button>
+                <span className={`text-sm transition-colors ${annual ? "text-white font-semibold" : "text-slate-500"}`}>
+                  Annual <span className="text-[#00ff88] text-xs font-bold ml-1">Save 20%</span>
+                </span>
+              </div>
+            </ScrollReveal>
+
             {/* ═══════ PRICING CARDS ═══════ */}
-            <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3 items-start">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-3 items-start">
               {plans.map((p, planIndex) => (
                 <ScrollReveal key={p.code} delay={planIndex * 100}>
-                  <div className={`relative flex flex-col rounded-2xl border overflow-hidden transition-all duration-300 ${
+                  <div className={`relative flex flex-col rounded-2xl border transition-all duration-300 ${
                     p.highlight
-                      ? "border-[#00f0ff]/20 bg-gradient-to-b from-[#00f0ff]/[0.06] via-[#00f0ff]/[0.02] to-transparent shadow-2xl shadow-[#00f0ff]/[0.06] scale-[1.02] md:-mt-4 md:mb-4"
-                      : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.12]"
+                      ? "border-[#00f0ff]/20 bg-gradient-to-b from-[#00f0ff]/[0.06] via-[#00f0ff]/[0.02] to-transparent shadow-2xl shadow-[#00f0ff]/[0.06] scale-[1.02] md:-mt-4 md:mb-4 mt-4"
+                      : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.12] overflow-hidden"
                   } ${isCurrentPlan(p.code) ? "ring-1 ring-[#00f0ff]/30" : ""}`}>
+
+                    {/* Most Popular floating badge */}
+                    {p.highlight && (
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-[10px] font-bold text-black uppercase tracking-wider whitespace-nowrap shadow-lg shadow-[#00f0ff]/20">
+                        Most Popular
+                      </div>
+                    )}
 
                     {/* Badges row */}
                     <div className="flex flex-wrap gap-2 px-6 pt-6 pb-0">
-                      {p.highlight && (
-                        <Badge variant="outline" className="border-[#00f0ff]/25 text-[#00f0ff] bg-[#00f0ff]/[0.06] text-[10px] font-bold uppercase tracking-wide">
-                          MOST POPULAR
-                        </Badge>
-                      )}
                       {isCurrentPlan(p.code) && (
                         <Badge variant="outline" className="border-[#00ff88]/25 text-[#00ff88] bg-[#00ff88]/[0.06] text-[10px] font-bold uppercase tracking-wide">
                           YOUR PLAN
@@ -441,12 +474,18 @@ function PricingContent() {
                     </thead>
                     <tbody>
                       {[
-                        { feature: "Bot count", free: "1", pro: "3", premium: "Unlimited" },
+                        { feature: "Support / Resistance", free: true, pro: true, premium: true },
+                        { feature: "Elliott Wave + SMC", free: false, pro: true, premium: true },
+                        { feature: "Aggregated Funding Rate", free: "Blurred", pro: true, premium: true },
+                        { feature: "AI Strategy Builder", free: false, pro: true, premium: true },
                         { feature: "Backtests / day", free: "\u2014", pro: "50", premium: "Unlimited" },
+                        { feature: "Trading Bots", free: "\u2014", pro: "1", premium: "3" },
                         { feature: "Alerts", free: "3", pro: "20", premium: "Unlimited" },
-                        { feature: "Indicators", free: "S/R", pro: "+SMC", premium: "+EW + all" },
-                        { feature: "Marketplace sell", free: false, pro: true, premium: true },
-                        { feature: "Priority support", free: false, pro: false, premium: true },
+                        { feature: "Signal Delay", free: "1 hour", pro: "5 min", premium: "Real-time" },
+                        { feature: "Live Bot Trading", free: false, pro: false, premium: true },
+                        { feature: "API Access", free: false, pro: false, premium: true },
+                        { feature: "Priority Support", free: false, pro: false, premium: true },
+                        { feature: "Marketplace Sell", free: false, pro: true, premium: true },
                       ].map((row, i) => (
                         <tr key={row.feature} className={i > 0 ? "border-t border-white/[0.04]" : ""}>
                           <td className="px-6 py-3.5 font-medium text-white/40">{row.feature}</td>
@@ -471,17 +510,19 @@ function PricingContent() {
 
             {/* ═══════ TRUST BADGES ═══════ */}
             <ScrollReveal delay={250}>
-              <div className="mt-12 flex flex-wrap items-center justify-center gap-8 text-white/20">
-                {[
-                  { icon: Shield, text: "SSL encrypted payments" },
-                  { icon: Clock, text: "7-day free trial" },
-                  { icon: Headphones, text: "Cancel anytime" },
-                ].map((item) => (
-                  <div key={item.text} className="flex items-center gap-2 text-xs">
-                    <item.icon className="w-4 h-4 text-[#00f0ff]/30" strokeWidth={1.5} />
-                    <span>{item.text}</span>
-                  </div>
-                ))}
+              <div className="mt-12 flex flex-wrap items-center justify-center gap-6 sm:gap-8">
+                <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <Shield className="w-4 h-4 text-[#00ff88]" strokeWidth={1.5} />
+                  7-day money-back guarantee
+                </span>
+                <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <Lock className="w-4 h-4 text-[#00f0ff]" strokeWidth={1.5} />
+                  Secure payment via Stripe
+                </span>
+                <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <Clock className="w-4 h-4 text-[#ffaa00]" strokeWidth={1.5} />
+                  Cancel anytime
+                </span>
               </div>
             </ScrollReveal>
           </div>

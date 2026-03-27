@@ -326,7 +326,7 @@ export function HeroSection() {
         >
           {/* Primary gradient CTA */}
           <Link
-            href="/strategies/new"
+            href="/auth"
             className="
               group relative inline-flex items-center gap-2 px-7 py-3.5
               bg-gradient-to-r from-[#00f0ff] to-[#0080ff]
@@ -338,13 +338,13 @@ export function HeroSection() {
               active:scale-[0.97]
             "
           >
-            Start Trading
+            Start Free Demo
             <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
 
-          {/* Ghost / outline CTA */}
-          <Link
-            href="/how-it-works"
+          {/* Ghost / outline CTA — scrolls to live stats */}
+          <a
+            href="#live-stats"
             className="
               inline-flex items-center gap-2 px-7 py-3.5
               border border-white/[0.1] bg-white/[0.04]
@@ -355,8 +355,8 @@ export function HeroSection() {
             "
           >
             <Play className="w-4 h-4" />
-            Watch Demo
-          </Link>
+            See Live Results
+          </a>
         </div>
 
         {/* Floating trust badges */}
