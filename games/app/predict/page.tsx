@@ -89,7 +89,7 @@ export default function PredictPage() {
     setSubmitting(true);
     setResult(null);
     try {
-      const betAmount = customAmount ? parseInt(customAmount) : amount;
+      const betAmount = Math.min(50000, Math.max(100, customAmount ? parseInt(customAmount, 10) || 0 : amount));
       const res = await placePrediction({ symbol, direction, amount: betAmount, durationMinutes: duration });
       setResult({ ok: true, msg: `Prediction placed! ${symbol} ${direction} @ ${res.entryPrice.toLocaleString()}` });
       setDirection(null);

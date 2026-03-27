@@ -70,7 +70,7 @@ function isValidRooster(value: unknown): value is Rooster {
  * Safe to call from both client and server environments.
  */
 class LocalRoosterStorage implements RoosterStorage {
-  /** Persists or updates a rooster (upsert by id). */
+  /** Persists or updates a rooster (upsert by id). Enforces ROSTER_LIMIT for new entries. */
   saveRooster(rooster: Rooster): void {
     if (!isStorageAvailable()) return;
     try {
@@ -79,6 +79,10 @@ class LocalRoosterStorage implements RoosterStorage {
       if (idx !== -1) {
         existing[idx] = rooster;
       } else {
+        if (existing.length >= ROSTER_LIMIT) {
+          console.warn("[RoosterStorage] Roster limit reached, cannot save new rooster.");
+          return;
+        }
         existing.push(rooster);
       }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));

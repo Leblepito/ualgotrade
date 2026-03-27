@@ -181,4 +181,13 @@ export default class BollingerStormScene extends Phaser.Scene {
       else { this.onGameOver?.(this.score); }
     });
   }
+
+  shutdown(): void {
+    this.btns.forEach((b) => b.destroy());
+    this.btns = [];
+    this.gfx?.destroy();
+    this.tweens.killAll();
+    this.time.removeAllEvents();
+    this.input.removeAllListeners();
+  }
 }

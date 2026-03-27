@@ -680,12 +680,17 @@ class TradeExecutor:
 
                         sl_side = "SELL" if setup["direction"] == "LONG" else "BUY"
 
-                        # Cancel ALL existing orders for this symbol before placing fresh SL/TP
+                        # Cancel existing orders for this symbol/side before placing fresh SL/TP
+                        # In hedge mode, only cancel orders for this positionSide to avoid
+                        # wiping the opposite side's SL/TP orders.
                         pos_side = trade.position_side or None
                         try:
-                            cancelled = await self._client.cancel_all_symbol_orders(symbol)
+                            if self._config.hedge_mode and pos_side:
+                                cancelled = await self._client.cancel_orders_for_position_side(symbol, pos_side)
+                            else:
+                                cancelled = await self._client.cancel_all_symbol_orders(symbol)
                             if cancelled:
-                                logger.info("Cancelled %d existing orders on %s before placing SL/TP", cancelled, symbol)
+                                logger.info("Cancelled %d existing orders on %s/%s before placing SL/TP", cancelled, symbol, pos_side or "ALL")
                         except Exception:
                             pass
 

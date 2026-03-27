@@ -87,12 +87,12 @@ class OrderReconciler:
                     await asyncio.sleep(5)
                     continue
 
-                pos_map: dict[str, dict] = {}  # symbol -> position data
+                pos_map: dict[tuple[str, str] | str, dict] = {}  # (symbol, positionSide) or symbol -> position data
                 for p in (live_positions or []):
-                    pos_key = p["symbol"]
+                    pos_key: tuple[str, str] | str = p["symbol"]
                     if self._config.hedge_mode:
                         ps = p.get("position_side", p.get("positionSide", ""))
-                        pos_key = f"{p['symbol']}_{ps}"
+                        pos_key = (p["symbol"], ps)
                     pos_map[pos_key] = p
 
                 # ════════════════════════════════════════════════════
@@ -302,9 +302,17 @@ class OrderReconciler:
                         continue
                     # This symbol has orders but NO position -> cancel all
                     try:
-                        c = await self._client.cancel_all_symbol_orders(symbol)
-                        if c:
-                            logger.info("[reconcile] Cancelled %d orphan orders for %s (no position)", c, symbol)
+                        # In hedge mode, cancel per positionSide
+                        if self._config.hedge_mode:
+                            for order in orders:
+                                try:
+                                    await self._client.cancel_order(symbol, int(order.get("orderId", 0)))
+                                except Exception:
+                                    pass
+                        else:
+                            c = await self._client.cancel_all_symbol_orders(symbol)
+                            if c:
+                                logger.info("[reconcile] Cancelled %d orphan orders for %s (no position)", c, symbol)
                     except Exception:
                         pass
 

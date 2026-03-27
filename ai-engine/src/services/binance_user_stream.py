@@ -99,7 +99,9 @@ class BinanceUserDataStream:
             except asyncio.CancelledError:
                 break
             except Exception as e:
-                logger.warning("Listen key keepalive failed: %s", e)
+                logger.warning("ListenKey keepalive failed: %s — retrying in 60s", e)
+                await asyncio.sleep(60)  # Retry sooner after failure
+                continue
 
     # ── Initial State Load (REST) ─────────────────────────────────
 
@@ -226,6 +228,11 @@ class BinanceUserDataStream:
                     self._listen_key = await self._create_listen_key()
                 except Exception:
                     pass
+                try:
+                    await self.load_initial_state()
+                    logger.info("Reloaded initial state after WebSocket reconnect")
+                except Exception as reload_err:
+                    logger.warning("Failed to reload initial state after reconnect: %s", reload_err)
 
     # ── Event Handlers ────────────────────────────────────────────
 

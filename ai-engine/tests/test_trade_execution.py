@@ -55,6 +55,14 @@ def execution_service(mock_db):
             {"symbol": "ETHUSDT", "position_amt": 0.5},
         ])
         mock_bot._trading_client.get_exchange_info = AsyncMock(return_value={})
+        mock_bot._trading_client.get_wallet_summary = AsyncMock(return_value={
+            "availableBalance": "10000.0",
+            "totalWalletBalance": "20000.0",
+        })
+        mock_bot._wallet_cache = {
+            "total_wallet_balance": 20000.0,
+            "available_balance": 10000.0,
+        }
 
         with patch("src.services.ew_smc_bot._bot_instance", mock_bot):
             yield svc, mock_order_mgr, mock_tracker, mock_db
@@ -129,10 +137,10 @@ async def test_skip_execution_when_kill_switch_active(execution_service):
 @pytest.mark.asyncio
 async def test_position_size_calculation(execution_service):
     svc, _, _, _ = execution_service
-    # 10% of 10000 = 1000 USDT, SL distance = (65000-63000)/65000 = 3.08%
+    # 4% of 10000 = 400 USDT, SL distance = (65000-63000)/65000 = 3.08%
     size = svc._calculate_position_size(
         balance=10000.0, entry_price=65000.0, stop_loss=63000.0,
     )
     assert size > 0
-    assert size <= 1000.0  # max 10% of balance
-    assert size >= 50.0    # min $50
+    assert size <= 400.0  # max 4% of balance (BASE_POSITION_PCT)
+    assert size >= 50.0   # min $50

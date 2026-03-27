@@ -67,7 +67,7 @@ export default function BotBetPage() {
 
   const handleSubmit = async () => {
     if (!prediction || !tradeId.trim()) return;
-    const betAmount = customAmount ? parseInt(customAmount, 10) || 0 : amount;
+    const betAmount = Math.min(50000, customAmount ? parseInt(customAmount, 10) || 0 : amount);
     if (betAmount < 100) return;
     if (betAmount > (wallet?.balance ?? 0)) {
       setResult({ ok: false, msg: "Insufficient balance." });
@@ -95,7 +95,7 @@ export default function BotBetPage() {
   };
 
   const userLabel = me?.displayName || me?.email || null;
-  const betAmount = customAmount ? parseInt(customAmount, 10) || 0 : amount;
+  const betAmount = Math.min(50000, customAmount ? parseInt(customAmount, 10) || 0 : amount);
   const potentialWin = Math.floor(betAmount * 2.0);
 
   if (loading) {

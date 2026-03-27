@@ -55,7 +55,7 @@ async function proxy(
   }
 
   try {
-    const res = await fetch(target, init);
+    const res = await fetch(target, { ...init, signal: AbortSignal.timeout(30_000) });
 
     const response = new NextResponse(res.body, {
       status: res.status,

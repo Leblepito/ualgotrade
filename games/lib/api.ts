@@ -13,6 +13,7 @@ async function authFetch<T>(path: string, options: RequestInit = {}): Promise<T>
       ...options.headers,
     },
     credentials: "include",
+    signal: options.signal ?? AbortSignal.timeout(10_000),
   });
 
   if (!res.ok) {

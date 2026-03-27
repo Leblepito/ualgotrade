@@ -42,6 +42,7 @@ export async function POST(request: NextRequest) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, locale: body.locale || "en" }),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (res.status === 409) {

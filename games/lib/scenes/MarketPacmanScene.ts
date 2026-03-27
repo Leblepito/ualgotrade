@@ -137,6 +137,8 @@ export default class MarketPacmanScene extends Phaser.Scene {
   // Touch tracking
   private touchStartX = 0;
   private touchStartY = 0;
+  private playerMoveTimer?: Phaser.Time.TimerEvent;
+  private ghostMoveTimer?: Phaser.Time.TimerEvent;
 
   public onScoreUpdate?: (score: number, lives: number) => void;
   public onGameEnd?: (finalScore: number, won: boolean) => void;
@@ -165,8 +167,8 @@ export default class MarketPacmanScene extends Phaser.Scene {
       fontFamily: "sans-serif", fontSize: "18px", color: "#ffffff", align: "center",
     }).setOrigin(0.5).setDepth(10).setAlpha(0);
 
-    this.time.addEvent({ delay: this.moveSpeed, callback: () => this.movePlayer(), loop: true });
-    this.time.addEvent({ delay: 300, callback: () => this.moveGhosts(), loop: true });
+    this.playerMoveTimer = this.time.addEvent({ delay: this.moveSpeed, callback: () => this.movePlayer(), loop: true });
+    this.ghostMoveTimer = this.time.addEvent({ delay: 300, callback: () => this.moveGhosts(), loop: true });
   }
 
   private buildMaze(): void {
@@ -357,5 +359,15 @@ export default class MarketPacmanScene extends Phaser.Scene {
   private showMessage(text: string, color: string): void {
     this.messageText.setText(text).setColor(color).setAlpha(1);
     this.add.rectangle((COLS * TILE) / 2, (ROWS * TILE) / 2, 200, 50, 0x000000, 0.7).setDepth(9);
+  }
+
+  shutdown(): void {
+    this.playerMoveTimer?.destroy();
+    this.ghostMoveTimer?.destroy();
+    this.poweredTimer?.destroy();
+    this.tweens.killAll();
+    this.time.removeAllEvents();
+    this.input.keyboard?.removeAllListeners();
+    this.input.removeAllListeners();
   }
 }

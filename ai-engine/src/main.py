@@ -367,14 +367,18 @@ async def health():
     except Exception as e:
         logger.debug("Failed to check message bus feedback: %s", e)
 
-    return {
-        "status": "healthy" if pool_ok else "degraded",
-        "service": "ai-engine",
-        "version": "0.2.0",
-        "database": "connected" if pool_ok else ("in-memory" if db_pool.is_in_memory else "disconnected"),
-        "agents": agents_info,
-        "feedback_loop": feedback_info,
-    }
+    status_code = 200 if pool_ok else 503
+    return JSONResponse(
+        content={
+            "status": "healthy" if pool_ok else "degraded",
+            "service": "ai-engine",
+            "version": "0.2.0",
+            "database": "connected" if pool_ok else ("in-memory" if db_pool.is_in_memory else "disconnected"),
+            "agents": agents_info,
+            "feedback_loop": feedback_info,
+        },
+        status_code=status_code,
+    )
 
 
 @app.get("/health/ready")

@@ -15,6 +15,7 @@ export const XP_TABLE = {
   bollinger_storm_complete: 50,
   bollinger_storm_perfect: 150,
   market_pacman_complete: 75,
+  trading_arena_complete: 75,
   predict_correct: 25,
   bot_bet_correct: 25,
   daily_login: 10,
@@ -65,14 +66,19 @@ function saveCache(cache: XPCache): void {
 
 /** Calculate level from total XP (100 XP per level, scaling) */
 export function getLevelInfo(totalXP: number): { level: number; current: number; needed: number; progress: number } {
+  const MAX_LEVEL = 999;
   let level = 1;
   let xpForNext = 100;
-  let remaining = totalXP;
+  let remaining = Math.max(0, totalXP);
 
-  while (remaining >= xpForNext) {
+  while (remaining >= xpForNext && level < MAX_LEVEL) {
     remaining -= xpForNext;
     level++;
     xpForNext = Math.floor(100 * (1 + (level - 1) * 0.15));
+  }
+
+  if (level >= MAX_LEVEL) {
+    return { level: MAX_LEVEL, current: remaining, needed: 0, progress: 1 };
   }
 
   return {
@@ -147,13 +153,17 @@ export async function addXP(source: XPSource): Promise<{ success: boolean; newTo
   }
 }
 
+let _xpFlushing = false;
+
 /** Flush pending XP entries to server (call on page load / visibility change) */
 export async function flushPendingXP(): Promise<void> {
   const cache = loadCache();
   if (cache.pending.length === 0) return;
+  if (_xpFlushing) return;
+  _xpFlushing = true;
 
   const token = getAccessToken();
-  if (!token) return;
+  if (!token) { _xpFlushing = false; return; }
 
   try {
     const res = await fetch(`${apiBaseUrl()}/api/xp/sync`, {
@@ -175,5 +185,7 @@ export async function flushPendingXP(): Promise<void> {
     }
   } catch {
     // Will retry next time
+  } finally {
+    _xpFlushing = false;
   }
 }

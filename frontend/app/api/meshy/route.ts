@@ -6,20 +6,23 @@ const MESHY_API_KEY = process.env.MESHY_API_KEY || "";
 const MESHY_BASE = "https://api.meshy.ai";
 
 // ============================================================
-// RATE LIMITER — 10 requests per minute (in-memory)
+// RATE LIMITER — 10 requests per minute per IP (in-memory)
 // ============================================================
 
-const requestTimes: number[] = [];
+const rateLimitMap = new Map<string, number[]>();
 const RATE_LIMIT = 10;
 const RATE_WINDOW = 60_000;
 
-function checkRateLimit(): boolean {
+function checkRateLimit(ip: string): boolean {
   const now = Date.now();
-  while (requestTimes.length > 0 && requestTimes[0] < now - RATE_WINDOW) {
-    requestTimes.shift();
+  const times = rateLimitMap.get(ip) ?? [];
+  const filtered = times.filter((t) => t > now - RATE_WINDOW);
+  if (filtered.length >= RATE_LIMIT) {
+    rateLimitMap.set(ip, filtered);
+    return false;
   }
-  if (requestTimes.length >= RATE_LIMIT) return false;
-  requestTimes.push(now);
+  filtered.push(now);
+  rateLimitMap.set(ip, filtered);
   return true;
 }
 
@@ -139,7 +142,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  if (!checkRateLimit()) {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0] || "unknown";
+  if (!checkRateLimit(ip)) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Max 10 requests/minute." },
       { status: 429 },

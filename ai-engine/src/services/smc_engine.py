@@ -369,10 +369,14 @@ class SMCEngine:
         diff = sh[-1].price - sl[-1].price
         if diff <= 0: return None
         if trend == "BULLISH":
-            return OTEZone(sh[-1].price - diff * 0.618, sh[-1].price - diff * 0.786,
+            # OTE zone: 61.8%–78.6% retracement measured up from swing_low
+            # top (78.6% level) > bottom (61.8% level) — top > bottom guaranteed
+            return OTEZone(sl[-1].price + diff * 0.786, sl[-1].price + diff * 0.618,
                 sl[-1].price + diff * 1.272, sl[-1].price + diff * 1.618,
                 sl[-1].price + diff * 2.618, "BULLISH")
-        return OTEZone(sl[-1].price + diff * 0.786, sl[-1].price + diff * 0.618,
+        # BEARISH: 61.8%–78.6% retracement measured down from swing_high
+        # top (61.8% level) > bottom (78.6% level) — top > bottom guaranteed
+        return OTEZone(sh[-1].price - diff * 0.618, sh[-1].price - diff * 0.786,
             sh[-1].price - diff * 1.272, sh[-1].price - diff * 1.618,
             sh[-1].price - diff * 2.618, "BEARISH")
 

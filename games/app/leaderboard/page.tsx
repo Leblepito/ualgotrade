@@ -157,8 +157,9 @@ export default function LeaderboardPage() {
 
           {/* Table */}
           <section className="glass-panel rounded-2xl overflow-hidden" role="table" aria-label="Leaderboard rankings">
+            <div className="overflow-x-auto">
             {/* Header row */}
-            <div className="grid grid-cols-[60px_1fr_80px_80px_80px_100px] gap-2 px-4 py-3 border-b border-white/5 text-xs text-slate-500 font-semibold uppercase tracking-wide" role="row">
+            <div className="grid grid-cols-[48px_1fr_60px_60px_60px_80px] sm:grid-cols-[60px_1fr_80px_80px_80px_100px] gap-2 px-3 sm:px-4 py-3 border-b border-white/5 text-xs text-slate-500 font-semibold uppercase tracking-wide min-w-[420px]" role="row">
               <span role="columnheader">Rank</span>
               <span role="columnheader">Trader</span>
               <span role="columnheader" className="text-right">Wins</span>
@@ -167,7 +168,7 @@ export default function LeaderboardPage() {
               <span role="columnheader" className="text-right">Net P&L</span>
             </div>
 
-            {fetching && !data ? (
+            {fetching ? (
               <div className="px-4 py-8 text-center text-slate-400 text-sm">Loading...</div>
             ) : !data || data.entries.length === 0 ? (
               <div className="px-4 py-8 text-center text-slate-400 text-sm">
@@ -189,7 +190,7 @@ export default function LeaderboardPage() {
                   return (
                     <div
                       key={entry.userId}
-                      className={`grid grid-cols-[60px_1fr_80px_80px_80px_100px] gap-2 px-4 py-3 items-center ${rankBg} ${isMe ? "border-l-2 border-cyan-400" : ""}`}
+                      className={`grid grid-cols-[48px_1fr_60px_60px_60px_80px] sm:grid-cols-[60px_1fr_80px_80px_80px_100px] gap-2 px-3 sm:px-4 py-3 items-center min-w-[420px] ${rankBg} ${isMe ? "border-l-2 border-cyan-400" : ""}`}
                     >
                       <span className={`text-sm font-bold tabular-nums ${rankColor}`}>
                         #{entry.rank}
@@ -211,6 +212,8 @@ export default function LeaderboardPage() {
                 })}
               </div>
             )}
+
+            </div>{/* close overflow-x-auto */}
 
             {/* Pagination */}
             {data && (data.hasMore || page > 1) && (

@@ -26,8 +26,8 @@ from src.services.position_tracker import PositionTracker
 logger = logging.getLogger(__name__)
 
 # Position sizing constants
-BASE_POSITION_PCT = 0.10       # 10% of available balance
-MAX_RISK_PER_TRADE_PCT = 0.05  # 5% max risk
+BASE_POSITION_PCT = 0.04       # 4% of available balance (conservative)
+MAX_RISK_PER_TRADE_PCT = 0.02  # 2% max risk per trade (platform invariant)
 MIN_NOTIONAL = 50.0            # $50 minimum
 
 
@@ -63,9 +63,9 @@ class TradeExecutionService:
         # Guard: available balance must be > 50% of portfolio
         try:
             from src.services.ew_smc_bot import _bot_instance
-            if _bot_instance and _bot_instance._wallet_cache:
-                wallet_balance = _bot_instance._wallet_cache.get("total_wallet_balance", 0)
-                available = _bot_instance._wallet_cache.get("available_balance", 0)
+            if _bot_instance and hasattr(_bot_instance, '_wallet_cache') and isinstance(getattr(_bot_instance, '_wallet_cache', None), dict):
+                wallet_balance = float(_bot_instance._wallet_cache.get("total_wallet_balance", 0) or 0)
+                available = float(_bot_instance._wallet_cache.get("available_balance", 0) or 0)
                 if wallet_balance > 0 and available < wallet_balance * 0.50:
                     logger.warning(
                         "[TradeExecution] Available balance too low (%.2f/%.2f = %.0f%%) — skipping %s",
@@ -92,14 +92,42 @@ class TradeExecutionService:
             logger.error("[TradeExecution] Missing price data for signal #%s", signal_id)
             return
 
-        # Get available balance
+        # Get available balance — prefer exchange wallet, fallback to bot state/DB
+        available = 0.0
         try:
-            balance = await db_pool.fetchval(
-                "SELECT COALESCE(SUM(position_size_usdt), 0) FROM bot_trade WHERE status = 'open'"
-            )
-            available = max(10_000 - float(balance or 0), 0)
+            from src.services.ew_smc_bot import _bot_instance
+            # Priority 1: Real exchange wallet balance
+            if _bot_instance and hasattr(_bot_instance, '_trading_client') and _bot_instance._trading_client:
+                try:
+                    wallet = await _bot_instance._trading_client.get_wallet_summary()
+                    if isinstance(wallet, dict):
+                        available = float(wallet.get("availableBalance", 0) or 0)
+                except Exception:
+                    pass
+
+            # Priority 2: Bot wallet cache
+            if available <= 0 and _bot_instance and isinstance(getattr(_bot_instance, '_wallet_cache', None), dict):
+                available = float(_bot_instance._wallet_cache.get("available_balance", 0) or 0)
+
         except Exception:
-            available = 10_000
+            pass
+
+        # Priority 3: DB-based estimation (account balance - deployed)
+        if available <= 0:
+            try:
+                if db_pool and db_pool.pool:
+                    available = float(await db_pool.fetchval(
+                        "SELECT COALESCE(SUM(position_size_usdt), 0) FROM bot_trade WHERE status = 'open'"
+                    ) or 0)
+                    # DB returns deployed capital — can't determine total balance from this alone
+                    if available > 0:
+                        logger.debug("[TradeExecution] DB fallback: deployed=$%.2f — using as available estimate", available)
+            except Exception:
+                pass
+
+        if available <= 0:
+            logger.warning("[TradeExecution] Could not determine available balance — blocking trade for %s", symbol)
+            return
 
         # Position sizing
         position_size = self._calculate_position_size(

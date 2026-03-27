@@ -444,12 +444,12 @@ class SetupScanner:
                 return 0
 
             executed = 0
-            active_symbols = {t.symbol for t in self._state.active_trades}
+            active_symbols = {(t.symbol, getattr(t, 'position_side', '')) for t in self._state.active_trades}
             pending_symbols = {p.symbol for p in self._state.pending_orders}
             # Also include wallet positions (Binance) to avoid duplicate orders
             if self._wallet_cache and self._wallet_cache.get("positions"):
                 for wp in self._wallet_cache["positions"]:
-                    active_symbols.add(wp.get("symbol", ""))
+                    active_symbols.add((wp.get("symbol", ""), wp.get("positionSide", "")))
 
             for row in rows:
                 symbol = row["symbol"]
@@ -597,7 +597,7 @@ class SetupScanner:
                     logger.warning("[orchestrator] Failed to mark signal %d as executed: %s", row["id"], e)
 
                 executed += 1
-                active_symbols.add(symbol)
+                active_symbols.add((symbol, direction))
 
             if executed > 0:
                 logger.info("[orchestrator] Executed %d approved signals as trades", executed)

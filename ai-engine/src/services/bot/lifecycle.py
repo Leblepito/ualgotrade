@@ -43,10 +43,10 @@ class LifecycleMixin:
             logger.info("Resuming from saved state (portfolio=$%.2f, pnl=$%.2f)",
                         self.state.portfolio_usdt, self.state.total_pnl)
             if self.state.kill_switch_triggered:
-                logger.warning("Kill switch was triggered. Resetting drawdown baseline...")
-                self.state.kill_switch_triggered = False
-                self.state.initial_portfolio = portfolio_usdt
-                self.state.max_portfolio = portfolio_usdt
+                logger.warning(
+                    "Kill switch was active from previous session — "
+                    "manual deactivation required via API"
+                )
 
             # Reset daily counters on restart if the day has changed
             from datetime import datetime
@@ -425,12 +425,12 @@ class LifecycleMixin:
                     await asyncio.sleep(5)
                     continue
 
-                pos_map: dict[str, dict] = {}
+                pos_map: dict[tuple[str, str] | str, dict] = {}
                 for p in (live_positions or []):
-                    pos_key = p["symbol"]
+                    pos_key: tuple[str, str] | str = p["symbol"]
                     if self.config.hedge_mode:
                         ps = p.get("position_side", p.get("positionSide", ""))
-                        pos_key = f"{p['symbol']}_{ps}"
+                        pos_key = (p["symbol"], ps)
                     pos_map[pos_key] = p
 
                 # ── One-time: cancel stale algo orders from pre-migration ──

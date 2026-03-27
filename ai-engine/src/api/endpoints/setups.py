@@ -352,15 +352,15 @@ class StartBotRequest(BaseModel):
     auto_quote_select: bool = True
     min_confidence: float = Field(default=0.50, ge=0.0, le=1.0)
     min_risk_reward: float = Field(default=1.0, ge=0.0)
-    max_open_positions: int = Field(default=999, ge=1, le=999)
-    max_daily_trades: int = Field(default=999, ge=1, le=9999)
+    max_open_positions: int = Field(default=5, ge=1, le=999)
+    max_daily_trades: int = Field(default=10, ge=1, le=9999)
     scan_interval_seconds: int = Field(default=60, ge=10)
     confluence_mode: str = Field(default="OR", pattern="^(AND|OR|THRESHOLD)$")
     min_confluence: int = Field(default=1, ge=1, le=10)
     max_risk_per_trade_pct: float = Field(default=2.0, ge=0.1, le=10.0)
     max_position_pct: float = Field(default=10.0, ge=1.0, le=100.0)
     reserved_balance_pct: float = Field(default=50.0, ge=0.0, le=90.0)
-    max_drawdown_pct: float = Field(default=100.0, ge=1.0, le=100.0)
+    max_drawdown_pct: float = Field(default=15.0, ge=1.0, le=100.0)
     cooldown_after_loss_seconds: int = Field(default=0, ge=0, le=86400)
     monthly_target_pct: float = Field(default=0.0, ge=0.0, le=100.0)
     cooperative_mode: bool = Field(default=False)
@@ -575,6 +575,14 @@ async def deactivate_kill_switch(body: dict = {}):
     bot.state.kill_switch_triggered = False
     bot.state.kill_switch_reason = None
     bot.state.kill_switch_activated_at = None
+    try:
+        from src.services.db import db_pool
+        await db_pool.execute(
+            "UPDATE bot_kill_switch SET active = false, deactivated_at = NOW(), deactivated_by = $1 WHERE active = true",
+            operator
+        )
+    except Exception as e:
+        logger.warning("Failed to persist kill switch deactivation to DB: %s", e)
     logger.info("Kill switch manually deactivated by %s", operator)
     return {"ok": True, "operator": operator, "message": "Kill switch deactivated"}
 

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+
 const isRailway = !!(
   process.env.RAILWAY_ENVIRONMENT ||
   process.env.RAILWAY_ENVIRONMENT_NAME ||
@@ -22,13 +24,38 @@ function engineHeaders(): Record<string, string> {
   return h;
 }
 
+async function isAdmin(request: NextRequest): Promise<boolean> {
+  const cookie = request.headers.get("cookie") || "";
+  try {
+    const backendUrl =
+      process.env.BACKEND_INTERNAL_URL ||
+      process.env.BACKEND_URL ||
+      "http://localhost:8080";
+    const res = await fetch(`${backendUrl}/api/account/me`, {
+      headers: { cookie },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    return data.roles?.includes("admin") ?? false;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Proxy marketing API calls from the admin dashboard to the AI Engine.
  * GET  /api/marketing?action=health|analytics-report
  * POST /api/marketing?action=run-weekly-cycle|run-social-cycle|seo-audit|generate-plan
+ *
+ * All actions require admin role.
  */
 
 export async function GET(req: NextRequest) {
+  if (!(await isAdmin(req))) {
+    return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+  }
+
   const { searchParams } = new URL(req.url);
   const action = searchParams.get("action") || "health";
 
@@ -50,6 +77,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!(await isAdmin(req))) {
+    return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+  }
+
   const { searchParams } = new URL(req.url);
   const action = searchParams.get("action") || "";
 

@@ -76,12 +76,13 @@ export function calcLevel(totalXp: number): {
   needed: number;
   progress: number;
 } {
+  const MAX_LEVEL = 999;
   let level = 1;
-  let remaining = totalXp;
+  let remaining = Math.max(0, totalXp);
 
-  while (true) {
+  while (level < MAX_LEVEL) {
     const needed =
-      level < XP_TABLE.length
+      level < XP_TABLE.length - 1
         ? (XP_TABLE[level] ?? 0) - (XP_TABLE[level - 1] ?? 0)
         : 1500;
     if (remaining < needed) {
@@ -95,6 +96,8 @@ export function calcLevel(totalXp: number): {
     remaining -= needed;
     level++;
   }
+
+  return { level: MAX_LEVEL, current: remaining, needed: 0, progress: 1 };
 }
 
 /**

@@ -32,7 +32,7 @@ TIMEFRAMES: dict[str, int] = {
 _KLINE_LIMIT = 100
 
 # Binance public base (no auth needed for klines)
-_BINANCE_KLINE_URL = "https://api.binance.com/api/v3/klines"
+_BINANCE_KLINE_URL = "https://fapi.binance.com/fapi/v1/klines"
 
 
 class SignalEngine:
@@ -297,74 +297,14 @@ class SignalEngine:
             )
             return result if isinstance(result, dict) else {}
         except ImportError:
-            # Fallback: run via backtest_engine subprocess harness (signal on last bar)
-            import asyncio
-            import subprocess
-            import sys
-            import tempfile
-            import textwrap
-
-            harness = textwrap.dedent(
-                """
-import sys, json
-import pandas as pd
-
-{strategy_code}
-
-candles = json.loads(sys.stdin.read())
-df = pd.DataFrame(candles)
-for col in ('open', 'high', 'low', 'close', 'volume'):
-    df[col] = df[col].astype(float)
-
-result_df = generate_signals(df)
-last = result_df.iloc[-1]
-signal_val = int(last.get('signal', 0))
-action = "BUY" if signal_val == 1 else "SELL" if signal_val == -1 else "HOLD"
-close = float(last.get('close', 0))
-confidence = float(last.get('signal_strength', 0.5))
-atr = close * 0.015  # 1.5% fallback ATR
-sl = close - atr if action == "BUY" else close + atr
-tp = close + atr * 2 if action == "BUY" else close - atr * 2
-print(json.dumps({{"action": action, "price": close, "sl": sl, "tp": tp, "confidence": confidence}}))
-""".format(
-                    strategy_code=strategy_code
-                )
+            # SECURITY: Never execute arbitrary strategy code without the sandbox.
+            # Subprocess fallback removed — it ran LLM-generated code without any
+            # isolation and could be exploited for arbitrary code execution.
+            logger.error(
+                "sandbox_runner not available — cannot execute strategy code safely",
+                bot_id=bot_id,
             )
-
-            with tempfile.NamedTemporaryFile(
-                mode="w", suffix=".py", delete=False, encoding="utf-8"
-            ) as f:
-                f.write(harness)
-                script_path = f.name
-
-            stdin_data = json.dumps(candles).encode("utf-8")
-            loop = asyncio.get_event_loop()
-
-            import os as _os
-
-            def _run() -> subprocess.CompletedProcess:
-                return subprocess.run(
-                    [sys.executable, script_path],
-                    input=stdin_data,
-                    capture_output=True,
-                    timeout=30,
-                )
-
-            try:
-                proc = await asyncio.wait_for(
-                    loop.run_in_executor(None, _run), timeout=32
-                )
-            finally:
-                try:
-                    _os.unlink(script_path)
-                except OSError:
-                    pass
-
-            if proc.returncode != 0:
-                stderr = proc.stderr.decode("utf-8", errors="replace")[:400]
-                raise RuntimeError(f"Strategy subprocess error: {stderr}")
-
-            return json.loads(proc.stdout.decode("utf-8"))
+            return {"error": "Strategy execution unavailable — sandbox module required"}
 
     async def _persist_signal(
         self,

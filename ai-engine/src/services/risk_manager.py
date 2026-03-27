@@ -30,8 +30,8 @@ class RiskManager:
     # Configurable limits — can be overridden per bot via bot_config
     MAX_OPEN_POSITIONS: int = 5
     MAX_DAILY_LOSS_PCT: float = 10.0   # % of account balance
-    MAX_POSITION_SIZE_PCT: float = 10.0  # % of account per trade
-    MAX_DAILY_TRADES: int = 50
+    MAX_POSITION_SIZE_PCT: float = 2.0   # % of account per trade
+    MAX_DAILY_TRADES: int = 10
 
     # ------------------------------------------------------------------
     # Public API
@@ -226,8 +226,13 @@ class RiskManager:
         """Return True if the persistent kill switch is set."""
         try:
             return await db_pool.get_kill_switch_state()
-        except Exception:
-            return False
+        except Exception as exc:
+            logger.critical(
+                "risk_manager.kill_switch_db_error — cannot confirm kill switch state, "
+                "defaulting to ACTIVE (fail-closed)",
+                error=str(exc),
+            )
+            return True
 
     async def _count_open_positions(self) -> int:
         """Count currently open positions across all bots."""

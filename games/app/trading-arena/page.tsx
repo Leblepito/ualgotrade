@@ -214,7 +214,7 @@ export default function TradingArenaPage() {
       setGameState("playing");
     } else {
       setGameState("gameover");
-      await addXP("market_pacman_complete"); // reuse XP key for arena
+      await addXP("trading_arena_complete");
     }
   };
 

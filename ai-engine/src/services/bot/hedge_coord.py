@@ -27,6 +27,9 @@ class HedgeCoordMixin:
         await asyncio.sleep(10)
 
         while self.state.is_running:
+            if self.state.kill_switch_triggered:
+                logger.warning("[hedge_coord] Kill switch active — stopping hedge loop")
+                break
             try:
                 if self.config.mode != BotMode.LIVE or not self._trading_client:
                     await asyncio.sleep(5)
@@ -148,7 +151,7 @@ class HedgeCoordMixin:
             return
 
         reduced = 0
-        for trade in self.state.active_trades:
+        for trade in list(self.state.active_trades):
             if trade.status != "open":
                 continue
             try:
@@ -337,7 +340,12 @@ class HedgeCoordMixin:
             sentinel.take_profit_2 = 0
             sentinel.take_profit_3 = 0
 
+            # NOTE: _last_hedge_time is in-memory only — resets on restart.
+            # Cooldown persistence gap: hedge cooldown will not survive process restart.
             self._last_hedge_time[hs.symbol] = time.time()
+            # Persist cooldown via state save
+            if hasattr(self, '_save_state_fn') and self._save_state_fn:
+                self._save_state_fn()
             self.save_state()
 
             sl_side = "SELL" if hs.direction == "LONG" else "BUY"

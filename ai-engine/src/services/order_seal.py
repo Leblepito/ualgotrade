@@ -138,9 +138,7 @@ class OrderSealService:
     def _get_seal_lock(self, seal_id: str) -> asyncio.Lock:
         """Get or create a per-seal asyncio.Lock for atomic updates."""
         key = str(seal_id)
-        if key not in self._seal_locks:
-            self._seal_locks[key] = asyncio.Lock()
-        return self._seal_locks[key]
+        return self._seal_locks.setdefault(key, asyncio.Lock())
 
     @asynccontextmanager
     async def atomic_update(self, seal_id: str):
@@ -223,6 +221,7 @@ class OrderSealService:
 
     async def deactivate(self, trade_id: str):
         await self._db.deactivate_seal(trade_id)
+        self._seal_locks.pop(trade_id, None)
         logger.info(f"SEAL_DEACTIVATED: {trade_id}")
 
     async def record_placement(self, trade_id: str):

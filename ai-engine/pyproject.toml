@@ -29,6 +29,7 @@ dependencies = [
     "aiofiles>=24.1.0",
     "RestrictedPython>=7.1",
     "cryptography>=44.0",
+    "python-multipart>=0.0.6",
 ]
 
 [project.optional-dependencies]

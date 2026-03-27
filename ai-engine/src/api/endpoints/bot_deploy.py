@@ -3,6 +3,7 @@
 SECURITY CRITICAL: Handles real exchange API keys and live trading.
 """
 
+import json
 import uuid
 from datetime import datetime, timezone, timedelta
 
@@ -100,7 +101,7 @@ async def connect_exchange(req: ExchangeConnectRequest, request: Request):
                 encrypted_key,
                 encrypted_secret,
                 req.is_testnet,
-                str(result.get("permissions", [])),
+                json.dumps(result.get("permissions", [])),
                 result.get("total_usdt", 0),
             )
 

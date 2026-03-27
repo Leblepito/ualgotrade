@@ -113,34 +113,44 @@ export async function claimBattleWin(amount: number): Promise<boolean> {
   return ok;
 }
 
+let _flushing = false;
+
 /**
  * Attempts to flush all queued bet actions to the server.
  * Successful entries are removed; failed entries remain for the next flush.
+ * Guarded by a lock to prevent concurrent flushes from losing pending entries.
  */
 export async function flushPendingBets(): Promise<void> {
   if (typeof window === "undefined") return;
-  const pending = loadPending();
-  if (pending.length === 0) return;
+  if (_flushing) return;
+  _flushing = true;
 
-  const token = getAccessToken();
-  if (!token) return;
+  try {
+    const pending = loadPending();
+    if (pending.length === 0) return;
 
-  const remaining: PendingBetAction[] = [];
+    const token = getAccessToken();
+    if (!token) return;
 
-  for (const action of pending) {
-    const path =
-      action.type === "place"
-        ? "/api/wallet/bet/place"
-        : "/api/wallet/bet/claim";
-    const ok = await betApiCall(path, {
-      amount: action.amount,
-      game: "rooster-arena",
-      originalTimestamp: action.timestamp,
-    });
-    if (!ok) remaining.push(action);
+    const remaining: PendingBetAction[] = [];
+
+    for (const action of pending) {
+      const path =
+        action.type === "place"
+          ? "/api/wallet/bet/place"
+          : "/api/wallet/bet/claim";
+      const ok = await betApiCall(path, {
+        amount: action.amount,
+        game: "rooster-arena",
+        originalTimestamp: action.timestamp,
+      });
+      if (!ok) remaining.push(action);
+    }
+
+    savePending(remaining);
+  } finally {
+    _flushing = false;
   }
-
-  savePending(remaining);
 }
 
 // ---------------------------------------------------------------------------

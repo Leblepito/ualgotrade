@@ -273,4 +273,13 @@ export default class BlockMasterScene extends Phaser.Scene {
       }
     });
   }
+
+  shutdown(): void {
+    this.buttons.forEach((b) => b.destroy());
+    this.buttons = [];
+    this.candleGraphics?.destroy();
+    this.tweens.killAll();
+    this.time.removeAllEvents();
+    this.input.removeAllListeners();
+  }
 }

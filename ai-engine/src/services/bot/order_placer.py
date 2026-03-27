@@ -135,7 +135,7 @@ class OrderPlacer:
         tp2 = trade.take_profit_2
 
         if tp1 > 0 and tp2 > 0:
-            q1 = self._client.round_quantity(total_qty * 0.50, info)
+            q1 = self._client.round_quantity(total_qty * 0.60, info)
             q2 = self._client.round_quantity(total_qty - q1, info)
             return [
                 ("TP1", self._client.round_price(tp1, info), q1),
@@ -171,14 +171,15 @@ class OrderPlacer:
                 return
 
         # Cooldown: prevent multiple replacements within 60 seconds
-        _last = self._last_order_replace.get(trade.symbol, 0.0)
+        _cooldown_key = (trade.symbol, getattr(trade, 'position_side', ''))
+        _last = self._last_order_replace.get(_cooldown_key, 0.0)
         if not force and time.time() - _last < self._ORDER_REPLACE_COOLDOWN:
             logger.warning(
                 "COOLDOWN: %s — skipping order replacement (last=%.0fs ago)",
                 trade.symbol, time.time() - _last,
             )
             return
-        self._last_order_replace[trade.symbol] = time.time()
+        self._last_order_replace[_cooldown_key] = time.time()
 
         async with self.get_symbol_lock(trade.symbol, pos_side):
             min_notional = info.get("min_notional", 5.0)
@@ -191,7 +192,7 @@ class OrderPlacer:
                     except Exception:
                         pass
             try:
-                if pos_side:
+                if pos_side and pos_side.strip():
                     await self._client.cancel_orders_for_position_side(trade.symbol, pos_side)
                 else:
                     await self._client.cancel_all_symbol_orders(trade.symbol)
@@ -325,7 +326,7 @@ class OrderPlacer:
                         stop_price=price, position_side=pos_side,
                     )
                 oid = o.get("algoId", o.get("orderId", 0))
-                if "2" in label:
+                if label == "TP2":
                     trade.tp2_order_id = oid
                 else:
                     trade.tp1_order_id = oid
@@ -337,7 +338,7 @@ class OrderPlacer:
             if save_state_fn:
                 save_state_fn()
             oid_display = trade.sl_order_id if is_sl else (
-                trade.tp2_order_id if "2" in label else
+                trade.tp2_order_id if label == "TP2" else
                 trade.tp1_order_id
             )
             logger.info("ORDER_AUDIT: PLACED %s %s side=%s pos_side=%s qty=%.6f price=%.4f id=%s",

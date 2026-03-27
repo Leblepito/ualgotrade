@@ -1131,4 +1131,21 @@ export default class RoosterArenaScene extends Phaser.Scene {
       ease: "Bounce.easeOut",
     });
   }
+
+  // ---------------------------------------------------------------------------
+  // Cleanup — prevents memory leaks on scene stop / restart
+  // ---------------------------------------------------------------------------
+
+  shutdown(): void {
+    this.tweens.killAll();
+    this.time.removeAllEvents();
+
+    if (this.textures.exists("ptx_white")) this.textures.remove("ptx_white");
+    if (this.textures.exists("player_tex")) this.textures.remove("player_tex");
+    if (this.textures.exists("opponent_tex")) this.textures.remove("opponent_tex");
+
+    this.input.keyboard?.removeAllListeners();
+    this.input.removeAllListeners();
+    this.buttons.clear();
+  }
 }

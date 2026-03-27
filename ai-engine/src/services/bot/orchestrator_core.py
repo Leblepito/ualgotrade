@@ -1098,14 +1098,15 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                 return
 
         # Cooldown: prevent multiple replacements within 60 seconds
-        _last = self._last_order_replace.get(trade.symbol, 0.0)
+        _cooldown_key = (trade.symbol, getattr(trade, 'position_side', ''))
+        _last = self._last_order_replace.get(_cooldown_key, 0.0)
         if not force and time.time() - _last < self._ORDER_REPLACE_COOLDOWN:
             logger.warning(
                 "COOLDOWN: %s — skipping order replacement (last=%.0fs ago)",
                 trade.symbol, time.time() - _last,
             )
             return
-        self._last_order_replace[trade.symbol] = time.time()
+        self._last_order_replace[_cooldown_key] = time.time()
 
         async with self._get_symbol_lock(trade.symbol):
             min_notional = info.get("min_notional", 5.0)
@@ -1255,9 +1256,9 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                         stop_price=price, position_side=pos_side,
                     )
                 oid = o.get("algoId", o.get("orderId", 0))
-                if "2" in label:
+                if label == "TP2":
                     trade.tp2_order_id = oid
-                elif "3" in label:
+                elif label == "TP3":
                     trade.tp3_order_id = oid
                 else:
                     trade.tp1_order_id = oid
@@ -1268,8 +1269,8 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             self.save_state()
 
             oid_display = trade.sl_order_id if is_sl else (
-                trade.tp2_order_id if "2" in label else
-                trade.tp3_order_id if "3" in label else
+                trade.tp2_order_id if label == "TP2" else
+                trade.tp3_order_id if label == "TP3" else
                 trade.tp1_order_id
             )
             logger.info("[orders] %s PLACED %s: qty=%.6f price=%.4f id=%s",
@@ -1285,9 +1286,14 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
         if order.status not in ("FILLED", "PARTIALLY_FILLED"):
             return
 
-        for trade in self.state.active_trades:
+        for trade in list(self.state.active_trades):
             if trade.symbol != symbol:
                 continue
+            # In hedge mode, skip trades that belong to the opposite positionSide
+            if self.config.hedge_mode and trade.position_side:
+                order_ps = order.position_side if hasattr(order, "position_side") else ""
+                if order_ps and trade.position_side != order_ps:
+                    continue
             if trade.status not in ("open", "tp1_hit", "tp2_hit"):
                 continue
 
@@ -1430,7 +1436,7 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
         """Handle real-time position update from Binance WebSocket."""
         if position is None:
             stale = [
-                t for t in self.state.active_trades
+                t for t in list(self.state.active_trades)
                 if t.symbol == symbol and t.status == "open"
             ]
             for t in stale:
