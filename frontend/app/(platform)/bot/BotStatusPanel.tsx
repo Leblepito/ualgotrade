@@ -297,6 +297,28 @@ export default function BotStatusPanel({
         </>
       )}
 
+      {/* Unprotected Position Warning */}
+      {(() => {
+        const unprotected = positions.filter(p => {
+          const orders = openOrders?.find(o => o.symbol === p.symbol && o.direction === p.side);
+          return !orders || orders.exchange_order_count === 0;
+        });
+        return unprotected.length > 0 ? (
+          <div className="mb-3 rounded-lg border border-[#ff3366]/25 bg-[#ff3366]/[0.04] px-4 py-2.5 flex items-start gap-3">
+            <span className="mt-0.5 shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-[#ff3366]/20">
+              <span className="h-2 w-2 rounded-full bg-[#ff3366] animate-pulse" />
+            </span>
+            <div>
+              <p className="text-xs font-bold text-[#ff3366] font-display">Koruma emri yok — SL/TP bekleniyor</p>
+              <p className="text-[10px] text-slate-400 mt-0.5">
+                {unprotected.map(p => p.symbol.replace("USDT", "")).join(", ")} pozisyonları SL/TP emri olmadan açık.
+                Reconciler yakında koruma emirlerini yerleştirecek.
+              </p>
+            </div>
+          </div>
+        ) : null;
+      })()}
+
       {/* Positions Summary */}
       {positions.length > 0 && (
         <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] overflow-hidden">
