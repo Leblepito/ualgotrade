@@ -19,6 +19,10 @@ export const XP_TABLE = {
   bot_bet_correct: 25,
   daily_login: 10,
   streak_bonus: 20,
+  rooster_battle_win: 100,
+  rooster_battle_loss: 25,
+  rooster_create: 50,
+  rooster_level_up: 75,
 } as const;
 
 type XPSource = keyof typeof XP_TABLE;

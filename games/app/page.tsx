@@ -47,6 +47,21 @@ const BETTING_GAMES: GameCardData[] = [
   },
 ];
 
+const ROOSTER_GAMES: GameCardData[] = [
+  {
+    href: "/rooster-arena",
+    title: "Rooster Arena",
+    icon: "\u{1F413}",
+    iconGradient: "from-red-500 to-orange-600",
+    description: "Create your rooster, customize stats, and battle AI opponents. Every move teaches a trading concept!",
+    badges: [
+      { label: "RPG", color: "bg-red-500/20 text-red-300" },
+      { label: "Battle", color: "bg-orange-500/20 text-orange-300" },
+      { label: "NEW", color: "bg-yellow-500/20 text-yellow-300" },
+    ],
+  },
+];
+
 const PATTERN_GAMES: GameCardData[] = [
   {
     href: "/block-master",
@@ -168,6 +183,7 @@ export default function GamesPage() {
       case "pattern": return [{ title: "Pattern Recognition", games: PATTERN_GAMES }];
       case "training": return [{ title: "Training Games", games: TRAINING_GAMES }];
       default: return [
+        { title: "RPG & Battle", games: ROOSTER_GAMES },
         { title: "Betting Games", games: BETTING_GAMES },
         { title: "Pattern Recognition", games: PATTERN_GAMES },
       ];
