@@ -12,7 +12,7 @@
  */
 
 import { readdirSync, statSync, existsSync, mkdirSync, renameSync, unlinkSync } from "fs";
-import { join, relative, basename } from "path";
+import { join, relative } from "path";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { draco, quantize, dedup, prune } from "@gltf-transform/functions";
