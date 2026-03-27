@@ -239,6 +239,11 @@ export default function AnalysisPage() {
                 const t = tickers[symId];
                 const pos = activePositions.find((p) => p.symbol === symId);
                 const isActive = symId === selectedSymbol;
+                const positionBorder = pos
+                  ? pos.side === "LONG"
+                    ? "border-[#00ff88]/40 ring-1 ring-[#00ff88]/20"
+                    : "border-[#ff3366]/40 ring-1 ring-[#ff3366]/20"
+                  : "";
                 return (
                   <button
                     key={sym}
@@ -246,7 +251,9 @@ export default function AnalysisPage() {
                     className={`flex flex-col items-center px-2.5 py-1.5 rounded text-[10px] font-bold font-mono-nums transition-all border ${
                       isActive
                         ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
-                        : "bg-[var(--u2-surface-overlay)] border-[var(--u2-surface-hover)] text-[var(--u2-text-muted)] hover:text-[var(--u2-text-secondary)] hover:border-white/10"
+                        : pos
+                          ? `bg-[var(--u2-surface-overlay)] ${positionBorder} text-[var(--u2-text-muted)] hover:text-[var(--u2-text-secondary)]`
+                          : "bg-[var(--u2-surface-overlay)] border-[var(--u2-surface-hover)] text-[var(--u2-text-muted)] hover:text-[var(--u2-text-secondary)] hover:border-white/10"
                     }`}
                   >
                     <span>{sym}</span>
@@ -256,9 +263,12 @@ export default function AnalysisPage() {
                       </span>
                     )}
                     {pos && (
-                      <span className={`text-[8px] mt-0.5 px-1 rounded-sm ${pos.side === "LONG" ? "bg-[#00ff88]/20 text-[#00ff88]" : "bg-[#ff3366]/20 text-[#ff3366]"}`}>
-                        {pos.side}
-                      </span>
+                      <>
+                        <span className={`text-[8px] mt-0.5 px-1 rounded-sm ${pos.side === "LONG" ? "bg-[#00ff88]/20 text-[#00ff88]" : "bg-[#ff3366]/20 text-[#ff3366]"}`}>
+                          {pos.side}
+                        </span>
+                        <span className="text-[7px] text-[#ffaa00]/60 mt-0.5">No scan</span>
+                      </>
                     )}
                   </button>
                 );
@@ -267,29 +277,50 @@ export default function AnalysisPage() {
           </div>
 
           {/* Active Position Banner */}
-          {selectedPosition && (
-            <div className={`mb-4 rounded-lg border px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 ${
-              selectedPosition.unrealized_pnl >= 0
-                ? "border-[#00ff88]/20 bg-[#00ff88]/[0.03]"
-                : "border-[#ff3366]/20 bg-[#ff3366]/[0.03]"
-            }`}>
-              <div className="flex items-center gap-4">
-                <span className={`text-sm font-bold font-display ${selectedPosition.side === "LONG" ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                  {selectedPosition.side} {selectedPosition.symbol.replace("USDT", "")}
-                </span>
-                <div className="text-[10px] text-[var(--u2-text-muted)] font-mono-nums">
-                  Entry: <span className="text-[var(--u2-text-primary)]">${selectedPosition.entry_price.toLocaleString()}</span>
-                  <span className="mx-2 text-slate-700">|</span>
-                  {selectedPosition.leverage}x
-                  <span className="mx-2 text-slate-700">|</span>
-                  Qty: {selectedPosition.position_amt}
+          {selectedPosition && (() => {
+            const sealed = sealedOrders?.find((s) => s.symbol === selectedPosition.symbol);
+            return (
+              <div className={`mb-4 rounded-lg border px-4 py-3 flex flex-col gap-2 ${
+                selectedPosition.unrealized_pnl >= 0
+                  ? "border-[#00ff88]/20 bg-[#00ff88]/[0.03]"
+                  : "border-[#ff3366]/20 bg-[#ff3366]/[0.03]"
+              }`}>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div className="flex items-center gap-4">
+                    <span className={`text-sm font-bold font-display ${selectedPosition.side === "LONG" ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                      {selectedPosition.side} {selectedPosition.symbol.replace("USDT", "")}
+                    </span>
+                    <div className="text-[10px] text-[var(--u2-text-muted)] font-mono-nums">
+                      Entry: <span className="text-[var(--u2-text-primary)]">${selectedPosition.entry_price.toLocaleString()}</span>
+                      <span className="mx-2 text-slate-700">|</span>
+                      {selectedPosition.leverage}x
+                      <span className="mx-2 text-slate-700">|</span>
+                      Qty: {selectedPosition.position_amt}
+                    </div>
+                  </div>
+                  <div className={`text-sm font-bold font-mono-nums ${selectedPosition.unrealized_pnl >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                    {selectedPosition.unrealized_pnl >= 0 ? "+" : ""}{selectedPosition.unrealized_pnl.toFixed(2)} USDT
+                  </div>
                 </div>
+                {/* Sealed SL/TP levels */}
+                {sealed ? (
+                  <div className="flex items-center gap-3 text-[9px] font-mono-nums border-t border-white/[0.04] pt-2">
+                    <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20">SEALED</span>
+                    <span className="text-[#ff3366]">SL ${sealed.stop_loss.toLocaleString()}</span>
+                    <span className="text-[#00ff88]">TP1 ${sealed.take_profit_1.toLocaleString()}{sealed.tp1_filled ? " (filled)" : ""}</span>
+                    {sealed.take_profit_2 > 0 && (
+                      <span className="text-[#00ff88]">TP2 ${sealed.take_profit_2.toLocaleString()}{sealed.tp2_filled ? " (filled)" : ""}</span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-[9px] border-t border-white/[0.04] pt-2">
+                    <span className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-[#ff3366]/10 text-[#ff3366] border border-[#ff3366]/20 animate-pulse">UNPROTECTED</span>
+                    <span className="text-[#ff3366]/70">SL/TP bekleniyor — reconciler yakinda yerlestirecek</span>
+                  </div>
+                )}
               </div>
-              <div className={`text-sm font-bold font-mono-nums ${selectedPosition.unrealized_pnl >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                {selectedPosition.unrealized_pnl >= 0 ? "+" : ""}{selectedPosition.unrealized_pnl.toFixed(2)} USDT
-              </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Tabs */}
           <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="mb-5">

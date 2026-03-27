@@ -122,7 +122,9 @@ export async function GET(request: NextRequest) {
     case "scan": {
       const symbol = request.nextUrl.searchParams.get("symbol") || "BTCUSDT";
       const timeframe = request.nextUrl.searchParams.get("timeframe") || "4h";
-      path = `/setups/scan?symbol=${symbol}&timeframe=${timeframe}`;
+      if (!/^[A-Z0-9]{2,20}$/.test(symbol)) return NextResponse.json({ error: "Invalid symbol" }, { status: 400 });
+      if (!/^[0-9]+(m|h|d|w)$/.test(timeframe)) return NextResponse.json({ error: "Invalid timeframe" }, { status: 400 });
+      path = `/setups/scan?symbol=${encodeURIComponent(symbol)}&timeframe=${encodeURIComponent(timeframe)}`;
       break;
     }
     case "top":
@@ -151,12 +153,17 @@ export async function GET(request: NextRequest) {
       path = `${botPathPrefix}/sealed-orders?symbol=${symbol}`;
       break;
     }
+    case "algo-orders":
+      path = `${botPathPrefix}/algo-orders`;
+      break;
     case "gateway-status":
       path = `${botPathPrefix}/gateway-status`;
       break;
     case "trade-history": {
       const thSymbol = request.nextUrl.searchParams.get("symbol") || "";
       const thLimit = request.nextUrl.searchParams.get("limit") || "20";
+      if (thSymbol && !/^[A-Z0-9]{2,20}$/.test(thSymbol)) return NextResponse.json({ error: "Invalid symbol" }, { status: 400 });
+      if (!/^[0-9]{1,3}$/.test(thLimit)) return NextResponse.json({ error: "Invalid limit" }, { status: 400 });
       const qs = new URLSearchParams();
       if (thSymbol) qs.set("symbol", thSymbol);
       qs.set("limit", thLimit);

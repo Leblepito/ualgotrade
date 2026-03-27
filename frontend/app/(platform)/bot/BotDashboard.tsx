@@ -82,6 +82,62 @@ function DashboardSkeleton() {
 }
 
 /* ================================================================== */
+/*  Status Bar with live "ago" timer                                    */
+/* ================================================================== */
+
+function StatusBar({
+  engineHealth, wsStatus, binanceStatus, isRunning, isTestnet, lastRefresh,
+}: {
+  engineHealth: EngineHealth;
+  wsStatus: string;
+  binanceStatus: string;
+  isRunning: boolean;
+  isTestnet?: boolean;
+  lastRefresh: Date | null;
+}) {
+  const [agoText, setAgoText] = useState("—");
+  const [isStale, setIsStale] = useState(false);
+
+  useEffect(() => {
+    if (!lastRefresh) return;
+    const tick = () => {
+      const diffMs = Date.now() - lastRefresh.getTime();
+      const diffS = Math.round(diffMs / 1000);
+      setAgoText(diffS < 2 ? "just now" : `${diffS}s ago`);
+      setIsStale(diffS > 10);
+    };
+    tick();
+    const iv = setInterval(tick, 1000);
+    return () => clearInterval(iv);
+  }, [lastRefresh]);
+
+  return (
+    <div className="mt-6 flex items-center justify-between text-[9px] text-slate-700 border-t border-white/[0.04] pt-3 font-mono-nums">
+      <div className="flex items-center gap-4">
+        <span className="flex items-center gap-1.5">
+          <span className={`h-1 w-1 rounded-full ${
+            engineHealth.status === "online" ? "bg-[#00ff88]" :
+            engineHealth.status === "degraded" ? "bg-[#ffaa00] animate-pulse" :
+            engineHealth.status === "offline" ? "bg-[#ff3366]" : "bg-slate-600"
+          }`} />
+          Engine: {engineHealth.status}
+        </span>
+        <span>WS: {wsStatus}</span>
+        <span>Binance: {binanceStatus}</span>
+        <span>Bot: {isRunning ? "running" : "stopped"}</span>
+        {isTestnet && <span className="text-[#ffaa00]">DEMO</span>}
+      </div>
+      <div className="flex items-center gap-2">
+        <span className={`flex items-center gap-1.5 ${isStale ? "text-[#ffaa00]" : "text-slate-600"}`}>
+          <span className={`h-1 w-1 rounded-full ${isStale ? "bg-[#ffaa00] animate-pulse" : "bg-[#00ff88]"}`} />
+          {isStale ? "Stale" : "Live"} · {agoText}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ================================================================== */
 /*  Main Dashboard (compose only)                                       */
 /* ================================================================== */
 
@@ -90,7 +146,7 @@ export default function BotDashboard() {
   const { navigateToChart, isDemo } = useTradingContext();
 
   // Swarm Context
-  const { signals: wsSignals, rawSignals: _rawSignals, wsStatus, killSwitch: _wsKillSwitch, delayMs, isRealtime, planCode: _planCode } = useSwarmContext();
+  const { signals: wsSignals, wsStatus, delayMs, isRealtime } = useSwarmContext();
   const [restSignals, setRestSignals] = useState<TradingSignal[]>([]);
   const signalPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isWsConnected = wsStatus === "connected";
@@ -323,7 +379,7 @@ export default function BotDashboard() {
               <span className="text-[10px] font-bold bg-slate-800 text-slate-500 px-2.5 py-1 rounded-full">STOPPED</span>
             )}
             {status?.is_testnet && (
-              <span className="text-[10px] font-bold bg-[#ffaa00]/10 text-[#ffaa00] px-2 py-1 rounded-full border border-[#ffaa00]/20">DEMO</span>
+              <span className="text-xs font-bold bg-[#ffaa00]/15 text-[#ffaa00] px-3 py-1.5 rounded-lg border-2 border-[#ffaa00]/30 shadow-[0_0_12px_rgba(255,170,0,0.15)] animate-pulse">DEMO MODE</span>
             )}
             {status?.kill_switch_triggered && (
               <span className="text-[10px] font-bold bg-[#ff3366]/10 text-[#ff3366] px-2 py-1 rounded-full border border-[#ff3366]/20">KILL SWITCH</span>
@@ -346,10 +402,11 @@ export default function BotDashboard() {
 
         {/* ── Testnet Banner ────────────────────────────── */}
         {status?.is_testnet && !loading && (
-          <div className="mt-3 mb-2 rounded-lg border border-[#ffaa00]/25 bg-[#ffaa00]/[0.04] px-4 py-2.5 flex items-center gap-3 animate-stagger-in">
-            <span className="text-[#ffaa00] font-mono text-xs font-bold px-2 py-0.5 rounded bg-[#ffaa00]/15 border border-[#ffaa00]/20">DEMO</span>
+          <div className="mt-3 mb-2 rounded-lg border-2 border-[#ffaa00]/30 bg-gradient-to-r from-[#ffaa00]/[0.06] to-[#ffaa00]/[0.02] px-4 py-3 flex items-center gap-3 animate-stagger-in">
+            <span className="text-[#ffaa00] font-mono text-sm font-bold px-3 py-1 rounded-lg bg-[#ffaa00]/15 border-2 border-[#ffaa00]/25 shadow-[0_0_10px_rgba(255,170,0,0.1)]">DEMO</span>
             <div className="flex-1">
-              <p className="text-xs text-[#ffaa00]/90">Demo mode — trades are simulated, no real funds at risk.</p>
+              <p className="text-xs text-[#ffaa00] font-medium">Demo mode — trades are simulated, no real funds at risk.</p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Testnet API keys in use. Switch to Live in Settings.</p>
             </div>
             <div className="text-right shrink-0">
               <p className="text-[10px] text-slate-500">Demo Balance</p>
@@ -417,10 +474,13 @@ export default function BotDashboard() {
                 <span className="text-lg mt-0.5">&#x26A0;&#xFE0F;</span>
                 <div>
                   <p className="text-sm font-bold text-[#ffaa00] font-display mb-1">Binance Wallet Sync Failed</p>
-                  <p className="text-xs text-slate-400">{status.wallet_error}</p>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-slate-400 mb-1">{status.wallet_error}</p>
+                  <p className="text-xs text-slate-500">
                     Make sure your <code className="text-[#00f0ff]">BINANCE_TRADE_API_KEY</code> and <code className="text-[#00f0ff]">BINANCE_TRADE_API_SECRET</code> are
                     {status.is_testnet ? " demo keys (from demo.binance.com)" : " live Binance keys"}.
+                  </p>
+                  <p className="text-[10px] text-slate-600 mt-2">
+                    Railway: Settings &rarr; Variables &rarr; <code className="text-[#00f0ff]/70">U2ALGO_BINANCE_TRADE_API_KEY</code>
                   </p>
                 </div>
               </div>
@@ -554,7 +614,6 @@ export default function BotDashboard() {
                   positions={positions}
                   balance={balance}
                   wallet={wallet}
-                  swarmSignals={swarmSignals}
                   trades={trades}
                   openOrders={openOrders}
                   closingSymbol={closingSymbol}
@@ -679,28 +738,14 @@ export default function BotDashboard() {
         )}
 
         {/* ── Status Bar ──────────────────────────────────── */}
-        <div className="mt-6 flex items-center justify-between text-[9px] text-slate-700 border-t border-white/[0.04] pt-3 font-mono-nums">
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1.5">
-              <span className={`h-1 w-1 rounded-full ${
-                engineHealth.status === "online" ? "bg-[#00ff88]" :
-                engineHealth.status === "degraded" ? "bg-[#ffaa00] animate-pulse" :
-                engineHealth.status === "offline" ? "bg-[#ff3366]" : "bg-slate-600"
-              }`} />
-              Engine: {engineHealth.status}
-            </span>
-            <span>WS: {wsStatus}</span>
-            <span>Binance: {binanceStatus}</span>
-            <span>Bot: {isRunning ? "running" : "stopped"}</span>
-            {status?.is_testnet && <span className="text-[#ffaa00]">DEMO</span>}
-          </div>
-          <div className="flex items-center gap-4">
-            <span>Reconciled: {lastRefresh ? lastRefresh.toLocaleTimeString() : "—"}</span>
-            <span>
-              {lastRefresh ? `Updated ${lastRefresh.toLocaleTimeString()}` : "Auto-refresh: 3s"}
-            </span>
-          </div>
-        </div>
+        <StatusBar
+          engineHealth={engineHealth}
+          wsStatus={wsStatus}
+          binanceStatus={binanceStatus}
+          isRunning={isRunning}
+          isTestnet={status?.is_testnet}
+          lastRefresh={lastRefresh}
+        />
       </div>
     </div>
   );

@@ -387,6 +387,17 @@ export async function fetchOpenOrders(): Promise<PositionOrders[]> {
   }
 }
 
+export async function fetchAlgoOrders(): Promise<AlgoOrder[]> {
+  try {
+    const data = await fetcher<{ orders?: AlgoOrder[] }>("/api/bot?action=algo-orders");
+    _recordSuccess();
+    return data.orders || [];
+  } catch {
+    _recordFailure();
+    return [];
+  }
+}
+
 export interface StartBotConfig extends Record<string, unknown> {
   cooperative_mode?: boolean;
   hedge_max_positions?: number;
@@ -488,6 +499,18 @@ export function pnlColor(n: number): string {
 
 export function pnlBg(n: number): string {
   return n >= 0 ? "bg-[#00ff88]/10" : "bg-[#ff3366]/10";
+}
+
+export interface AlgoOrder {
+  algo_id: string;
+  symbol: string;
+  side: string;
+  position_side: string;
+  type: string;
+  quantity: number;
+  trigger_price: number;
+  status: string;
+  created_at: string;
 }
 
 export interface SealedOrderData {

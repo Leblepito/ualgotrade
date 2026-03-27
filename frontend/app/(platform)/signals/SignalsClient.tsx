@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { SignalCard } from "@/components/trading/SignalCard";
 import { Target, TrendingUp, Award, Zap } from "lucide-react";
 
@@ -67,6 +67,33 @@ function StatRow({
   );
 }
 
+/* ── Normalize API response to MockSignal shape ── */
+function normalizeSignals(data: Record<string, unknown>): MockSignal[] {
+  const rawSignals = (data.signals || data.data || data || []) as Record<string, unknown>[];
+  if (!Array.isArray(rawSignals)) return [];
+  return rawSignals.map((s) => ({
+    symbol: (s.symbol as string) || (s.pair as string) || "UNKNOWN",
+    direction: (
+      ((s.direction as string) || (s.side as string) || "long").toLowerCase()
+    ) as "long" | "short",
+    confidence: (s.confidence as number) ?? (s.score as number) ?? 50,
+    entry: (s.entry_price as number) ?? (s.entry as number) ?? 0,
+    stopLoss: (s.stop_loss as number) ?? (s.sl as number) ?? 0,
+    takeProfit:
+      (s.take_profit_1 as number) ??
+      (s.take_profit as number) ??
+      (s.tp as number) ??
+      0,
+    timeframe: (s.timeframe as string) ?? (s.tf as string) ?? "4h",
+    timestamp:
+      (s.timestamp as string) ??
+      (s.created_at as string) ??
+      new Date().toISOString(),
+    agents: (s.agent_count as number) ?? (s.agents as number) ?? 3,
+    totalAgents: (s.total_agents as number) ?? 5,
+  }));
+}
+
 /* ── Main Component ── */
 export default function SignalsClient() {
   const [direction, setDirection] = useState<Direction>("all");
@@ -76,58 +103,56 @@ export default function SignalsClient() {
   const [signals, setSignals] = useState<MockSignal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
-  // Fetch real signals from AI engine via proxy
+  // Fetch real signals from AI engine via proxy — with exponential backoff on 429
   useEffect(() => {
     let cancelled = false;
+    let backoffMs = 30_000; // base interval
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
     async function fetchSignals() {
-      setLoading(true);
-      setError(null);
+      if (cancelled) return;
       try {
         const res = await fetch("/api/swarm?action=signals&limit=50");
+        if (res.status === 429) {
+          // Rate limited — exponential backoff, keep showing cached data
+          backoffMs = Math.min(backoffMs * 2, 120_000);
+          setError(`Rate limited — retrying in ${Math.round(backoffMs / 1000)}s`);
+          timeoutId = setTimeout(fetchSignals, backoffMs);
+          return;
+        }
         if (!res.ok) throw new Error(`API ${res.status}`);
         const data = await res.json();
         if (cancelled) return;
 
-        // Normalize API response to MockSignal shape
-        const rawSignals = data.signals || data.data || data || [];
-        const normalized = Array.isArray(rawSignals)
-          ? rawSignals.map((s: Record<string, unknown>) => ({
-              symbol: (s.symbol as string) || (s.pair as string) || "UNKNOWN",
-              direction: (
-                ((s.direction as string) || (s.side as string) || "long").toLowerCase()
-              ) as "long" | "short",
-              confidence: (s.confidence as number) ?? (s.score as number) ?? 50,
-              entry: (s.entry_price as number) ?? (s.entry as number) ?? 0,
-              stopLoss: (s.stop_loss as number) ?? (s.sl as number) ?? 0,
-              takeProfit:
-                (s.take_profit_1 as number) ??
-                (s.take_profit as number) ??
-                (s.tp as number) ??
-                0,
-              timeframe: (s.timeframe as string) ?? (s.tf as string) ?? "4h",
-              timestamp:
-                (s.timestamp as string) ??
-                (s.created_at as string) ??
-                new Date().toISOString(),
-              agents: (s.agent_count as number) ?? (s.agents as number) ?? 3,
-              totalAgents: (s.total_agents as number) ?? 5,
-            }))
-          : [];
-
+        const normalized = normalizeSignals(data);
         setSignals(normalized);
+        setError(null);
+        backoffMs = 30_000; // reset on success
       } catch (e) {
-        if (!cancelled) setError(String(e));
+        if (!cancelled) {
+          // Keep existing signals visible, only show error
+          setError(String(e));
+        }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          timeoutId = setTimeout(fetchSignals, backoffMs);
+        }
       }
     }
+
     fetchSignals();
-    const iv = setInterval(fetchSignals, 15_000); // Refresh every 15s
     return () => {
       cancelled = true;
-      clearInterval(iv);
+      if (timeoutId) clearTimeout(timeoutId);
     };
+  }, [retryKey]);
+
+  const handleRetry = useCallback(() => {
+    setError(null);
+    setRetryKey((k) => k + 1); // restart the polling loop with fresh backoff
   }, []);
 
   const filtered = useMemo(() => {
@@ -214,15 +239,41 @@ export default function SignalsClient() {
           <div className="flex-1 min-w-0">
             {/* Error state */}
             {error && (
-              <div className="rounded-xl border border-[#ff3366]/20 bg-[#ff3366]/5 p-4 mb-4">
-                <p className="text-xs text-[#ff3366]">Failed to load signals: {error}</p>
+              <div className="rounded-xl border border-[#ff3366]/20 bg-[#ff3366]/5 p-4 mb-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-[#ff3366] font-medium">
+                    {error.includes("429") ? "Rate limited by API" : "Failed to load signals"}
+                  </p>
+                  <p className="text-[10px] text-slate-500 mt-0.5">
+                    {error.includes("429") ? "Showing cached data. Auto-retry with backoff." : error}
+                  </p>
+                </div>
+                <button
+                  onClick={handleRetry}
+                  disabled={loading}
+                  className="shrink-0 px-3 py-1.5 text-[10px] font-bold rounded border border-[#ff3366]/30 text-[#ff3366] hover:bg-[#ff3366]/10 transition-colors disabled:opacity-50"
+                >
+                  {loading ? "Retrying..." : "Retry Now"}
+                </button>
               </div>
             )}
 
-            {/* Loading state */}
+            {/* Loading state — skeleton pulse */}
             {loading && signals.length === 0 && (
-              <div className="flex items-center justify-center py-20">
-                <div className="h-8 w-8 border-2 border-[#00f0ff] border-t-transparent rounded-full animate-spin" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[...Array(4)].map((_, i) => (
+                  <div key={i} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 space-y-3 animate-pulse">
+                    <div className="flex items-center justify-between">
+                      <div className="h-4 w-24 bg-white/[0.06] rounded" />
+                      <div className="h-4 w-16 bg-white/[0.06] rounded" />
+                    </div>
+                    <div className="h-3 w-32 bg-white/[0.04] rounded" />
+                    <div className="flex gap-3">
+                      <div className="h-3 w-20 bg-white/[0.04] rounded" />
+                      <div className="h-3 w-20 bg-white/[0.04] rounded" />
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
 

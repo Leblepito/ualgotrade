@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { BotStatus, Trade, SetupResult, WalletPosition, BinanceBalance, WalletData, PositionOrders } from "./bot-types";
 import { fmtUsd, pnlColor } from "./bot-types";
-import type { TradingSignal } from "@/types/swarm";
+
 
 /* ── Sub-components ── */
 
@@ -201,7 +201,6 @@ interface BotStatusPanelProps {
   positions: WalletPosition[];
   balance: BinanceBalance | null;
   wallet: WalletData | null;
-  swarmSignals: TradingSignal[];
   trades: Trade[];
   openOrders?: PositionOrders[];
   closingSymbol: string | null;
@@ -300,7 +299,7 @@ export default function BotStatusPanel({
       {/* Unprotected Position Warning */}
       {(() => {
         const unprotected = positions.filter(p => {
-          const orders = openOrders?.find(o => o.symbol === p.symbol && o.direction === p.side);
+          const orders = openOrders?.find(o => o.symbol === p.symbol && o.position_side === p.side);
           return !orders || orders.exchange_order_count === 0;
         });
         return unprotected.length > 0 ? (
@@ -346,32 +345,37 @@ export default function BotStatusPanel({
               </thead>
               <tbody>
                 {positions.slice(0, 5).map((p) => {
-                  const orders = openOrders?.find((o) => o.symbol === p.symbol && o.direction === p.side);
+                  const orders = openOrders?.find((o) => o.symbol === p.symbol && o.position_side === p.side);
                   const slOrder = orders?.exchange_orders?.find((o) => o.type === "STOP_MARKET" || o.type === "STOP");
-                  const tpOrder = orders?.exchange_orders?.find((o) => o.type === "TAKE_PROFIT_MARKET" || o.type === "TAKE_PROFIT");
+                  const tpOrders = orders?.exchange_orders?.filter((o) => o.type === "TAKE_PROFIT_MARKET" || o.type === "TAKE_PROFIT") ?? [];
                   const hasSealed = !!orders && orders.exchange_order_count > 0;
+                  const missingProtection = !slOrder && !tpOrders.length;
                   return (
-                  <tr key={p.symbol + p.side} className="border-t border-white/[0.03] hover:bg-[#00f0ff]/[0.02] transition-colors">
+                  <tr key={p.symbol + p.side} className={`border-t hover:bg-[#00f0ff]/[0.02] transition-colors ${missingProtection ? "border-[#ff3366]/20" : "border-white/[0.03]"}`}>
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-1.5">
                         <span className="text-sm font-bold font-mono-nums">{p.symbol.replace("USDT", "")}</span>
-                        {hasSealed && (
+                        {hasSealed ? (
                           <span className="text-[8px] font-bold px-1 py-0.5 rounded bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20">SEALED</span>
-                        )}
+                        ) : missingProtection ? (
+                          <span className="text-[8px] font-bold px-1 py-0.5 rounded bg-[#ff3366]/10 text-[#ff3366] border border-[#ff3366]/20 animate-pulse">UNPROTECTED</span>
+                        ) : null}
                       </div>
-                      {(slOrder || tpOrder) && (
-                        <div className="flex items-center gap-2 mt-0.5">
+                      {(slOrder || tpOrders.length > 0) ? (
+                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                           {slOrder && (
                             <span className="text-[8px] font-mono-nums text-[#ff3366]" title={`Order #${slOrder.order_id}`}>
                               SL ${fmtUsd(slOrder.trigger_price)}
                             </span>
                           )}
-                          {tpOrder && (
-                            <span className="text-[8px] font-mono-nums text-[#00ff88]" title={`Order #${tpOrder.order_id}`}>
-                              TP ${fmtUsd(tpOrder.trigger_price)}
+                          {tpOrders.map((tp, i) => (
+                            <span key={tp.order_id} className="text-[8px] font-mono-nums text-[#00ff88]" title={`Order #${tp.order_id}`}>
+                              TP{i + 1} ${fmtUsd(tp.trigger_price)}
                             </span>
-                          )}
+                          ))}
                         </div>
+                      ) : (
+                        <div className="text-[8px] text-[#ff3366]/70 mt-0.5">Koruma emri eksik!</div>
                       )}
                     </td>
                     <td className="px-4 py-2.5">
@@ -545,12 +549,12 @@ export function KillSwitchBanner({
     : null;
 
   return (
-    <div className="mt-4 mb-3 rounded-lg border-2 border-[#ff3366]/40 bg-[#ff3366]/10 px-4 py-3 animate-stagger-in">
+    <div className="mt-4 mb-3 rounded-lg border-2 border-[#ff3366]/50 bg-gradient-to-r from-[#ff3366]/15 via-[#ff3366]/10 to-[#ff3366]/15 px-4 py-3 animate-stagger-in shadow-[0_0_20px_rgba(255,51,102,0.15)]">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <span className="text-xl mt-0.5 shrink-0">&#x1F6D1;</span>
+          <span className="text-xl mt-0.5 shrink-0 animate-pulse">&#x1F6D1;</span>
           <div>
-            <p className="text-sm font-bold text-[#ff3366] font-display mb-1">
+            <p className="text-sm font-bold text-[#ff3366] font-display mb-1 animate-pulse">
               KILL SWITCH ACTIVE — All trading halted
             </p>
             {reason && (
