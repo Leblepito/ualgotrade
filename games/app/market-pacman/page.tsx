@@ -9,6 +9,7 @@ import { getMe, signOut, type MeResult } from "@/lib/auth";
 import { useCoinBalance } from "@/hooks/useCoinBalance";
 import { addXP } from "@/lib/xp";
 import ShareButtons from "@/components/games/ShareButtons";
+import FPSMonitor from "@/components/FPSMonitor";
 
 const PhaserGame = dynamic(
   () => import("@/components/PhaserGame").then((m) => ({ default: m.PhaserGame })),
@@ -145,7 +146,8 @@ export default function MarketPacmanPage() {
                 <span className="text-sm text-slate-400">Lives <span className="text-cyan-300 font-bold">{"♥".repeat(Math.max(lives, 0))}</span></span>
               </div>
 
-              <div className="rounded-2xl overflow-hidden border border-white/10 flex justify-center bg-[#0a0e17]" style={{ minHeight: 460 }}>
+              <div className="rounded-2xl overflow-hidden border border-white/10 flex justify-center bg-[#0a0e17] relative" style={{ minHeight: 460 }}>
+                <FPSMonitor />
                 <PhaserGame key={gameKey} configFactory={configFactory} />
               </div>
 

@@ -9,6 +9,7 @@ import { getMe, signOut, type MeResult } from "@/lib/auth";
 import { useCoinBalance } from "@/hooks/useCoinBalance";
 import { addXP } from "@/lib/xp";
 import ShareButtons from "@/components/games/ShareButtons";
+import FPSMonitor from "@/components/FPSMonitor";
 
 const PhaserGame = dynamic(
   () => import("@/components/PhaserGame").then((m) => ({ default: m.PhaserGame })),
@@ -81,7 +82,8 @@ export default function BollingerStormPage() {
                 <span className="text-sm text-slate-400">Round <span className="text-white font-bold">{roundInfo.round}/{roundInfo.total}</span></span>
                 <span className="text-sm text-slate-400">Score <span className="text-yellow-300 font-bold">{score}</span></span>
               </div>
-              <div className="rounded-2xl overflow-hidden border border-white/10" style={{ height: 380 }}>
+              <div className="rounded-2xl overflow-hidden border border-white/10 relative" style={{ height: 380 }}>
+                <FPSMonitor />
                 <PhaserGame key={gameKey} configFactory={configFactory} />
               </div>
             </>
