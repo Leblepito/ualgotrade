@@ -479,33 +479,24 @@ class LifecycleMixin:
                         None,
                     )
                     if not trade:
+                        # POLICY: Do NOT adopt unknown positions — log and skip.
+                        # Adopted trades had conf=0.5/rr=0 which degraded win rate.
                         entry_price = float(pos_data.get("entry_price", 0))
-                        if entry_price <= 0:
-                            continue
-                        self._trade_counter += 1
-                        from src.services.bot.state import ActiveTrade
-                        trade = ActiveTrade(
-                            trade_id=f"ADOPT_{self._trade_counter}_{symbol}_{int(now)}",
-                            symbol=symbol, direction=direction,
-                            entry_price=entry_price, stop_loss=0,
-                            take_profit_1=0, take_profit_2=0, take_profit_3=0,
-                            position_size_usdt=entry_price * pos_amt,
-                            setup_type="adopted", confidence=0.5, score=0,
-                            entry_time=now, status="open", quantity=pos_amt,
-                            timeframe="1h",
-                            position_side=pos_side_val if self.config.hedge_mode else "",
+                        logger.warning(
+                            "[reconcile] UNTRACKED POSITION: %s %s qty=%.6f entry=%.4f — NOT adopting",
+                            direction, symbol, pos_amt, entry_price,
                         )
-                        self.state.active_trades.append(trade)
-                        state_changed = True
-                        logger.info("[reconcile] ADOPTED %s %s qty=%.6f", direction, symbol, pos_amt)
                         try:
-                            from src.services.bot.notifier import notify_adopted
-                            await notify_adopted(
-                                symbol, direction,
-                                float(pos_data.get("entry_price", 0)), pos_amt, self.config
+                            from src.services.telegram_notifier import send_alert as _tg
+                            await _tg(
+                                f"⚠️ <b>Untracked Position</b>\n"
+                                f"{symbol} {direction} qty={pos_amt:.6f}\n"
+                                f"Entry: ${entry_price:,.2f}\n"
+                                f"<i>Not adopted — close manually if unintended</i>"
                             )
-                        except (ImportError, OSError, ValueError):
+                        except Exception:
                             pass
+                        continue
 
                     info = await self._trading_client.get_exchange_info(symbol)
                     sl_side = "SELL" if trade.direction == "LONG" else "BUY"

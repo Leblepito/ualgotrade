@@ -1721,11 +1721,11 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
         if fr_data and "funding_rate" in self.config.enabled_indicators:
             fr = fr_data.get("rate_pct", 0)
             direction = setup["direction"]
-            if direction == "LONG" and fr > 0.08:
-                logger.warning("REJECTED %s LONG: funding rate %.4f%% too high (>0.08%%)", symbol, fr)
+            if direction == "LONG" and fr > 0.03:
+                logger.warning("REJECTED %s LONG: funding rate %.4f%% too high (>0.03%%)", symbol, fr)
                 return
-            elif direction == "SHORT" and fr < -0.05:
-                logger.warning("REJECTED %s SHORT: funding rate %.4f%% too negative (<-0.05%%)", symbol, fr)
+            elif direction == "SHORT" and fr < -0.01:
+                logger.warning("REJECTED %s SHORT: funding rate %.4f%% too negative (<-0.01%%)", symbol, fr)
                 return
 
         # Portfolio risk budget check
@@ -1939,7 +1939,7 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                                 tp3_qty = self._trading_client.round_quantity(total_qty - tp1_qty - tp2_qty, info)
                                 tp_plans = [("TP1", actual_tp1, tp1_qty), ("TP2", actual_tp2, tp2_qty), ("TP3", actual_tp3, tp3_qty)]
                             elif actual_tp1 > 0 and actual_tp2 > 0:
-                                tp1_qty = self._trading_client.round_quantity(total_qty * 0.60, info)
+                                tp1_qty = self._trading_client.round_quantity(total_qty * 0.50, info)
                                 tp2_qty = self._trading_client.round_quantity(total_qty - tp1_qty, info)
                                 tp_plans = [("TP1", actual_tp1, tp1_qty), ("TP2", actual_tp2, tp2_qty)]
                             elif actual_tp1 > 0:

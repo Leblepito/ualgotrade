@@ -42,6 +42,14 @@ from src.indicators.support_resistance import detect_support_resistance
 
 logger = logging.getLogger(__name__)
 
+# ── ATR-based SL/TP multipliers (tuned from live demo results) ──
+# Widened TP targets improve R:R ratio from ~1.3 to ~1.7+
+TP1_ATR_MULTIPLIER = 2.5   # was 2.0 — wider TP1 for better R:R
+TP2_ATR_MULTIPLIER = 4.0   # was 3.0-3.5 — trend capture
+# TP split: how much position to close at TP1 vs TP2
+TP1_SPLIT_RATIO = 0.50     # was 0.60 — smaller TP1, more for trend
+TP2_SPLIT_RATIO = 0.50     # was 0.40 — larger TP2 exposure
+
 
 class SetupType(str, Enum):
     WAVE3_OB_ENTRY = "wave3_ob_entry"
@@ -520,8 +528,8 @@ def _check_wave3_ob_entry(
     stop_loss = current_price - sl_multiplier * atr
 
     fib_levels = elliott.get("fibonacci_levels", {})
-    tp1 = fib_levels.get("w3_1618", current_price + 2.0 * atr)
-    tp2 = fib_levels.get("w3_2000", current_price + 3.5 * atr)
+    tp1 = fib_levels.get("w3_1618", current_price + TP1_ATR_MULTIPLIER * atr)
+    tp2 = fib_levels.get("w3_2000", current_price + TP2_ATR_MULTIPLIER * atr)
     tp3 = fib_levels.get("w3_2618", current_price + 5.5 * atr)
 
     sl_dist = abs(current_price - stop_loss)
@@ -685,13 +693,13 @@ def _check_wave5_reversal(
     # Calculate levels
     if direction == SetupDirection.SHORT:
         stop_loss = current_price + 1.5 * atr
-        tp1 = current_price - 2.0 * atr
-        tp2 = current_price - 3.5 * atr
+        tp1 = current_price - TP1_ATR_MULTIPLIER * atr
+        tp2 = current_price - TP2_ATR_MULTIPLIER * atr
         tp3 = current_price - 5.0 * atr
     else:
         stop_loss = current_price - 1.5 * atr
-        tp1 = current_price + 2.0 * atr
-        tp2 = current_price + 3.5 * atr
+        tp1 = current_price + TP1_ATR_MULTIPLIER * atr
+        tp2 = current_price + TP2_ATR_MULTIPLIER * atr
         tp3 = current_price + 5.0 * atr
 
     sl_dist = abs(current_price - stop_loss)
@@ -860,13 +868,13 @@ def _check_corrective_fvg(
     # Calculate levels
     if direction == SetupDirection.LONG:
         stop_loss = min(gap_bottom, current_price) - 1.2 * atr
-        tp1 = current_price + 2.0 * atr
-        tp2 = current_price + 3.5 * atr
+        tp1 = current_price + TP1_ATR_MULTIPLIER * atr
+        tp2 = current_price + TP2_ATR_MULTIPLIER * atr
         tp3 = current_price + 5.0 * atr
     else:
         stop_loss = max(gap_top, current_price) + 1.2 * atr
-        tp1 = current_price - 2.0 * atr
-        tp2 = current_price - 3.5 * atr
+        tp1 = current_price - TP1_ATR_MULTIPLIER * atr
+        tp2 = current_price - TP2_ATR_MULTIPLIER * atr
         tp3 = current_price - 5.0 * atr
 
     sl_dist = abs(current_price - stop_loss)
@@ -1023,13 +1031,13 @@ def _check_breaker_wave(
     # Calculate levels
     if direction == SetupDirection.LONG:
         stop_loss = current_price - 1.5 * atr
-        tp1 = current_price + 2.0 * atr
-        tp2 = current_price + 3.0 * atr
+        tp1 = current_price + TP1_ATR_MULTIPLIER * atr
+        tp2 = current_price + TP2_ATR_MULTIPLIER * atr
         tp3 = current_price + 4.5 * atr
     else:
         stop_loss = current_price + 1.5 * atr
-        tp1 = current_price - 2.0 * atr
-        tp2 = current_price - 3.0 * atr
+        tp1 = current_price - TP1_ATR_MULTIPLIER * atr
+        tp2 = current_price - TP2_ATR_MULTIPLIER * atr
         tp3 = current_price - 4.5 * atr
 
     sl_dist = abs(current_price - stop_loss)

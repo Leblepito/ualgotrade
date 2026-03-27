@@ -131,7 +131,7 @@ class OrderPlacer:
         tp2 = trade.take_profit_2
 
         if tp1 > 0 and tp2 > 0:
-            q1 = self._client.round_quantity(total_qty * 0.60, info)
+            q1 = self._client.round_quantity(total_qty * 0.50, info)
             q2 = self._client.round_quantity(total_qty - q1, info)
             return [
                 ("TP1", self._client.round_price(tp1, info), q1),

@@ -39,39 +39,40 @@ class BotConfig:
     ])
     timeframes: list[str] = field(default_factory=lambda: ["4h", "1h", "15m"])
     scan_interval_seconds: int = 60        # 1 minute
-    # Raised to filter C-grade setups (see setup grading system)
-    min_confidence: float = 0.55
-    min_risk_reward: float = 0.8            # Lowered from 1.0 to capture more valid setups
-    max_risk_per_trade_pct: float = 2.0    # 2% of total balance max loss per trade (when SL hits)
-    max_position_pct: float = 10.0        # Position size as % of available balance
-    reserved_balance_pct: float = 50.0    # Reserve 50% for hedge bot + safety margin
-    max_daily_trades: int = 10             # 10 trades/day max — prevent tilt trading
-    max_open_positions: int = 5            # 5 concurrent positions — tighter risk distribution
-    max_drawdown_pct: float = 10.0         # Kill switch at 10% drawdown — conservative production
-    cooldown_after_loss_seconds: int = 300  # 5 min cooldown after loss — anti-tilt
+    # ── Signal Quality Filters (tuned from live demo results) ──
+    min_confidence: float = 0.65           # 0.50→0.65: filter C-grade setups
+    min_risk_reward: float = 1.5           # 0.50→1.5: every trade must have positive EV
+    # ── Position Sizing ──
+    max_risk_per_trade_pct: float = 1.5    # 2.0→1.5: conservative per-trade risk
+    max_position_pct: float = 8.0          # 10→8: smaller position sizes
+    reserved_balance_pct: float = 60.0     # 50→60: larger safety margin for hedge
+    max_daily_trades: int = 8              # 10→8: quality over quantity
+    max_open_positions: int = 5            # 5 concurrent — diversification
+    # ── Risk Management ──
+    max_drawdown_pct: float = 10.0         # Kill switch at 10% drawdown
+    cooldown_after_loss_seconds: int = 600  # 0→600: 10min cooldown after loss (anti-tilt)
     monthly_target_pct: float = 0.0        # disabled (0 = no cap)
-    # Leverage and market type
+    # ── Leverage and Market ──
     leverage: int = 1                      # 1x leverage — safe production default
     market_type: str = "futures"           # "spot" or "futures"
     hedge_mode: bool = True               # Hedge system enabled (7 modules)
-    # Hedge defense config
+    # ── Hedge Defense ──
     max_hedge_positions: int = 3          # Max simultaneous hedge positions
     hedge_sl_pct: float = 3.0            # Hedge position SL (±% from entry)
     hedge_tp_pct: float = 2.0            # Hedge position TP (±% from entry)
     hedge_cooldown_seconds: int = 300    # Cooldown between hedges on same symbol (5min)
     # Auto quote selection — DISABLED: always use USDT, never USDC
     auto_quote_select: bool = False        # False = always USDT
-    # Indicator selection — which setup types to scan for
+    # ── Setup & Indicator Selection ──
     enabled_setups: list[str] = field(default_factory=lambda: [
         "wave3_ob_entry", "wave5_reversal", "corrective_fvg", "breaker_wave",
     ])
-    # Which bonus indicators to apply during scoring
     enabled_indicators: list[str] = field(default_factory=lambda: [
         "elliott_wave", "smc", "rsi", "bollinger", "support_resistance", "funding_rate",
     ])
-    # Confluence logic — how setups and indicators must combine to produce a signal
+    # ── Confluence Logic (tuned from live results) ──
     confluence_mode: str = "THRESHOLD"  # "AND" | "OR" | "THRESHOLD"
-    min_confluence: int = 1             # 1 indicator sufficient (risk_sentinel filters further)
+    min_confluence: int = 2             # 1→2: require EW + SMC together (reduces false positives)
 
 
 DEFAULT_CONFIG = BotConfig()
