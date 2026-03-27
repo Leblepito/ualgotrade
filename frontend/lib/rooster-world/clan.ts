@@ -70,9 +70,9 @@ export interface ClanApplication {
 // ============================================================
 
 // In-memory store for mock mode
-let mockClans: Clan[] = generateMockClans();
+const mockClans: Clan[] = generateMockClans();
 let mockMyClan: Clan | null = null;
-let mockWars: ClanWar[] = [];
+const mockWars: ClanWar[] = [];
 
 function generateMockClans(): Clan[] {
   const clans: Clan[] = [

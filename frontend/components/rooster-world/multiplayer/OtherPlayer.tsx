@@ -34,9 +34,6 @@ export function OtherPlayer({ playerData, localPlayerPos = [0, 0, 0] }: OtherPla
     return Math.sqrt(dx * dx + dz * dz);
   }, [playerData.position, localPlayerPos]);
 
-  // Don't render if too far
-  if (distance > LOD_CULL) return null;
-
   const isLowDetail = distance > LOD_FULL;
 
   // Build appearance from PlayerUpdate, falling back to breed defaults
@@ -54,7 +51,7 @@ export function OtherPlayer({ playerData, localPlayerPos = [0, 0, 0] }: OtherPla
 
   // Smooth lerp position and rotation
   useFrame((_, delta) => {
-    if (!groupRef.current) return;
+    if (!groupRef.current || distance > LOD_CULL) return;
     const lerp = 1 - Math.exp(-LERP_SPEED * delta);
 
     // Position lerp
@@ -66,6 +63,9 @@ export function OtherPlayer({ playerData, localPlayerPos = [0, 0, 0] }: OtherPla
     const normalized = Math.atan2(Math.sin(diff), Math.cos(diff));
     groupRef.current.rotation.y += normalized * lerp;
   });
+
+  // Don't render if too far
+  if (distance > LOD_CULL) return null;
 
   const animState = (playerData.animation || "idle") as AnimationState;
 

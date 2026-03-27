@@ -151,7 +151,7 @@ function resolveAttack(
   }
 
   // Calculate damage
-  let baseDmg = aStats.attack * move.multiplier;
+  const baseDmg = aStats.attack * move.multiplier;
   const defense = dStats.defense * 0.5;
   let dmg = Math.max(1, Math.round(baseDmg - defense + (Math.random() * 6 - 3)));
 

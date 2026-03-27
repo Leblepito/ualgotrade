@@ -183,7 +183,7 @@ public sealed class RoosterWorldHub
 
         var tasks = dict.Values
             .Where(s => s.ClientId != exclude && s.Socket.State == WebSocketState.Open)
-            .Select(s => s.Socket.SendAsync(segment, WebSocketMessageType.Text, true, ct).AsTask());
+            .Select(s => s.Socket.SendAsync(segment, WebSocketMessageType.Text, true, ct));
 
         await Task.WhenAll(tasks);
     }
