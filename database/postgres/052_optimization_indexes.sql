@@ -8,7 +8,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_log_user_created ON audit_log(user_id, crea
 CREATE INDEX IF NOT EXISTS idx_newsletter_active ON newsletter_subscribers(subscribed_at) WHERE unsubscribed_at IS NULL;
 
 -- Signals: recent signals feed (DESC for latest-first)
-CREATE INDEX IF NOT EXISTS idx_signals_created ON signals(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ualgo_signal_created ON ualgo_signal(created_at DESC);
 
--- Trades: user trade history with status filter
-CREATE INDEX IF NOT EXISTS idx_trades_user_status ON trades(user_id, status);
+-- Trades: trade history with status filter
+CREATE INDEX IF NOT EXISTS idx_ualgo_trade_status ON ualgo_trade(status);
