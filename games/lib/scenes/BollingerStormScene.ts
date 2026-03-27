@@ -3,7 +3,7 @@
  * Identify Bollinger Band states: Squeeze, Expansion, Normal.
  * Renders price line + bands using Phaser Graphics.
  */
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 
 type BandState = "squeeze" | "expansion" | "normal";
 

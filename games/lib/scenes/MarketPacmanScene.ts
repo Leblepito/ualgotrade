@@ -4,7 +4,7 @@
  * eat bull power-ups to chase bears. Maze represents market structure.
  * Features: keyboard + touch/swipe controls, programmatic SFX via WebAudio.
  */
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 
 const TILE = 32;
 const COLS = 19;

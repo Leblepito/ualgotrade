@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 
 type CandleType = "bullish" | "bearish";
 type PatternType = "bullish_ob" | "bearish_ob" | "fvg_up" | "fvg_down" | "none";

@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import * as Phaser from "phaser";
 
 export const DEFAULT_CONFIG: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
