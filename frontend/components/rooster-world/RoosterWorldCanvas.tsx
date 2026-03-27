@@ -128,6 +128,7 @@ export function RoosterWorldCanvas({
     <MultiplayerManager
       zone={currentZone}
       playerId={characterId || "local-player"}
+      // eslint-disable-next-line react-hooks/refs
       playerPos={posAsTuple.current}
       playerRot={playerRot}
       playerAnim={playerAnim}

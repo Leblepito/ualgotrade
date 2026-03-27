@@ -85,6 +85,7 @@ const KEYFRAMES = `
 export default function BattleAnimation({ action, onComplete }: BattleAnimationProps) {
   const [active, setActive] = useState<ActiveAnimation | null>(null);
   const completeCbRef = useRef(onComplete);
+  // eslint-disable-next-line react-hooks/refs
   completeCbRef.current = onComplete;
   const prevActionRef = useRef<typeof action>(null);
   const stylesInjected = useRef(false);

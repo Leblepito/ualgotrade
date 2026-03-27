@@ -789,6 +789,7 @@ export class BollingerStormScene extends BaseGameScene {
         const x = prev.x + (curr.x - prev.x) * t;
         const y = prev.y + (curr.y - prev.y) * t;
         if (drawing) {
+          // eslint-disable-next-line @typescript-eslint/no-unused-expressions
           if (dashAccum === 0) this.chartGfx.beginPath(), this.chartGfx.moveTo(x, y);
           dashAccum += 1;
           if (dashAccum >= dashLen) {

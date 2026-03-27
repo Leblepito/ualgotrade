@@ -34,6 +34,7 @@ export type Zone = "village_square" | "bamboo_forest" | "mountain_temple" | "riv
 // CHARACTER
 // ============================================================
 export interface RoosterAppearance {
+  breed?: Breed;
   bodyColor: string;
   combColor: string;
   tailColor: string;

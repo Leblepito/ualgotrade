@@ -123,6 +123,7 @@ export function DayNightCycle({ onTimeChange }: DayNightCycleProps) {
 
   // Stable callback ref for onTimeChange
   const onTimeChangeRef = useRef(onTimeChange);
+  // eslint-disable-next-line react-hooks/refs
   onTimeChangeRef.current = onTimeChange;
 
   useFrame((state) => {

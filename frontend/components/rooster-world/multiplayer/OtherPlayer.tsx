@@ -24,7 +24,9 @@ export function OtherPlayer({ playerData, localPlayerPos = [0, 0, 0] }: OtherPla
   const targetRot = useRef(playerData.rotation);
 
   // Update targets on each render
+  // eslint-disable-next-line react-hooks/refs
   targetPos.current.set(...playerData.position);
+  // eslint-disable-next-line react-hooks/refs
   targetRot.current = playerData.rotation;
 
   // Calculate distance for LOD

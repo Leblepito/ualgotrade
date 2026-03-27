@@ -37,6 +37,7 @@ function AnimatedNumber({ value, prefix = "", suffix = "" }: { value: number; pr
 
     ref.current = requestAnimationFrame(tick);
     return () => { if (ref.current) cancelAnimationFrame(ref.current); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
   return (

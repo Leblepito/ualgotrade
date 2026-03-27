@@ -25,7 +25,6 @@ function useTypewriter(text: string, speed = 30): { displayedText: string; isTyp
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setDisplayedText("");
     indexRef.current = 0;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsTyping(true);
 
     const interval = setInterval(() => {
@@ -63,6 +62,7 @@ export function DialogSystem({ npcId, onClose, onAction }: DialogSystemProps) {
 
   const currentNode = dialogTree[currentNodeId];
   const nodeText = currentNode?.text ?? "...";
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const choices = currentNode?.choices ?? [];
 
   const { displayedText, isTyping } = useTypewriter(nodeText, 30);

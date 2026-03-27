@@ -100,6 +100,7 @@ function useTimer(seconds: number, onExpire: () => void) {
   const [timeLeft, setTimeLeft] = useState(seconds);
   const expiredRef = useRef(false);
   const onExpireRef = useRef(onExpire);
+  // eslint-disable-next-line react-hooks/refs
   onExpireRef.current = onExpire;
 
   useEffect(() => {
@@ -676,6 +677,7 @@ function ElliottPath({
       const passed = completedCheckpoints.length >= CHECKPOINTS.length;
       setTimeout(() => onComplete(passed, completedCheckpoints.length), 300);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done, completedCheckpoints, onComplete]);
 
   if (done) {

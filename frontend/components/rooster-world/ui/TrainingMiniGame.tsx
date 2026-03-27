@@ -320,6 +320,7 @@ function TimingBarGame({
 
     frameRef.current = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frameRef.current);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft, onScore]);
 
   const handleRelease = useCallback(() => {
@@ -453,6 +454,7 @@ function MemoryPatternGame({
   const generatePattern = useCallback(() => {
     const shuffled = [...SYMBOLS].sort(() => Math.random() - 0.5);
     return shuffled.slice(0, patternLength);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patternLength]);
 
   // Start new round

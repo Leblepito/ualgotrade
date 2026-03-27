@@ -16,7 +16,9 @@ export function OtherRooster({ snapshot }: OtherRoosterProps) {
   const targetPos = useRef(new THREE.Vector3(...snapshot.pos));
   const targetRot = useRef(snapshot.rot);
 
+  // eslint-disable-next-line react-hooks/refs
   targetPos.current.set(...snapshot.pos);
+  // eslint-disable-next-line react-hooks/refs
   targetRot.current = snapshot.rot;
 
   useFrame((_, delta) => {

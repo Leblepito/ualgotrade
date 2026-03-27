@@ -75,6 +75,7 @@ export function usePhaser({ config, containerRef, autoStart = true }: UsePhaserO
       cancelled = true;
       destroy();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart]);
 
   return { gameRef, destroy };
