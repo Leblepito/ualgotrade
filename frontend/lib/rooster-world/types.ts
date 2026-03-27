@@ -335,6 +335,18 @@ export const BREED_INFO: Record<
     description: "Sleek rainforest shadows with triple spurs.",
     combatStyle: "Assassin — fast, critical hit specialist",
   },
+  meshy_custom: {
+    name: "Meshy Custom",
+    origin: "AI Generated",
+    statBonus: { strength: 1, agility: 1, charm: 1 },
+    defaultAppearance: {
+      bodyColor: "#6B4226", combColor: "#FF4444", tailColor: "#3D2B1F",
+      beakColor: "#FFD700", legColor: "#CD853F",
+      featherPattern: "solid", combType: "single", tailLength: "medium", bodySize: "medium",
+    },
+    description: "AI-generated custom breed via Meshy 3D pipeline.",
+    combatStyle: "Adaptive — balanced stats, unique appearance",
+  },
 };
 
 // ============================================================

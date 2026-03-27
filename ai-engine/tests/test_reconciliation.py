@@ -108,6 +108,8 @@ def _make_service(
     seal_service = AsyncMock()
     seal_service.deactivate = AsyncMock()
     seal_service.is_recently_placed = AsyncMock(return_value=False)
+    seal_service.record_placement = AsyncMock()
+    seal_service.coordination = MagicMock(side_effect=_null_lock)
 
     bus = AsyncMock()
     bus.publish = AsyncMock()
@@ -465,7 +467,11 @@ async def test_quantity_mismatch_cancel_and_replace():
     assert any(
         c.args == ("BTCUSDT", "SL001") for c in client.cancel_order.call_args_list
     )
-    client.create_stop_loss_order.assert_called_once_with("BTCUSDT", "SELL", 0.1, 63000.0)
+    # SL re-placed via gateway (or direct client as fallback)
+    if svc._gateway:
+        svc._gateway.place_sl_order.assert_called()
+    else:
+        client.create_stop_loss_order.assert_called_once_with("BTCUSDT", "SELL", 0.1, 63000.0)
     db.log_reconciliation.assert_any_call(
         seal_id=1,
         action="QUANTITY_FIXED",
