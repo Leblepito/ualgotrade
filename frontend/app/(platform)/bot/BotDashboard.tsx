@@ -25,6 +25,7 @@ import dynamic from "next/dynamic";
 const BotConfigPanel = dynamic(() => import("./BotConfigPanel"), {
   loading: () => <div className="animate-pulse bg-white/[0.03] rounded-xl h-96" />,
 });
+const BotPerformanceMetrics = dynamic(() => import("./BotPerformanceMetrics"));
 
 /* ================================================================== */
 /*  Skeleton loaders                                                     */
@@ -547,19 +548,22 @@ export default function BotDashboard() {
 
             {/* ── Tab Content ────────────────────────────────── */}
             {tab === "overview" && (
-              <BotStatusPanel
-                status={status}
-                positions={positions}
-                balance={balance}
-                wallet={wallet}
-                swarmSignals={swarmSignals}
-                trades={trades}
-                openOrders={openOrders}
-                closingSymbol={closingSymbol}
-                onSetCloseConfirm={setCloseConfirm}
-                onClosePartial={closePartial}
-                onSetTab={setTab}
-              />
+              <>
+                <BotStatusPanel
+                  status={status}
+                  positions={positions}
+                  balance={balance}
+                  wallet={wallet}
+                  swarmSignals={swarmSignals}
+                  trades={trades}
+                  openOrders={openOrders}
+                  closingSymbol={closingSymbol}
+                  onSetCloseConfirm={setCloseConfirm}
+                  onClosePartial={closePartial}
+                  onSetTab={setTab}
+                />
+                <BotPerformanceMetrics status={status} />
+              </>
             )}
 
             {tab === "positions" && (

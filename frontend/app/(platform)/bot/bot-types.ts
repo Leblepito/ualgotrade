@@ -52,6 +52,15 @@ export interface BotStatus {
   pending_orders?: PendingOrderData[];
   pending_count?: number;
   cooperative_mode?: boolean;
+  setup_grade_distribution?: {
+    A: number;
+    B: number;
+    C: number;
+    rejected: number;
+  };
+  rejection_reasons?: Record<string, number>;
+  avg_confidence_24h?: number;
+  avg_risk_reward_24h?: number;
   hedge?: {
     is_running: boolean;
     active_hedges: number;

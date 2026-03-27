@@ -235,13 +235,17 @@ export function HeroSection() {
 
   return (
     <section className="relative min-h-[calc(100vh-64px)] flex flex-col overflow-hidden bg-black">
-      {/* Keyframe for ticker — injected once */}
+      {/* Keyframes — injected once */}
       <style
         dangerouslySetInnerHTML={{
           __html: `
             @keyframes hero-ticker-scroll {
               0% { transform: translateX(0); }
               100% { transform: translateX(-50%); }
+            }
+            @keyframes hero-gradient-x {
+              0%, 100% { background-position: 0% 50%; }
+              50% { background-position: 100% 50%; }
             }
           `,
         }}
@@ -296,7 +300,9 @@ export function HeroSection() {
             className="bg-clip-text text-transparent"
             style={{
               backgroundImage:
-                "linear-gradient(135deg, #00f0ff 0%, #0080ff 50%, #6366f1 100%)",
+                "linear-gradient(90deg, #ffffff, #00f0ff, #0080ff, #6366f1, #00f0ff, #ffffff)",
+              backgroundSize: "200% auto",
+              animation: "hero-gradient-x 4s ease infinite",
             }}
           >
             AI-Powered Trading

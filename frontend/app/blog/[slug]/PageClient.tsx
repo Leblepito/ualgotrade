@@ -5,6 +5,8 @@ import { Clock, ArrowLeft, Twitter, Send, Copy, Check } from "lucide-react";
 import { useState } from "react";
 import { getPostBySlug, getRelatedPosts } from "@/lib/blog-data";
 import { PexelsImage } from "@/components/shared/PexelsImage";
+import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
+import { getSiteUrl } from "@/lib/site";
 
 interface Props {
   slug: string;
@@ -16,9 +18,38 @@ export function PageClient({ slug }: Props) {
 
   if (!post) return null;
 
+  const siteUrl = getSiteUrl();
   const related = getRelatedPosts(slug, 3);
   const formattedDate = new Date(post.date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-  const shareUrl = `https://u2algo.com/blog/${slug}`;
+  const shareUrl = `${siteUrl}/blog/${slug}`;
+
+  const articleJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: post.title,
+    description: post.excerpt,
+    image: `${siteUrl}/brand/og-default.png`,
+    datePublished: post.date,
+    dateModified: post.date,
+    author: {
+      "@type": "Organization",
+      name: "u2Algo",
+      url: siteUrl,
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "u2Algo",
+      url: siteUrl,
+      logo: {
+        "@type": "ImageObject",
+        url: `${siteUrl}/brand/logo-mark.svg`,
+      },
+    },
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": `${siteUrl}/blog/${post.slug}`,
+    },
+  };
 
   function copyLink() {
     navigator.clipboard.writeText(shareUrl);
@@ -147,22 +178,18 @@ export function PageClient({ slug }: Props) {
         </div>
       )}
 
-      {/* Schema.org JSON-LD */}
+      {/* Article JSON-LD structured data */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "Article",
-            headline: post.title,
-            description: post.excerpt,
-            author: { "@type": "Person", name: post.author.name },
-            datePublished: post.date,
-            publisher: { "@type": "Organization", name: "u2Algo", url: "https://u2algo.com" },
-            mainEntityOfPage: `https://u2algo.com/blog/${slug}`,
-          }),
-        }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
       />
+
+      {/* Breadcrumb JSON-LD: Home → Blog → Post */}
+      <BreadcrumbJsonLd items={[
+        { name: "Home", url: siteUrl },
+        { name: "Blog", url: `${siteUrl}/blog` },
+        { name: post.title, url: `${siteUrl}/blog/${post.slug}` },
+      ]} />
     </div>
   );
 }
