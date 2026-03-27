@@ -1275,10 +1275,8 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             logger.info("[orders] %s PLACED %s: qty=%.6f price=%.4f id=%s",
                         label, trade.symbol, qty, price, oid_display)
 
-        except (ConnectionError, TimeoutError, OSError) as e:
-            logger.error("[orders] %s network error %s: %s", label, trade.symbol, e)
-        except (ValueError, KeyError) as e:
-            logger.error("[orders] %s place failed %s: %s", label, trade.symbol, e)
+        except Exception as e:
+            logger.error("[orders] %s FAILED %s: %s", label, trade.symbol, e)
 
     # ── WebSocket Callbacks ─────────────────────────────────────────────
 
@@ -1902,6 +1900,7 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                                 pass
 
                         _now = time.time()
+                        # SL placement — independent try/except so TP still runs on SL failure
                         try:
                             if self._order_gateway:
                                 sl_o = await self._order_gateway.place_sl_order(
@@ -1926,9 +1925,10 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                                 if trade.entries:
                                     trade.entries[0].sl_order_id = eid
                                 logger.info("SL placed %s: id=%s qty=%.6f", symbol, eid, trade.quantity)
-                        except (ConnectionError, TimeoutError, OSError, ValueError) as e:
-                            logger.error("SL failed %s: %s", symbol, e)
+                        except Exception as e:
+                            logger.error("SL FAILED %s: %s — TP placement will still proceed", symbol, e)
 
+                        # TP placement — runs even if SL failed above
                         try:
                             min_notional = info.get("min_notional", 5.0)
                             total_qty = trade.quantity
@@ -1951,37 +1951,40 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                                 rounded_tp = self._trading_client.round_price(tp_price, info)
                                 if tp_qty * rounded_tp < min_notional:
                                     continue
-                                if self._order_gateway:
-                                    tp_o = await self._order_gateway.place_tp_order(
-                                        symbol=symbol, side=sl_side, quantity=tp_qty,
-                                        stop_price=rounded_tp, position_side=pos_side_val,
-                                        caller="orchestrator_setup_tp",
-                                    )
-                                    if tp_o.get("rejected"):
-                                        logger.warning("%s rejected by gateway for %s: %s",
-                                                       tp_label, symbol, tp_o["reason"])
-                                        continue
-                                else:
-                                    tp_o = await self._trading_client.create_take_profit_order(
-                                        symbol=symbol, side=sl_side, quantity=tp_qty,
-                                        stop_price=rounded_tp, position_side=pos_side_val,
-                                    )
-                                eid = tp_o.get("algoId", tp_o.get("orderId", 0))
-                                if "1" in tp_label or tp_label == "TP":
-                                    trade.tp1_order_id = eid
-                                elif "2" in tp_label:
-                                    trade.tp2_order_id = eid
-                                elif "3" in tp_label:
-                                    trade.tp3_order_id = eid
-                                trade._tp_last_placed = _now
-                                logger.info("%s placed %s: id=%s qty=%.6f price=%.4f",
-                                            tp_label, symbol, eid, tp_qty, rounded_tp)
-                        except (ConnectionError, TimeoutError, OSError, ValueError) as e:
-                            logger.error("TP failed %s: %s", symbol, e)
+                                try:
+                                    if self._order_gateway:
+                                        tp_o = await self._order_gateway.place_tp_order(
+                                            symbol=symbol, side=sl_side, quantity=tp_qty,
+                                            stop_price=rounded_tp, position_side=pos_side_val,
+                                            caller="orchestrator_setup_tp",
+                                        )
+                                        if tp_o.get("rejected"):
+                                            logger.warning("%s rejected by gateway for %s: %s",
+                                                           tp_label, symbol, tp_o["reason"])
+                                            continue
+                                    else:
+                                        tp_o = await self._trading_client.create_take_profit_order(
+                                            symbol=symbol, side=sl_side, quantity=tp_qty,
+                                            stop_price=rounded_tp, position_side=pos_side_val,
+                                        )
+                                    eid = tp_o.get("algoId", tp_o.get("orderId", 0))
+                                    if "1" in tp_label or tp_label == "TP":
+                                        trade.tp1_order_id = eid
+                                    elif "2" in tp_label:
+                                        trade.tp2_order_id = eid
+                                    elif "3" in tp_label:
+                                        trade.tp3_order_id = eid
+                                    trade._tp_last_placed = _now
+                                    logger.info("%s placed %s: id=%s qty=%.6f price=%.4f",
+                                                tp_label, symbol, eid, tp_qty, rounded_tp)
+                                except Exception as e:
+                                    logger.error("%s FAILED %s: %s", tp_label, symbol, e)
+                        except Exception as e:
+                            logger.error("TP plan FAILED %s: %s", symbol, e)
 
                         self.save_state()
 
-                    except (ConnectionError, TimeoutError, OSError, ValueError) as e:
+                    except Exception as e:
                         logger.error("SL/TP calculation/placement failed for %s: %s", symbol, e)
 
                     try:
