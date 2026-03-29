@@ -332,6 +332,12 @@ app.include_router(bot_deploy_router, prefix="/bot-deploy", tags=["bot-deploy"])
 from src.api.endpoints.smc_scanner import router as smc_router
 app.include_router(smc_router, tags=["SMC Scanner"])
 
+from src.api.endpoints.indicators import router as indicators_router
+app.include_router(indicators_router, prefix="/indicators", tags=["indicators"])
+
+from src.api.endpoints.drwave import router as drwave_router
+app.include_router(drwave_router, prefix="/drwave", tags=["dr-wave"])
+
 try:
     from src.api.marketing_router import router as marketing_router
     app.include_router(marketing_router)

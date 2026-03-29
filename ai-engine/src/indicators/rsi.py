@@ -37,6 +37,6 @@ def compute_rsi(closes: np.ndarray, period: int = 14) -> dict:
     return {
         "values": [round(v, 2) for v in rsi_values[-20:]],
         "current": round(current, 2),
-        "overbought": current > 70,
-        "oversold": current < 30,
+        "overbought": bool(current > 70),
+        "oversold": bool(current < 30),
     }

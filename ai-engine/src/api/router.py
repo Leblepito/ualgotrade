@@ -25,3 +25,4 @@ api_router.include_router(execution.router, prefix="/execution", tags=["executio
 
 from src.api.marketing_router import router as marketing_router
 api_router.include_router(marketing_router, tags=["marketing"])
+

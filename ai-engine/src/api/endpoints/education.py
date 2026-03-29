@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from src.services.academy_service import academy_service
+from src.services.education_content_service import education_content_service
 from src.services.prediction_service import prediction_service
 from src.services.u2coin_service import InsufficientFundsError, u2coin_service
 
@@ -32,6 +33,15 @@ class PlaceBetRequest(BaseModel):
     user_id: str
     side: str = Field(..., description="'yes' or 'no'")
     amount: float = Field(gt=0, description="u2coin amount to bet")
+
+
+class QuizEvaluateRequest(BaseModel):
+    module_id: str
+    lesson_slug: str
+    answers: dict[str, int] = Field(
+        ..., description="Map of question_id to selected option index"
+    )
+    user_id: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -169,3 +179,43 @@ async def get_leaderboard(period: str):
             for r in rows
         ],
     }
+
+
+# ---------------------------------------------------------------------------
+# Module content endpoints (SCHOOL terminal uses these)
+# ---------------------------------------------------------------------------
+
+@router.get("/modules")
+async def get_modules():
+    """Return all education modules with metadata."""
+    modules = education_content_service.get_modules()
+    return {"modules": modules}
+
+
+@router.get("/modules/{module_id}/lessons")
+async def get_module_lessons(module_id: str):
+    """Return all lessons for a specific module."""
+    try:
+        lessons = education_content_service.get_module_lessons(module_id)
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    return {"module_id": module_id, "lessons": lessons}
+
+
+@router.post("/quiz/evaluate")
+async def evaluate_quiz(req: QuizEvaluateRequest):
+    """Evaluate quiz answers and return score with explanations."""
+    try:
+        result = education_content_service.evaluate_quiz(
+            req.module_id, req.lesson_slug, req.answers
+        )
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    return result
+
+
+@router.get("/progress/{user_id}")
+async def get_user_progress(user_id: str):
+    """Return module-level progress for a user."""
+    progress = await education_content_service.get_user_progress(user_id)
+    return progress
