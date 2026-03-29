@@ -8,7 +8,7 @@ using NpgsqlTypes;
 
 namespace FinancePlatform.API.Auth;
 
-public class PostgresAuthRepository : IAuthRepository
+public partial class PostgresAuthRepository : IAuthRepository
 {
     private readonly NpgsqlDataSource _db;
 
@@ -913,4 +913,51 @@ public sealed class TopBacktestSetupDto
     public decimal ProfitFactor { get; set; }
     public string StrategyUsed { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
+}
+
+// ── Extension: Stripe subscription queries ───────────────────────
+public partial class PostgresAuthRepository
+{
+    public virtual async Task<string?> GetStripeSubscriptionIdAsync(Guid userId, CancellationToken ct)
+    {
+        const string sql = """
+            SELECT provider_subscription_id
+            FROM user_subscription
+            WHERE user_id = @userId AND provider IN ('stripe','stripe_onetime') AND status = 'active'
+            ORDER BY created_at DESC LIMIT 1
+            """;
+        await using var conn = await _db.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("userId", userId);
+        return await cmd.ExecuteScalarAsync(ct) as string;
+    }
+
+    public virtual async Task<Services.SubscriptionInfo?> GetSubscriptionInfoAsync(Guid userId, CancellationToken ct)
+    {
+        const string sql = """
+            SELECT plan_code, status, provider, provider_subscription_id,
+                   current_period_end, cancel_at
+            FROM user_subscription
+            WHERE user_id = @userId
+            ORDER BY CASE WHEN status = 'active' THEN 0 ELSE 1 END, created_at DESC
+            LIMIT 1
+            """;
+        await using var conn = await _db.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("userId", userId);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+
+        if (!await reader.ReadAsync(ct))
+            return null;
+
+        return new Services.SubscriptionInfo
+        {
+            PlanCode = reader.GetString(0),
+            Status = reader.GetString(1),
+            Provider = reader.GetString(2),
+            StripeSubscriptionId = reader.IsDBNull(3) ? null : reader.GetString(3),
+            CurrentPeriodEnd = reader.IsDBNull(4) ? null : reader.GetDateTime(4),
+            CancelAtPeriodEnd = !reader.IsDBNull(5),
+        };
+    }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Options;
@@ -6,6 +7,17 @@ using Stripe;
 using Stripe.Checkout;
 
 namespace FinancePlatform.API.Services;
+
+/// <summary>Subscription info returned to the client.</summary>
+public sealed class SubscriptionInfo
+{
+    public string PlanCode { get; set; } = "free";
+    public string Status { get; set; } = "none";
+    public string? StripeSubscriptionId { get; set; }
+    public DateTime? CurrentPeriodEnd { get; set; }
+    public bool CancelAtPeriodEnd { get; set; }
+    public string Provider { get; set; } = "none";
+}
 
 public class StripeService
 {
@@ -297,6 +309,33 @@ public class StripeService
         await _repo.SaveStripeCustomerIdAsync(userId, customer.Id, ct);
 
         return customer.Id;
+    }
+
+    /// <summary>
+    /// Cancel a user's Stripe subscription at period end (not immediate).
+    /// Uses Stripe Billing API — sets cancel_at_period_end = true.
+    /// </summary>
+    public async Task<bool> CancelSubscriptionAsync(Guid userId, CancellationToken ct)
+    {
+        var subId = await _repo.GetStripeSubscriptionIdAsync(userId, ct);
+        if (string.IsNullOrEmpty(subId))
+            return false;
+
+        var service = new SubscriptionService();
+        await service.UpdateAsync(subId, new SubscriptionUpdateOptions
+        {
+            CancelAtPeriodEnd = true,
+        }, cancellationToken: ct);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Get the current subscription status directly from our DB.
+    /// </summary>
+    public async Task<SubscriptionInfo?> GetSubscriptionInfoAsync(Guid userId, CancellationToken ct)
+    {
+        return await _repo.GetSubscriptionInfoAsync(userId, ct);
     }
 
     private static string MapStripeStatus(string stripeStatus) => stripeStatus switch
