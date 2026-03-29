@@ -29,7 +29,7 @@ FinancePlatform.sln
 src/
   FinancePlatform.API/               # Web API layer
     Controllers/                     # 32 REST controllers
-    Services/                        # 30+ business logic services
+    Services/                        # 35+ business logic services (incl. TelegramSignalService, EmailDripService, CoinalyzeFundingScraper)
     Auth/                            # JWT, 2FA, password hashing, session management
       AuthService.cs                 # SignUp, Login, password verification, lockout
       JwtTokenService.cs             # Generate/validate JWT, key rotation
