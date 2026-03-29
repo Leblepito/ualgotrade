@@ -134,6 +134,12 @@ builder.Services.AddScoped<FinancePlatform.API.Services.FundingMsbSetupService>(
 builder.Services.AddScoped<FinancePlatform.API.Services.IAuditService, FinancePlatform.API.Services.AuditService>();
 builder.Services.AddScoped<FinancePlatform.API.Services.IPermissionService, FinancePlatform.API.Services.PermissionService>();
 
+// Notification Dispatch — channel-specific senders + orchestrator
+builder.Services.AddSingleton<FinancePlatform.Application.Interfaces.ITelegramNotifier, FinancePlatform.API.Services.TelegramNotifier>();
+builder.Services.AddSingleton<FinancePlatform.Application.Interfaces.IDiscordNotifier, FinancePlatform.API.Services.DiscordNotifier>();
+builder.Services.AddSingleton<FinancePlatform.Application.Interfaces.IEmailNotifier, FinancePlatform.API.Services.EmailNotifier>();
+builder.Services.AddScoped<FinancePlatform.Application.Interfaces.INotificationDispatcher, FinancePlatform.API.Services.NotificationDispatcher>();
+
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection("Auth"));
 builder.Services.AddSingleton<PostgresAuthRepository>();
 builder.Services.AddSingleton<IAuthRepository>(sp => sp.GetRequiredService<PostgresAuthRepository>());

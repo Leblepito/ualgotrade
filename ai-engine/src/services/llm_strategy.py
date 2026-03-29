@@ -115,6 +115,7 @@ async def generate_strategy(
         result["validation_passed"] = True
         result["validation_errors"] = []
         result["model_used"] = "mock"
+        result["indicators_used"] = ["SMA"]
         return result
 
     try:
@@ -125,6 +126,7 @@ async def generate_strategy(
         result["validation_passed"] = True
         result["validation_errors"] = []
         result["model_used"] = "mock"
+        result["indicators_used"] = ["SMA"]
         return result
 
     client = AsyncAnthropic(api_key=api_key)
@@ -172,6 +174,7 @@ async def generate_strategy(
     parsed["validation_passed"] = valid
     parsed["validation_errors"] = validation_errors
     parsed["model_used"] = model
+    parsed["indicators_used"] = extract_indicators_used(python_code)
 
     if not valid:
         logger.warning(
@@ -180,3 +183,58 @@ async def generate_strategy(
         )
 
     return parsed
+
+
+def extract_indicators_used(python_code: str) -> list[str]:
+    """Extract indicator names from generated strategy code via AST analysis.
+
+    Scans for:
+    - Function calls to ta.* (ta library)
+    - References to known indicator names in variable names and function calls
+    - pandas rolling/ewm operations
+
+    Returns sorted list of unique indicator names found.
+    """
+    import ast
+
+    KNOWN_INDICATORS = {
+        "sma": "SMA", "ema": "EMA", "rsi": "RSI", "macd": "MACD",
+        "bollinger": "Bollinger Bands", "bbands": "Bollinger Bands",
+        "atr": "ATR", "adx": "ADX", "stochastic": "Stochastic",
+        "vwap": "VWAP", "obv": "OBV", "cci": "CCI",
+        "williams": "Williams %R", "ichimoku": "Ichimoku",
+        "fibonacci": "Fibonacci", "pivot": "Pivot Points",
+        "supertrend": "Supertrend", "donchian": "Donchian Channel",
+        "keltner": "Keltner Channel", "momentum": "Momentum",
+    }
+
+    found = set()
+    code_lower = python_code.lower()
+
+    # Quick scan for known indicator keywords
+    for key, name in KNOWN_INDICATORS.items():
+        if key in code_lower:
+            found.add(name)
+
+    # AST scan for ta.* calls
+    try:
+        tree = ast.parse(python_code)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute):
+                # ta.rsi(), ta.macd(), etc.
+                if isinstance(node.value, ast.Name) and node.value.id == "ta":
+                    attr_lower = node.attr.lower()
+                    for key, name in KNOWN_INDICATORS.items():
+                        if key in attr_lower:
+                            found.add(name)
+                            break
+                    else:
+                        found.add(node.attr.upper())
+            # Check for rolling/ewm (implies moving average usage)
+            if isinstance(node, ast.Attribute) and node.attr in ("rolling", "ewm"):
+                if "SMA" not in found and "EMA" not in found:
+                    found.add("Moving Average")
+    except SyntaxError:
+        pass
+
+    return sorted(found)

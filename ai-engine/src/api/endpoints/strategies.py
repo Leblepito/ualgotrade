@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import uuid
@@ -41,6 +42,19 @@ class BacktestRequest(BaseModel):
     timeframe: str = Field(..., pattern=r"^(1m|3m|5m|15m|30m|1h|2h|4h|6h|8h|12h|1d|3d|1w)$")
     start_date: str  # ISO date string
     end_date: str    # ISO date string
+
+
+class OptimizeRequest(BaseModel):
+    symbol: str = Field(..., min_length=2, max_length=20)
+    timeframe: str = Field(..., pattern=r"^(1m|3m|5m|15m|30m|1h|2h|4h|6h|8h|12h|1d|3d|1w)$")
+    start_date: str
+    end_date: str
+    param_ranges: list[dict] = Field(..., min_length=1, max_length=10,
+        description="List of {name, min, max, step} dicts")
+    train_pct: float = Field(0.70, ge=0.5, le=0.9)
+    initial_capital: float = Field(1000.0, gt=0)
+    slippage_pct: float = Field(0.0005, ge=0, le=0.01)
+    commission_pct: float = Field(0.001, ge=0, le=0.01)
 
 
 # ---------------------------------------------------------------------------
@@ -350,4 +364,63 @@ async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest
         "timeframe": body.timeframe,
         **result,
         "created_at": now.isoformat(),
+    }
+
+
+@router.post("/{strategy_id}/optimize")
+@limiter.limit("3/minute")
+async def optimize_strategy(request: Request, strategy_id: str, body: OptimizeRequest):
+    """Run parameter optimization with walk-forward validation.
+
+    Grid searches parameter combinations on training data,
+    validates best params on out-of-sample test data,
+    and returns an overfitting risk score.
+    """
+    from src.services.strategy_optimizer import strategy_optimizer
+
+    strategy = await db_pool.fetchrow(
+        "SELECT * FROM strategies WHERE id = $1",
+        strategy_id,
+    )
+    if not strategy:
+        raise HTTPException(status_code=404, detail="Strategy not found")
+
+    python_code = strategy.get("generated_python")
+    if not python_code:
+        raise HTTPException(status_code=422, detail="Strategy has no generated Python code")
+
+    try:
+        start_dt = datetime.fromisoformat(body.start_date.replace("Z", "+00:00"))
+        end_dt = datetime.fromisoformat(body.end_date.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid date: {exc}")
+
+    if start_dt >= end_dt:
+        raise HTTPException(status_code=422, detail="start_date must be before end_date")
+
+    try:
+        result = await asyncio.wait_for(
+            strategy_optimizer.optimize(
+                strategy_code=python_code,
+                symbol=body.symbol,
+                timeframe=body.timeframe,
+                start_date=start_dt,
+                end_date=end_dt,
+                param_ranges=body.param_ranges,
+                train_pct=body.train_pct,
+                initial_capital=body.initial_capital,
+                slippage_pct=body.slippage_pct,
+                commission_pct=body.commission_pct,
+            ),
+            timeout=180,
+        )
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=408, detail="Optimization timed out (3min limit)")
+    except Exception as exc:
+        logger.error("Optimization failed: %s", exc)
+        raise HTTPException(status_code=500, detail=f"Optimization failed: {str(exc)[:200]}")
+
+    return {
+        "strategy_id": strategy_id,
+        **result,
     }

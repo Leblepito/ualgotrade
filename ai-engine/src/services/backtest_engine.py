@@ -88,6 +88,83 @@ def _generate_synthetic_ohlcv(
 
 
 # ---------------------------------------------------------------------------
+# Real OHLCV fetch from Binance (with synthetic fallback)
+# ---------------------------------------------------------------------------
+
+
+async def _fetch_binance_ohlcv(
+    symbol: str,
+    timeframe: str,
+    start_date: datetime,
+    end_date: datetime,
+) -> list[dict]:
+    """Fetch historical OHLCV from Binance. Falls back to synthetic on failure."""
+    import httpx
+
+    tf_map = {
+        "1m": "1m", "3m": "3m", "5m": "5m", "15m": "15m", "30m": "30m",
+        "1h": "1h", "2h": "2h", "4h": "4h", "6h": "6h", "8h": "8h",
+        "12h": "12h", "1d": "1d", "3d": "3d", "1w": "1w",
+    }
+    interval = tf_map.get(timeframe)
+    if not interval:
+        logger.warning("Unknown timeframe %s, using synthetic data", timeframe)
+        return _generate_synthetic_ohlcv(symbol, timeframe, start_date, end_date)
+
+    start_ms = int(start_date.timestamp() * 1000)
+    end_ms = int(end_date.timestamp() * 1000)
+
+    all_candles = []
+    current_start = start_ms
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            while current_start < end_ms:
+                resp = await client.get(
+                    "https://api.binance.com/api/v3/klines",
+                    params={
+                        "symbol": symbol.upper(),
+                        "interval": interval,
+                        "startTime": current_start,
+                        "endTime": end_ms,
+                        "limit": 1000,
+                    },
+                )
+                if resp.status_code != 200:
+                    logger.warning("Binance klines fetch failed: %d", resp.status_code)
+                    break
+
+                klines = resp.json()
+                if not klines:
+                    break
+
+                for k in klines:
+                    all_candles.append({
+                        "timestamp": datetime.fromtimestamp(k[0] / 1000, tz=timezone.utc).isoformat(),
+                        "open": round(float(k[1]), 8),
+                        "high": round(float(k[2]), 8),
+                        "low": round(float(k[3]), 8),
+                        "close": round(float(k[4]), 8),
+                        "volume": round(float(k[5]), 2),
+                    })
+
+                # Move to next batch
+                current_start = int(klines[-1][0]) + 1
+
+                if len(klines) < 1000:
+                    break  # No more data
+    except Exception as e:
+        logger.warning("Binance OHLCV fetch failed, using synthetic: %s", e)
+
+    if all_candles:
+        logger.info("Fetched %d real candles from Binance for %s %s", len(all_candles), symbol, timeframe)
+        return all_candles
+
+    logger.info("Using synthetic OHLCV data for %s %s", symbol, timeframe)
+    return _generate_synthetic_ohlcv(symbol, timeframe, start_date, end_date)
+
+
+# ---------------------------------------------------------------------------
 # Subprocess execution harness
 # ---------------------------------------------------------------------------
 
@@ -182,16 +259,19 @@ async def _execute_strategy_in_subprocess(
 def _calculate_metrics(
     candles: list[dict],
     signals: list[dict],
+    slippage_pct: float = _SLIPPAGE_PCT,
+    commission_pct: float = _COMMISSION_PCT,
 ) -> dict[str, Any]:
     """Calculate standard backtest performance metrics.
 
-    Simulates long-only entries. Entry on buy signal, exit on sell signal.
-    Applies slippage and commission.
+    Simulates both long and short entries. Entry on buy (1) or sell (-1) signal,
+    exit when the opposing signal is received. Applies slippage and commission.
     """
     equity = 1000.0  # Starting equity in USD
     position_size = 0.0
     entry_price = 0.0
     in_position = False
+    position_side: str | None = None  # "LONG" or "SHORT"
 
     equity_curve: list[dict] = [{"i": 0, "equity": equity}]
     trade_log: list[dict] = []
@@ -202,17 +282,27 @@ def _calculate_metrics(
         signal = int(sig.get("signal", 0))
 
         if not in_position and signal == 1:
-            # Enter long with slippage + commission
-            fill_price = close * (1 + _SLIPPAGE_PCT)
-            commission = fill_price * _COMMISSION_PCT
+            # Enter LONG with slippage + commission
+            fill_price = close * (1 + slippage_pct)
+            commission = fill_price * commission_pct
             position_size = (equity - commission) / fill_price
             entry_price = fill_price
             in_position = True
+            position_side = "LONG"
 
-        elif in_position and signal == -1:
-            # Exit long with slippage + commission
-            fill_price = close * (1 - _SLIPPAGE_PCT)
-            commission = fill_price * _COMMISSION_PCT * position_size
+        elif not in_position and signal == -1:
+            # Enter SHORT with slippage + commission
+            fill_price = close * (1 - slippage_pct)
+            commission = fill_price * commission_pct
+            position_size = (equity - commission) / fill_price
+            entry_price = fill_price
+            in_position = True
+            position_side = "SHORT"
+
+        elif in_position and position_side == "LONG" and signal == -1:
+            # Exit LONG with slippage + commission
+            fill_price = close * (1 - slippage_pct)
+            commission = fill_price * commission_pct * position_size
             gross_pnl = (fill_price - entry_price) * position_size
             net_pnl = gross_pnl - commission
 
@@ -226,6 +316,7 @@ def _calculate_metrics(
                 "pnl": round(net_pnl, 4),
                 "pnl_pct": round(pnl_pct * 100, 4),
                 "win": net_pnl > 0,
+                "side": "LONG",
                 "bar": i,
             })
 
@@ -233,10 +324,40 @@ def _calculate_metrics(
             position_size = 0.0
             entry_price = 0.0
             in_position = False
+            position_side = None
+
+        elif in_position and position_side == "SHORT" and signal == 1:
+            # Exit SHORT with slippage + commission
+            fill_price = close * (1 + slippage_pct)
+            commission = fill_price * commission_pct * position_size
+            gross_pnl = (entry_price - fill_price) * position_size
+            net_pnl = gross_pnl - commission
+
+            exit_equity = equity + net_pnl
+            pnl_pct = net_pnl / equity if equity > 0 else 0.0
+            returns.append(pnl_pct)
+
+            trade_log.append({
+                "entry_price": round(entry_price, 8),
+                "exit_price": round(fill_price, 8),
+                "pnl": round(net_pnl, 4),
+                "pnl_pct": round(pnl_pct * 100, 4),
+                "win": net_pnl > 0,
+                "side": "SHORT",
+                "bar": i,
+            })
+
+            equity = exit_equity
+            position_size = 0.0
+            entry_price = 0.0
+            in_position = False
+            position_side = None
 
         # Mark-to-market equity for open position
-        if in_position:
+        if in_position and position_side == "LONG":
             mtm_equity = equity + (close - entry_price) * position_size
+        elif in_position and position_side == "SHORT":
+            mtm_equity = equity + (entry_price - close) * position_size
         else:
             mtm_equity = equity
 
@@ -245,9 +366,14 @@ def _calculate_metrics(
     # Close any open position at the last candle
     if in_position and candles:
         last_close = float(candles[-1].get("close", 0))
-        fill_price = last_close * (1 - _SLIPPAGE_PCT)
-        commission = fill_price * _COMMISSION_PCT * position_size
-        gross_pnl = (fill_price - entry_price) * position_size
+        if position_side == "LONG":
+            fill_price = last_close * (1 - slippage_pct)
+            commission = fill_price * commission_pct * position_size
+            gross_pnl = (fill_price - entry_price) * position_size
+        else:  # SHORT
+            fill_price = last_close * (1 + slippage_pct)
+            commission = fill_price * commission_pct * position_size
+            gross_pnl = (entry_price - fill_price) * position_size
         net_pnl = gross_pnl - commission
         pnl_pct = net_pnl / equity if equity > 0 else 0.0
         returns.append(pnl_pct)
@@ -258,6 +384,7 @@ def _calculate_metrics(
             "pnl": round(net_pnl, 4),
             "pnl_pct": round(pnl_pct * 100, 4),
             "win": net_pnl > 0,
+            "side": position_side,
             "bar": len(candles) - 1,
             "forced_close": True,
         })
@@ -277,7 +404,17 @@ def _calculate_metrics(
         std_r = statistics.stdev(returns)
         sharpe = (mean_r / std_r * math.sqrt(252)) if std_r > 0 else 0.0
     else:
+        mean_r = returns[0] if returns else 0.0
         sharpe = 0.0
+
+    # Sortino ratio (downside deviation only)
+    negative_returns = [r for r in returns if r < 0]
+    if len(negative_returns) > 1:
+        import statistics as _stats
+        downside_std = _stats.stdev(negative_returns)
+        sortino = (mean_r / downside_std * math.sqrt(252)) if downside_std > 0 else 0.0
+    else:
+        sortino = sharpe  # No downside returns = same as Sharpe
 
     # Max drawdown
     max_dd = 0.0
@@ -303,6 +440,7 @@ def _calculate_metrics(
     return {
         "total_return": round(total_return, 4),
         "sharpe_ratio": round(sharpe, 3),
+        "sortino_ratio": round(sortino, 3),
         "max_drawdown": round(max_drawdown_pct, 3),
         "win_rate": round(win_rate, 2),
         "total_trades": total_trades,
@@ -324,6 +462,9 @@ async def run_backtest(
     timeframe: str,
     start_date: datetime,
     end_date: datetime,
+    initial_capital: float = 1000.0,
+    slippage_pct: float = 0.0005,
+    commission_pct: float = 0.001,
 ) -> dict[str, Any]:
     """Run a full backtest for a strategy.
 
@@ -333,9 +474,12 @@ async def run_backtest(
         timeframe: Candle interval (e.g. '1h', '4h').
         start_date: Backtest start datetime.
         end_date: Backtest end datetime.
+        initial_capital: Starting capital in USD (default 1000).
+        slippage_pct: Slippage fraction applied per fill (default 0.05%).
+        commission_pct: Commission fraction per side (default 0.1%).
 
     Returns:
-        Dict with total_return, sharpe_ratio, max_drawdown, win_rate,
+        Dict with total_return, sharpe_ratio, sortino_ratio, max_drawdown, win_rate,
         total_trades, profit_factor, equity_curve, trade_log, execution_time_ms.
 
     Raises:
@@ -344,14 +488,14 @@ async def run_backtest(
     """
     t_start = time.monotonic()
 
-    candles = _generate_synthetic_ohlcv(symbol, timeframe, start_date, end_date)
+    candles = await _fetch_binance_ohlcv(symbol, timeframe, start_date, end_date)
 
     if not candles:
         raise ValueError("No candles generated for the given date range")
 
     signals = await _execute_strategy_in_subprocess(strategy_code, candles)
 
-    metrics = _calculate_metrics(candles, signals)
+    metrics = _calculate_metrics(candles, signals, slippage_pct=slippage_pct, commission_pct=commission_pct)
 
     execution_time_ms = int((time.monotonic() - t_start) * 1000)
     metrics["execution_time_ms"] = execution_time_ms
