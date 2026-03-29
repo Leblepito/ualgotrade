@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { PlatformShell } from "@/components/layout/PlatformShell";
 import { AdminKPICard } from "@/components/admin/AdminKPICard";
 import { BotStatusCard } from "@/components/trading/BotStatusCard";
@@ -10,6 +10,7 @@ import {
   TrendingUp,
   Bot,
   BarChart3,
+  ArrowUpRight,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -56,6 +57,7 @@ const RECENT_TRADES = [
 /* ------------------------------------------------------------------ */
 
 export default function DashboardClient() {
+  const sparkGradId = useId();
   const { greeting, dateStr, nowTs } = useMemo(() => {
     const d = new Date();
     return {
@@ -70,22 +72,52 @@ export default function DashboardClient() {
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold text-white">
+          <h1 className="text-2xl font-bold text-white font-display">
             {greeting}, <span className="text-[#00f0ff]">Trader</span>
           </h1>
           <p className="text-sm text-slate-500 mt-1">{dateStr}</p>
         </div>
 
-        {/* Account value card */}
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-6">
-          <div className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold mb-1">
-            Account Value
+        {/* Account value card with sparkline */}
+        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] backdrop-blur-sm p-6 relative overflow-hidden">
+          {/* Mini sparkline background */}
+          <div className="absolute bottom-0 right-0 w-1/2 h-full opacity-20 pointer-events-none">
+            <svg viewBox="0 0 200 60" preserveAspectRatio="none" className="w-full h-full">
+              <defs>
+                <linearGradient id={sparkGradId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#00ff88" stopOpacity={0.4} />
+                  <stop offset="100%" stopColor="#00ff88" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              {(() => {
+                const min = Math.min(...SPARK_PNL);
+                const range = Math.max(...SPARK_PNL) - min || 1;
+                const pts = SPARK_PNL.map((v, i) => `${(i / (SPARK_PNL.length - 1)) * 200},${60 - ((v - min) / range) * 55}`);
+                return (
+                  <>
+                    <path d={`M0,60 L${pts.join(" L")} L200,60 Z`} fill={`url(#${sparkGradId})`} />
+                    <polyline points={pts.join(" ")} fill="none" stroke="#00ff88" strokeWidth="2" strokeLinecap="round" />
+                  </>
+                );
+              })()}
+            </svg>
           </div>
-          <div className="flex items-baseline gap-3">
-            <span className="text-4xl font-bold text-white tabular-nums">$47,832.15</span>
-            <span className="text-sm font-bold text-[#00ff88] tabular-nums">
-              +$2,341.20 (+5.14%)
-            </span>
+          <div className="relative z-10">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
+                Account Value
+              </span>
+              <span className="flex items-center gap-0.5 text-[10px] text-[#00ff88] font-bold">
+                <ArrowUpRight className="w-3 h-3" />
+                24h
+              </span>
+            </div>
+            <div className="flex items-baseline gap-3">
+              <span className="text-4xl font-bold text-white tabular-nums font-display">$47,832.15</span>
+              <span className="text-sm font-bold text-[#00ff88] tabular-nums">
+                +$2,341.20 (+5.14%)
+              </span>
+            </div>
           </div>
         </div>
 
@@ -205,9 +237,10 @@ export default function DashboardClient() {
         </div>
 
         {/* Recent trades table */}
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] overflow-hidden">
-          <div className="px-5 py-4 border-b border-white/[0.06]">
-            <h2 className="text-sm font-bold text-white">Recent Trades</h2>
+        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] backdrop-blur-sm overflow-hidden">
+          <div className="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
+            <h2 className="text-sm font-bold text-white font-display">Recent Trades</h2>
+            <span className="text-[10px] text-slate-500 tabular-nums">{RECENT_TRADES.length} trades today</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -226,7 +259,7 @@ export default function DashboardClient() {
                 {RECENT_TRADES.map((t) => (
                   <tr
                     key={t.id}
-                    className="border-b border-white/[0.03] hover:bg-white/[0.02] transition-colors"
+                    className="border-b border-white/[0.03] hover:bg-white/[0.04] hover:shadow-[inset_0_0_0_1px_rgba(0,240,255,0.06)] transition-all duration-150 cursor-default"
                   >
                     <td className="px-5 py-3 font-semibold text-white">{t.symbol}</td>
                     <td className="px-3 py-3">

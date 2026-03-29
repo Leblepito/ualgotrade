@@ -7,7 +7,7 @@ import { Target, TrendingUp, Award, Zap } from "lucide-react";
 /* ── Types ── */
 type Direction = "all" | "long" | "short";
 type Timeframe = "all" | "1h" | "4h" | "1d";
-type Confidence = "all" | "80" | "90";
+type ConfidenceMin = number; // 0-100 slider value
 
 interface MockSignal {
   symbol: string;
@@ -98,7 +98,7 @@ function normalizeSignals(data: Record<string, unknown>): MockSignal[] {
 export default function SignalsClient() {
   const [direction, setDirection] = useState<Direction>("all");
   const [timeframe, setTimeframe] = useState<Timeframe>("all");
-  const [confidence, setConfidence] = useState<Confidence>("all");
+  const [confidenceMin, setConfidenceMin] = useState<ConfidenceMin>(0);
 
   const [signals, setSignals] = useState<MockSignal[]>([]);
   const [loading, setLoading] = useState(true);
@@ -159,11 +159,10 @@ export default function SignalsClient() {
     return signals.filter((s) => {
       if (direction !== "all" && s.direction !== direction) return false;
       if (timeframe !== "all" && s.timeframe !== timeframe) return false;
-      if (confidence === "80" && s.confidence < 80) return false;
-      if (confidence === "90" && s.confidence < 90) return false;
+      if (s.confidence < confidenceMin) return false;
       return true;
     });
-  }, [signals, direction, timeframe, confidence]);
+  }, [signals, direction, timeframe, confidenceMin]);
 
   // Computed performance stats from real data — memoized
   const { hitRate, avgConfidence, longCount, shortCount } = useMemo(() => {
@@ -188,7 +187,14 @@ export default function SignalsClient() {
               <Zap className="w-5 h-5 text-[#00f0ff]" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-white">AI Signals</h1>
+              <div className="flex items-center gap-3">
+                <h1 className="text-2xl font-bold text-white font-display">AI Signals</h1>
+                {signals.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#00f0ff]/10 border border-[#00f0ff]/20 text-[10px] font-bold text-[#00f0ff] tabular-nums">
+                    {signals.length} active
+                  </span>
+                )}
+              </div>
               <p className="text-sm text-slate-400">
                 Real-time trading signals powered by multi-agent AI consensus
               </p>
@@ -197,7 +203,7 @@ export default function SignalsClient() {
         </div>
 
         {/* ── Filter Row ── */}
-        <div className="flex flex-wrap items-center gap-6 mb-6 p-4 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+        <div className="flex flex-wrap items-center gap-6 mb-6 p-4 rounded-xl bg-white/[0.02] backdrop-blur-sm border border-white/[0.06]">
           {/* Direction */}
           <div className="flex flex-col gap-1.5">
             <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
@@ -223,16 +229,28 @@ export default function SignalsClient() {
             </div>
           </div>
 
-          {/* Confidence */}
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
-              Confidence
-            </span>
-            <div className="flex gap-1.5">
-              <FilterBtn label="All" active={confidence === "all"} onClick={() => setConfidence("all")} />
-              <FilterBtn label=">80%" active={confidence === "80"} onClick={() => setConfidence("80")} />
-              <FilterBtn label=">90%" active={confidence === "90"} onClick={() => setConfidence("90")} />
+          {/* Confidence Slider */}
+          <div className="flex flex-col gap-1.5 min-w-[140px]">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
+                Min Confidence
+              </span>
+              <span className="text-xs font-bold text-[#00f0ff] tabular-nums">
+                {confidenceMin > 0 ? `>${confidenceMin}%` : "All"}
+              </span>
             </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={confidenceMin}
+              onChange={(e) => setConfidenceMin(Number(e.target.value))}
+              className="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-white/[0.06] accent-[#00f0ff]"
+              style={{
+                background: `linear-gradient(to right, #00f0ff ${confidenceMin}%, rgba(255,255,255,0.06) ${confidenceMin}%)`,
+              }}
+            />
           </div>
         </div>
 
@@ -302,11 +320,17 @@ export default function SignalsClient() {
               </div>
             )}
 
-            {/* Signal grid */}
+            {/* Signal grid — staggered fade-in */}
             {filtered.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filtered.map((signal, idx) => (
-                  <SignalCard key={`${signal.symbol}-${signal.direction}-${idx}`} {...signal} />
+                  <div
+                    key={`${signal.symbol}-${signal.direction}-${idx}`}
+                    className="animate-fade-in"
+                    style={{ animationDelay: `${Math.min(idx * 50, 400)}ms`, animationFillMode: "backwards" }}
+                  >
+                    <SignalCard {...signal} />
+                  </div>
                 ))}
               </div>
             )}

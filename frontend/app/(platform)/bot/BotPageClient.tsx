@@ -10,6 +10,7 @@ import HedgeBotDetail from "@/components/HedgeBotDetail";
 // Card components available for future use
 // import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { DrawdownGauge } from "@/components/trading/RiskGauge";
 import Link from "next/link";
 
 interface AIBot {
@@ -152,10 +153,21 @@ function EmergencyStopButton() {
 export default function BotPageClient() {
   const [selectedBot, setSelectedBot] = useState("ew-smc");
   const [activeTab, setActiveTab] = useState<"system" | "ai">("system");
+  const [currentDrawdown, setCurrentDrawdown] = useState(0);
+  const [liveBotStatus, setLiveBotStatus] = useState<string>("unknown");
   const { isAdmin } = useUser();
 
+  useEffect(() => {
+    fetcher<{ current_drawdown_pct?: number; status?: string }>("/api/bot?action=status")
+      .then((d) => {
+        setCurrentDrawdown(d.current_drawdown_pct ?? 0);
+        setLiveBotStatus(d.status ?? "unknown");
+      })
+      .catch(() => {});
+  }, [selectedBot]);
+
   const botLabel = selectedBot === "hedge" ? "Hedge Bot" : "EW-SMC Trader";
-  const botStatus = selectedBot === "ew-smc" || selectedBot === "hedge" ? "active" : "inactive";
+  const botStatus = liveBotStatus === "running" ? "active" : liveBotStatus === "paused" ? "paused" : liveBotStatus === "unknown" ? "active" : "inactive";
 
   return (
     <div className="min-h-screen trading-grid-bg" style={{ background: "var(--u2-trade-surface, #0a0a0f)" }}>
@@ -164,7 +176,7 @@ export default function BotPageClient() {
         {/* Page header with emergency stop */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-4">
-            <h1 className="text-xl font-bold text-white tracking-tight">
+            <h1 className="text-xl font-bold text-white tracking-tight font-display">
               Bot <span className="text-[#00f0ff]">Command Center</span>
             </h1>
             <Badge
@@ -174,11 +186,14 @@ export default function BotPageClient() {
               {botLabel}
             </Badge>
           </div>
-          {isAdmin && <EmergencyStopButton />}
+          <div className="flex items-center gap-4">
+            <DrawdownGauge drawdown={currentDrawdown} killSwitch={15} size={80} />
+            {isAdmin && <EmergencyStopButton />}
+          </div>
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex items-center gap-1 mb-6 bg-white/[0.03] rounded-xl p-1 border border-white/[0.06] w-fit">
+        <div className="flex items-center gap-1 mb-6 bg-white/[0.03] backdrop-blur-sm rounded-xl p-1 border border-white/[0.06] w-fit">
           <button
             type="button"
             onClick={() => setActiveTab("system")}
@@ -204,7 +219,7 @@ export default function BotPageClient() {
         </div>
 
         {activeTab === "ai" ? (
-          <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl overflow-hidden">
+          <div className="bg-white/[0.03] backdrop-blur-sm border border-white/[0.06] rounded-xl overflow-hidden">
             <div className="px-4 py-3 border-b border-white/[0.04]">
               <h2 className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
                 AI Strategy Bots
@@ -217,7 +232,7 @@ export default function BotPageClient() {
         ) : (
         <>
           {/* Bot selector */}
-          <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl overflow-hidden mb-6">
+          <div className="bg-white/[0.03] backdrop-blur-sm border border-white/[0.06] rounded-xl overflow-hidden mb-6">
             <div className="px-4 py-3 border-b border-white/[0.04]">
               <h2 className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
                 Bot Secimi
@@ -234,7 +249,7 @@ export default function BotPageClient() {
 
           {/* Bot detail */}
           {(selectedBot === "hedge" || selectedBot === "ew-smc") && (
-            <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl overflow-hidden">
+            <div className="bg-white/[0.03] backdrop-blur-sm border border-white/[0.06] rounded-xl overflow-hidden animate-fade-in">
               <div className="px-4 py-3 border-b border-white/[0.04] flex items-center justify-between">
                 <h2 className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
                   {botLabel} Dashboard
