@@ -15,7 +15,7 @@ import GlobalProgress from "@/components/games/GlobalProgress";
 import type { GameCardData } from "@/components/games/GameCard";
 import { updateDailyStreak } from "@/lib/progression";
 import { checkAchievements, getNewUnlocks, type AchievementWithState } from "@/lib/achievements";
-import { isTutorialCompleted } from "@/app/tutorial/page";
+import { isTutorialCompleted } from "@/lib/tutorial";
 import ChallengeWidget from "@/components/games/ChallengeWidget";
 
 type AuthMode = "signin" | "signup";

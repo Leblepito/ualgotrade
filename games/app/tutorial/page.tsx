@@ -5,18 +5,7 @@ import { useRouter } from "next/navigation";
 import { addXP } from "@/lib/xp";
 import { vibrate } from "@/lib/touch";
 import { checkAchievements } from "@/lib/achievements";
-
-const TUTORIAL_KEY = "u2algo_tutorial_completed";
-
-export function isTutorialCompleted(): boolean {
-  if (typeof window === "undefined") return true;
-  return localStorage.getItem(TUTORIAL_KEY) === "true";
-}
-
-function completeTutorial(): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(TUTORIAL_KEY, "true");
-}
+import { completeTutorial } from "@/lib/tutorial";
 
 interface StepProps {
   onNext: () => void;
