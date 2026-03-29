@@ -13,6 +13,7 @@ import FPSMonitor from "@/components/FPSMonitor";
 import GlobalProgress from "@/components/games/GlobalProgress";
 import { recordGamePlay, recordGameComplete } from "@/lib/progression";
 import { checkAchievements } from "@/lib/achievements";
+import LearningPopup from "@/components/games/LearningPopup";
 
 const PhaserGame = dynamic(
   () => import("@/components/PhaserGame").then((m) => ({ default: m.PhaserGame })),
@@ -157,6 +158,7 @@ export default function FibonacciTowerPage() {
             </>
           )}
 
+          {gameState === "playing" && <LearningPopup gameId="fibonacci_tower" />}
           {gameState === "playing" && (
             <>
               <div className="flex items-center justify-between glass-panel rounded-xl px-4 py-2">

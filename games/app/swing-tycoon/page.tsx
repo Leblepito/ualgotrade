@@ -14,6 +14,7 @@ import GlobalProgress from "@/components/games/GlobalProgress";
 import { recordGamePlay, recordGameComplete } from "@/lib/progression";
 import { checkAchievements } from "@/lib/achievements";
 import { isMobile } from "@/lib/touch";
+import LearningPopup from "@/components/games/LearningPopup";
 
 const PhaserGame = dynamic(
   () => import("@/components/PhaserGame").then((m) => ({ default: m.PhaserGame })),
@@ -188,6 +189,7 @@ export default function SwingTycoonPage() {
             </>
           )}
 
+          {gameState === "playing" && <LearningPopup gameId="swing_tycoon" />}
           {gameState === "playing" && (
             <>
               {/* Live Stats Bar */}

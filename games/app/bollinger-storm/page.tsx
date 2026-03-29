@@ -12,6 +12,7 @@ import ShareButtons from "@/components/games/ShareButtons";
 import FPSMonitor from "@/components/FPSMonitor";
 import { recordGamePlay, recordGameComplete } from "@/lib/progression";
 import { checkAchievements } from "@/lib/achievements";
+import LearningPopup from "@/components/games/LearningPopup";
 
 const PhaserGame = dynamic(
   () => import("@/components/PhaserGame").then((m) => ({ default: m.PhaserGame })),
@@ -103,6 +104,7 @@ export default function BollingerStormPage() {
             </section>
           )}
 
+          {gameState === "playing" && <LearningPopup gameId="bollinger_storm" />}
           {gameState === "playing" && (
             <>
               <div className="flex items-center justify-between glass-panel rounded-xl px-4 py-2">

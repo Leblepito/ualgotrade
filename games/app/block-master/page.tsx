@@ -12,6 +12,7 @@ import FPSMonitor from "@/components/FPSMonitor";
 import { vibrate } from "@/lib/touch";
 import { recordGamePlay, recordGameComplete } from "@/lib/progression";
 import { checkAchievements } from "@/lib/achievements";
+import LearningPopup from "@/components/games/LearningPopup";
 
 type GameState = "menu" | "playing" | "gameover";
 type CandleType = "bullish" | "bearish";
@@ -158,6 +159,7 @@ export default function BlockMasterPage() {
             </section>
           )}
 
+          {gameState === "playing" && <LearningPopup gameId="block_master" />}
           {gameState === "playing" && current && (
             <>
               <div className="flex items-center justify-between glass-panel rounded-xl px-4 py-2">

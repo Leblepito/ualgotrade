@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
 import { getMe, signIn, signOut, signUp, type MeResult } from "@/lib/auth";
@@ -14,6 +15,8 @@ import GlobalProgress from "@/components/games/GlobalProgress";
 import type { GameCardData } from "@/components/games/GameCard";
 import { updateDailyStreak } from "@/lib/progression";
 import { checkAchievements, getNewUnlocks, type AchievementWithState } from "@/lib/achievements";
+import { isTutorialCompleted } from "@/app/tutorial/page";
+import ChallengeWidget from "@/components/games/ChallengeWidget";
 
 type AuthMode = "signin" | "signup";
 
@@ -143,6 +146,7 @@ const TRAINING_GAMES: GameCardData[] = [
 ];
 
 export default function GamesPage() {
+  const router = useRouter();
   const [me, setMe] = useState<MeResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<AuthMode>("signin");
@@ -171,6 +175,12 @@ export default function GamesPage() {
     })();
     return () => { cancelled = true; };
   }, []);
+
+  // Tutorial redirect on first visit (wait for auth to resolve)
+  useEffect(() => {
+    if (loading) return;
+    if (!isTutorialCompleted()) router.push("/tutorial");
+  }, [loading, router]);
 
   // Flush any pending XP on mount + visibility change
   useEffect(() => {
@@ -351,6 +361,9 @@ export default function GamesPage() {
                   </div>
                 </div>
               )}
+
+              {/* Weekly Challenges */}
+              <ChallengeWidget />
 
               {/* Active Bets */}
               <ActiveBets predictions={predictions} botBets={botBets} onRefresh={() => { refreshBets(); refreshBalance(); }} />

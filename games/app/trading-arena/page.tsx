@@ -11,6 +11,7 @@ import ShareButtons from "@/components/games/ShareButtons";
 import { swipeHandlers, isMobile, vibrate, type SwipeDirection } from "@/lib/touch";
 import { recordGamePlay, recordGameComplete } from "@/lib/progression";
 import { checkAchievements } from "@/lib/achievements";
+import LearningPopup from "@/components/games/LearningPopup";
 
 type GameState = "menu" | "playing" | "result" | "gameover";
 type Decision = "long" | "short" | "skip";
@@ -266,6 +267,7 @@ export default function TradingArenaPage() {
             </section>
           )}
 
+          {gameState === "playing" && <LearningPopup gameId="trading_arena" />}
           {gameState === "playing" && current && (
             <div {...swipe}>
               <div className="flex items-center justify-between glass-panel rounded-xl px-4 py-2 mb-5">
