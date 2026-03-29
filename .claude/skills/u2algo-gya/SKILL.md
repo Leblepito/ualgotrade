@@ -14,7 +14,7 @@ description: >
 
 # GYA — Gerekli Yardimci Araclar
 
-U2Algo projesinde her gelistirme oturumunda uygulanan 3 asamali kalite dongusu.
+U2Algo projesinde her gelistirme oturumunda uygulanan 4 asamali kalite dongusu.
 
 ## Ne Zaman Kullanilir
 
@@ -24,6 +24,50 @@ U2Algo projesinde her gelistirme oturumunda uygulanan 3 asamali kalite dongusu.
 - Deploy oncesi kontrollerde
 - Bug fix sonrasi dogrulamada
 - Agent Teams kurulumunda
+
+---
+
+## ASAMA 0: BRAINSTORMING (Plan oncesi tasarim onayi)
+
+Superpowers metodolojisinden: Kod yazmaya BASLAMADAN ONCE kullaniciya
+tasarim onay ettir. Bu adim re-work'u onler.
+
+### 0.1 Problem Tanimla
+```
+1. Kullanici ne istiyor? 1-2 cumle ile ozetle.
+2. Hangi servisleri etkiliyor? (frontend/backend/ai-engine/games/school)
+3. Mevcut kodda bu islevsellik var mi? (duplicate onleme)
+```
+
+### 0.2 Yaklasim Secenekleri Olustur
+```
+En az 2, en fazla 3 yaklasim sun:
+- Yaklasim A: [basit/hizli cozum]
+- Yaklasim B: [kapsamli/saglam cozum]
+- (Opsiyonel) Yaklasim C: [alternatif mimari]
+
+Her yaklasim icin:
+- Artilari / eksileri
+- Tahmini dosya sayisi
+- Hangi mevcut component'ler yeniden kullanilir?
+- Risk seviyesi (dusuk/orta/yuksek)
+```
+
+### 0.3 Kullanici Onayi Al
+```
+ASLA bir yaklasimi "en iyisi bu" diyerek dayatma.
+Secenekleri goster, kullanicinin secmesini bekle.
+Kullanici onay vermeden ASAMA 1'e GECME.
+```
+
+### 0.4 Scope Kilitle
+```
+Onaylanan yaklasimin scope'unu kaydet:
+- Degisecek dosyalar (kesin liste)
+- Degismeyecek dosyalar (dokunulmaz)
+- Yeni oluşturulacak dosyalar
+Bu listeyi TodoWrite'a yaz.
+```
 
 ---
 
@@ -176,14 +220,28 @@ Gerekiyorsa kontrol et:
 - Bot deploy: Trading kayip riski
 ```
 
-### 3.5 Commit
+### 3.5 Self-Review (Superpowers pattern)
+```
+Commit ONCESI, degisen her dosyayi kendi kendine review et:
+1. git diff --staged ile degisiklikleri oku
+2. Her dosya icin sor:
+   - Bu degisiklik ASAMA 0'da onaylanan scope'ta mi?
+   - Scope disinda bir sey ekledim mi? (feature creep)
+   - Gereksiz yorum, console.log, TODO biraktim mi?
+   - Import'lar kullaniliyor mu? (unused import)
+   - Hata yolunu test ettim mi? (error path)
+3. code-reviewer agent'i calistir (onemli degisikliklerde)
+4. Sorun varsa DUZELT, sonra commit'e gec
+```
+
+### 3.6 Commit
 ```bash
 # Aciklayici commit mesaji — degisen dosyalari tek tek ekle, git add -A KULLANMA
 git add <degisen-dosyalar>
 git commit -m "Faz X: [Ne yapildi] -- GYA verified"
 ```
 
-### 3.6 Bot Safety Verification (bot degisikligi varsa)
+### 3.7 Bot Safety Verification (bot degisikligi varsa)
 
 ```
 Bot kodu degistiyse u2algo-bot-safety skill checklist'ini uygula:
@@ -195,7 +253,7 @@ Bot kodu degistiyse u2algo-bot-safety skill checklist'ini uygula:
 - Tek FAIL bile varsa deploy YAPMA
 ```
 
-### 3.7 Deploy Oncesi (production push yapilacaksa)
+### 3.8 Deploy Oncesi (production push yapilacaksa)
 ```
 FULL CHECKLIST:
 - [ ] npm run build -> 0 error
@@ -218,12 +276,14 @@ FULL CHECKLIST:
 
 | Kullanici der ki | GYA yapmali |
 |---|---|
-| "GYA uygula" | Asama 1-2-3 tam dongu |
+| "GYA uygula" | Asama 0-1-2-3 tam dongu |
+| "GYA brainstorm" | Sadece Asama 0 (tasarim onayi) |
 | "GYA basi" | Sadece Asama 1 (hazirlik) |
 | "GYA kontrol" | Sadece Asama 2 (ara kontrol) |
 | "GYA son" | Sadece Asama 3 (final) |
-| "GYA deploy" | Asama 3.6 (deploy checklist) |
-| "Faz X baslat" | Asama 1 + ilgili faz gorevleri |
+| "GYA review" | Sadece Asama 3.5 (self-review) |
+| "GYA deploy" | Asama 3.8 (deploy checklist) |
+| "Faz X baslat" | Asama 0 + 1 + ilgili faz gorevleri |
 
 ### GYA + Agent Teams
 
