@@ -1,0 +1,36 @@
+{
+    "$schema": "https://json.schemastore.org/claude-code-settings.json",
+    "permissions": {
+        "allow": [
+            "Skill",
+            "Bash(npm:*)",
+            "Bash(npx:*)",
+            "Bash(git status:*)",
+            "Bash(git diff:*)",
+            "Bash(git log:*)",
+            "Bash(git branch:*)",
+            "Bash(git fetch:*)",
+            "Bash(git add:*)",
+            "Bash(ls:*)",
+            "Bash(cat:*)",
+            "Bash(head:*)",
+            "Bash(tail:*)",
+            "Bash(wc:*)",
+            "Bash(curl:*)",
+            "Bash(dotnet build:*)",
+            "Bash(dotnet test:*)",
+            "Bash(dotnet restore:*)",
+            "Bash(python3:*)",
+            "Bash(python -m pytest:*)",
+            "Bash(pip install:*)"
+        ],
+        "deny": [
+            "Bash(rm -rf /)",
+            "Bash(rm -rf ~)",
+            "Bash(git push --force origin main)",
+            "Bash(git reset --hard)",
+            "Bash(drop database)",
+            "Bash(DROP TABLE)"
+        ]
+    }
+}

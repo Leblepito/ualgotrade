@@ -301,3 +301,10 @@ pytest --asyncio-mode=auto      # Async (default)
 /start_bot   -- Start bot
 /close_all   -- Close all positions (30s TTL)
 ```
+
+## DOKUNMA (Baska terminal'in sorumlulugunda)
+- `frontend/` → FRONTEND terminal'i
+- `backend/` → BACKEND terminal'i
+- `games/` → GAMES terminal'i
+- `school/` → SCHOOL terminal'i
+- `office/` → Supervisor sistemi

@@ -298,3 +298,10 @@ IAgentSwarmService, IBacktestEngineService, IConfluenceService, **ICopyTradeServ
 7. Add migration SQL in `database/postgres/NNN_description.sql`
 8. Add E2E test in `Tests/E2E/MyTests.cs` using `CustomWebApplicationFactory`
 9. Run `dotnet test` — all 186+ tests must pass
+
+## DOKUNMA (Baska terminal'in sorumlulugunda)
+- `frontend/` → FRONTEND terminal'i
+- `ai-engine/` → AI-ENGINE terminal'i
+- `games/` → GAMES terminal'i
+- `school/` → SCHOOL terminal'i
+- `office/` → Supervisor sistemi

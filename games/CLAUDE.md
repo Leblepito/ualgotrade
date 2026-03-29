@@ -223,3 +223,10 @@ import { vibrate } from "@/lib/touch";
 // On end: addXP("source") + recordGameComplete("game_id", score) + checkAchievements()
 // Mobile: swipeHandlers() or createPhaserJoystick(), min-h-[48px] buttons
 ```
+
+## DOKUNMA (Baska terminal'in sorumlulugunda)
+- `frontend/` → FRONTEND terminal'i
+- `backend/` → BACKEND terminal'i
+- `ai-engine/` → AI-ENGINE terminal'i
+- `school/` → SCHOOL terminal'i
+- `office/` → Supervisor sistemi

@@ -184,3 +184,10 @@ export default function ModulePage() {
 - Pricing/upgrade: `https://u2algo.com/pricing`
 - Games: `https://games.u2algo.com`
 - Auth: `https://u2algo.com/auth`
+
+## DOKUNMA (Baska terminal'in sorumlulugunda)
+- `frontend/` → FRONTEND terminal'i
+- `backend/` → BACKEND terminal'i
+- `ai-engine/` → AI-ENGINE terminal'i
+- `games/` → GAMES terminal'i
+- `office/` → Supervisor sistemi
