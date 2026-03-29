@@ -9,6 +9,9 @@ import { useCoinBalance } from "@/hooks/useCoinBalance";
 import { addXP } from "@/lib/xp";
 import ShareButtons from "@/components/games/ShareButtons";
 import FPSMonitor from "@/components/FPSMonitor";
+import { vibrate } from "@/lib/touch";
+import { recordGamePlay, recordGameComplete } from "@/lib/progression";
+import { checkAchievements } from "@/lib/achievements";
 
 type GameState = "menu" | "playing" | "gameover";
 type CandleType = "bullish" | "bearish";
@@ -105,6 +108,7 @@ export default function BlockMasterPage() {
 
   const startGame = () => {
     setChallenges(generateChallenges()); setCurrentIdx(0); setScore(0); setStreak(0); setFeedback(null); setGameState("playing");
+    recordGamePlay("block_master");
   };
 
   const handleAnswer = (answer: PatternType) => {
@@ -119,8 +123,10 @@ export default function BlockMasterPage() {
       if (currentIdx + 1 < challenges.length) { setCurrentIdx((i) => i + 1); }
       else {
         setGameState("gameover");
-        const final = correct ? score + points : score;
+        const final = score + (correct ? points : 0);
         if (final >= 500) addXP("block_master_perfect"); else addXP("block_master_complete");
+        recordGameComplete("block_master", final);
+        checkAchievements();
       }
     }, 1500);
   };
@@ -168,10 +174,10 @@ export default function BlockMasterPage() {
                   <canvas ref={canvasRef} className="w-full rounded-xl border border-white/10" />
                 </div>
               </section>
-              <section className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <section className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
                 {(["bullish_ob","bearish_ob","fvg_up","fvg_down","none"] as PatternType[]).map((pt) => (
-                  <button key={pt} type="button" onClick={() => handleAnswer(pt)} disabled={!!feedback}
-                    className="rounded-xl border border-white/10 bg-slate-800/40 px-4 py-3 text-sm font-semibold text-slate-200 hover:bg-white/10 hover:text-white transition-all disabled:opacity-50">
+                  <button key={pt} type="button" onClick={() => { vibrate(10); handleAnswer(pt); }} disabled={!!feedback}
+                    className="rounded-xl border border-white/10 bg-slate-800/40 px-3 sm:px-4 py-3 sm:py-3 min-h-[48px] text-sm font-semibold text-slate-200 hover:bg-white/10 hover:text-white active:scale-95 transition-all disabled:opacity-50">
                     {PATTERN_LABELS[pt]}
                   </button>
                 ))}

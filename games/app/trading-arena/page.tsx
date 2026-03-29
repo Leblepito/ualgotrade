@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
@@ -8,6 +8,9 @@ import { getMe, signOut, type MeResult } from "@/lib/auth";
 import { useCoinBalance } from "@/hooks/useCoinBalance";
 import { addXP } from "@/lib/xp";
 import ShareButtons from "@/components/games/ShareButtons";
+import { swipeHandlers, isMobile, vibrate, type SwipeDirection } from "@/lib/touch";
+import { recordGamePlay, recordGameComplete } from "@/lib/progression";
+import { checkAchievements } from "@/lib/achievements";
 
 type GameState = "menu" | "playing" | "result" | "gameover";
 type Decision = "long" | "short" | "skip";
@@ -191,6 +194,7 @@ export default function TradingArenaPage() {
   const startGame = () => {
     const shuffled = [...ROUNDS].sort(() => Math.random() - 0.5);
     setRounds(shuffled); setCurrentIdx(0); setScore(0); setDecision(null); setGameState("playing");
+    recordGamePlay("trading_arena");
   };
 
   const handleDecision = (d: Decision) => {
@@ -215,8 +219,25 @@ export default function TradingArenaPage() {
     } else {
       setGameState("gameover");
       await addXP("trading_arena_complete");
+      recordGameComplete("trading_arena", score);
+      checkAchievements();
     }
   };
+
+  // Swipe gesture for mobile: right=Long, left=Short, up=Skip
+  // Use ref to avoid stale closures, useMemo to stabilize handlers
+  const swipeCallbackRef = useRef<(dir: SwipeDirection) => void>(() => {});
+  swipeCallbackRef.current = (dir: SwipeDirection) => {
+    if (gameState !== "playing" || battleAnimation || !current) return;
+    vibrate(15);
+    if (dir === "right") handleDecision("long");
+    else if (dir === "left") handleDecision("short");
+    else if (dir === "up") handleDecision("skip");
+  };
+  const swipe = useMemo(() => swipeHandlers({
+    minSwipeDistance: 50,
+    onSwipe: (dir: SwipeDirection) => swipeCallbackRef.current(dir),
+  }), []);
 
   const handleSignOut = async () => { await signOut(); setMe(null); };
   const userLabel = me?.displayName || me?.email || null;
@@ -246,8 +267,8 @@ export default function TradingArenaPage() {
           )}
 
           {gameState === "playing" && current && (
-            <>
-              <div className="flex items-center justify-between glass-panel rounded-xl px-4 py-2">
+            <div {...swipe}>
+              <div className="flex items-center justify-between glass-panel rounded-xl px-4 py-2 mb-5">
                 <span className="text-sm text-slate-400">Round <span className="text-white font-bold">{currentIdx + 1}/{rounds.length}</span></span>
                 <span className="text-sm text-slate-400">Score <span className="text-yellow-300 font-bold">{score}</span></span>
               </div>
@@ -297,18 +318,21 @@ export default function TradingArenaPage() {
                 </div>
               </section>
 
-              {/* Decision Buttons */}
+              {/* Decision Buttons — tap or swipe (right=Long, left=Short, up=Skip) */}
               {!battleAnimation && (
-                <section className="grid grid-cols-3 gap-3">
-                  <button type="button" onClick={() => handleDecision("long")} className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 py-5 sm:py-4 text-base sm:text-sm font-bold text-emerald-300 hover:bg-emerald-500/20 active:scale-95 transition-all">
-                    LONG
-                  </button>
-                  <button type="button" onClick={() => handleDecision("skip")} className="rounded-xl border border-white/10 bg-slate-800/40 py-5 sm:py-4 text-base sm:text-sm font-bold text-slate-300 hover:bg-white/10 active:scale-95 transition-all">
-                    SKIP
-                  </button>
-                  <button type="button" onClick={() => handleDecision("short")} className="rounded-xl border border-rose-500/30 bg-rose-500/10 py-5 sm:py-4 text-base sm:text-sm font-bold text-rose-300 hover:bg-rose-500/20 active:scale-95 transition-all">
-                    SHORT
-                  </button>
+                <section className="space-y-2">
+                  <div className="grid grid-cols-3 gap-3">
+                    <button type="button" onClick={() => { vibrate(15); handleDecision("long"); }} className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 min-h-[48px] py-4 sm:py-3 text-base sm:text-sm font-bold text-emerald-300 hover:bg-emerald-500/20 active:scale-95 transition-all">
+                      LONG
+                    </button>
+                    <button type="button" onClick={() => { vibrate(15); handleDecision("skip"); }} className="rounded-xl border border-white/10 bg-slate-800/40 min-h-[48px] py-4 sm:py-3 text-base sm:text-sm font-bold text-slate-300 hover:bg-white/10 active:scale-95 transition-all">
+                      SKIP
+                    </button>
+                    <button type="button" onClick={() => { vibrate(15); handleDecision("short"); }} className="rounded-xl border border-rose-500/30 bg-rose-500/10 min-h-[48px] py-4 sm:py-3 text-base sm:text-sm font-bold text-rose-300 hover:bg-rose-500/20 active:scale-95 transition-all">
+                      SHORT
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-slate-600 text-center sm:hidden">Swipe: right=Long, left=Short, up=Skip</p>
                 </section>
               )}
 
@@ -317,7 +341,7 @@ export default function TradingArenaPage() {
                   <p className="text-white font-bold animate-pulse">Roosters are battling...</p>
                 </div>
               )}
-            </>
+            </div>
           )}
 
           {gameState === "result" && current && (

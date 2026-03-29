@@ -18,6 +18,8 @@ import { roosterStorage } from "@/lib/rooster/storage";
 import { generateOpponent } from "@/lib/rooster/ai";
 import { calcLevel, generateStats, calcPowerRating } from "@/lib/rooster/stats";
 import { claimBattleWin, placeBattleBet, initBetFlush } from "@/lib/rooster/wallet";
+import { recordGamePlay, recordGameComplete } from "@/lib/progression";
+import { checkAchievements } from "@/lib/achievements";
 
 // ---------------------------------------------------------------------------
 // Dynamic Phaser import — SSR disabled
@@ -172,6 +174,7 @@ export default function RoosterArenaPage() {
     setMatchmakingDone(false);
     setOpponent(null);
     setScreen("matchmaking");
+    recordGamePlay("rooster_arena");
 
     // 1.5 s fake matchmaking → generate opponent
     setTimeout(() => {
@@ -298,6 +301,10 @@ export default function RoosterArenaPage() {
       roosterStorage.saveRooster(updatedRooster);
       setSelectedRooster(updatedRooster);
       setRoosters(roosterStorage.loadRoosters());
+
+      // Cross-game progression
+      recordGameComplete("rooster_arena", battleResult.won ? 100 : 25);
+      checkAchievements();
     };
 
     void run();

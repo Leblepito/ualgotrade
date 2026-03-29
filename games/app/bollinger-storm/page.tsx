@@ -10,6 +10,8 @@ import { useCoinBalance } from "@/hooks/useCoinBalance";
 import { addXP } from "@/lib/xp";
 import ShareButtons from "@/components/games/ShareButtons";
 import FPSMonitor from "@/components/FPSMonitor";
+import { recordGamePlay, recordGameComplete } from "@/lib/progression";
+import { checkAchievements } from "@/lib/achievements";
 
 const PhaserGame = dynamic(
   () => import("@/components/PhaserGame").then((m) => ({ default: m.PhaserGame })),
@@ -63,6 +65,8 @@ export default function BollingerStormPage() {
       setScore(finalScore); setGameState("gameover");
       if (finalScore >= 500) await addXP("bollinger_storm_perfect");
       else await addXP("bollinger_storm_complete");
+      recordGameComplete("bollinger_storm", finalScore);
+      checkAchievements();
     };
     return {
       type: Phaser.AUTO, width: containerSize.w, height: containerSize.h, backgroundColor: "#0a0e17",
@@ -72,7 +76,7 @@ export default function BollingerStormPage() {
     };
   }, [gameKey, containerSize.w, containerSize.h]);
 
-  const startGame = () => { setScore(0); setRoundInfo({ round: 1, total: 5 }); setGameKey((k) => k + 1); setGameState("playing"); };
+  const startGame = () => { setScore(0); setRoundInfo({ round: 1, total: 5 }); setGameKey((k) => k + 1); setGameState("playing"); recordGamePlay("bollinger_storm"); };
   const handleSignOut = async () => { await signOut(); setMe(null); };
   const userLabel = me?.displayName || me?.email || null;
 

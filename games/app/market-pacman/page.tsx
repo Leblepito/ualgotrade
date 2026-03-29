@@ -10,6 +10,8 @@ import { useCoinBalance } from "@/hooks/useCoinBalance";
 import { addXP } from "@/lib/xp";
 import ShareButtons from "@/components/games/ShareButtons";
 import FPSMonitor from "@/components/FPSMonitor";
+import { recordGamePlay, recordGameComplete } from "@/lib/progression";
+import { checkAchievements } from "@/lib/achievements";
 
 const PhaserGame = dynamic(
   () => import("@/components/PhaserGame").then((m) => ({ default: m.PhaserGame })),
@@ -57,6 +59,8 @@ export default function MarketPacmanPage() {
       setWon(didWin);
       setGameState("gameover");
       await addXP("market_pacman_complete");
+      recordGameComplete("market_pacman", finalScore);
+      checkAchievements();
     };
 
     return {
@@ -79,6 +83,7 @@ export default function MarketPacmanPage() {
     setWon(false);
     setGameKey((k) => k + 1);
     setGameState("playing");
+    recordGamePlay("market_pacman");
   };
 
   const handleSignOut = async () => { await signOut(); setMe(null); };

@@ -9,6 +9,8 @@ import { useCoinBalance } from "@/hooks/useCoinBalance";
 import { placeBotBet, getActiveBotBets, getBotBetHistory } from "@/lib/api";
 import type { BotBet } from "@/lib/types";
 import BetHistory from "@/components/games/BetHistory";
+import { vibrate } from "@/lib/touch";
+import { recordGamePlay } from "@/lib/progression";
 
 const AMOUNTS = [100, 500, 1000, 5000];
 
@@ -78,6 +80,8 @@ export default function BotBetPage() {
     try {
       await placeBotBet({ tradeId: tradeId.trim(), prediction, amount: betAmount });
       setResult({ ok: true, msg: `Bot bet placed! ${prediction} on trade ${tradeId.slice(0, 8)}...` });
+      vibrate(20);
+      recordGamePlay("bot_bet");
       setPrediction(null);
       setTradeId("");
       setCustomAmount("");
@@ -191,8 +195,8 @@ export default function BotBetPage() {
             <div className="grid grid-cols-2 gap-3 mb-5">
               <button
                 type="button"
-                onClick={() => setPrediction("WIN")}
-                className={`py-4 rounded-xl text-lg font-bold transition-all ${
+                onClick={() => { vibrate(10); setPrediction("WIN"); }}
+                className={`min-h-[52px] py-4 rounded-xl text-lg font-bold transition-all active:scale-95 ${
                   prediction === "WIN"
                     ? "bg-emerald-500/30 border-2 border-emerald-400 text-emerald-300 shadow-lg shadow-emerald-500/20"
                     : "bg-slate-800/40 border border-white/10 text-slate-300 hover:border-emerald-500/30 hover:text-emerald-300"
@@ -202,7 +206,7 @@ export default function BotBetPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setPrediction("LOSS")}
+                onClick={() => { vibrate(10); setPrediction("LOSS"); }}
                 className={`py-4 rounded-xl text-lg font-bold transition-all ${
                   prediction === "LOSS"
                     ? "bg-rose-500/30 border-2 border-rose-400 text-rose-300 shadow-lg shadow-rose-500/20"

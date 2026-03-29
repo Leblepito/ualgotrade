@@ -5,6 +5,7 @@
  * Features: keyboard + touch/swipe controls, programmatic SFX via WebAudio.
  */
 import * as Phaser from "phaser";
+import { createPhaserJoystick, isMobile, type JoystickOutput } from "@/lib/touch";
 
 const TILE = 32;
 const COLS = 19;
@@ -108,6 +109,9 @@ class SFX {
   }
 }
 
+// Module-level singleton — survives scene restarts, prevents AudioContext leak
+const sfx = new SFX();
+
 export default class MarketPacmanScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Arc;
   private ghosts: Phaser.GameObjects.Arc[] = [];
@@ -132,13 +136,13 @@ export default class MarketPacmanScene extends Phaser.Scene {
   private scoreText!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
   private messageText!: Phaser.GameObjects.Text;
-  private sfx = new SFX();
 
   // Touch tracking
   private touchStartX = 0;
   private touchStartY = 0;
   private playerMoveTimer?: Phaser.Time.TimerEvent;
   private ghostMoveTimer?: Phaser.Time.TimerEvent;
+  private joystick?: ReturnType<typeof createPhaserJoystick>;
 
   public onScoreUpdate?: (score: number, lives: number) => void;
   public onGameEnd?: (finalScore: number, won: boolean) => void;
@@ -156,6 +160,7 @@ export default class MarketPacmanScene extends Phaser.Scene {
     this.buildMaze();
     this.setupKeyboard();
     this.setupTouch();
+    this.setupJoystick();
 
     this.scoreText = this.add.text(8, ROWS * TILE + 6, "Score: 0", {
       fontFamily: "monospace", fontSize: "13px", color: "#fcd34d",
@@ -221,6 +226,28 @@ export default class MarketPacmanScene extends Phaser.Scene {
     });
   }
 
+  private setupJoystick(): void {
+    if (!isMobile()) return;
+    const jx = 70;
+    const jy = ROWS * TILE + 50;
+    this.joystick = createPhaserJoystick(this, {
+      x: jx,
+      y: jy,
+      radius: 40,
+      knobRadius: 18,
+      baseAlpha: 0.2,
+      onChange: (out: JoystickOutput) => {
+        if (out.direction === "idle") return;
+        switch (out.direction) {
+          case "left":  this.nextDir = { x: -1, y: 0 }; break;
+          case "right": this.nextDir = { x: 1, y: 0 }; break;
+          case "up":    this.nextDir = { x: 0, y: -1 }; break;
+          case "down":  this.nextDir = { x: 0, y: 1 }; break;
+        }
+      },
+    });
+  }
+
   private canMove(col: number, row: number): boolean {
     if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return false;
     return MAZE[row][col] !== 0;
@@ -257,7 +284,7 @@ export default class MarketPacmanScene extends Phaser.Scene {
       if (Math.abs(coin.x - px) < TILE / 2 && Math.abs(coin.y - py) < TILE / 2) {
         coin.destroy(); this.coins.splice(i, 1);
         this.score += 10; this.collectedCoins++;
-        this.sfx.coin();
+        sfx.coin();
       }
     }
 
@@ -266,7 +293,7 @@ export default class MarketPacmanScene extends Phaser.Scene {
       if (Math.abs(pu.x - px) < TILE / 2 && Math.abs(pu.y - py) < TILE / 2) {
         pu.destroy(); this.powerUps.splice(i, 1);
         this.score += 50; this.collectedCoins++;
-        this.sfx.powerUp();
+        sfx.powerUp();
         this.activatePowerUp();
       }
     }
@@ -276,7 +303,7 @@ export default class MarketPacmanScene extends Phaser.Scene {
 
     if (this.collectedCoins >= this.totalCoins) {
       this.gameOver = true;
-      this.sfx.win();
+      sfx.win();
       this.showMessage("YOU WIN!", "#00ff88");
       this.onGameEnd?.(this.score, true);
     }
@@ -333,13 +360,13 @@ export default class MarketPacmanScene extends Phaser.Scene {
         if (this.powered) {
           this.score += 200;
           this.scoreText.setText(`Score: ${this.score}`);
-          this.sfx.eatGhost();
+          sfx.eatGhost();
           gg.col = 9; gg.row = 6;
           this.ghosts[i].setPosition(gg.col * TILE + TILE / 2, gg.row * TILE + TILE / 2);
         } else {
           this.lives--;
           this.livesText.setText(`Lives: ${this.lives}`);
-          this.sfx.death();
+          sfx.death();
           this.onScoreUpdate?.(this.score, this.lives);
 
           if (this.lives <= 0) {
@@ -362,6 +389,7 @@ export default class MarketPacmanScene extends Phaser.Scene {
   }
 
   shutdown(): void {
+    this.joystick?.destroy();
     this.playerMoveTimer?.destroy();
     this.ghostMoveTimer?.destroy();
     this.poweredTimer?.destroy();

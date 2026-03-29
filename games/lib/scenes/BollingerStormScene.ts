@@ -4,6 +4,7 @@
  * Renders price line + bands using Phaser Graphics.
  */
 import * as Phaser from "phaser";
+import { isMobile } from "@/lib/touch";
 
 type BandState = "squeeze" | "expansion" | "normal";
 
@@ -150,14 +151,19 @@ export default class BollingerStormScene extends Phaser.Scene {
   private createButtons(): void {
     this.btns.forEach((b) => b.destroy()); this.btns = [];
     const states: BandState[] = ["squeeze", "expansion", "normal"];
-    const W = this.scale.width, Y = this.scale.height - 45;
+    const W = this.scale.width;
+    const mobile = isMobile();
+    // Mobile: taller buttons (min 44px touch target), more padding
+    const btnH = mobile ? 44 : 32;
+    const fontSize = mobile ? "14px" : "12px";
+    const Y = this.scale.height - (mobile ? 50 : 45);
     const bw = (W - 50 - 16) / 3;
 
     states.forEach((st, i) => {
       const x = 25 + i * (bw + 8) + bw / 2;
       const c = this.add.container(x, Y);
-      const bg = this.add.rectangle(0, 0, bw, 32, 0x1e293b, 0.8).setStrokeStyle(1, 0xffffff, 0.15).setInteractive({ useHandCursor: true });
-      const lbl = this.add.text(0, 0, LABELS[st], { fontFamily: "sans-serif", fontSize: "12px", color: "#e2e8f0" }).setOrigin(0.5);
+      const bg = this.add.rectangle(0, 0, bw, btnH, 0x1e293b, 0.8).setStrokeStyle(1, 0xffffff, 0.15).setInteractive({ useHandCursor: true });
+      const lbl = this.add.text(0, 0, LABELS[st], { fontFamily: "sans-serif", fontSize, color: "#e2e8f0" }).setOrigin(0.5);
       c.add([bg, lbl]);
       bg.on("pointerover", () => bg.setFillStyle(0x334155, 1));
       bg.on("pointerout", () => bg.setFillStyle(0x1e293b, 0.8));

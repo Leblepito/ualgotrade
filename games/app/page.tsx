@@ -10,8 +10,10 @@ import { flushPendingXP } from "@/lib/xp";
 import ActiveBets from "@/components/games/ActiveBets";
 import GameGrid from "@/components/games/GameGrid";
 import GameFilters, { type FilterValue } from "@/components/games/GameFilters";
-import ProgressBar from "@/components/games/ProgressBar";
+import GlobalProgress from "@/components/games/GlobalProgress";
 import type { GameCardData } from "@/components/games/GameCard";
+import { updateDailyStreak } from "@/lib/progression";
+import { checkAchievements, getNewUnlocks, type AchievementWithState } from "@/lib/achievements";
 
 type AuthMode = "signin" | "signup";
 
@@ -121,6 +123,7 @@ export default function GamesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterValue>("all");
+  const [newAchievements, setNewAchievements] = useState<AchievementWithState[]>([]);
 
   const { data: wallet, refresh: refreshBalance } = useCoinBalance();
   const { predictions, botBets, refresh: refreshBets } = useActiveBets();
@@ -143,6 +146,10 @@ export default function GamesPage() {
   // Flush any pending XP on mount + visibility change
   useEffect(() => {
     flushPendingXP();
+    updateDailyStreak();
+    const unlocks = getNewUnlocks();
+    if (unlocks.length > 0) setNewAchievements(unlocks);
+    checkAchievements();
     const handleVisibility = () => {
       if (document.visibilityState === "visible") flushPendingXP();
     };
@@ -271,7 +278,7 @@ export default function GamesPage() {
             </section>
           ) : (
             <div className="space-y-4 sm:space-y-5">
-              {/* User Info + XP Progress */}
+              {/* Global Progression + User Info */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <section className="glass-panel rounded-2xl p-4 sm:p-5 flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -279,6 +286,7 @@ export default function GamesPage() {
                       <p className="text-white font-semibold">{userLabel || "U2Algo Member"}</p>
                       <p className="text-xs text-slate-400">
                         u2Coin: <span className="text-yellow-300 font-bold">{(wallet?.balance ?? 0).toLocaleString()}</span>
+                        <span className="text-slate-600 ml-1">(sanal para)</span>
                       </p>
                     </div>
                   </div>
@@ -289,8 +297,29 @@ export default function GamesPage() {
                     Wallet
                   </a>
                 </section>
-                <ProgressBar />
+                <GlobalProgress coinBalance={wallet?.balance} />
               </div>
+
+              {/* New Achievement Notification */}
+              {newAchievements.length > 0 && (
+                <div className="glass-panel rounded-xl p-4 border border-yellow-500/20 bg-yellow-500/5 animate-fade-in">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-sm font-bold text-yellow-300">New Achievement{newAchievements.length > 1 ? "s" : ""} Unlocked!</p>
+                    <button type="button" onClick={() => setNewAchievements([])} className="text-xs text-slate-500 hover:text-slate-300">Dismiss</button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {newAchievements.map((a) => (
+                      <div key={a.id} className="flex items-center gap-2 rounded-lg bg-white/[0.03] border border-white/[0.06] px-3 py-2">
+                        <span className="text-xl">{a.icon}</span>
+                        <div>
+                          <p className="text-xs font-semibold text-white">{a.name}</p>
+                          <p className="text-[10px] text-slate-400">{a.description}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Active Bets */}
               <ActiveBets predictions={predictions} botBets={botBets} onRefresh={() => { refreshBets(); refreshBalance(); }} />

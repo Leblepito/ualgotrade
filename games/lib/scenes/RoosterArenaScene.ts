@@ -10,6 +10,7 @@
  *  - camera shake/flash via this.cameras.main.*
  */
 import * as Phaser from "phaser";
+import { isMobile } from "@/lib/touch";
 import type {
   Rooster,
   BattleState,
@@ -47,11 +48,21 @@ const C = {
   opponentSide: 0xff3366,
 };
 
-// Button layout constants
-const BTN_W = 118;
-const BTN_H = 58;
-const BTN_GAP = 8;
-const BTN_Y = H - 36;
+// Button layout constants — evaluated at scene create time via getBtnLayout()
+function getBtnLayout() {
+  const mobile = typeof window !== "undefined" && isMobile();
+  return {
+    BTN_W: mobile ? 100 : 118,
+    BTN_H: mobile ? 52 : 58,
+    BTN_GAP: mobile ? 6 : 8,
+    BTN_Y: H - (mobile ? 30 : 36),
+  };
+}
+// Defaults for module-level references (overridden in create)
+let BTN_W = 118;
+let BTN_H = 58;
+let BTN_GAP = 8;
+let BTN_Y = H - 36;
 
 // ---------------------------------------------------------------------------
 // Programmatic SFX — WebAudio only, singleton, never destroyed with scene
@@ -208,6 +219,11 @@ export default class RoosterArenaScene extends Phaser.Scene {
   // ---------------------------------------------------------------------------
 
   create(): void {
+    // Refresh mobile-aware button layout at scene start
+    const layout = getBtnLayout();
+    BTN_W = layout.BTN_W; BTN_H = layout.BTN_H;
+    BTN_GAP = layout.BTN_GAP; BTN_Y = layout.BTN_Y;
+
     this.animating = false;
     this.buttons.clear();
 
