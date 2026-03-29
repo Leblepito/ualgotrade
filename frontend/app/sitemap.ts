@@ -53,6 +53,21 @@ const PAGES = [
   { path: "/education/games/bot-bet", changeFrequency: "monthly" as const, priority: 0.5 },
   { path: "/education/school", changeFrequency: "weekly" as const, priority: 0.6 },
   { path: "/education/wallet", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/education/kids", changeFrequency: "monthly" as const, priority: 0.45 },
+
+  // Games (standalone service pages)
+  { path: "/education/games/trading-arena", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/education/games/candle-quiz", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/education/games/entry-sniper", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/education/games/risk-roulette", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/education/games/wallet", changeFrequency: "monthly" as const, priority: 0.4 },
+
+  // School modules
+  { path: "/education/school/candle-quiz", changeFrequency: "monthly" as const, priority: 0.5 },
+
+  // Dashboard & Portfolio
+  { path: "/dashboard", changeFrequency: "daily" as const, priority: 0.75 },
+  { path: "/portfolio", changeFrequency: "daily" as const, priority: 0.7 },
 
   // Auth
   { path: "/auth/signin", changeFrequency: "yearly" as const, priority: 0.4 },

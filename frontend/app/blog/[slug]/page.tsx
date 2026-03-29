@@ -37,5 +37,30 @@ export default async function BlogPostPage({ params }: Props) {
   const { slug } = await params;
   const post = getPostBySlug(slug);
   if (!post) notFound();
-  return <PageClient slug={slug} />;
+
+  const articleJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: post.title,
+    description: post.excerpt,
+    author: { "@type": "Person", name: post.author.name },
+    publisher: {
+      "@type": "Organization",
+      name: "u2Algo",
+      url: "https://u2algo.com",
+    },
+    datePublished: post.date,
+    url: `https://u2algo.com/blog/${slug}`,
+    mainEntityOfPage: `https://u2algo.com/blog/${slug}`,
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
+      />
+      <PageClient slug={slug} />
+    </>
+  );
 }

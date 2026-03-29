@@ -342,6 +342,9 @@ app.include_router(drwave_router, prefix="/drwave", tags=["dr-wave"])
 from src.api.endpoints.copy_trade import router as copy_trade_router
 app.include_router(copy_trade_router, prefix="/copy-trade", tags=["copy-trade"])
 
+from src.api.endpoints.signal_v2 import router as signal_v2_router
+app.include_router(signal_v2_router, prefix="/signals", tags=["signals-v2"])
+
 try:
     from src.api.marketing_router import router as marketing_router
     app.include_router(marketing_router)

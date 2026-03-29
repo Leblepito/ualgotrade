@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/co
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/Button";
-import { Menu, X, LogOut, Settings, User, Bell, ShieldCheck, Coins } from "lucide-react";
+import { Menu, X, LogOut, Settings, User, Bell, ShieldCheck, Coins, Youtube, Twitter, Instagram } from "lucide-react";
 import { useCoinBalance } from "@/hooks/useCoinBalance";
 
 /* ------------------------------------------------------------------ */
@@ -315,6 +315,26 @@ export const Navbar = () => {
 
                         <ThemeToggle />
                         <LanguageSwitcher />
+
+                        {/* Social icons — compact */}
+                        <div className="flex items-center gap-1">
+                            {[
+                                { href: "https://www.youtube.com/@Leblepito", icon: Youtube, label: "YouTube", hoverColor: "hover:text-red-400" },
+                                { href: "https://x.com/u2algo", icon: Twitter, label: "X", hoverColor: "hover:text-[#00f0ff]" },
+                                { href: "https://instagram.com/u2algo", icon: Instagram, label: "Instagram", hoverColor: "hover:text-pink-400" },
+                            ].map(({ href, icon: Icon, label, hoverColor }) => (
+                                <a
+                                    key={href}
+                                    href={href}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={label}
+                                    className={`flex items-center justify-center w-7 h-7 rounded-md text-slate-500 transition-colors ${hoverColor}`}
+                                >
+                                    <Icon className="w-3.5 h-3.5" />
+                                </a>
+                            ))}
+                        </div>
 
                         <div className="h-8 w-px mx-1" style={{ background: 'var(--u2-border-default)' }} />
 

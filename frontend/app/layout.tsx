@@ -164,9 +164,10 @@ export default function RootLayout({
     },
     description: SITE_DESCRIPTION,
     sameAs: [
-      process.env.NEXT_PUBLIC_SOCIAL_TWITTER || "https://x.com/u2algo",
-      process.env.NEXT_PUBLIC_SOCIAL_INSTAGRAM || "https://instagram.com/u2algo",
-      process.env.NEXT_PUBLIC_SOCIAL_FACEBOOK || "https://facebook.com/u2algo",
+      "https://x.com/u2algo",
+      "https://instagram.com/u2algo",
+      "https://www.youtube.com/@Leblepito",
+      "https://facebook.com/u2algo",
     ],
     contactPoint: {
       "@type": "ContactPoint",

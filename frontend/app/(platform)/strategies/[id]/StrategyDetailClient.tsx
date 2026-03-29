@@ -10,6 +10,7 @@ import StrategyCodePreview from "@/components/strategy/StrategyCodePreview";
 import StrategyParamEditor, { type ParameterDef } from "@/components/strategy/StrategyParamEditor";
 import BacktestResultsPanel, { type BacktestResult } from "@/components/strategy/BacktestResultsPanel";
 import { fetcher, postApi } from "@/lib/fetcher";
+import { ShareButton } from "@/components/shared/ShareButton";
 
 interface StrategyDetail {
   id: string;
@@ -250,6 +251,7 @@ export default function StrategyDetailClient() {
             </div>
           </div>
           <div className="flex items-center gap-3">
+            <ShareButton title={`Check out my "${strategy.name}" strategy on u2Algo`} compact />
             <button
               onClick={() => setEditMode(!editMode)}
               className={`px-4 py-2 rounded-xl text-sm font-bold border transition-all ${
