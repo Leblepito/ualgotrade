@@ -14,7 +14,8 @@ import {
   type Certificate,
   type ModuleProgress,
 } from "@/lib/certification";
-import { downloadCertificate } from "@/lib/certificate-pdf";
+// Lazy load certificate-pdf (Canvas API)
+const lazyPdf = () => import("@/lib/certificate-pdf");
 
 // ── Level badge styles ───────────────────────────────────────────────────────
 const LEVEL_BADGE: Record<string, string> = {
@@ -168,10 +169,10 @@ export default function CertificatesClient() {
   }
 
   async function handleDownloadAll() {
+    const { downloadCertificate } = await lazyPdf();
     const allCerts = getCertificates();
     for (const cert of allCerts) {
       await downloadCertificate(cert);
-      // Small delay between downloads to prevent browser blocking
       await new Promise((r) => setTimeout(r, 500));
     }
   }

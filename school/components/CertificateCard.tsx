@@ -2,7 +2,8 @@
 
 import type { Certificate } from "@/lib/certification";
 import { getCertificateShareText } from "@/lib/certification";
-import { downloadCertificate, printCertificate } from "@/lib/certificate-pdf";
+// Lazy load certificate-pdf (Canvas API) — only imported when user clicks download/print
+const lazyPdf = () => import("@/lib/certificate-pdf");
 
 interface CertificateCardProps {
   certificate: Certificate;
@@ -49,11 +50,13 @@ export default function CertificateCard({ certificate: cert, onShare }: Certific
   }
 
   async function handleDownload() {
+    const { downloadCertificate } = await lazyPdf();
     await downloadCertificate(cert);
     onShare?.("download");
   }
 
   async function handlePrint() {
+    const { printCertificate } = await lazyPdf();
     await printCertificate(cert);
   }
 
