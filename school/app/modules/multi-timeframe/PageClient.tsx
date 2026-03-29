@@ -495,7 +495,7 @@ export default function MultiTimeframeClient() {
               title="Multi-Timeframe Analysis Quiz"
               questions={QUIZ}
               onRequestHint={handleRequestHint}
-              suggestedNextModule={{ title: "Risk Management", href: "/modules/risk-management" }}
+              suggestedNextModule={{ title: "Trading Psychology", href: "/modules/trading-psychology" }}
             />
           )}
         </div>
