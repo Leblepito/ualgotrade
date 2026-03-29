@@ -37,7 +37,8 @@ export type GameId =
   | "market_pacman"
   | "trading_arena"
   | "rooster_arena"
-  | "bot_bet";
+  | "bot_bet"
+  | "swing_tycoon";
 
 export const GAME_IDS: GameId[] = [
   "block_master",
@@ -46,6 +47,7 @@ export const GAME_IDS: GameId[] = [
   "trading_arena",
   "rooster_arena",
   "bot_bet",
+  "swing_tycoon",
 ];
 
 export const GAME_LABELS: Record<GameId, string> = {
@@ -55,6 +57,7 @@ export const GAME_LABELS: Record<GameId, string> = {
   trading_arena: "Trading Arena",
   rooster_arena: "Rooster Arena",
   bot_bet: "Bot Bet",
+  swing_tycoon: "Swing Tycoon",
 };
 
 // ---------------------------------------------------------------------------

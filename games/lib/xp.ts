@@ -24,6 +24,8 @@ export const XP_TABLE = {
   rooster_battle_loss: 25,
   rooster_create: 50,
   rooster_level_up: 75,
+  swing_tycoon_complete: 75,
+  swing_tycoon_perfect: 200,
 } as const;
 
 type XPSource = keyof typeof XP_TABLE;

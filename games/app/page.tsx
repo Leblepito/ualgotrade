@@ -111,6 +111,18 @@ const TRAINING_GAMES: GameCardData[] = [
       { label: "7 Rounds", color: "bg-red-500/20 text-red-300" },
     ],
   },
+  {
+    href: "/swing-tycoon",
+    title: "Swing Trader Tycoon",
+    icon: "ST",
+    iconGradient: "from-emerald-400 to-cyan-600",
+    description: "Trade a simulated market — buy/sell, drag SL/TP lines, maximize profit in 5 rounds of 60 seconds!",
+    badges: [
+      { label: "Trading Sim", color: "bg-emerald-500/20 text-emerald-300" },
+      { label: "Drag SL/TP", color: "bg-cyan-500/20 text-cyan-300" },
+      { label: "NEW", color: "bg-yellow-500/20 text-yellow-300" },
+    ],
+  },
 ];
 
 export default function GamesPage() {
@@ -191,6 +203,7 @@ export default function GamesPage() {
       case "training": return [{ title: "Training Games", games: TRAINING_GAMES }];
       default: return [
         { title: "RPG & Battle", games: ROOSTER_GAMES },
+        { title: "Training & Simulation", games: TRAINING_GAMES },
         { title: "Betting Games", games: BETTING_GAMES },
         { title: "Pattern Recognition", games: PATTERN_GAMES },
       ];

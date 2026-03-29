@@ -8,6 +8,11 @@ import { getMe, signOut, type MeResult } from "@/lib/auth";
 import { useCoinBalance } from "@/hooks/useCoinBalance";
 import { claimDailyBonus, getWalletHistory } from "@/lib/api";
 import type { Transaction } from "@/lib/types";
+import GlobalProgress from "@/components/games/GlobalProgress";
+import { checkAchievements, type AchievementWithState } from "@/lib/achievements";
+import { getXPState } from "@/lib/xp";
+import { SHOP_ITEMS, ownsItem, purchaseItem, type ShopItem } from "@/lib/shop";
+import { vibrate } from "@/lib/touch";
 
 const TX_LABELS: Record<string, string> = {
   signup_bonus: "Signup Bonus",
@@ -37,6 +42,8 @@ export default function WalletPage() {
   const [bonusError, setBonusError] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [filter, setFilter] = useState<"all" | "earned" | "spent">("all");
+  const [achievements, setAchievements] = useState<AchievementWithState[]>([]);
+  const [shopMsg, setShopMsg] = useState<{ ok: boolean; msg: string } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -55,6 +62,10 @@ export default function WalletPage() {
     if (!me) return;
     getWalletHistory(1, 100).then((r) => setTransactions(r.transactions)).catch(() => {});
   }, [me, wallet?.balance]);
+
+  useEffect(() => {
+    setAchievements(checkAchievements());
+  }, []);
 
   const breakdown = useMemo(() => {
     const cats: Record<string, number> = {};
@@ -87,6 +98,23 @@ export default function WalletPage() {
     } finally {
       setClaiming(false);
     }
+  };
+
+  const handlePurchase = async (item: ShopItem) => {
+    const balance = wallet?.balance ?? 0;
+    const result = await purchaseItem(
+      item.id,
+      balance,
+      async (_amount: number) => {
+        // Client-side shop — server balance syncs via refreshBalance
+        // In production, this should call a /api/shop/purchase endpoint
+        return true;
+      },
+    );
+    vibrate(result.success ? 20 : 10);
+    setShopMsg({ ok: result.success, msg: result.message });
+    if (result.success) refreshBalance();
+    setTimeout(() => setShopMsg(null), 3000);
   };
 
   const handleSignOut = async () => {
@@ -134,7 +162,7 @@ export default function WalletPage() {
             <Link href="/" className="text-xs text-slate-500 hover:text-slate-300 transition-colors mb-3 inline-block">
               &larr; Back to Games
             </Link>
-            <p className="text-xs uppercase tracking-[0.2em] text-yellow-400/80 mb-2">u2Coin Wallet</p>
+            <p className="text-xs uppercase tracking-[0.2em] text-yellow-400/80 mb-2">u2Coin Wallet <span className="text-slate-600 normal-case tracking-normal">(sanal para)</span></p>
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
               <div>
                 <p className="text-4xl sm:text-5xl font-bold text-white tabular-nums">
@@ -197,6 +225,64 @@ export default function WalletPage() {
               </div>
             </section>
           )}
+
+          {/* Cross-Game Progress */}
+          <GlobalProgress coinBalance={wallet?.balance} />
+
+          {/* Achievement Showcase */}
+          {achievements.filter((a) => a.unlocked).length > 0 && (
+            <section className="glass-panel rounded-2xl p-4 sm:p-5 mb-6">
+              <h2 className="text-lg font-semibold text-white mb-3">Achievement Showcase</h2>
+              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                {achievements.filter((a) => a.unlocked).map((a) => (
+                  <div key={a.id} className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-2 text-center" title={a.description}>
+                    <span className="text-2xl block mb-1">{a.icon}</span>
+                    <p className="text-[10px] text-slate-400 truncate">{a.name}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[10px] text-slate-600 mt-2">
+                {achievements.filter((a) => a.unlocked).length}/{achievements.length} unlocked
+              </p>
+            </section>
+          )}
+
+          {/* u2Coin Shop */}
+          <section className="glass-panel rounded-2xl p-4 sm:p-5 mb-6">
+            <h2 className="text-lg font-semibold text-white mb-1">Shop</h2>
+            <p className="text-xs text-slate-500 mb-3">Spend your u2Coin (sanal para) on cosmetic items</p>
+            {shopMsg && (
+              <p className={`text-sm mb-3 ${shopMsg.ok ? "text-emerald-300" : "text-rose-300"}`}>{shopMsg.msg}</p>
+            )}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {SHOP_ITEMS.map((item) => {
+                const owned = ownsItem(item.id);
+                return (
+                  <div key={item.id} className={`rounded-xl border p-3 ${owned ? "border-emerald-500/30 bg-emerald-500/5" : "border-white/[0.06] bg-white/[0.03]"}`}>
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-xl">{item.icon}</span>
+                      <div>
+                        <p className="text-sm font-semibold text-white">{item.name}</p>
+                        <p className="text-[10px] text-slate-400">{item.description}</p>
+                      </div>
+                    </div>
+                    {owned ? (
+                      <span className="text-xs text-emerald-300 font-semibold">Owned</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handlePurchase(item)}
+                        disabled={(wallet?.balance ?? 0) < item.cost}
+                        className="w-full rounded-lg bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border border-yellow-500/30 px-3 py-1.5 text-xs font-bold text-yellow-300 hover:from-yellow-500/30 hover:to-orange-500/30 transition-colors disabled:opacity-40 min-h-[36px]"
+                      >
+                        {item.cost.toLocaleString()} u2Coin
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
 
           {/* Transaction History */}
           <section className="glass-panel rounded-2xl p-4 sm:p-5">

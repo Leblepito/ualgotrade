@@ -70,14 +70,31 @@ hooks/
   useSwarmWebSocket()      # → swarmStatus, signals, killSwitch, wsStatus
   useTradingContext()      # → selectedSymbol, timeframe, botStatus, isDemo
   useI18n()                # → locale, setLocale, t()
-  useBinanceStream()       # Real-time market data
-  useBotEvents()           # Bot lifecycle events
+  useBinanceStream()       # Real-time market data (ticker streams)
+  useBinanceKline()        # Kline/candlestick WebSocket stream with auto-reconnect
+  useBotEvents()           # Bot lifecycle events via SSE (EventSource)
+  useUser()                # SWR hook for authenticated user data (deduping)
+  useCoinBalance()         # u2Coin wallet balance (polls every 30s)
+  useActiveBets()          # Active predictions + bot bets from u2coin system
+  useSMCScanner()          # Smart Money Concepts scanner signals
+  useCorrelationMatrix()   # Top 5 crypto pair correlations
+  useWebSocket()           # Generic low-level WebSocket with reconnect (base hook)
 
 lib/
   auth.ts                  # signIn, signUp, getMe, signOut, refresh
   fetcher.ts               # fetcher<T>(), postApi<T>(), patchApi<T>(), deleteApi<T>()
-  i18n/                    # 6-language translation system
+  design-tokens.ts         # Brand colors, spacing, radius, typography (synced with CSS vars)
+  game-engine.ts           # XP system, daily limits, game IDs, localStorage
+  i18n/                    # 6-language translation system (122KB translations)
   analytics.ts             # Sentry + custom analytics
+  swarm.ts                 # SwarmStatus, TradingSignal fetch functions
+  u2coin-api.ts            # getActivePredictions(), getActiveBotBets(), getWalletBalance()
+  u2coin-types.ts          # Prediction, BotBet, WalletBalance types
+  notifications.ts         # notifySignal() and notification helpers
+  pexels.ts                # Pexels API query catalogs
+  blog-data.ts             # Blog post metadata
+  phaser/                  # Phaser game engine + 8 game scenes
+  rooster-world/           # Rooster World MMORPG (14+ files: breeding, battles, clans)
 
 types/                     # Shared TypeScript type definitions
 e2e/                       # 14 Playwright spec files
@@ -128,6 +145,40 @@ deleteApi<T>(url)                  // DELETE with CSRF
 - AI Engine: proxied through backend or `/api/` BFF routes
 - Error class: `ApiError` with status + message
 
+### BFF API Routes (19 routes)
+| Route | Purpose |
+|-------|---------|
+| `/api/[...proxy]` | Catch-all → .NET backend |
+| `/api/academy` | AI Engine → education content |
+| `/api/binance` | Multi-mirror Binance REST proxy |
+| `/api/bot` | AI Engine → bot status, start/stop, scan |
+| `/api/chat` | Claude + Gemini AI chat (Dr. Wave) |
+| `/api/cowork/positions` | COWORK bridge → bot positions |
+| `/api/cowork/prices` | COWORK bridge → live BTC/ETH prices |
+| `/api/cowork/signals` | COWORK bridge → active signals |
+| `/api/dr-wave` | Dr. Wave mentor (Gemini + Anthropic) |
+| `/api/images` | Pexels API proxy |
+| `/api/marketing` | AI Engine → marketing/analytics |
+| `/api/meshy` | Meshy.ai 3D model generation |
+| `/api/newsletter/subscribe` | Email capture (rate limited) |
+| `/api/predictions` | AI Engine → price predictions |
+| `/api/rooster-world/[...path]` | Backend proxy → Rooster World game |
+| `/api/smc-scanner` | AI Engine → SMC scanner |
+| `/api/strategies` | AI Engine → strategy CRUD + generate + backtest |
+| `/api/swarm` | AI Engine → swarm signals, status |
+| `/api/u2coin` | AI Engine → u2coin economy |
+
+### Middleware
+- `middleware.ts` — COWORK.ARMY CORS bridge for `/api/cowork/*` (preflight + header injection)
+
+### Additional Pages (not in route groups)
+- `/demo` — Demo trading ($10K virtual balance)
+- `/features` — Feature showcase
+- `/onboarding` — 4-step setup wizard
+- `/status` — System status dashboard
+- `/privacy-policy`, `/terms-of-service` — Legal pages
+- `/education/*` — 21 subroutes (academy lessons, arena, games, kids, school, wallet)
+
 ## Internationalization (i18n)
 - 6 languages: `en`, `tr`, `th`, `ar` (RTL), `ru`, `zh`
 - Stored in `localStorage` as `u2algo_locale`
@@ -176,7 +227,40 @@ npm run test:e2e:headed         # Playwright with browser
 ## Animations (globals.css)
 Available utility classes:
 - `.animate-fade-in`, `.animate-slide-up`, `.animate-slide-in`
-- `.animate-glow-pulse`, `.animate-glow-border`
+- `.animate-glow-pulse`, `.animate-glow-border`, `.animate-cta-glow`
 - `.animate-shimmer` (skeleton loading)
-- `.animate-stagger-in`, `.animate-count-up`
+- `.animate-stagger-in`, `.animate-count-up`, `.animate-live-dot`
 - All respect `@media (prefers-reduced-motion: reduce)`
+
+## Contextual CSS Palettes (globals.css :root)
+```css
+/* Landing cinematic */  --u2-hero-gradient-start/mid/end, --u2-hero-glow, --u2-hero-accent
+/* Education warm */     --u2-edu-surface, --u2-edu-accent, --u2-edu-warm, --u2-edu-fun
+/* Trading pro */        --u2-trade-surface, --u2-trade-grid, --u2-trade-bullish/bearish
+```
+
+## Recent Additions (Phase 0-1 Redesign)
+- `lib/design-tokens.ts` — TS constants: colors, spacing, radius, typography, effects, tw class helpers
+- `components/shared/GlassCard.tsx` — Reusable glassmorphism card wrapper (server component)
+- `components/trading/RiskGauge.tsx` → `DrawdownGauge` — Radial SVG arc for bot drawdown (ARIA role="meter")
+- Landing page: SocialProofStrip (hero), cta-glow animation, NewsletterCapture + RiskDisclaimer wired
+- Bot page: live drawdown fetch, glassmorphism panels, DrawdownGauge in header
+- Signals page: confidence range slider (0-100%), staggered fade-in, signal count badge
+- Dashboard: sparkline SVG in account card, glow hover on trades table, useId() gradient IDs
+
+## API Route Template
+```typescript
+// app/api/[feature]/route.ts
+export const dynamic = "force-dynamic";
+const isRailway = !!(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID);
+const AI_ENGINE_URL = process.env.AI_ENGINE_URL ||
+  (isRailway ? "http://ai-engine.railway.internal:8000" : "http://localhost:8000");
+// GET/POST with AbortSignal.timeout(10_000), error → 503
+```
+
+## DOKUNMA (Baska terminal'in sorumlulugunda)
+- `ai-engine/` → AI-ENGINE terminal'i
+- `backend/` → BACKEND terminal'i
+- `games/` → GAMES terminal'i
+- `school/` → SCHOOL terminal'i
+- `office/` → Supervisor sistemi
