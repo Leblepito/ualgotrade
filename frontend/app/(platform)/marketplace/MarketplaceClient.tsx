@@ -157,6 +157,7 @@ export default function MarketplaceClient() {
           </h1>
           <p className="text-sm text-slate-400">
             Discover, compare, and deploy community-built trading strategies.
+            <span className="ml-2 text-[10px] text-slate-500 tabular-nums">{STRATEGIES.length} strategies available</span>
           </p>
         </div>
 
@@ -192,7 +193,7 @@ export default function MarketplaceClient() {
       </div>
 
       {/* Filter Row */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-white/[0.02] backdrop-blur-sm border border-white/[0.04]">
         {/* Category */}
         <div className="flex items-center gap-1.5">
           <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold mr-1">Category</span>
@@ -255,10 +256,11 @@ export default function MarketplaceClient() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((strategy) => (
+          {filtered.map((strategy, i) => (
             <div
               key={strategy.id}
-              className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-5 flex flex-col hover:border-[#00f0ff]/20 transition-all duration-300 group"
+              className="rounded-xl border border-white/[0.06] bg-white/[0.03] backdrop-blur-sm p-5 flex flex-col hover:border-[#00f0ff]/20 transition-all duration-300 group animate-fade-in"
+              style={{ animationDelay: `${Math.min(i * 60, 360)}ms`, animationFillMode: "backwards" }}
             >
               {/* Top: icon + name + badge */}
               <div className="flex items-start gap-3 mb-3">

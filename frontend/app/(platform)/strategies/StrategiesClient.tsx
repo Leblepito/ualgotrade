@@ -63,9 +63,16 @@ export default function StrategiesClient() {
               <span className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
               Strategy Workspace
             </div>
-            <h1 className="text-white font-display text-2xl sm:text-3xl font-bold">
-              AI Strategies
-            </h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-white font-display text-2xl sm:text-3xl font-bold">
+                AI Strategies
+              </h1>
+              {strategies.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-[#00f0ff]/10 border border-[#00f0ff]/20 text-[10px] font-bold text-[#00f0ff] tabular-nums">
+                  {strategies.length} total
+                </span>
+              )}
+            </div>
             <p className="text-slate-400 text-sm mt-1">
               Create, backtest, and deploy AI-powered trading strategies
             </p>
@@ -83,7 +90,7 @@ export default function StrategiesClient() {
 
         {/* Filters */}
         {strategies.length > 0 && (
-          <div className="flex items-center gap-2 mb-6 overflow-x-auto pb-1">
+          <div className="flex items-center gap-2 mb-6 overflow-x-auto pb-1 p-2 rounded-xl bg-white/[0.02] backdrop-blur-sm border border-white/[0.04]">
             {FILTERS.map((f) => (
               <button
                 key={f.id}
@@ -163,8 +170,14 @@ export default function StrategiesClient() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filtered.map((s) => (
-              <StrategyCard key={s.id} strategy={s} />
+            {filtered.map((s, i) => (
+              <div
+                key={s.id}
+                className="animate-fade-in"
+                style={{ animationDelay: `${Math.min(i * 60, 360)}ms`, animationFillMode: "backwards" }}
+              >
+                <StrategyCard strategy={s} />
+              </div>
             ))}
           </div>
         )}

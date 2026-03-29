@@ -87,7 +87,7 @@ export default function BacktestPageClient() {
               <BarChart3 className="w-5 h-5 text-[#00f0ff]" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-white">Backtest Engine</h1>
+              <h1 className="text-2xl font-bold text-white font-display">Backtest Engine</h1>
               <p className="text-sm text-slate-400">
                 Test strategies on historical data before risking capital
               </p>
@@ -99,7 +99,7 @@ export default function BacktestPageClient() {
         <div className="flex flex-col lg:flex-row gap-6">
           {/* Left Panel — Configuration (~35%) */}
           <div className="w-full lg:w-[35%] shrink-0">
-            <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-5 space-y-5 sticky top-24">
+            <div className="rounded-xl bg-white/[0.03] backdrop-blur-sm border border-white/[0.06] p-5 space-y-5 sticky top-24">
               <h2 className="text-sm font-semibold text-white flex items-center gap-2">
                 <Play className="w-4 h-4 text-[#00f0ff]" />
                 Configuration
@@ -178,20 +178,29 @@ export default function BacktestPageClient() {
                 />
               </div>
 
-              {/* Risk Per Trade */}
+              {/* Risk Per Trade — Slider */}
               <div className="space-y-1.5">
-                <label className="text-[11px] uppercase tracking-wider text-slate-500 font-medium">
-                  Risk Per Trade
-                </label>
-                <select
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] uppercase tracking-wider text-slate-500 font-medium">
+                    Risk Per Trade
+                  </label>
+                  <span className="text-xs font-bold text-[#00f0ff] tabular-nums">{riskPercent}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={5}
+                  step={1}
                   value={riskPercent}
                   onChange={(e) => setRiskPercent(e.target.value as RiskPercent)}
-                  className="w-full rounded-lg bg-white/[0.04] border border-white/[0.08] text-sm text-white px-3 py-2.5 focus:outline-none focus:border-[#00f0ff]/40 transition-colors appearance-none cursor-pointer"
-                >
-                  <option value="1" className="bg-slate-900 text-white">1%</option>
-                  <option value="2" className="bg-slate-900 text-white">2%</option>
-                  <option value="5" className="bg-slate-900 text-white">5%</option>
-                </select>
+                  className="w-full h-1.5 rounded-full appearance-none cursor-pointer accent-[#00f0ff]"
+                  style={{
+                    background: `linear-gradient(to right, #00f0ff ${((Number(riskPercent) - 1) / 4) * 100}%, rgba(255,255,255,0.06) ${((Number(riskPercent) - 1) / 4) * 100}%)`,
+                  }}
+                />
+                <div className="flex justify-between text-[9px] text-slate-500">
+                  <span>1%</span><span>2%</span><span>3%</span><span>4%</span><span>5%</span>
+                </div>
               </div>
 
               {/* Run Button */}
@@ -255,12 +264,28 @@ export default function BacktestPageClient() {
                   period={`${startDate.replace(/-/g, "/")} \u2192 ${endDate.replace(/-/g, "/")}`}
                 />
 
+                {/* Key Metrics */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    { label: "Sharpe Ratio", value: "2.14", color: "text-[#00f0ff]" },
+                    { label: "Sortino Ratio", value: "3.21", color: "text-[#00ff88]" },
+                    { label: "Max Drawdown", value: "-8.4%", color: "text-[#ff3366]" },
+                    { label: "Profit Factor", value: "2.67", color: "text-[#ffaa00]" },
+                  ].map((m) => (
+                    <div key={m.label} className="rounded-xl bg-white/[0.03] backdrop-blur-sm border border-white/[0.06] p-4 text-center">
+                      <div className="text-[10px] text-slate-500 uppercase tracking-wider mb-1">{m.label}</div>
+                      <div className={`text-xl font-bold tabular-nums ${m.color}`}>{m.value}</div>
+                    </div>
+                  ))}
+                </div>
+
                 {/* Trade List Table */}
-                <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
-                  <div className="px-5 py-3 border-b border-white/[0.06]">
-                    <h3 className="text-sm font-semibold text-white">
+                <div className="rounded-xl bg-white/[0.03] backdrop-blur-sm border border-white/[0.06] overflow-hidden">
+                  <div className="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-white font-display">
                       Trade History
                     </h3>
+                    <span className="text-[10px] text-slate-500 tabular-nums">{MOCK_TRADES.length} trades</span>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
@@ -279,7 +304,7 @@ export default function BacktestPageClient() {
                         {MOCK_TRADES.map((trade, idx) => (
                           <tr
                             key={idx}
-                            className="border-b border-white/[0.04] hover:bg-white/[0.02] transition-colors"
+                            className="border-b border-white/[0.04] hover:bg-white/[0.04] hover:shadow-[inset_0_0_0_1px_rgba(0,240,255,0.06)] transition-all duration-150"
                           >
                             <td className="px-4 py-2.5 text-slate-300 font-mono text-xs">
                               {trade.date}
