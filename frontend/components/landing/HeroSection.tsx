@@ -10,6 +10,9 @@ import {
   Lock,
   TrendingUp,
   TrendingDown,
+  Users,
+  BarChart3,
+  Brain,
 } from "lucide-react";
 import { MeshGradient } from "@/components/shared/MeshGradient";
 import { ScrollReveal } from "@/components/shared/ScrollReveal";
@@ -39,6 +42,12 @@ const BADGES = [
   { icon: Shield, label: "24/7 AI Monitoring", delay: 600 },
   { icon: Zap, label: "0.03s Execution", delay: 800 },
   { icon: Lock, label: "256-bit Encrypted", delay: 1000 },
+];
+
+const SOCIAL_PROOF = [
+  { icon: Users, value: "2,400+", label: "Active Traders", color: "text-[#00f0ff]" },
+  { icon: Brain, value: "15K+", label: "AI Strategies", color: "text-[#a855f7]" },
+  { icon: BarChart3, value: "50K+", label: "Backtests Run", color: "text-[#00ff88]" },
 ];
 
 /* ─── Particle dot field (canvas-based) ──────────────── */
@@ -222,6 +231,36 @@ function FloatingBadge({
   );
 }
 
+/* ─── Social proof strip ────────────────────────────── */
+function SocialProofStrip({ mounted }: { mounted: boolean }) {
+  return (
+    <div
+      className={`
+        mt-10 flex flex-wrap items-center justify-center gap-6 sm:gap-10
+        transition-all duration-700 delay-[600ms]
+        ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"}
+      `}
+    >
+      {SOCIAL_PROOF.map((item) => {
+        const Icon = item.icon;
+        return (
+          <div key={item.label} className="flex items-center gap-2.5">
+            <Icon className={`w-4 h-4 ${item.color} opacity-70`} strokeWidth={1.5} />
+            <div className="flex flex-col">
+              <span className={`text-lg sm:text-xl font-bold font-mono-nums ${item.color}`}>
+                {item.value}
+              </span>
+              <span className="text-[10px] text-slate-500 uppercase tracking-wider">
+                {item.label}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ═══════════════════════════════════════════════════════
    HeroSection — dramatic, full-viewport landing hero
    ═══════════════════════════════════════════════════════ */
@@ -235,21 +274,7 @@ export function HeroSection() {
 
   return (
     <section className="relative min-h-[calc(100vh-64px)] flex flex-col overflow-hidden bg-black">
-      {/* Keyframes — injected once */}
-      <style
-        dangerouslySetInnerHTML={{
-          __html: `
-            @keyframes hero-ticker-scroll {
-              0% { transform: translateX(0); }
-              100% { transform: translateX(-50%); }
-            }
-            @keyframes hero-gradient-x {
-              0%, 100% { background-position: 0% 50%; }
-              50% { background-position: 100% 50%; }
-            }
-          `,
-        }}
-      />
+      {/* Keyframes defined in globals.css: hero-ticker-scroll, hero-gradient-x, cta-glow */}
 
       {/* Background layers */}
       <MeshGradient className="z-0" />
@@ -330,18 +355,17 @@ export function HeroSection() {
             ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}
           `}
         >
-          {/* Primary gradient CTA */}
+          {/* Primary gradient CTA — animated glow */}
           <Link
             href="/auth"
             className="
               group relative inline-flex items-center gap-2 px-7 py-3.5
               bg-gradient-to-r from-[#00f0ff] to-[#0080ff]
               text-white font-semibold text-sm rounded-xl
-              shadow-lg shadow-[#00f0ff]/25
-              hover:shadow-xl hover:shadow-[#00f0ff]/30
               hover:brightness-110
               transition-all duration-300
               active:scale-[0.97]
+              animate-cta-glow
             "
           >
             Start Free Demo
@@ -378,6 +402,9 @@ export function HeroSection() {
             ))}
           </div>
         </ScrollReveal>
+
+        {/* Social proof numbers */}
+        <SocialProofStrip mounted={mounted} />
       </div>
 
       {/* Ticker strip anchored to bottom */}
