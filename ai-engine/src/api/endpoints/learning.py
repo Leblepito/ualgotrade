@@ -18,7 +18,7 @@ async def get_symbol_insights(
     request: Request,
     symbol: str,
     lookback_days: int = Query(30, ge=1, le=365, description="Lookback period in days"),
-):
+) -> dict:
     """Get AI learning insights for a specific symbol.
 
     Returns aggregated lessons: stop categories, regime breakdown,
@@ -37,7 +37,7 @@ async def get_symbol_insights(
 
 @router.get("/performance")
 @limiter.limit("30/minute")
-async def get_learning_performance(request: Request):
+async def get_learning_performance(request: Request) -> dict:
     """Get overall AI learning loop performance metrics.
 
     Returns: total lessons, velocity, top symbols, category distribution,

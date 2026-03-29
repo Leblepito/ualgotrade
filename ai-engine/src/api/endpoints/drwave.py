@@ -29,7 +29,7 @@ class DrWaveHintRequest(BaseModel):
 
 @router.post("/ask")
 @limiter.limit("10/minute")
-async def drwave_ask(request: Request, body: DrWaveAskRequest):
+async def drwave_ask(request: Request, body: DrWaveAskRequest) -> dict:
     """Ask Dr. Wave a trading/education question.
 
     Uses Gemini AI with template fallback for reliability.
@@ -49,7 +49,7 @@ async def drwave_ask(request: Request, body: DrWaveAskRequest):
 
 @router.post("/hint")
 @limiter.limit("10/minute")
-async def drwave_hint(request: Request, body: DrWaveHintRequest):
+async def drwave_hint(request: Request, body: DrWaveHintRequest) -> dict:
     """Get a progressive hint for a wrong quiz answer.
 
     hint_level: 1 = subtle, 2 = medium, 3 = direct explanation.
@@ -70,7 +70,7 @@ async def drwave_hint(request: Request, body: DrWaveHintRequest):
 
 @router.get("/explain/{concept}")
 @limiter.limit("10/minute")
-async def drwave_explain(request: Request, concept: str, language: str = "en"):
+async def drwave_explain(request: Request, concept: str, language: str = "en") -> dict:
     """Get a detailed explanation of a trading concept.
 
     Known concepts: rsi, macd, bollinger-bands, elliott-wave, fibonacci, smc,

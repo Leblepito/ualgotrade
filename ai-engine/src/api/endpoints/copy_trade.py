@@ -28,7 +28,7 @@ async def analyze_leader(
     request: Request,
     user_id: str,
     lookback_days: int = Query(90, ge=7, le=365, description="Analysis lookback period in days"),
-):
+) -> dict:
     """Analyze a leader trader's performance.
 
     Returns: win_rate, profit_factor, sharpe_ratio, max_drawdown, risk_score (1-10), grade (A-F).
@@ -43,7 +43,7 @@ async def analyze_leader(
 
 @router.post("/generate-signal")
 @limiter.limit("30/minute")
-async def generate_copy_signal(request: Request, body: CopySignalRequest):
+async def generate_copy_signal(request: Request, body: CopySignalRequest) -> dict:
     """Generate a copy-trade signal from a leader's trade.
 
     Applies follower position sizing with risk management:

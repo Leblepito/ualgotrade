@@ -18,7 +18,7 @@ router = APIRouter()
 
 @router.get("/v2/{symbol}")
 @limiter.limit("30/minute")
-async def get_signal_v2(request: Request, symbol: str):
+async def get_signal_v2(request: Request, symbol: str) -> dict:
     """Generate an enriched signal using multi-TF confluence.
 
     Checks 1h RSI + 4h MACD + 1d trend. Confidence based on alignment:
@@ -36,7 +36,7 @@ async def get_signal_v2(request: Request, symbol: str):
 
 @router.post("/anomaly/detect/{symbol}")
 @limiter.limit("30/minute")
-async def detect_anomalies(request: Request, symbol: str):
+async def detect_anomalies(request: Request, symbol: str) -> dict:
     """Detect market anomalies for a symbol.
 
     Checks: volume spike (3x avg), BB deviation (%B outside 0-1),
@@ -54,7 +54,7 @@ async def detect_anomalies(request: Request, symbol: str):
 
 @router.get("/performance/metrics")
 @limiter.limit("30/minute")
-async def get_performance_metrics(request: Request):
+async def get_performance_metrics(request: Request) -> dict:
     """Get aggregate agent performance metrics.
 
     Returns: total signals, hit rate, avg confidence, best agent,
@@ -74,7 +74,7 @@ async def get_agent_performance(
     request: Request,
     agent_name: str,
     lookback_days: int = Query(30, ge=1, le=365),
-):
+) -> dict:
     """Get detailed performance for a specific agent.
 
     Returns: accuracy, win rate, vote distribution, approved wins/losses.

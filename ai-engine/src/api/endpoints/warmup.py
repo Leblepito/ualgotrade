@@ -25,7 +25,7 @@ def record_startup_time() -> None:
 
 
 @router.get("/warmup")
-async def warmup():
+async def warmup() -> dict:
     """Warmup endpoint for Railway cold start mitigation.
 
     Touch key services to ensure they're loaded:
@@ -77,6 +77,6 @@ async def warmup():
 
 
 @router.get("/cache/stats")
-async def get_cache_stats():
+async def get_cache_stats() -> dict:
     """Return cache hit/miss statistics."""
     return cache.stats()
