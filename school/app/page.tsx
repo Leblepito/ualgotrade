@@ -50,6 +50,7 @@ const lessons = [
       "Identify regular and hidden divergence patterns.",
       "Combine divergence with trend analysis for entries.",
     ],
+    href: "/modules/macd-mastery",
   },
   {
     title: "Risk Management",
@@ -88,6 +89,18 @@ const lessons = [
     href: "/modules/portfolio-theory",
   },
   {
+    title: "Multi-Timeframe Analysis",
+    level: "Intermediate",
+    icon: "TF",
+    color: "blue",
+    items: [
+      "Learn top-down analysis from weekly to 15-minute charts.",
+      "Score timeframe alignment for high-probability setups.",
+      "Time entries using higher TF trend + lower TF triggers.",
+    ],
+    href: "/modules/multi-timeframe",
+  },
+  {
     title: "Market Structure: MSB / OB / BB",
     level: "Advanced",
     icon: "SMC",
@@ -106,6 +119,7 @@ const COLOR_MAP: Record<string, { badge: string; icon: string }> = {
   purple: { badge: "border-purple-400/40 bg-purple-500/10 text-purple-200", icon: "from-purple-400 to-pink-500" },
   emerald: { badge: "border-emerald-400/40 bg-emerald-500/10 text-emerald-200", icon: "from-emerald-400 to-teal-500" },
   rose: { badge: "border-rose-400/40 bg-rose-500/10 text-rose-200", icon: "from-rose-400 to-red-500" },
+  blue: { badge: "border-blue-400/40 bg-blue-500/10 text-blue-200", icon: "from-blue-400 to-indigo-500" },
 };
 
 type AuthMode = "signin" | "signup";
@@ -179,7 +193,7 @@ export default function SchoolPage() {
           <section className="glass-panel rounded-2xl sm:rounded-3xl p-5 sm:p-7 mb-6 sm:mb-8 animate-fade-in">
             <p className="text-xs sm:text-sm uppercase tracking-[0.2em] text-cyan-300/80 mb-2">U2Algo Academy</p>
             <h1 className="font-space text-2xl sm:text-4xl font-bold text-white leading-tight">
-              Trading School: <span className="text-gradient">7 Core Modules</span>
+              Trading School: <span className="text-gradient">9 Core Modules</span>
             </h1>
             <p className="mt-3 text-sm sm:text-base text-slate-300 max-w-3xl">
               Master support &amp; resistance, Fibonacci, Elliott Waves, divergence, risk management, portfolio theory, and Smart Money Concepts.
@@ -294,8 +308,8 @@ export default function SchoolPage() {
               <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {lessons.map((lesson) => {
                   const colors = COLOR_MAP[lesson.color] ?? COLOR_MAP.cyan;
-                  return (
-                    <article key={lesson.title} className="relative glass-card rounded-2xl p-4 sm:p-5 overflow-hidden">
+                  const card = (
+                    <article key={lesson.title} className={`relative glass-card rounded-2xl p-4 sm:p-5 overflow-hidden${lesson.href && isPaid ? " hover:border-white/20 transition-colors" : ""}`}>
                       {!isPaid ? (
                         <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center z-10">
                           <span className="rounded-full border border-white/20 px-3 py-1 text-xs font-semibold text-slate-200">
@@ -323,8 +337,15 @@ export default function SchoolPage() {
                           </li>
                         ))}
                       </ul>
+                      {lesson.href && isPaid ? (
+                        <p className="mt-3 text-xs text-cyan-400/70">Click to start &rarr;</p>
+                      ) : null}
                     </article>
                   );
+                  if (lesson.href && isPaid) {
+                    return <a key={lesson.title} href={lesson.href} className="block no-underline">{card}</a>;
+                  }
+                  return card;
                 })}
               </section>
             </div>
