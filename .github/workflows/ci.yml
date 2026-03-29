@@ -18,8 +18,10 @@ jobs:
         run: dotnet restore backend/src/FinancePlatform.API/FinancePlatform.API.csproj
       - name: Build
         run: dotnet build backend/src/FinancePlatform.API/FinancePlatform.API.csproj --no-restore --configuration Release
-      - name: Test
-        run: dotnet test backend/src/FinancePlatform.Tests/FinancePlatform.Tests.csproj --no-restore --verbosity normal
+      - name: Unit tests
+        run: dotnet test backend/src/FinancePlatform.Tests/FinancePlatform.Tests.csproj --no-restore --verbosity normal --filter "FullyQualifiedName!~E2E"
+      - name: E2E tests
+        run: dotnet test backend/src/FinancePlatform.Tests/FinancePlatform.Tests.csproj --no-restore --verbosity normal --filter "FullyQualifiedName~E2E"
 
   build-frontend:
     runs-on: ubuntu-latest

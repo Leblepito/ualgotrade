@@ -383,7 +383,8 @@ if (string.IsNullOrEmpty(stripeOpts?.WebhookSecret))
 app.UseMiddleware<FinancePlatform.API.Middleware.ExceptionHandlerMiddleware>();
 app.UseMiddleware<FinancePlatform.API.Middleware.SecurityHeadersMiddleware>();
 
-// Run database migrations
+// Run database migrations (skip in Testing environment — no real DB)
+if (!app.Environment.IsEnvironment("Testing"))
 {
     var dataSource = app.Services.GetService<Npgsql.NpgsqlDataSource>();
     if (dataSource != null)
@@ -397,17 +398,17 @@ app.UseMiddleware<FinancePlatform.API.Middleware.SecurityHeadersMiddleware>();
 
         await FinancePlatform.API.Helpers.MigrationRunner.RunMigrationsAsync(dataSource, migrationsPath);
     }
+
+    // Ensure wallet + purchase tables exist on startup (fallback — uses CREATE TABLE IF NOT EXISTS)
+    using (var scope = app.Services.CreateScope())
+    {
+        var wallet = scope.ServiceProvider.GetRequiredService<FinancePlatform.API.Services.WalletService>();
+        await wallet.EnsureTablesAsync();
+        await wallet.EnsurePurchaseTableAsync();
+    }
 }
 
-// Ensure wallet + purchase tables exist on startup (fallback — uses CREATE TABLE IF NOT EXISTS)
-using (var scope = app.Services.CreateScope())
-{
-    var wallet = scope.ServiceProvider.GetRequiredService<FinancePlatform.API.Services.WalletService>();
-    await wallet.EnsureTablesAsync();
-    await wallet.EnsurePurchaseTableAsync();
-}
-
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
     app.UseSwagger();
     app.UseSwaggerUI();
@@ -510,3 +511,6 @@ app.Map("/ws/swarm", async (HttpContext context) =>
 app.MapControllers();
 
 app.Run();
+
+// Required for WebApplicationFactory<Program> in integration tests
+public partial class Program { }

@@ -9,6 +9,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
+using Npgsql;
 
 namespace FinancePlatform.Tests.Controllers;
 
@@ -50,7 +51,9 @@ public class AccountControllerTests
         ClaimsPrincipal? user = null)
     {
         var repoMock = new Mock<IAuthRepository>();
-        var controller = new AccountController(repoMock.Object);
+        var ds = new NpgsqlDataSourceBuilder("Host=localhost;Database=test").Build();
+        var hasherMock = new Mock<Microsoft.AspNetCore.Identity.IPasswordHasher<AuthService.PasswordHasherUser>>();
+        var controller = new AccountController(repoMock.Object, ds, hasherMock.Object);
 
         var httpContext = new DefaultHttpContext
         {

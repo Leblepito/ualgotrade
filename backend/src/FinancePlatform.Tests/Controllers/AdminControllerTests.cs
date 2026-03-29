@@ -8,6 +8,8 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace FinancePlatform.Tests.Controllers;
 
@@ -15,11 +17,12 @@ public sealed class AdminControllerTests
 {
     private readonly Mock<PostgresAuthRepository> _repoMock;
     private readonly AdminController _sut;
+    private static readonly NpgsqlDataSource TestDs = new NpgsqlDataSourceBuilder("Host=localhost;Database=test").Build();
 
     public AdminControllerTests()
     {
-        _repoMock = new Mock<PostgresAuthRepository>();
-        _sut = new AdminController(_repoMock.Object);
+        _repoMock = new Mock<PostgresAuthRepository>(TestDs) { CallBase = false };
+        _sut = new AdminController(_repoMock.Object, TestDs);
 
         // Set up an admin user
         SetAdminUser();

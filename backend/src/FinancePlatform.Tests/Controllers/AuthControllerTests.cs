@@ -5,9 +5,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using FinancePlatform.API.Auth;
 using FinancePlatform.API.Controllers;
+using FinancePlatform.API.Services;
+using FinancePlatform.Infrastructure.Security;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 
@@ -31,7 +34,15 @@ public class AuthControllerTests
     {
         var authMock = new Mock<IAuthService>();
         var options = Options.Create(DefaultOptions());
-        var controller = new AuthController(authMock.Object, options);
+        var jwt = new JwtTokenService(options);
+        var repoMock = new Mock<IAuthRepository>();
+        var twoFactorMock = new Mock<ITwoFactorService>();
+        var encryptionMock = new Mock<IEncryptionService>();
+        var emailMock = new Mock<IEmailService>();
+        var loggerMock = new Mock<ILogger<AuthController>>();
+        var controller = new AuthController(
+            authMock.Object, options, jwt, repoMock.Object,
+            twoFactorMock.Object, encryptionMock.Object, emailMock.Object, loggerMock.Object);
 
         var httpContext = new DefaultHttpContext();
         httpContext.Response.Body = new System.IO.MemoryStream();
