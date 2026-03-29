@@ -364,6 +364,7 @@ export default function RoosterArenaPage() {
                   Create your rooster, customize its stats, and battle AI opponents.
                   Every move maps to a real trading concept — learn RSI, Bollinger Bands,
                   and more by fighting your way to the top.
+                  <span className="text-slate-500"> (u2Coin bets = sanal para)</span>
                 </p>
               </section>
 

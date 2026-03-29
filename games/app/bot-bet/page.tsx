@@ -144,6 +144,7 @@ export default function BotBetPage() {
             </h1>
             <p className="mt-2 text-sm text-slate-300">
               Will the bot&apos;s trade be a winner or loser? Bet on the outcome and win 2.0x your stake.
+              <span className="text-slate-500"> (u2Coin — sanal para)</span>
             </p>
           </section>
 

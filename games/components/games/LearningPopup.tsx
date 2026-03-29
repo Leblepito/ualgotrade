@@ -35,7 +35,7 @@ const GAME_LEARNING: Record<string, LearningContent> = {
     body: "Bollinger Bandi = SMA(20) ± 2 standart sapma. Squeeze (daralan bant) = dusuk volatilite, patlama beklenir. Expansion (genisleyen bant) = yuksek volatilite, trend baslamis.",
     example: "Squeeze → Expansion yukariya = guclu yukselis trendi",
     schoolLink: "/education/school",
-    schoolLabel: "Fibonacci Retracements modulu",
+    schoolLabel: "Bollinger Bands modulu",
   },
   swing_tycoon: {
     title: "Swing Trading Nedir?",

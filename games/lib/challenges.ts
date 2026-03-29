@@ -88,10 +88,10 @@ export function getWeeklyChallenges(): Challenge[] {
     {
       id: "join_3_tournaments",
       title: "Tournament Warrior",
-      description: "Join 3 tournaments this week",
+      description: "Join both tournaments this week",
       icon: "🏆",
       reward: 150,
-      target: 3,
+      target: 2,
       getProgress: () => {
         const tournaments = getActiveTournaments();
         return tournaments.filter((t) => hasJoined(t.id)).length;

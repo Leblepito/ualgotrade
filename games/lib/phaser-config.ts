@@ -19,7 +19,7 @@ export const DEFAULT_CONFIG: Phaser.Types.Core.GameConfig = {
   parent: "phaser-container",
   backgroundColor: "#0a0e17",
   scale: {
-    mode: Phaser.Scale.RESIZE,
+    mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   physics: {

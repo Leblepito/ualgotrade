@@ -255,7 +255,7 @@ export default function TradingArenaPage() {
             <Link href="/" className="text-xs text-slate-500 hover:text-slate-300 transition-colors mb-3 inline-block">&larr; Back to Games</Link>
             <p className="text-xs uppercase tracking-[0.2em] text-orange-300/80 mb-2">Rooster Battle + Trading</p>
             <h1 className="font-space text-2xl sm:text-3xl font-bold text-white">Trading <span className="text-gradient">Arena</span></h1>
-            <p className="mt-2 text-sm text-slate-300">Read the market scenario, make your trading decision, watch the rooster battle unfold!</p>
+            <p className="mt-2 text-sm text-slate-300">Read the market scenario, make your trading decision, watch the rooster battle unfold! <span className="text-slate-500">(u2Coin — sanal para)</span></p>
           </section>
 
           {gameState === "menu" && (

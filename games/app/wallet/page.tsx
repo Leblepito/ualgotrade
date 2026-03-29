@@ -273,7 +273,7 @@ export default function WalletPage() {
                         type="button"
                         onClick={() => handlePurchase(item)}
                         disabled={(wallet?.balance ?? 0) < item.cost}
-                        className="w-full rounded-lg bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border border-yellow-500/30 px-3 py-1.5 text-xs font-bold text-yellow-300 hover:from-yellow-500/30 hover:to-orange-500/30 transition-colors disabled:opacity-40 min-h-[36px]"
+                        className="w-full rounded-lg bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border border-yellow-500/30 px-3 py-2 text-xs font-bold text-yellow-300 hover:from-yellow-500/30 hover:to-orange-500/30 transition-colors disabled:opacity-40 min-h-[44px]"
                       >
                         {item.cost.toLocaleString()} u2Coin
                       </button>
