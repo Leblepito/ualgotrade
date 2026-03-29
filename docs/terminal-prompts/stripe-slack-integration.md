@@ -30,10 +30,19 @@ u2Algo.com bir AI-powered crypto trading platformu. 5 servis var: frontend, back
 - Backend'de StripeController zaten var (`/api/stripe/checkout`, `/api/stripe/webhook`)
 
 ### Slack Mevcut Durum
-- Workspace aktif, MCP tool'ları mevcut
-- Kanal oluşturma MCP'de YOK — manuel oluşturulacak
-- Oluşturulacak kanallar: #payments, #trading-signals, #bot-status, #daily-summary, #game-achievements, #education
-- Kanal oluştuktan sonra: send_message, create_canvas, schedule_message kullanılabilir
+- Workspace: **leblepito.slack.com** (aktif)
+- 7 kanal oluşturuldu, hoşgeldin mesajları gönderildi
+
+#### Slack Kanal ID'leri (WEBHOOK / API İÇİN KULLAN)
+| Kanal | Channel ID | Amaç |
+|-------|-----------|------|
+| #u2algo | `C0APXBHTTG9` | Ana geliştirme kanalı |
+| #u2-payments | `C0AQCNJFX24` | Stripe ödeme bildirimleri |
+| #u2-trading-signals | `C0AP31D1KPH` | AI sinyal onayları |
+| #u2-bot-status | `C0AQCN5SPUY` | Bot durum + kill switch uyarıları |
+| #u2-daily-summary | `C0APC37EC7M` | Günlük piyasa özeti (20:00 UTC) |
+| #u2-game-achievements | `C0APC38JM6X` | Oyun başarıları |
+| #u2-education | `C0AP31FNM4P` | Quiz + sertifika bildirimleri |
 
 ### Plan Gating (mevcut)
 ```
