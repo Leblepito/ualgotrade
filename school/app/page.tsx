@@ -4,7 +4,10 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
 import DrWaveChat from "@/components/DrWaveChat";
+import ModuleCard from "@/components/ModuleCard";
+import LevelBadge from "@/components/LevelBadge";
 import { getMe, signIn, signOut, signUp, type MeResult } from "@/lib/auth";
+import { getAllModuleLockInfo, type ModuleLockInfo } from "@/lib/module-lock";
 
 const lessons = [
   {
@@ -159,6 +162,14 @@ export default function SchoolPage() {
   const [error, setError] = useState<string | null>(null);
   const [drWaveOpen, setDrWaveOpen] = useState(false);
 
+  // Build lock info map for module cards
+  const lockInfoMap = useMemo(() => {
+    const infos = getAllModuleLockInfo();
+    const map = new Map<string, ModuleLockInfo>();
+    for (const info of infos) map.set(info.moduleId, info);
+    return map;
+  }, [me]);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -290,10 +301,19 @@ export default function SchoolPage() {
             <div className="space-y-4 sm:space-y-5">
               <section className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-white font-semibold">{userLabel || "U2Algo Member"}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-white font-semibold">{userLabel || "U2Algo Member"}</p>
+                    <LevelBadge size="sm" />
+                  </div>
                   <p className="text-xs sm:text-sm text-slate-400">Current plan: {planLabel}</p>
                 </div>
                 <div className="flex items-center gap-2">
+                  <a
+                    href="/dashboard"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/10 bg-white/5 text-sm font-semibold text-slate-200 hover:bg-white/10 transition-colors"
+                  >
+                    📊 Dashboard
+                  </a>
                   <a
                     href="/certificates"
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/10 bg-white/5 text-sm font-semibold text-slate-200 hover:bg-white/10 transition-colors"
@@ -338,44 +358,21 @@ export default function SchoolPage() {
               <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {lessons.map((lesson) => {
                   const colors = COLOR_MAP[lesson.color] ?? COLOR_MAP.cyan;
-                  const card = (
-                    <article key={lesson.title} className={`relative glass-card rounded-2xl p-4 sm:p-5 overflow-hidden${lesson.href && isPaid ? " hover:border-white/20 transition-colors" : ""}`}>
-                      {!isPaid ? (
-                        <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center z-10">
-                          <span className="rounded-full border border-white/20 px-3 py-1 text-xs font-semibold text-slate-200">
-                            Locked
-                          </span>
-                        </div>
-                      ) : null}
-
-                      <div className="flex items-center justify-between gap-3 mb-3">
-                        <div className="flex items-center gap-2">
-                          <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${colors.icon} flex items-center justify-center text-[10px] font-bold text-white`}>
-                            {lesson.icon}
-                          </div>
-                          <h2 className="text-lg sm:text-xl font-semibold text-white">{lesson.title}</h2>
-                        </div>
-                        <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${colors.badge}`}>
-                          {lesson.level}
-                        </span>
-                      </div>
-                      <ul className="space-y-2 text-sm text-slate-300">
-                        {lesson.items.map((item) => (
-                          <li key={item} className="leading-relaxed flex gap-2">
-                            <span className="text-slate-500 mt-0.5 shrink-0">&bull;</span>
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
-                      {lesson.href && isPaid ? (
-                        <p className="mt-3 text-xs text-cyan-400/70">Click to start &rarr;</p>
-                      ) : null}
-                    </article>
+                  // Determine lock status
+                  const lockInfo = isPaid ? lockInfoMap.get(lesson.href?.replace("/modules/", "") ?? "") : undefined;
+                  const status = !isPaid ? "locked" as const
+                    : !lesson.href ? "coming-soon" as const
+                    : lockInfo?.status ?? "unlocked" as const;
+                  return (
+                    <ModuleCard
+                      key={lesson.title}
+                      module={lesson}
+                      status={status}
+                      colors={colors}
+                      prerequisiteName={lockInfo?.prerequisiteName ?? undefined}
+                      quizScore={lockInfo?.quizPassed ? (lockInfo as { quizScore?: number }).quizScore : undefined}
+                    />
                   );
-                  if (lesson.href && isPaid) {
-                    return <a key={lesson.title} href={lesson.href} className="block no-underline">{card}</a>;
-                  }
-                  return card;
                 })}
               </section>
             </div>
