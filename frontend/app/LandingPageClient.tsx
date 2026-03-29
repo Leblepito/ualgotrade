@@ -98,10 +98,12 @@ export function LandingPageClient() {
           className="fixed bottom-0 left-0 right-0 sm:hidden z-40 backdrop-blur-2xl border-t border-white/[0.06] px-4 py-3"
           style={{ backgroundColor: "rgba(5, 5, 16, 0.92)", paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
         >
-          <Link href="/auth" className="block">
-            <button className="w-full px-6 py-3.5 bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-white font-bold rounded-xl text-sm font-display flex items-center justify-center gap-2 shadow-lg shadow-[#00f0ff]/15">
-              {t("land_cta_start")} <ArrowRight className="w-4 h-4" />
-            </button>
+          <Link
+            href="/auth"
+            className="block w-full px-6 py-3.5 bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-white font-bold rounded-xl text-sm font-display flex items-center justify-center gap-2 shadow-lg shadow-[#00f0ff]/15"
+            aria-label={t("land_cta_start")}
+          >
+            {t("land_cta_start")} <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       )}

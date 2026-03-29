@@ -406,6 +406,12 @@ export const translations = {
     newsletter_error_invalid: 'Please enter a valid email',
     newsletter_error_exists: 'Already subscribed',
     newsletter_privacy: 'No spam. Unsubscribe anytime.',
+
+    // PWA Install
+    pwa_install_title: 'Install u2Algo',
+    pwa_install_desc: 'Add to your home screen for faster access and offline support.',
+    pwa_install_btn: 'Install',
+    pwa_install_later: 'Later',
   },
 
   tr: {
@@ -785,6 +791,10 @@ export const translations = {
     newsletter_error_invalid: 'Lütfen geçerli bir e-posta girin',
     newsletter_error_exists: 'Zaten abone',
     newsletter_privacy: 'Spam yok. İstediğiniz zaman abonelikten çıkın.',
+    pwa_install_title: 'u2Algo Yükle',
+    pwa_install_desc: 'Hızlı erişim ve çevrimdışı destek için ana ekrana ekleyin.',
+    pwa_install_btn: 'Yükle',
+    pwa_install_later: 'Sonra',
   },
 
   th: {
@@ -1102,6 +1112,10 @@ export const translations = {
     newsletter_error_invalid: 'กรุณากรอกอีเมลที่ถูกต้อง',
     newsletter_error_exists: 'สมัครแล้ว',
     newsletter_privacy: 'ไม่มีสแปม ยกเลิกได้ทุกเมื่อ',
+    pwa_install_title: 'ติดตั้ง u2Algo',
+    pwa_install_desc: 'เพิ่มไปยังหน้าจอหลักเพื่อการเข้าถึงที่เร็วขึ้น',
+    pwa_install_btn: 'ติดตั้ง',
+    pwa_install_later: 'ทีหลัง',
   },
 
   ar: {
@@ -1419,6 +1433,10 @@ export const translations = {
     newsletter_error_invalid: 'يرجى إدخال بريد إلكتروني صالح',
     newsletter_error_exists: 'مشترك بالفعل',
     newsletter_privacy: 'بدون رسائل مزعجة. إلغاء الاشتراك في أي وقت.',
+    pwa_install_title: 'تثبيت u2Algo',
+    pwa_install_desc: 'أضف إلى الشاشة الرئيسية للوصول السريع والدعم دون اتصال.',
+    pwa_install_btn: 'تثبيت',
+    pwa_install_later: 'لاحقاً',
   },
 
   ru: {
@@ -1736,6 +1754,10 @@ export const translations = {
     newsletter_error_invalid: 'Введите корректный email',
     newsletter_error_exists: 'Уже подписан',
     newsletter_privacy: 'Без спама. Отписка в любое время.',
+    pwa_install_title: 'Установить u2Algo',
+    pwa_install_desc: 'Добавьте на главный экран для быстрого доступа и офлайн-поддержки.',
+    pwa_install_btn: 'Установить',
+    pwa_install_later: 'Позже',
   },
 
   zh: {
@@ -2053,6 +2075,10 @@ export const translations = {
     newsletter_error_invalid: '请输入有效邮箱',
     newsletter_error_exists: '已订阅',
     newsletter_privacy: '无垃圾邮件。随时取消订阅。',
+    pwa_install_title: '安装 u2Algo',
+    pwa_install_desc: '添加到主屏幕，更快访问和离线支持。',
+    pwa_install_btn: '安装',
+    pwa_install_later: '稍后',
   },
 } as const;
 

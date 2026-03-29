@@ -202,6 +202,9 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.warning("Cowork bridge start failed (non-fatal): %s", e)
 
+    record_startup_time()
+    logger.info("Startup complete — all services initialized")
+
     yield
     stop_scheduler()
 
@@ -344,6 +347,9 @@ app.include_router(copy_trade_router, prefix="/copy-trade", tags=["copy-trade"])
 
 from src.api.endpoints.signal_v2 import router as signal_v2_router
 app.include_router(signal_v2_router, prefix="/signals", tags=["signals-v2"])
+
+from src.api.endpoints.warmup import router as warmup_router, record_startup_time
+app.include_router(warmup_router, tags=["warmup"])
 
 try:
     from src.api.marketing_router import router as marketing_router

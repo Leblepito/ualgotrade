@@ -10,6 +10,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, status
 
 from src.config import settings
 from src.core.message_bus import message_bus, AgentMessage
+from src.services.event_streamer import event_streamer
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["websocket"])
@@ -86,6 +87,7 @@ async def ws_events(ws: WebSocket, secret: str = Query(default="")):
 
     await ws.accept()
     _ensure_subscribed()
+    event_streamer.ensure_subscribed()
     _ws_clients.add(ws)
     logger.info("WebSocket client connected (total: %d)", len(_ws_clients))
 
@@ -97,6 +99,15 @@ async def ws_events(ws: WebSocket, secret: str = Query(default="")):
             "timestamp": datetime.now(timezone.utc).isoformat(),
         })
 
+        # Replay recent events (last 5 minutes) for reconnecting clients
+        replay_events = event_streamer.get_replay_events()
+        if replay_events:
+            await ws.send_json({
+                "type": "replay",
+                "count": len(replay_events),
+                "events": replay_events,
+            })
+
         # Keep alive loop — also handles client pings
         while True:
             try:
@@ -105,6 +116,10 @@ async def ws_events(ws: WebSocket, secret: str = Query(default="")):
                 msg = json.loads(data)
                 if msg.get("type") == "ping":
                     await ws.send_json({"type": "pong", "timestamp": datetime.now(timezone.utc).isoformat()})
+                elif msg.get("type") == "replay":
+                    since = msg.get("since_seconds", 300)
+                    events = event_streamer.get_replay_events(since)
+                    await ws.send_json({"type": "replay", "count": len(events), "events": events})
             except asyncio.TimeoutError:
                 # No message in 30s — send a keep-alive ping
                 try:

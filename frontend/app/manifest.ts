@@ -15,10 +15,16 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       { src: "/favicon.ico", sizes: "any", type: "image/x-icon" },
       { src: "/brand/logo-mark.svg", sizes: "any", type: "image/svg+xml" },
-      { src: "/brand/logo-mark.svg", sizes: "512x512", type: "image/svg+xml", purpose: "maskable" },
+      { src: "/brand/icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/brand/icon-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/brand/icon-512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     screenshots: [],
     prefer_related_applications: false,
+    id: "/",
+    scope: "/",
+    lang: "en",
+    dir: "auto",
   };
 }
 

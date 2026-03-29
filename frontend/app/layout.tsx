@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import MobileNav from "@/components/layout/MobileNav";
 import { AnalyticsLoader } from "@/components/AnalyticsLoader";
 import { CookieConsent } from "@/components/CookieConsent";
+import { PWAInstallPrompt } from "@/components/PWAInstallPrompt";
 
 const inter = localFont({
   src: "./fonts/inter-var.woff2",
@@ -211,6 +212,7 @@ export default function RootLayout({
           <MobileNav />
           <AnalyticsLoader />
           <CookieConsent />
+          <PWAInstallPrompt />
         </I18nProvider>
       </body>
     </html>
