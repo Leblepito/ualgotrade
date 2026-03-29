@@ -281,23 +281,25 @@ def _calculate_metrics(
         close = float(sig.get("close", candle.get("close", 0)))
         signal = int(sig.get("signal", 0))
 
-        if not in_position and signal == 1:
+        if not in_position and signal == 1 and close > 0:
             # Enter LONG with slippage + commission
             fill_price = close * (1 + slippage_pct)
-            commission = fill_price * commission_pct
-            position_size = (equity - commission) / fill_price
-            entry_price = fill_price
-            in_position = True
-            position_side = "LONG"
+            if fill_price > 0:
+                commission = fill_price * commission_pct
+                position_size = (equity - commission) / fill_price
+                entry_price = fill_price
+                in_position = True
+                position_side = "LONG"
 
-        elif not in_position and signal == -1:
+        elif not in_position and signal == -1 and close > 0:
             # Enter SHORT with slippage + commission
             fill_price = close * (1 - slippage_pct)
-            commission = fill_price * commission_pct
-            position_size = (equity - commission) / fill_price
-            entry_price = fill_price
-            in_position = True
-            position_side = "SHORT"
+            if fill_price > 0:
+                commission = fill_price * commission_pct
+                position_size = (equity - commission) / fill_price
+                entry_price = fill_price
+                in_position = True
+                position_side = "SHORT"
 
         elif in_position and position_side == "LONG" and signal == -1:
             # Exit LONG with slippage + commission
