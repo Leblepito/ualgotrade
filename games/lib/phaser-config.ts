@@ -8,6 +8,12 @@ function detectMobile(): boolean {
   ) || (navigator.maxTouchPoints > 0 && window.innerWidth < 1024);
 }
 
+/** Check if user prefers reduced motion */
+export function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export const DEFAULT_CONFIG: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: "phaser-container",

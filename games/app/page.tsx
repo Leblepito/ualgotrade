@@ -242,7 +242,7 @@ export default function GamesPage() {
     <div className="min-h-screen flex flex-col">
       <SiteNav userLabel={userLabel} coinBalance={wallet?.balance} onSignOut={me ? handleSignOut : undefined} />
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         <div className="max-w-6xl mx-auto px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
           {/* Hero */}
           <section className="glass-panel rounded-2xl sm:rounded-3xl p-5 sm:p-7 mb-6 sm:mb-8 animate-fade-in">
