@@ -38,14 +38,19 @@ const BETTING_GAMES: GameCardData[] = [
       { label: "WIN / LOSS", color: "bg-yellow-500/20 text-yellow-300" },
     ],
   },
+];
+
+const COMPETITIVE_GAMES: GameCardData[] = [
   {
-    href: "#",
+    href: "/tournament",
     title: "Tournaments",
     icon: "\u{1F3C6}",
-    description: "Weekly prediction tournaments with massive prize pools. Compete against other traders.",
-    badges: [],
-    disabled: true,
-    disabledLabel: "Coming Soon",
+    description: "Daily & weekly tournaments with u2Coin prize pools (sanal para). Compete for top ranks!",
+    badges: [
+      { label: "Daily", color: "bg-yellow-500/20 text-yellow-300" },
+      { label: "Weekly", color: "bg-orange-500/20 text-orange-300" },
+      { label: "LIVE", color: "bg-emerald-500/20 text-emerald-300" },
+    ],
   },
 ];
 
@@ -85,6 +90,18 @@ const PATTERN_GAMES: GameCardData[] = [
     badges: [
       { label: "Volatility", color: "bg-cyan-500/20 text-cyan-300" },
       { label: "5 Rounds", color: "bg-blue-500/20 text-blue-300" },
+    ],
+  },
+  {
+    href: "/fibonacci-tower",
+    title: "Fibonacci Tower",
+    icon: "FT",
+    iconGradient: "from-purple-400 to-pink-600",
+    description: "Identify Fibonacci retracement levels to build a tower. 3 wrong answers = collapse!",
+    badges: [
+      { label: "Fibonacci", color: "bg-purple-500/20 text-purple-300" },
+      { label: "10 Rounds", color: "bg-pink-500/20 text-pink-300" },
+      { label: "NEW", color: "bg-yellow-500/20 text-yellow-300" },
     ],
   },
   {
@@ -202,6 +219,7 @@ export default function GamesPage() {
       case "pattern": return [{ title: "Pattern Recognition", games: PATTERN_GAMES }];
       case "training": return [{ title: "Training Games", games: TRAINING_GAMES }];
       default: return [
+        { title: "Competitive", games: COMPETITIVE_GAMES },
         { title: "RPG & Battle", games: ROOSTER_GAMES },
         { title: "Training & Simulation", games: TRAINING_GAMES },
         { title: "Betting Games", games: BETTING_GAMES },

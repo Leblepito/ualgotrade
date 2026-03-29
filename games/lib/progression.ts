@@ -38,7 +38,8 @@ export type GameId =
   | "trading_arena"
   | "rooster_arena"
   | "bot_bet"
-  | "swing_tycoon";
+  | "swing_tycoon"
+  | "fibonacci_tower";
 
 export const GAME_IDS: GameId[] = [
   "block_master",
@@ -48,6 +49,7 @@ export const GAME_IDS: GameId[] = [
   "rooster_arena",
   "bot_bet",
   "swing_tycoon",
+  "fibonacci_tower",
 ];
 
 export const GAME_LABELS: Record<GameId, string> = {
@@ -58,6 +60,7 @@ export const GAME_LABELS: Record<GameId, string> = {
   rooster_arena: "Rooster Arena",
   bot_bet: "Bot Bet",
   swing_tycoon: "Swing Tycoon",
+  fibonacci_tower: "Fibonacci Tower",
 };
 
 // ---------------------------------------------------------------------------

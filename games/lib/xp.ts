@@ -26,6 +26,9 @@ export const XP_TABLE = {
   rooster_level_up: 75,
   swing_tycoon_complete: 75,
   swing_tycoon_perfect: 200,
+  fibonacci_tower_complete: 75,
+  fibonacci_tower_perfect: 200,
+  tournament_win: 150,
 } as const;
 
 type XPSource = keyof typeof XP_TABLE;
