@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
-import QuizComponent from "@/components/QuizComponent";
-import type { Question } from "@/components/QuizComponent";
+import QuizEngine from "@/components/QuizEngine";
+import type { Question } from "@/components/QuizEngine";
+import DrWaveChat, { type DrWaveChatRef } from "@/components/DrWaveChat";
 import { getMe, signOut, type MeResult } from "@/lib/auth";
 import InteractiveChart, {
   SAMPLE_CANDLES_MULTI_TF,
@@ -264,6 +265,13 @@ export default function MultiTimeframeClient() {
   const [loading, setLoading] = useState(true);
   const [activeLesson, setActiveLesson] = useState(0);
   const [showQuiz, setShowQuiz] = useState(false);
+  const [drWaveOpen, setDrWaveOpen] = useState(false);
+  const drWaveRef = useRef<DrWaveChatRef>(null);
+
+  const handleRequestHint = (question: string, wrongAnswer: string, correctAnswer: string) => {
+    setDrWaveOpen(true);
+    drWaveRef.current?.sendHint(question, wrongAnswer, correctAnswer);
+  };
 
   useEffect(() => {
     (async () => {
@@ -483,13 +491,22 @@ export default function MultiTimeframeClient() {
 
           {/* Quiz */}
           {showQuiz && (
-            <QuizComponent
+            <QuizEngine
               title="Multi-Timeframe Analysis Quiz"
               questions={QUIZ}
+              onRequestHint={handleRequestHint}
+              suggestedNextModule={{ title: "Risk Management", href: "/modules/risk-management" }}
             />
           )}
         </div>
       </main>
+      <DrWaveChat
+        ref={drWaveRef}
+        open={drWaveOpen}
+        onClose={() => setDrWaveOpen(false)}
+        onOpen={() => setDrWaveOpen(true)}
+        userId={me?.userId}
+      />
       <SiteFooter />
     </div>
   );

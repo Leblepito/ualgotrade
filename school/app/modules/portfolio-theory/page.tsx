@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
-import QuizComponent from "@/components/QuizComponent";
-import type { Question } from "@/components/QuizComponent";
+import QuizEngine from "@/components/QuizEngine";
+import type { Question } from "@/components/QuizEngine";
+import DrWaveChat, { type DrWaveChatRef } from "@/components/DrWaveChat";
 import { getMe, signOut, type MeResult } from "@/lib/auth";
 
 const LESSONS = [
@@ -81,6 +82,12 @@ export default function PortfolioTheoryPage() {
   const [loading, setLoading] = useState(true);
   const [activeLesson, setActiveLesson] = useState(0);
   const [showQuiz, setShowQuiz] = useState(false);
+  const [drWaveOpen, setDrWaveOpen] = useState(false);
+  const drWaveRef = useRef<DrWaveChatRef>(null);
+
+  const handleRequestHint = (question: string, wrongAnswer: string, correctAnswer: string) => {
+    drWaveRef.current?.sendHint(question, wrongAnswer, correctAnswer);
+  };
 
   useEffect(() => {
     (async () => { try { setMe(await getMe()); } catch { setMe(null); } finally { setLoading(false); } })();
@@ -142,9 +149,23 @@ export default function PortfolioTheoryPage() {
             </section>
           )}
 
-          {showQuiz && <QuizComponent title="Portfolio Theory Quiz" questions={QUIZ} />}
+          {showQuiz && (
+            <QuizEngine
+              title="Portfolio Theory Quiz"
+              questions={QUIZ}
+              onRequestHint={handleRequestHint}
+              suggestedNextModule={{ title: "MACD Mastery", href: "/modules/macd-mastery" }}
+            />
+          )}
         </div>
       </main>
+      <DrWaveChat
+        ref={drWaveRef}
+        open={drWaveOpen}
+        onClose={() => setDrWaveOpen(false)}
+        onOpen={() => setDrWaveOpen(true)}
+        userId={me?.userId}
+      />
       <SiteFooter />
     </div>
   );

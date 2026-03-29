@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from "react";
 import { getAccessToken } from "@/lib/auth";
 
 type Message = {
@@ -8,6 +8,12 @@ type Message = {
   content: string;
   timestamp: number;
 };
+
+export interface DrWaveChatRef {
+  sendHint: (question: string, wrongAnswer: string, correctAnswer: string) => void;
+  sendExplain: (term: string) => void;
+  open: () => void;
+}
 
 function storageKey(userId?: string): string {
   return `u2algo_drwave_history_${userId ?? "guest"}`;
@@ -32,14 +38,27 @@ function saveHistory(messages: Message[], userId?: string) {
 type Props = {
   open: boolean;
   onClose: () => void;
+  onOpen?: () => void;
   userId?: string;
 };
 
-export default function DrWaveChat({ open, onClose, userId }: Props) {
+const SUGGESTED_QUESTIONS = [
+  "What is RSI?",
+  "Explain MACD divergence",
+  "How does multi-timeframe analysis work?",
+];
+
+const DrWaveChat = forwardRef<DrWaveChatRef, Props>(function DrWaveChat(
+  { open, onClose, onOpen, userId },
+  ref,
+) {
   const [messages, setMessages] = useState<Message[]>(() => loadHistory(userId));
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Queue for auto-send messages triggered via imperative handle
+  const pendingAutoSend = useRef<string | null>(null);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -47,14 +66,26 @@ export default function DrWaveChat({ open, onClose, userId }: Props) {
     }
   }, [messages]);
 
-  const sendMessage = async () => {
-    const text = input.trim();
-    if (!text || sending) return;
+  // When the panel opens and there is a pending auto-send message, fire it
+  useEffect(() => {
+    if (open && pendingAutoSend.current) {
+      const text = pendingAutoSend.current;
+      pendingAutoSend.current = null;
+      sendMessageText(text);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
-    const userMsg: Message = { role: "user", content: text, timestamp: Date.now() };
-    const updated = [...messages, userMsg];
-    setMessages(updated);
-    saveHistory(updated, userId);
+  async function sendMessageText(text: string) {
+    if (!text.trim() || sending) return;
+
+    const userMsg: Message = { role: "user", content: text.trim(), timestamp: Date.now() };
+    let snapshot: Message[] = [];
+    setMessages((prev) => {
+      snapshot = [...prev, userMsg];
+      return snapshot;
+    });
+    saveHistory(snapshot, userId);
     setInput("");
     setSending(true);
 
@@ -67,8 +98,8 @@ export default function DrWaveChat({ open, onClose, userId }: Props) {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
-          message: text,
-          history: updated.slice(-10).map((m) => ({ role: m.role, content: m.content })),
+          message: text.trim(),
+          history: snapshot.slice(-10).map((m) => ({ role: m.role, content: m.content })),
         }),
         signal: AbortSignal.timeout(30_000),
       });
@@ -82,27 +113,59 @@ export default function DrWaveChat({ open, onClose, userId }: Props) {
       }
 
       const assistantMsg: Message = { role: "assistant", content: reply, timestamp: Date.now() };
-      const withReply = [...updated, assistantMsg];
-      setMessages(withReply);
-      saveHistory(withReply, userId);
+      setMessages((prev) => {
+        const withReply = [...prev, assistantMsg];
+        saveHistory(withReply, userId);
+        return withReply;
+      });
     } catch {
       const fallback: Message = {
         role: "assistant",
         content: getDrWaveFallback(text),
         timestamp: Date.now(),
       };
-      const withFallback = [...updated, fallback];
-      setMessages(withFallback);
-      saveHistory(withFallback, userId);
+      setMessages((prev) => {
+        const withFallback = [...prev, fallback];
+        saveHistory(withFallback, userId);
+        return withFallback;
+      });
     } finally {
       setSending(false);
     }
+  }
+
+  const sendMessage = () => {
+    sendMessageText(input);
   };
 
   const clearHistory = () => {
     setMessages([]);
     localStorage.removeItem(storageKey(userId));
   };
+
+  useImperativeHandle(ref, () => ({
+    open() {
+      onOpen?.();
+    },
+    sendHint(question: string, wrongAnswer: string, correctAnswer: string) {
+      const text = `I got this quiz question wrong: "${question}". I chose "${wrongAnswer}" but the correct answer is "${correctAnswer}". Can you explain why the correct answer is right and help me understand?`;
+      if (!open) {
+        pendingAutoSend.current = text;
+        onOpen?.();
+      } else {
+        sendMessageText(text);
+      }
+    },
+    sendExplain(term: string) {
+      const text = `Please explain this trading concept: ${term}`;
+      if (!open) {
+        pendingAutoSend.current = text;
+        onOpen?.();
+      } else {
+        sendMessageText(text);
+      }
+    },
+  }));
 
   if (!open) return null;
 
@@ -156,7 +219,7 @@ export default function DrWaveChat({ open, onClose, userId }: Props) {
                 Ask me about support &amp; resistance, Elliott Waves, market structure, Fibonacci, MACD, or any trading concept.
               </p>
               <div className="mt-4 flex flex-wrap gap-2 justify-center">
-                {["What is RSI?", "Explain Elliott Waves", "How to use Fibonacci?"].map((q) => (
+                {SUGGESTED_QUESTIONS.map((q) => (
                   <button
                     key={q}
                     type="button"
@@ -224,7 +287,9 @@ export default function DrWaveChat({ open, onClose, userId }: Props) {
       </div>
     </div>
   );
-}
+});
+
+export default DrWaveChat;
 
 /** Offline fallback responses for common trading questions */
 function getDrWaveFallback(question: string): string {
@@ -242,8 +307,11 @@ function getDrWaveFallback(question: string): string {
   if (q.includes("support") || q.includes("resistance")) {
     return "Support is a price floor where buying pressure tends to overcome selling. Resistance is a ceiling where selling overcomes buying. Look for multiple touches, higher volume at these levels, and watch for the flip: broken support becomes resistance and vice versa.";
   }
-  if (q.includes("macd")) {
-    return "MACD = EMA(12) - EMA(26). Signal line = EMA(MACD, 9). Histogram = MACD - Signal. Bullish signal: MACD crosses above signal line. Bearish: crosses below. Divergence between MACD and price can signal reversals. Best used in trending markets.";
+  if (q.includes("macd") || q.includes("divergence")) {
+    return "MACD = EMA(12) - EMA(26). Signal line = EMA(MACD, 9). Histogram = MACD - Signal. Bullish signal: MACD crosses above signal line. Bearish: crosses below. Divergence between MACD and price can signal reversals — price makes a new high but MACD doesn't (bearish divergence) or vice versa. Best used in trending markets.";
+  }
+  if (q.includes("multi-timeframe") || q.includes("multi timeframe") || q.includes("mtf")) {
+    return "Multi-timeframe analysis means reading the same asset on multiple chart intervals. Start with a higher timeframe (daily/weekly) for trend direction and key S/R levels, then drop to a lower timeframe (1H/15M) for precise entry. The rule: trade in the direction of the higher timeframe trend. Confluence across timeframes increases the probability of a move.";
   }
   if (q.includes("bollinger")) {
     return "Bollinger Bands: Middle = SMA(20), Upper/Lower = SMA +/- 2 standard deviations. When bands squeeze (narrow), expect a volatility breakout. %B indicator shows where price is relative to the bands (0=lower, 1=upper). Bandwidth measures volatility.";
@@ -252,5 +320,5 @@ function getDrWaveFallback(question: string): string {
     return "Order Blocks (SMC) are zones where institutional orders cluster. A bullish OB is the last bearish candle before a strong up-move. A bearish OB is the last bullish candle before a strong down-move. They act as supply/demand zones for potential re-entry.";
   }
 
-  return "Great question! I'm currently in offline mode and can't provide a detailed answer right now. I specialize in: Support & Resistance, Elliott Waves, Fibonacci, MACD, Bollinger Bands, Order Blocks, and risk management. Try asking about one of these topics!";
+  return "Great question! I'm currently in offline mode and can't provide a detailed answer right now. I specialize in: Support & Resistance, Elliott Waves, Fibonacci, MACD, Bollinger Bands, Order Blocks, multi-timeframe analysis, and risk management. Try asking about one of these topics!";
 }
