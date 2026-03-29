@@ -62,7 +62,7 @@ public class HealthEndpointTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task Swagger_ReturnsOk()
     {
-        var response = await _client.GetAsync("/swagger/v1/swagger.json");
+        var response = await _client.GetAsync("/api/docs/v1/swagger.json");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Content.Headers.ContentType?.MediaType.Should().Be("application/json");

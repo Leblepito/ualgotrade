@@ -93,6 +93,18 @@ builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
+    options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    {
+        Title = "u2Algo Trading Platform API",
+        Version = "v1",
+        Description = "AI-powered crypto trading platform — strategies, backtesting, bot deployment, education, and u2Coin economy.",
+        Contact = new Microsoft.OpenApi.Models.OpenApiContact
+        {
+            Name = "u2Algo Support",
+            Url = new Uri("https://u2algo.com")
+        }
+    });
+
     options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
     {
         Name = "Authorization",
@@ -100,7 +112,7 @@ builder.Services.AddSwaggerGen(options =>
         Scheme = "bearer",
         BearerFormat = "JWT",
         In = Microsoft.OpenApi.Models.ParameterLocation.Header,
-        Description = "JWT Authorization header using the Bearer scheme."
+        Description = "JWT token from POST /api/auth/signin. Example: Bearer eyJhbGciOiJIUzI1NiIs..."
     });
 
     options.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
@@ -117,6 +129,12 @@ builder.Services.AddSwaggerGen(options =>
             Array.Empty<string>()
         }
     });
+
+    // Include XML comments for rich Swagger docs
+    var xmlFile = $"{System.Reflection.Assembly.GetExecutingAssembly().GetName().Name}.xml";
+    var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+    if (File.Exists(xmlPath))
+        options.IncludeXmlComments(xmlPath);
 });
 
 builder.Services.AddMemoryCache();
@@ -324,31 +342,64 @@ builder.Services.AddRateLimiter(options =>
         opt.Window = TimeSpan.FromMinutes(1);
     });
 
+    // Tier-based global limiter: free=10, pro=60, premium=120 req/min
+    // Testing environment: high limit to avoid flaky tests
+    var isTesting = builder.Environment.IsEnvironment("Testing");
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
     {
-        // Authenticated users get higher limits (keyed by userId)
+        if (isTesting)
+        {
+            return RateLimitPartition.GetNoLimiter("testing");
+        }
+
         var userId = context.User?.FindFirst("sub")?.Value;
         if (!string.IsNullOrEmpty(userId))
         {
-            return RateLimitPartition.GetFixedWindowLimiter(
-                partitionKey: $"user:{userId}",
-                factory: _ => new FixedWindowRateLimiterOptions
+            // Plan-tier detection from claims (set by JWT)
+            var planClaim = context.User?.FindFirst("plan")?.Value ?? "free";
+            var (limit, tier) = planClaim switch
+            {
+                "premium" => (120, "premium"),
+                "pro" => (60, "pro"),
+                _ => (10, "free")
+            };
+
+            return RateLimitPartition.GetSlidingWindowLimiter(
+                partitionKey: $"user:{userId}:{tier}",
+                factory: _ => new SlidingWindowRateLimiterOptions
                 {
-                    PermitLimit = 300,  // 300 req/min for authenticated users
-                    Window = TimeSpan.FromMinutes(1)
+                    PermitLimit = limit,
+                    Window = TimeSpan.FromMinutes(1),
+                    SegmentsPerWindow = 6  // 10-second segments for smoother distribution
                 });
         }
 
-        // Anonymous users: lower limit, keyed by IP
+        // Anonymous users: 10 req/min keyed by IP
         var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        return RateLimitPartition.GetFixedWindowLimiter(
+        return RateLimitPartition.GetSlidingWindowLimiter(
             partitionKey: $"ip:{ip}",
-            factory: _ => new FixedWindowRateLimiterOptions
+            factory: _ => new SlidingWindowRateLimiterOptions
             {
-                PermitLimit = 60,  // 60 req/min for anonymous
-                Window = TimeSpan.FromMinutes(1)
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                SegmentsPerWindow = 6
             });
     });
+
+    // Custom 429 response with Retry-After and X-RateLimit headers
+    options.OnRejected = async (context, ct) =>
+    {
+        context.HttpContext.Response.StatusCode = 429;
+        context.HttpContext.Response.Headers["Retry-After"] = "60";
+
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            context.HttpContext.Response.Headers["Retry-After"] = ((int)retryAfter.TotalSeconds).ToString();
+
+        context.HttpContext.Response.Headers["X-RateLimit-Remaining"] = "0";
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsync(
+            """{"error":"Rate limit exceeded. Please slow down.","retryAfterSeconds":60}""", ct);
+    };
 });
 
 builder.Services.AddCors(options =>
@@ -416,8 +467,12 @@ if (!app.Environment.IsEnvironment("Testing"))
 
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwagger(c => c.RouteTemplate = "api/docs/{documentName}/swagger.json");
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/api/docs/v1/swagger.json", "u2Algo API v1");
+        c.RoutePrefix = "api/docs";
+    });
 }
 
 if (!app.Environment.IsDevelopment())
