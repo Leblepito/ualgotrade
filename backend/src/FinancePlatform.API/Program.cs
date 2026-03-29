@@ -138,6 +138,11 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 builder.Services.AddMemoryCache();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.MimeTypes = new[] { "application/json", "text/html", "text/plain", "application/javascript", "text/css" };
+});
 builder.Services.AddInfrastructure();
 builder.Services.AddHttpClient("CoinalyzeFunding", client =>
 {
@@ -439,6 +444,7 @@ if (string.IsNullOrEmpty(stripeOpts?.WebhookSecret))
 // Global exception handler — must be first middleware
 app.UseMiddleware<FinancePlatform.API.Middleware.ExceptionHandlerMiddleware>();
 app.UseMiddleware<FinancePlatform.API.Middleware.SecurityHeadersMiddleware>();
+app.UseResponseCompression();
 
 // Run database migrations (skip in Testing environment — no real DB)
 if (!app.Environment.IsEnvironment("Testing"))
