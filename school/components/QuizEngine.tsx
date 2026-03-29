@@ -97,6 +97,7 @@ export default function QuizEngine({
 
   const questionStartRef = useRef(Date.now());
   const timerActiveRef = useRef(timerPerQuestion > 0);
+  const firstOptionRef = useRef<HTMLButtonElement>(null);
 
   const current = questions[currentIdx];
 
@@ -107,6 +108,7 @@ export default function QuizEngine({
     setTimedOut(false);
     if (timerPerQuestion > 0) setTimeLeft(timerPerQuestion);
     questionStartRef.current = Date.now();
+    setTimeout(() => firstOptionRef.current?.focus(), 50);
   }, [timerPerQuestion]);
 
   // Timer effect
@@ -177,6 +179,19 @@ export default function QuizEngine({
     [selected, current, currentIdx, streak, timerPerQuestion]
   );
 
+  // Keyboard shortcut: press 1-4 to select answer
+  useEffect(() => {
+    if (selected !== null || finished) return;
+    const handler = (e: KeyboardEvent) => {
+      const num = parseInt(e.key, 10);
+      if (num >= 1 && num <= current.options.length) {
+        handleSelect(num - 1);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [selected, finished, current, handleSelect]);
+
   const handleNext = useCallback(() => {
     if (currentIdx + 1 < questions.length) {
       setCurrentIdx((i) => i + 1);
@@ -244,7 +259,10 @@ export default function QuizEngine({
         <h3 className="text-lg font-bold text-white mb-4">{title} — Complete!</h3>
 
         {/* Main score */}
-        <p className={`text-5xl font-bold tabular-nums mb-1 ${scoreColor}`}>
+        <p
+          aria-label={`Score: ${score} out of ${total}, ${percentage} percent`}
+          className={`text-5xl font-bold tabular-nums mb-1 ${scoreColor}`}
+        >
           {score}/{total}
         </p>
         <p className="text-sm text-slate-400 mb-3">{percentage}% correct</p>
@@ -310,10 +328,25 @@ export default function QuizEngine({
 
   return (
     <div className="glass-panel rounded-2xl overflow-hidden">
+      {/* Screen reader announcements */}
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
+        {showExplanation && selected !== null && (
+          selected === current.correctIndex
+            ? `Correct! ${current.explanation}`
+            : `Incorrect. The correct answer is ${current.options[current.correctIndex]}. ${current.explanation}`
+        )}
+        {timedOut && "Time is up! Moving to explanation."}
+        {finished && `Quiz complete! You scored ${answers.filter(a => a.correct).length} out of ${questions.length}.`}
+      </div>
+
       {/* Timer bar — absolute top */}
       {timerPerQuestion > 0 && (
         <div className="relative h-[3px] w-full bg-slate-800/60">
           <div
+            role="progressbar"
+            aria-valuenow={timeLeft}
+            aria-valuemax={timerPerQuestion}
+            aria-label={`${timeLeft} seconds remaining`}
             className={`h-full transition-all duration-1000 ease-linear ${timerBarColor(timerRatio)}`}
             style={{ width: `${timerRatio * 100}%` }}
           />
@@ -356,6 +389,8 @@ export default function QuizEngine({
 
         {/* Options */}
         <div
+          role="radiogroup"
+          aria-label={`Question ${currentIdx + 1}: ${current.question}`}
           className={
             isTrueFalse
               ? "grid grid-cols-2 gap-2 mb-4"
@@ -381,7 +416,11 @@ export default function QuizEngine({
             return (
               <button
                 key={i}
+                ref={i === 0 ? firstOptionRef : undefined}
                 type="button"
+                role="radio"
+                aria-checked={selected === i}
+                aria-label={`Option ${i + 1}: ${opt}`}
                 onClick={() => handleSelect(i)}
                 disabled={selected !== null}
                 className={`w-full text-left rounded-xl px-4 py-3 text-sm font-medium transition-all ${cls}`}
@@ -391,6 +430,10 @@ export default function QuizEngine({
             );
           })}
         </div>
+
+        {selected === null && !finished && (
+          <p className="text-[10px] text-slate-600 mt-1">Press 1-{current.options.length} to select</p>
+        )}
 
         {/* Time's up message */}
         {timedOut && (

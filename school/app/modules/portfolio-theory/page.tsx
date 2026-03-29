@@ -108,7 +108,7 @@ export default function PortfolioTheoryPage() {
             <div className="flex items-center gap-3 mb-2">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-400 to-indigo-600 flex items-center justify-center text-sm font-bold text-white">PT</div>
               <div>
-                <p className="text-xs uppercase tracking-[0.2em] text-blue-400/80">Module 5</p>
+                <p className="text-xs uppercase tracking-[0.2em] text-blue-400/80">Module 9</p>
                 <h1 className="font-space text-2xl sm:text-3xl font-bold text-white">Portfolio Theory</h1>
               </div>
             </div>

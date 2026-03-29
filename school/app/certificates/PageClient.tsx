@@ -14,6 +14,7 @@ import {
   type Certificate,
   type ModuleProgress,
 } from "@/lib/certification";
+import { downloadCertificate } from "@/lib/certificate-pdf";
 
 // ── Level badge styles ───────────────────────────────────────────────────────
 const LEVEL_BADGE: Record<string, string> = {
@@ -166,6 +167,15 @@ export default function CertificatesClient() {
     setMe(null);
   }
 
+  async function handleDownloadAll() {
+    const allCerts = getCertificates();
+    for (const cert of allCerts) {
+      await downloadCertificate(cert);
+      // Small delay between downloads to prevent browser blocking
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+
   const userLabel = me?.displayName ?? me?.email ?? null;
   const progressMap = Object.fromEntries(progressList.map((p) => [p.moduleId, p]));
   const moduleIds = Object.keys(MODULE_REGISTRY);
@@ -245,9 +255,19 @@ export default function CertificatesClient() {
 
         {/* ── Earned certificates ── */}
         <section aria-labelledby="certs-heading">
-          <h2 id="certs-heading" className="text-lg font-semibold text-white mb-4">
-            Earned Certificates
-          </h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 id="certs-heading" className="text-lg font-semibold text-white">
+              Earned Certificates
+            </h2>
+            {certs.length >= 2 && (
+              <button
+                onClick={handleDownloadAll}
+                className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors duration-150"
+              >
+                Download All
+              </button>
+            )}
+          </div>
           {certs.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-4 py-16 rounded-2xl bg-white/[0.02] border border-dashed border-white/10">
               <span className="text-4xl" aria-hidden="true">🎓</span>

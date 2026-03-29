@@ -2,6 +2,7 @@
 
 import type { Certificate } from "@/lib/certification";
 import { getCertificateShareText } from "@/lib/certification";
+import { downloadCertificate, printCertificate } from "@/lib/certificate-pdf";
 
 interface CertificateCardProps {
   certificate: Certificate;
@@ -48,25 +49,12 @@ export default function CertificateCard({ certificate: cert, onShare }: Certific
   }
 
   async function handleDownload() {
-    const text = [
-      "CERTIFICATE OF COMPLETION",
-      "U2Algo School",
-      "",
-      `This certifies that ${cert.studentName}`,
-      `has successfully completed "${cert.moduleName}"`,
-      `with a score of ${cert.score}%`,
-      "",
-      `Level: ${cert.level.charAt(0).toUpperCase() + cert.level.slice(1)}`,
-      `Date: ${formatDate(cert.earnedAt)}`,
-      `Certificate ID: ${cert.id}`,
-    ].join("\n");
-
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      // clipboard blocked — no-op
-    }
+    await downloadCertificate(cert);
     onShare?.("download");
+  }
+
+  async function handlePrint() {
+    await printCertificate(cert);
   }
 
   return (
@@ -121,12 +109,20 @@ export default function CertificateCard({ certificate: cert, onShare }: Certific
             <span>LinkedIn</span>
           </button>
           <button
+            onClick={handlePrint}
+            aria-label="Print certificate"
+            className="flex-1 flex items-center justify-center gap-1.5 text-xs text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg py-2 transition-colors duration-150"
+          >
+            <PrintIcon />
+            <span>Print</span>
+          </button>
+          <button
             onClick={handleDownload}
-            aria-label="Copy certificate text"
+            aria-label="Download certificate as PNG"
             className="flex-1 flex items-center justify-center gap-1.5 text-xs text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg py-2 transition-colors duration-150"
           >
             <DownloadIcon />
-            <span>Copy</span>
+            <span>PNG</span>
           </button>
         </div>
       </div>
@@ -152,11 +148,22 @@ function LinkedInIcon() {
   );
 }
 
+function PrintIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="6 9 6 2 18 2 18 9" />
+      <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
+      <rect x="6" y="14" width="12" height="8" />
+    </svg>
+  );
+}
+
 function DownloadIcon() {
   return (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-      <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+      <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" y1="15" x2="12" y2="3" />
     </svg>
   );
 }

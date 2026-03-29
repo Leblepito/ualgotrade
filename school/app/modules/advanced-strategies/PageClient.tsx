@@ -467,8 +467,8 @@ export default function AdvancedStrategiesClient() {
               questions={QUIZ}
               onRequestHint={handleRequestHint}
               suggestedNextModule={{
-                title: "Trading Psychology",
-                href: "/modules/trading-psychology",
+                title: "Portfolio Theory",
+                href: "/modules/portfolio-theory",
               }}
             />
           )}
