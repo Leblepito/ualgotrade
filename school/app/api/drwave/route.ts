@@ -13,6 +13,21 @@ export async function POST(request: NextRequest) {
     const authHeader = request.headers.get("Authorization") || "";
     const body = await request.json();
 
+    // Validate message field
+    const message = typeof body?.message === "string" ? body.message.trim() : "";
+    if (!message) {
+      return NextResponse.json(
+        { error: "Message is required" },
+        { status: 400 },
+      );
+    }
+    if (message.length > 2000) {
+      return NextResponse.json(
+        { error: "Message too long (max 2000 characters)" },
+        { status: 400 },
+      );
+    }
+
     const res = await fetch(`${BACKEND_URL}/api/education/drwave/chat`, {
       method: "POST",
       headers: {

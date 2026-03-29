@@ -457,6 +457,24 @@ export default function AdvancedStrategiesClient() {
                     : "Take Quiz \u2192"}
                 </button>
               </div>
+
+              {/* Game Practice Link */}
+              {activeLesson === LESSONS.length - 1 && (
+                <div className="glass-card rounded-xl p-4 flex items-center justify-between mt-4">
+                  <div>
+                    <p className="text-sm font-semibold text-white">Practice with a Game</p>
+                    <p className="text-xs text-slate-400">Reinforce what you learned in an interactive game</p>
+                  </div>
+                  <a
+                    href="https://games.u2algo.com/trading-arena"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-xs font-bold text-slate-950 hover:from-cyan-300 hover:to-blue-400 transition-colors"
+                  >
+                    Play Trading Arena
+                  </a>
+                </div>
+              )}
             </section>
           )}
 
@@ -467,8 +485,8 @@ export default function AdvancedStrategiesClient() {
               questions={QUIZ}
               onRequestHint={handleRequestHint}
               suggestedNextModule={{
-                title: "Portfolio Theory",
-                href: "/modules/portfolio-theory",
+                title: "View Your Certificates",
+                href: "/certificates",
               }}
             />
           )}

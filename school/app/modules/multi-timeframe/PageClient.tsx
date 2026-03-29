@@ -486,6 +486,24 @@ export default function MultiTimeframeClient() {
                     : "Take Quiz \u2192"}
                 </button>
               </div>
+
+              {/* Game Practice Link */}
+              {activeLesson === LESSONS.length - 1 && (
+                <div className="glass-card rounded-xl p-4 flex items-center justify-between mt-4">
+                  <div>
+                    <p className="text-sm font-semibold text-white">Practice with a Game</p>
+                    <p className="text-xs text-slate-400">Reinforce what you learned in an interactive game</p>
+                  </div>
+                  <a
+                    href="https://games.u2algo.com/block-master"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-xs font-bold text-slate-950 hover:from-cyan-300 hover:to-blue-400 transition-colors"
+                  >
+                    Play Block Master
+                  </a>
+                </div>
+              )}
             </section>
           )}
 
