@@ -205,7 +205,7 @@ export default function SwingTycoonPage() {
               </div>
 
               {/* Game Container */}
-              <div ref={containerRef} className="rounded-2xl overflow-hidden border border-white/10 relative" style={{ minHeight: 280 }}>
+              <div ref={containerRef} className="rounded-2xl overflow-hidden border border-white/10 relative" style={{ minHeight: 280, touchAction: "none" }}>
                 <FPSMonitor />
                 <PhaserGame key={gameKey} configFactory={configFactory} />
               </div>

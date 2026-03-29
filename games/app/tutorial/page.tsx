@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addXP } from "@/lib/xp";
 import { vibrate } from "@/lib/touch";
 import { checkAchievements } from "@/lib/achievements";
-import { completeTutorial } from "@/lib/tutorial";
+import { completeTutorial, isTutorialCompleted } from "@/lib/tutorial";
 
 interface StepProps {
   onNext: () => void;
@@ -152,16 +152,21 @@ export default function TutorialPage() {
   const [step, setStep] = useState(0);
   const router = useRouter();
 
+  // If tutorial already completed (e.g. browser back button), redirect to hub
+  useEffect(() => {
+    if (isTutorialCompleted()) router.replace("/");
+  }, [router]);
+
   const finish = async () => {
     completeTutorial();
     await addXP("daily_login"); // 10 XP welcome bonus
     checkAchievements();
-    router.push("/");
+    router.replace("/");
   };
 
   const skip = () => {
     completeTutorial();
-    router.push("/");
+    router.replace("/");
   };
 
   return (

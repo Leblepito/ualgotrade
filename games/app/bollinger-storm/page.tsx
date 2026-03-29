@@ -111,7 +111,7 @@ export default function BollingerStormPage() {
                 <span className="text-sm text-slate-400">Round <span className="text-white font-bold">{roundInfo.round}/{roundInfo.total}</span></span>
                 <span className="text-sm text-slate-400">Score <span className="text-yellow-300 font-bold">{score}</span></span>
               </div>
-              <div ref={containerRef} className="rounded-2xl overflow-hidden border border-white/10 relative" style={{ minHeight: 240 }}>
+              <div ref={containerRef} className="rounded-2xl overflow-hidden border border-white/10 relative" style={{ minHeight: 240, touchAction: "none" }}>
                 <FPSMonitor />
                 <PhaserGame key={gameKey} configFactory={configFactory} />
               </div>

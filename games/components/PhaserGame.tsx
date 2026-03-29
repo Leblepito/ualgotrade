@@ -25,15 +25,20 @@ export function PhaserGame({ configFactory }: { configFactory: (Phaser: typeof i
 
     return () => {
       destroyed = true;
-      if (gameRef.current) {
-        // Explicitly shutdown all scenes before destroying game
-        gameRef.current.scene.scenes.forEach((s) => {
-          if (typeof (s as any).shutdown === "function") {
-            (s as any).shutdown();
-          }
-        });
-        gameRef.current.destroy(true);
-        gameRef.current = null;
+      const game = gameRef.current;
+      if (game) {
+        gameRef.current = null; // prevent double-destroy
+        try {
+          // Explicitly shutdown all scenes before destroying game
+          game.scene.scenes.forEach((s) => {
+            if (typeof (s as any).shutdown === "function") {
+              (s as any).shutdown();
+            }
+          });
+          game.destroy(true, false); // removeCanvas=true, noReturn=false
+        } catch {
+          // Scene may already be destroyed if game errored
+        }
       }
       // Remove any orphaned canvas elements
       if (containerRef.current) {

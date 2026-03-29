@@ -168,7 +168,7 @@ export default function FibonacciTowerPage() {
                 </span>
                 <span className="text-sm text-slate-400">Score <span className="text-yellow-300 font-bold">{score}</span></span>
               </div>
-              <div className="rounded-2xl overflow-hidden border border-white/10 relative" style={{ minHeight: 280 }}>
+              <div className="rounded-2xl overflow-hidden border border-white/10 relative" style={{ minHeight: 280, touchAction: "none" }}>
                 <FPSMonitor />
                 <PhaserGame key={gameKey} configFactory={configFactory} />
               </div>

@@ -54,6 +54,7 @@ class SoundManager {
   private ctx: AudioContext | null = null;
   private prefs: AudioPrefs;
   private listeners: Set<() => void> = new Set();
+  private unlocked = false;
 
   constructor() {
     this.prefs = loadPrefs();
@@ -66,6 +67,26 @@ class SoundManager {
     if (this.ctx?.state === "suspended") void this.ctx.resume();
     return this.ctx;
   }
+
+  /**
+   * Unlock audio on iOS/Android — must be called from a user gesture handler.
+   * Creates AudioContext + resumes it within user interaction context.
+   * Safe to call multiple times (idempotent).
+   */
+  unlock(): void {
+    if (this.unlocked) return;
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    // Play a silent buffer to unlock the AudioContext
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+    this.unlocked = true;
+  }
+
+  get isUnlocked(): boolean { return this.unlocked; }
 
   private vol(): number {
     return this.prefs.muted ? 0 : this.prefs.volume;
@@ -164,3 +185,16 @@ class SoundManager {
 
 // Module-level singleton
 export const soundManager = new SoundManager();
+
+// Auto-unlock on first user interaction (iOS/Android autoplay policy)
+if (typeof window !== "undefined") {
+  const autoUnlock = () => {
+    soundManager.unlock();
+    window.removeEventListener("click", autoUnlock);
+    window.removeEventListener("touchstart", autoUnlock);
+    window.removeEventListener("keydown", autoUnlock);
+  };
+  window.addEventListener("click", autoUnlock, { once: true });
+  window.addEventListener("touchstart", autoUnlock, { once: true });
+  window.addEventListener("keydown", autoUnlock, { once: true });
+}

@@ -154,7 +154,7 @@ export default function MarketPacmanPage() {
                 <span className="text-sm text-slate-400">Lives <span className="text-cyan-300 font-bold">{"♥".repeat(Math.max(lives, 0))}</span></span>
               </div>
 
-              <div className="rounded-2xl overflow-hidden border border-white/10 flex justify-center bg-[#0a0e17] relative w-full" style={{ minHeight: 300 }}>
+              <div className="rounded-2xl overflow-hidden border border-white/10 flex justify-center bg-[#0a0e17] relative w-full" style={{ minHeight: 300, touchAction: "none" }}>
                 <FPSMonitor />
                 <PhaserGame key={gameKey} configFactory={configFactory} />
               </div>
