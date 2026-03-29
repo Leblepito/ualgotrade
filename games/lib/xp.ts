@@ -29,6 +29,8 @@ export const XP_TABLE = {
   fibonacci_tower_complete: 75,
   fibonacci_tower_perfect: 200,
   tournament_win: 150,
+  tutorial_complete: 50,
+  challenge_complete: 25,
 } as const;
 
 type XPSource = keyof typeof XP_TABLE;

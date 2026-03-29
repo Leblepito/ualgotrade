@@ -71,7 +71,7 @@ function Step2({ onNext, onSkip, router }: StepProps & { router: ReturnType<type
           <button
             type="button"
             key={g.name}
-            onClick={async () => { completeTutorial(); await addXP("daily_login"); router.push(g.href); }}
+            onClick={async () => { completeTutorial(); await addXP("tutorial_complete"); router.push(g.href); }}
             className="glass-card rounded-xl p-4 flex items-center gap-4 text-left hover:border-cyan-500/30 transition-all min-h-[64px] w-full"
           >
             <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${g.color} flex items-center justify-center text-xl font-bold text-white shrink-0`}>
@@ -159,7 +159,7 @@ export default function TutorialPage() {
 
   const finish = async () => {
     completeTutorial();
-    await addXP("daily_login"); // 10 XP welcome bonus
+    await addXP("tutorial_complete"); // 50 XP welcome bonus
     checkAchievements();
     router.replace("/");
   };

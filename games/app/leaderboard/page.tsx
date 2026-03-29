@@ -30,6 +30,27 @@ type LeaderboardData = {
 
 const PAGE_SIZE = 20;
 
+const MOCK_NAMES = [
+  "CryptoWolf", "TradeHunter", "BullishBear", "MoonShot",
+  "DiamondHands", "SwingKing", "FibMaster", "RSIGuru",
+  "WaveRider", "OrderBlocker", "SmartMoney", "TrendSurfer",
+  "CandleKing", "VolatilityPro", "AlphaScout", "RiskGuard",
+];
+
+function getMockLeaderboard(page: number, size: number): LeaderboardData {
+  if (page > 1) return { entries: [], page, size, hasMore: false };
+  const entries: LeaderEntry[] = MOCK_NAMES.map((name, i) => ({
+    rank: i + 1,
+    userId: `mock_${i}`,
+    displayName: name,
+    totalWins: 50 - i * 3 + Math.floor(i * 1.5),
+    totalBets: 80 - i * 2,
+    winRate: Math.max(30, 75 - i * 3),
+    netProfit: Math.max(-500, 5000 - i * 400),
+  }));
+  return { entries, page, size, hasMore: false, myRank: undefined };
+}
+
 async function fetchLeaderboard(period: TimeFilter, page: number, size: number): Promise<LeaderboardData> {
   const token = getAccessToken();
   const res = await fetch(`${apiBaseUrl()}/api/leaderboard?period=${period}&page=${page}&size=${size}`, {
@@ -41,8 +62,8 @@ async function fetchLeaderboard(period: TimeFilter, page: number, size: number):
   });
 
   if (!res.ok) {
-    // Return empty data on error (backend endpoint may not exist yet)
-    return { entries: [], page, size, hasMore: false };
+    // Backend endpoint may not exist yet — return mock data
+    return getMockLeaderboard(page, size);
   }
   return res.json();
 }
@@ -114,7 +135,7 @@ export default function LeaderboardPage() {
               Leader<span className="text-gradient">board</span>
             </h1>
             <p className="mt-2 text-sm text-slate-300">
-              Top traders ranked by win rate and net profit. Compete for the top spot.
+              Top traders ranked by win rate and net profit (u2Coin — sanal para). Compete for the top spot.
             </p>
           </section>
 

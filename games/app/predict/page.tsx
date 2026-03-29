@@ -86,10 +86,14 @@ export default function PredictPage() {
 
   const handleSubmit = async () => {
     if (!direction) return;
+    const betAmount = Math.min(50000, Math.max(100, customAmount ? parseInt(customAmount, 10) || 0 : amount));
+    if (betAmount > (wallet?.balance ?? 0)) {
+      setResult({ ok: false, msg: "Insufficient u2Coin balance (sanal para)." });
+      return;
+    }
     setSubmitting(true);
     setResult(null);
     try {
-      const betAmount = Math.min(50000, Math.max(100, customAmount ? parseInt(customAmount, 10) || 0 : amount));
       const res = await placePrediction({ symbol, direction, amount: betAmount, durationMinutes: duration });
       setResult({ ok: true, msg: `Prediction placed! ${symbol} ${direction} @ ${res.entryPrice.toLocaleString()}` });
       setDirection(null);
@@ -150,6 +154,7 @@ export default function PredictPage() {
             </h1>
             <p className="mt-2 text-sm text-slate-300">
               Choose a symbol, predict UP or DOWN, set your duration and amount. Win 1.85x if you&apos;re right.
+              <span className="text-slate-500"> (u2Coin — sanal para)</span>
             </p>
           </section>
 
