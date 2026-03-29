@@ -28,11 +28,11 @@ export interface ModuleLockInfo {
  */
 export const MODULE_ORDER: string[] = [
   "bot-how-it-works",
-  "portfolio-theory",
   "risk-management",
   "macd-mastery",
   "multi-timeframe",
   "trading-psychology",
+  "portfolio-theory",
   "advanced-strategies",
 ];
 

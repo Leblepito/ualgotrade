@@ -1,5 +1,29 @@
 import type { Certificate } from "./certification";
 
+/** Font stack with Turkish character support across platforms. */
+const FONT_MAIN = "'Segoe UI', 'Inter', 'Roboto', 'Noto Sans', 'Helvetica Neue', sans-serif";
+const FONT_MONO = "'Courier New', 'Consolas', monospace";
+
+/** Draw text centered, auto-shrinking font if it exceeds maxWidth. */
+function drawCenteredText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  baseFontSize: number,
+  fontWeight: string,
+  fontFamily: string,
+  maxWidth: number,
+) {
+  let fontSize = baseFontSize;
+  ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+  while (ctx.measureText(text).width > maxWidth && fontSize > 10) {
+    fontSize -= 1;
+    ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+  }
+  ctx.fillText(text, x, y, maxWidth);
+}
+
 /**
  * Generate a certificate image as a downloadable PNG.
  * Uses Canvas API — works in all modern browsers.
@@ -49,13 +73,13 @@ export async function generateCertificateImage(cert: Certificate): Promise<Blob>
 
   // ── U2Algo Logo text ──
   ctx.fillStyle = "#00f0ff";
-  ctx.font = "bold 28px 'Segoe UI', 'Inter', sans-serif";
+  ctx.font = `bold 28px ${FONT_MAIN}`;
   ctx.textAlign = "center";
   ctx.fillText("U2ALGO", W / 2, 80);
 
   // ── "CERTIFICATE OF COMPLETION" ──
   ctx.fillStyle = "rgba(255,255,255,0.5)";
-  ctx.font = "600 14px 'Segoe UI', sans-serif";
+  ctx.font = `600 14px ${FONT_MAIN}`;
   ctx.fillText("CERTIFICATE OF COMPLETION", W / 2, 120);
 
   // ── Horizontal divider ──
@@ -68,23 +92,21 @@ export async function generateCertificateImage(cert: Certificate): Promise<Blob>
 
   // ── "This certifies that" ──
   ctx.fillStyle = "#94a3b8"; // slate-400
-  ctx.font = "16px 'Segoe UI', sans-serif";
+  ctx.font = `16px ${FONT_MAIN}`;
   ctx.fillText("This certifies that", W / 2, 200);
 
-  // ── Student Name ──
+  // ── Student Name (auto-shrink for long names) ──
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 42px 'Segoe UI', sans-serif";
-  ctx.fillText(cert.studentName || "Student", W / 2, 260);
+  drawCenteredText(ctx, cert.studentName || "Student", W / 2, 260, 42, "bold", FONT_MAIN, W - 120);
 
   // ── "has successfully completed" ──
   ctx.fillStyle = "#94a3b8";
-  ctx.font = "16px 'Segoe UI', sans-serif";
+  ctx.font = `16px ${FONT_MAIN}`;
   ctx.fillText("has successfully completed the course", W / 2, 310);
 
-  // ── Module Name ──
+  // ── Module Name (auto-shrink for long module names) ──
   ctx.fillStyle = "#00f0ff";
-  ctx.font = "bold 36px 'Segoe UI', sans-serif";
-  ctx.fillText(cert.moduleName, W / 2, 370);
+  drawCenteredText(ctx, cert.moduleName, W / 2, 370, 36, "bold", FONT_MAIN, W - 160);
 
   // ── Level badge ──
   const levelColors: Record<string, string> = {
@@ -93,12 +115,12 @@ export async function generateCertificateImage(cert: Certificate): Promise<Blob>
     advanced: "#a855f7",
   };
   ctx.fillStyle = levelColors[cert.level] ?? "#00f0ff";
-  ctx.font = "bold 14px 'Segoe UI', sans-serif";
+  ctx.font = `bold 14px ${FONT_MAIN}`;
   ctx.fillText(`\u25cf ${cert.level.toUpperCase()} LEVEL`, W / 2, 410);
 
   // ── Score ──
   ctx.fillStyle = cert.score >= 90 ? "#00ff88" : cert.score >= 70 ? "#00f0ff" : "#ffaa00";
-  ctx.font = "bold 24px 'Segoe UI', sans-serif";
+  ctx.font = `bold 24px ${FONT_MAIN}`;
   ctx.fillText(`Score: ${cert.score}%`, W / 2, 470);
 
   // ── Divider ──
@@ -116,17 +138,17 @@ export async function generateCertificateImage(cert: Certificate): Promise<Blob>
     day: "numeric",
   });
   ctx.fillStyle = "#64748b"; // slate-500
-  ctx.font = "14px 'Segoe UI', sans-serif";
+  ctx.font = `14px ${FONT_MAIN}`;
   ctx.fillText(`Earned on ${dateStr}`, W / 2, 550);
 
   // ── Certificate ID ──
   ctx.fillStyle = "#475569"; // slate-600
-  ctx.font = "12px 'Courier New', monospace";
+  ctx.font = `12px ${FONT_MONO}`;
   ctx.fillText(`Certificate ID: ${cert.id}`, W / 2, 580);
 
   // ── Footer ──
   ctx.fillStyle = "#334155"; // slate-700
-  ctx.font = "11px 'Segoe UI', sans-serif";
+  ctx.font = `11px ${FONT_MAIN}`;
   ctx.fillText("U2Algo School \u2014 AI-Powered Trading Education", W / 2, H - 60);
   ctx.fillText("u2algo.com/school", W / 2, H - 40);
 
