@@ -22,11 +22,14 @@ app/
   health/                # Health check endpoint (backend + auth status)
   candle-quiz/           # 50 candlestick patterns, 30 randomized per session
   modules/
+    advanced-strategies/  # Mean reversion, confluence, breakout, hedging (page.tsx + PageClient.tsx)
     bot-how-it-works/    # Elliott Wave + SMC dual scan, consensus, kill switch
     macd-mastery/        # MACD indicator: crossovers, divergence, combos (page.tsx + PageClient.tsx)
     multi-timeframe/     # Multi-TF analysis: top-down, alignment, entry timing (page.tsx + PageClient.tsx)
     portfolio-theory/    # Correlation, Sharpe, Sortino, MPT, rebalancing
     risk-management/     # Position sizing, Kelly criterion, drawdown, 2% rule
+    trading-psychology/  # FOMO, FUD, revenge trading, discipline, loss aversion (page.tsx + PageClient.tsx)
+  certificates/          # Certificate showcase page (page.tsx + PageClient.tsx)
   api/
     [...proxy]/route.ts      # Catch-all proxy to .NET backend
     drwave/route.ts          # Dr. Wave AI tutor chat endpoint
@@ -39,6 +42,7 @@ components/
   QuizEngine.tsx         # Enhanced quiz: 30s timer, XP scoring, streak bonus, Dr. Wave hint, true/false support
   QuizComponent.tsx      # Legacy quiz (MCQ only, basic scoring) — kept for backward compat
   InteractiveChart.tsx   # SVG chart: candlestick, MACD, divergence, combo, multi-TF modes + sample data
+  CertificateCard.tsx    # Certificate display card with X/LinkedIn share + clipboard download
   SiteNav.tsx            # Top nav with auth, links to indicators/games
   SiteFooter.tsx         # Footer with branding, legal links
   ModuleCard.tsx         # Lesson card with lock overlay for free users
@@ -46,10 +50,11 @@ components/
 
 lib/
   auth.ts                # JWT management (signIn, signUp, getMe, refresh)
+  certification.ts       # Module progress tracking, certificate generation (localStorage)
   publicEnv.ts           # API base URL resolver (SSR-safe)
 ```
 
-## Educational Modules (9 listed, 6 implemented)
+## Educational Modules (11 listed, 8 implemented)
 | # | Module | Level | Status | Route | Pattern |
 |---|--------|-------|--------|-------|---------|
 | 1 | Support & Resistance | Beginner | Planned | — | — |
@@ -59,8 +64,10 @@ lib/
 | 5 | Risk Management | Intermediate | **Live** | `/modules/risk-management` | Single page.tsx |
 | 6 | How the Bot Works | Intermediate | **Live** | `/modules/bot-how-it-works` | Single page.tsx |
 | 7 | Multi-Timeframe Analysis | Intermediate | **Live** | `/modules/multi-timeframe` | page.tsx + PageClient.tsx |
-| 8 | Portfolio Theory | Advanced | **Live** | `/modules/portfolio-theory` | Single page.tsx |
-| 9 | Market Structure (SMC) | Advanced | Planned | — | — |
+| 8 | Trading Psychology | Intermediate | **Live** | `/modules/trading-psychology` | page.tsx + PageClient.tsx |
+| 9 | Portfolio Theory | Advanced | **Live** | `/modules/portfolio-theory` | Single page.tsx |
+| 10 | Advanced Strategies | Advanced | **Live** | `/modules/advanced-strategies` | page.tsx + PageClient.tsx |
+| 11 | Market Structure (SMC) | Advanced | Planned | — | — |
 
 ### Module Architecture (Two Patterns)
 **Legacy (single file):** `page.tsx` with `"use client"` — bot-how-it-works, portfolio-theory, risk-management
