@@ -213,7 +213,9 @@ public sealed class StripeController : ControllerBase
         catch (Exception ex)
         {
             await WebhookIdempotencyHelper.MarkFailedAsync(idempConn, stripeEvent.Id, ct);
-            throw;
+            _logger.LogError(ex, "Stripe webhook processing failed for event {EventId} ({Type})", stripeEvent.Id, stripeEvent.Type);
+            // Return 200 to prevent Stripe retry loops — event is marked failed for manual review
+            return Ok(new { received = true, error = "Processing failed — logged for review" });
         }
 
         return Ok(new { received = true });

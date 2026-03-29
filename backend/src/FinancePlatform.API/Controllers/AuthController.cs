@@ -276,6 +276,11 @@ public class AuthController : ControllerBase
         }
     }
 
+    // In-memory 2FA attempt tracker — prevents brute force on TOTP codes
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (int count, DateTime firstAttempt)> _2faAttempts = new();
+    private const int Max2FAAttempts = 5;
+    private static readonly TimeSpan _2faLockoutWindow = TimeSpan.FromMinutes(15);
+
     [HttpPost("2fa/validate")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
@@ -284,14 +289,34 @@ public class AuthController : ControllerBase
         var userId = _jwt.ValidateTempToken(request.TempToken);
         if (userId == null) return Unauthorized(new { error = "Invalid or expired token" });
 
+        // 2FA brute force protection
+        var attemptKey = $"2fa:{userId.Value}";
+        if (_2faAttempts.TryGetValue(attemptKey, out var attempt))
+        {
+            if (attempt.count >= Max2FAAttempts && DateTime.UtcNow - attempt.firstAttempt < _2faLockoutWindow)
+            {
+                _logger.LogWarning("2FA brute force blocked for user {UserId} — {Count} attempts", userId.Value, attempt.count);
+                return StatusCode(429, new { error = "Too many 2FA attempts. Try again in 15 minutes." });
+            }
+            if (DateTime.UtcNow - attempt.firstAttempt >= _2faLockoutWindow)
+                _2faAttempts.TryRemove(attemptKey, out _); // Reset expired window
+        }
+
         var (enabled, encryptedSecret) = await _repo.GetTwoFactorStatusAsync(userId.Value, ct);
         if (!enabled || encryptedSecret == null)
             return BadRequest(new { error = "2FA not enabled" });
 
         var secret = _encryption.Decrypt(System.Text.Encoding.UTF8.GetString(encryptedSecret));
         if (!_twoFactor.ValidateTotp(secret, request.Code))
+        {
+            _2faAttempts.AddOrUpdate(attemptKey,
+                _ => (1, DateTime.UtcNow),
+                (_, existing) => (existing.count + 1, existing.firstAttempt));
             return Unauthorized(new { error = "Invalid 2FA code" });
+        }
 
+        // Success — clear attempts
+        _2faAttempts.TryRemove(attemptKey, out _);
         var authResult = await _auth.CompleteSignInAsync(userId.Value, HttpContext, ct);
         AuthService.SetAccessTokenCookie(Response, authResult.AccessToken, TimeSpan.FromMinutes(15));
         var csrfToken = CsrfMiddleware.GenerateCsrfToken();

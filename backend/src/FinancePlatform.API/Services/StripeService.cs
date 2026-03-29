@@ -241,7 +241,11 @@ public class StripeService
     public async Task HandleCheckoutCompleted(Session session, CancellationToken ct)
     {
         if (!Guid.TryParse(session.Metadata.GetValueOrDefault("user_id"), out var userId))
+        {
+            // Orphan session — log warning for manual investigation
+            System.Console.WriteLine($"⚠️ Stripe checkout completed but user_id missing/invalid. Session={session.Id}, Customer={session.CustomerId}");
             return;
+        }
 
         var planCode = session.Metadata.GetValueOrDefault("plan_code") ?? "pro";
 
