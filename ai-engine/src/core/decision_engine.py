@@ -27,6 +27,7 @@ class DecisionEngine:
     def __init__(self, min_confidence: float = 0.50):
         self.min_confidence = min_confidence
         self._active_weights: dict[str, float] | None = None
+        self._performance_weights: dict[str, float] | None = None
 
     @property
     def active_weights(self) -> dict[str, float]:
@@ -54,6 +55,81 @@ class DecisionEngine:
             logger.warning("Failed to load agent weights from DB: %s", e)
             self._active_weights = None
 
+    def _get_effective_weight(self, agent_name: str) -> float:
+        """Return the most specific weight available for an agent.
+
+        Priority: performance-adjusted weights > DB-loaded weights > defaults.
+        Falls back to 0.1 for unknown agents at every level.
+        """
+        if self._performance_weights:
+            return self._performance_weights.get(agent_name, 0.1)
+        return self.active_weights.get(agent_name, 0.1)
+
+    async def load_performance_weights(self):
+        """Adjust agent weights based on 30-day vote accuracy.
+
+        For each agent, accuracy = (correct approvals + correct rejections) / total votes.
+        A signal is "correct" when its outcome matches the vote direction:
+          - vote=APPROVE and signal outcome='won'  → correct approval
+          - vote=REJECT  and signal outcome='lost' → correct rejection
+
+        Adjusted weight = default_weight * (0.5 + accuracy), clamped to [0.5x, 1.5x].
+        Stores results in ``_performance_weights``.  Falls back gracefully on error or
+        when fewer than 5 votes exist for an agent (insufficient data).
+        """
+        try:
+            rows = await db_pool.fetch(
+                """
+                SELECT
+                    cv.agent_name,
+                    COUNT(*) AS total_votes,
+                    COUNT(*) FILTER (
+                        WHERE (cv.vote = 'approve' AND s.outcome = 'won')
+                           OR (cv.vote = 'reject'  AND s.outcome = 'lost')
+                    ) AS correct_votes
+                FROM ualgo_consensus_vote cv
+                JOIN ualgo_signal s ON s.id = cv.signal_id
+                WHERE cv.created_at >= NOW() - INTERVAL '30 days'
+                  AND s.outcome IS NOT NULL
+                GROUP BY cv.agent_name
+                """
+            )
+            if not rows:
+                logger.info("No performance data for last 30 days — skipping performance weight adjustment")
+                self._performance_weights = None
+                return
+
+            adjusted: dict[str, float] = {}
+            base_weights = self._active_weights or self.DEFAULT_WEIGHTS
+
+            for row in rows:
+                agent = row["agent_name"]
+                total = int(row["total_votes"])
+                correct = int(row["correct_votes"])
+
+                if total < 5:
+                    # Not enough data for this agent — keep default
+                    adjusted[agent] = base_weights.get(agent, 0.1)
+                    continue
+
+                accuracy = min(correct / total, 1.0)  # clamp to valid range
+                default_w = base_weights.get(agent, 0.1)
+                min_w = default_w * 0.5
+                max_w = default_w * 1.5
+                adjusted[agent] = round(max(min_w, min(max_w, default_w * (0.5 + accuracy))), 6)
+
+            # Agents not in the result set inherit base weights
+            for agent, w in base_weights.items():
+                if agent not in adjusted:
+                    adjusted[agent] = w
+
+            self._performance_weights = adjusted
+            logger.info("Loaded performance-adjusted weights: %s", self._performance_weights)
+
+        except Exception as e:
+            logger.warning("Failed to load performance weights: %s", e)
+            self._performance_weights = None
+
     async def update_weight(self, agent_name: str, weight: float):
         """Update a single agent's weight in the DB and local cache."""
         await db_pool.execute(
@@ -78,7 +154,7 @@ class DecisionEngine:
         total_weight = 0.0
 
         for vote in votes:
-            w = self.active_weights.get(vote.agent_name, 0.1)
+            w = self._get_effective_weight(vote.agent_name)
             total_weight += w
             if vote.vote == VoteType.APPROVE:
                 weighted_approve += vote.confidence * w
@@ -101,9 +177,15 @@ class DecisionEngine:
                 risk_level = "yellow"
         hard_veto = risk_level == "red"
 
-        # Approve when net confidence meets threshold (net_confidence handles approve vs reject balance)
+        # Supermajority check: require ≥70% among non-abstaining agents.
+        # A single-voter signal cannot satisfy supermajority (voting_agents must be ≥2).
+        voting_agents = approve_count + reject_count
+        supermajority = (approve_count / voting_agents >= 0.70) if voting_agents >= 2 else False
+
+        # Combined: weighted confidence meets threshold AND supermajority AND no hard veto
         approved = (
             net_confidence >= self.min_confidence
+            and supermajority
             and not hard_veto
         )
 

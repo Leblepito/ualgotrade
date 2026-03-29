@@ -117,6 +117,7 @@ async def lifespan(app: FastAPI):
             # Load dynamic agent weights from DB
             from src.core.decision_engine import decision_engine
             await decision_engine.load_weights_from_db()
+            await decision_engine.load_performance_weights()
         except Exception as e:
             logger.warning("Database connection failed (non-fatal): %s", e)
     # Register feedback loop handlers (works even without DB — events just queue)
@@ -337,6 +338,9 @@ app.include_router(indicators_router, prefix="/indicators", tags=["indicators"])
 
 from src.api.endpoints.drwave import router as drwave_router
 app.include_router(drwave_router, prefix="/drwave", tags=["dr-wave"])
+
+from src.api.endpoints.copy_trade import router as copy_trade_router
+app.include_router(copy_trade_router, prefix="/copy-trade", tags=["copy-trade"])
 
 try:
     from src.api.marketing_router import router as marketing_router

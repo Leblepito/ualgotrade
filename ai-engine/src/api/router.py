@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from src.api.endpoints import admin, agents, content, events, health, optimization, orchestrator, setups, signals, ws
+from src.api.endpoints import admin, agents, content, events, health, learning, optimization, orchestrator, setups, signals, ws
 from src.api.endpoints import daily_analysis
 
 api_router = APIRouter()
@@ -19,6 +19,7 @@ api_router.include_router(setups.router, prefix="/setups", tags=["elliott-smc-se
 api_router.include_router(setups.hedge_router, prefix="/setups/hedge", tags=["hedge-bot"])
 api_router.include_router(events.router, tags=["events"])
 api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
+api_router.include_router(learning.router, prefix="/learning", tags=["learning"])
 
 from src.api.endpoints import execution
 api_router.include_router(execution.router, prefix="/execution", tags=["execution"])
