@@ -6,17 +6,34 @@ u2Algo.com bir AI-powered crypto trading platformu. 5 servis var: frontend, back
 
 ### Stripe Mevcut Durum
 - Hesap: **UAlgo** (acct_1Sca1mDntFkwiNe8)
-- 2 ürün:
-  - **Pro** (prod_U2aAFpiTHvKmAh) — $39.99/ay (price_1T4V0YDntFkwiNe8NZYbMdCl)
-  - **Premium** (prod_U2aDagcsc40iXw) — $59.99/ay (price_1T4V2oDntFkwiNe8qssMUR77)
-- 0 abonelik, 0 kupon, 0 payment link
-- Yıllık plan YOK
+- 2 ürün, 4 fiyat, 3 kupon:
+
+#### Ürünler & Fiyatlar
+| Ürün | Plan | Price ID | Fiyat |
+|------|------|----------|-------|
+| Pro | Aylık | `price_1T4V0YDntFkwiNe8NZYbMdCl` | $39.99/ay |
+| Pro | Yıllık | `price_1TGCkHDntFkwiNe8cfQYcBLE` | $383.88/yıl ($31.99/ay) |
+| Premium | Aylık | `price_1T4V2oDntFkwiNe8qssMUR77` | $59.99/ay |
+| Premium | Yıllık | `price_1TGCkIDntFkwiNe8WHWSN7oU` | $575.88/yıl ($47.99/ay) |
+
+#### Kuponlar
+| Kupon | ID | İndirim | Süre | Kullanım |
+|-------|-----|---------|------|----------|
+| LAUNCH20 | `LnucOXdU` | %20 off | İlk ay | Max 100 |
+| REFERRAL10 | `3g8EZGAW` | %10 off | Süresiz | Sınırsız |
+| YEARLY25 | `cNSvIZSF` | %25 off | İlk yıl | Sınırsız |
+
+#### Payment Links
+- HENÜZ OLUŞTURULMADI — Stripe Dashboard'da ödeme yöntemleri aktif edilmeli
+- Aktif edilince 4 link oluşturulacak (Pro/Premium × Aylık/Yıllık)
+
 - Backend'de StripeController zaten var (`/api/stripe/checkout`, `/api/stripe/webhook`)
 
 ### Slack Mevcut Durum
 - Workspace aktif, MCP tool'ları mevcut
-- u2algo ile ilgili kanal YOK — oluşturulacak
-- Kullanılabilir tool'lar: send_message, create_canvas, schedule_message, search_channels
+- Kanal oluşturma MCP'de YOK — manuel oluşturulacak
+- Oluşturulacak kanallar: #payments, #trading-signals, #bot-status, #daily-summary, #game-achievements, #education
+- Kanal oluştuktan sonra: send_message, create_canvas, schedule_message kullanılabilir
 
 ### Plan Gating (mevcut)
 ```
