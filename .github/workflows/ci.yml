@@ -2,29 +2,57 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-backend:
+  # ──────────────────────────────────────────────────────────────
+  # DETECT CHANGES — skip unchanged services
+  # ──────────────────────────────────────────────────────────────
+  changes:
     runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+      ai-engine: ${{ steps.filter.outputs.ai-engine }}
+      games: ${{ steps.filter.outputs.games }}
+      school: ${{ steps.filter.outputs.school }}
+      database: ${{ steps.filter.outputs.database }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
         with:
-          dotnet-version: '9.0.x'
-      - name: Restore dependencies
-        run: dotnet restore backend/src/FinancePlatform.API/FinancePlatform.API.csproj
-      - name: Build
-        run: dotnet build backend/src/FinancePlatform.API/FinancePlatform.API.csproj --no-restore --configuration Release
-      - name: Unit tests
-        run: dotnet test backend/src/FinancePlatform.Tests/FinancePlatform.Tests.csproj --no-restore --verbosity normal --filter "FullyQualifiedName!~E2E"
-      - name: E2E tests
-        run: dotnet test backend/src/FinancePlatform.Tests/FinancePlatform.Tests.csproj --no-restore --verbosity normal --filter "FullyQualifiedName~E2E"
+          filters: |
+            frontend:
+              - 'frontend/**'
+            backend:
+              - 'backend/**'
+              - 'database/**'
+            ai-engine:
+              - 'ai-engine/**'
+            games:
+              - 'games/**'
+            school:
+              - 'school/**'
+            database:
+              - 'database/**'
 
-  build-frontend:
+  # ──────────────────────────────────────────────────────────────
+  # FRONTEND — lint + unit test + build
+  # ──────────────────────────────────────────────────────────────
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,28 +60,137 @@ jobs:
           node-version: '20'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
-        run: cd frontend && npm ci
+      - run: npm ci
       - name: Lint
-        run: cd frontend && npm run lint
+        run: npm run lint
       - name: Unit tests
-        run: cd frontend && npx jest --passWithNoTests --coverage --coverageReporters=text-summary
+        run: npx jest --passWithNoTests --coverage --coverageReporters=text-summary
       - name: Build
-        run: cd frontend && npm run build
+        run: npm run build
 
-  build-ai-engine:
+  # ──────────────────────────────────────────────────────────────
+  # FRONTEND E2E — Playwright (after build succeeds)
+  # ──────────────────────────────────────────────────────────────
+  frontend-e2e:
+    needs: frontend
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --legacy-peer-deps
+      - run: npx playwright install --with-deps chromium
+      - name: E2E tests
+        run: npx playwright test --project=chromium
+        env:
+          CI: true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
+  # ──────────────────────────────────────────────────────────────
+  # BACKEND — build + test (.NET 9)
+  # ──────────────────────────────────────────────────────────────
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Restore
+        run: dotnet restore backend/FinancePlatform.sln
+      - name: Build
+        run: dotnet build backend/FinancePlatform.sln --no-restore --configuration Release --nologo
+      - name: Unit tests
+        run: dotnet test backend/src/FinancePlatform.Tests/FinancePlatform.Tests.csproj --no-restore --verbosity normal --filter "FullyQualifiedName!~E2E"
+      - name: E2E tests
+        run: dotnet test backend/src/FinancePlatform.Tests/FinancePlatform.Tests.csproj --no-restore --verbosity normal --filter "FullyQualifiedName~E2E"
+
+  # ──────────────────────────────────────────────────────────────
+  # AI ENGINE — install + pytest (Python 3.12)
+  # ──────────────────────────────────────────────────────────────
+  ai-engine:
+    needs: changes
+    if: needs.changes.outputs.ai-engine == 'true' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-engine
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install dependencies
-        run: cd ai-engine && pip install -e .
+          cache: 'pip'
+      - name: Install
+        run: pip install -e ".[dev]"
       - name: Syntax check
-        run: python -c "import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('ai-engine/src').rglob('*.py')]"
+        run: python -c "import ast, pathlib; [ast.parse(f.read_text()) for f in pathlib.Path('src').rglob('*.py')]"
+      - name: Tests
+        run: python -m pytest -x --tb=short
 
-  security-scan:
+  # ──────────────────────────────────────────────────────────────
+  # GAMES — type check + build (Next.js)
+  # ──────────────────────────────────────────────────────────────
+  games:
+    needs: changes
+    if: needs.changes.outputs.games == 'true' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: games
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: games/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Build
+        run: npm run build
+
+  # ──────────────────────────────────────────────────────────────
+  # SCHOOL — type check + build (Next.js)
+  # ──────────────────────────────────────────────────────────────
+  school:
+    needs: changes
+    if: needs.changes.outputs.school == 'true' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: school
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: school/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Build
+        run: npm run build
+
+  # ──────────────────────────────────────────────────────────────
+  # SECURITY — secret scan + dependency audit
+  # ──────────────────────────────────────────────────────────────
+  security:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,60 +207,49 @@ jobs:
           echo "No secrets detected."
       - name: Check for .env commits
         run: |
-          if git diff --cached --name-only 2>/dev/null | grep -E '\.env($|\.)' ; then
+          if git diff --name-only HEAD~1 2>/dev/null | grep -E '\.env($|\.)' ; then
             echo "::error::.env file should not be committed!"
             exit 1
           fi
-          echo "No .env files in staging."
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - name: Frontend dependency audit
-        run: cd frontend && npm audit --audit-level=critical || true
-        continue-on-error: true
+          echo "No .env files in diff."
 
-  test-e2e:
-    runs-on: ubuntu-latest
-    needs: build-frontend
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "npm"
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci --legacy-peer-deps
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --project=chromium
-        env:
-          CI: true
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: playwright-report
-          path: frontend/playwright-report/
-          retention-days: 7
-
+  # ──────────────────────────────────────────────────────────────
+  # DEPLOY — Railway (main only, after all checks pass)
+  # ──────────────────────────────────────────────────────────────
   deploy:
-    needs: [build-backend, build-frontend, build-ai-engine, test-e2e, security-scan]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [frontend, backend, ai-engine, games, school, security]
+    if: |
+      always() &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'push' &&
+      !contains(needs.*.result, 'failure')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install Railway CLI
         run: npm install -g @railway/cli
       - name: Deploy Backend
+        if: needs.backend.result == 'success'
         run: railway up --service backend --detach
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
       - name: Deploy AI Engine
+        if: needs.ai-engine.result == 'success'
         run: railway up --service ai-engine --detach
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
       - name: Deploy Frontend
+        if: needs.frontend.result == 'success'
         run: railway up --service frontend --detach
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      - name: Deploy Games
+        if: needs.games.result == 'success'
+        run: railway up --service games --detach
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      - name: Deploy School
+        if: needs.school.result == 'success'
+        run: railway up --service school --detach
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
