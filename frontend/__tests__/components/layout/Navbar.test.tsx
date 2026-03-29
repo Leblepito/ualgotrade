@@ -51,6 +51,25 @@ jest.mock("@/components/ThemeToggle", () => ({
   ThemeToggle: () => <button>Theme</button>,
 }));
 
+// Mock all lucide-react icons as simple SVG elements
+jest.mock("lucide-react", () => {
+  const React = require("react");
+  const createIcon = (name: string) => {
+    const Icon = React.forwardRef((props: any, ref: any) =>
+      React.createElement("svg", { ...props, ref, "data-testid": `icon-${name}` })
+    );
+    Icon.displayName = name;
+    return Icon;
+  };
+  return new Proxy({}, {
+    get: (_target: any, prop: string) => {
+      if (prop === "__esModule") return true;
+      if (prop === "default") return undefined;
+      return createIcon(prop);
+    },
+  });
+});
+
 jest.mock("@/components/ui/sheet", () => ({
   Sheet: ({ children }: any) => <div>{children}</div>,
   SheetContent: ({ children }: any) => <div>{children}</div>,
