@@ -412,6 +412,11 @@ export const translations = {
     pwa_install_desc: 'Add to your home screen for faster access and offline support.',
     pwa_install_btn: 'Install',
     pwa_install_later: 'Later',
+
+    // Bot
+    bot_kill_switch_title: 'Activate Kill Switch',
+    bot_kill_switch_desc: 'All bots will be stopped and open orders will be cancelled. This action cannot be undone.',
+    bot_kill_switch_confirm: 'Activate Kill Switch',
   },
 
   tr: {
@@ -795,6 +800,9 @@ export const translations = {
     pwa_install_desc: 'Hızlı erişim ve çevrimdışı destek için ana ekrana ekleyin.',
     pwa_install_btn: 'Yükle',
     pwa_install_later: 'Sonra',
+    bot_kill_switch_title: 'Kill Switch\'i Aktifleştir',
+    bot_kill_switch_desc: 'Tüm botlar durdurulacak ve açık emirler iptal edilecek. Bu işlem geri alınamaz.',
+    bot_kill_switch_confirm: 'Kill Switch\'i Aktifleştir',
   },
 
   th: {
@@ -1116,6 +1124,9 @@ export const translations = {
     pwa_install_desc: 'เพิ่มไปยังหน้าจอหลักเพื่อการเข้าถึงที่เร็วขึ้น',
     pwa_install_btn: 'ติดตั้ง',
     pwa_install_later: 'ทีหลัง',
+    bot_kill_switch_title: 'เปิดใช้งาน Kill Switch',
+    bot_kill_switch_desc: 'บอททั้งหมดจะถูกหยุดและคำสั่งที่เปิดอยู่จะถูกยกเลิก ไม่สามารถยกเลิกการกระทำนี้ได้',
+    bot_kill_switch_confirm: 'เปิดใช้งาน Kill Switch',
   },
 
   ar: {
@@ -1437,6 +1448,9 @@ export const translations = {
     pwa_install_desc: 'أضف إلى الشاشة الرئيسية للوصول السريع والدعم دون اتصال.',
     pwa_install_btn: 'تثبيت',
     pwa_install_later: 'لاحقاً',
+    bot_kill_switch_title: 'تفعيل مفتاح الإيقاف',
+    bot_kill_switch_desc: 'سيتم إيقاف جميع الروبوتات وإلغاء الأوامر المفتوحة. لا يمكن التراجع عن هذا الإجراء.',
+    bot_kill_switch_confirm: 'تفعيل مفتاح الإيقاف',
   },
 
   ru: {
@@ -1758,6 +1772,9 @@ export const translations = {
     pwa_install_desc: 'Добавьте на главный экран для быстрого доступа и офлайн-поддержки.',
     pwa_install_btn: 'Установить',
     pwa_install_later: 'Позже',
+    bot_kill_switch_title: 'Активировать Kill Switch',
+    bot_kill_switch_desc: 'Все боты будут остановлены, открытые ордера отменены. Это действие необратимо.',
+    bot_kill_switch_confirm: 'Активировать Kill Switch',
   },
 
   zh: {
@@ -2079,6 +2096,9 @@ export const translations = {
     pwa_install_desc: '添加到主屏幕，更快访问和离线支持。',
     pwa_install_btn: '安装',
     pwa_install_later: '稍后',
+    bot_kill_switch_title: '激活紧急开关',
+    bot_kill_switch_desc: '所有机器人将被停止，未完成订单将被取消。此操作不可撤销。',
+    bot_kill_switch_confirm: '激活紧急开关',
   },
 } as const;
 

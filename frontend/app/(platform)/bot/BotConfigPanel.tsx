@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
+import { useI18n } from "@/lib/i18n/context";
 import type { BotStatus, BotConfig, BinanceBalance, WalletData } from "./bot-types";
 import { AVAILABLE_SYMBOLS, AVAILABLE_TIMEFRAMES, toggleItem, startBot, stopBot, updateConfig } from "./bot-types";
 import {
@@ -24,6 +25,7 @@ interface BotConfigPanelProps {
 }
 
 export default function BotConfigPanel({ status, isRunning, balance, wallet, onRefresh }: BotConfigPanelProps) {
+  const { t } = useI18n();
   /* ── Start Config state ─────────────────────── */
   const [mode, setMode] = useState("live");
   const [portfolio, setPortfolio] = useState("0");
@@ -517,18 +519,18 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
               />
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>{"Kill Switch'i Aktifleştir"}</AlertDialogTitle>
+                  <AlertDialogTitle>{t("bot_kill_switch_title")}</AlertDialogTitle>
                   <AlertDialogDescription>
-                    {"Tüm botlar durdurulacak ve açık emirler iptal edilecek. Bu işlem geri alınamaz."}
+                    {t("bot_kill_switch_desc")}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>{"İptal"}</AlertDialogCancel>
+                  <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
                   <AlertDialogAction
                     variant="destructive"
                     onClick={() => { setKillSwitchDialogOpen(false); handleStop(); }}
                   >
-                    {"Kill Switch'i Aktifleştir"}
+                    {t("bot_kill_switch_confirm")}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
