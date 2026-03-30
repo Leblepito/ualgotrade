@@ -1,3 +1,60 @@
+// ── AI Engine indicator-backtest response types (snake_case) ──────
+
+export interface AIEngineBacktestTrade {
+  date: string;
+  symbol: string;
+  side: "LONG" | "SHORT";
+  entry: number;
+  exit: number;
+  pnl: number;
+  pnl_pct?: number;
+  duration?: string;
+  duration_bars?: number;
+  exit_reason?: string;
+  indicators?: string[];
+  sl?: number;
+  tp?: number;
+}
+
+export interface AIEngineBacktestResult {
+  data_source: string;
+  symbol: string;
+  timeframe: string;
+  period: string;
+  candle_count?: number;
+  initial_capital: number;
+  final_equity: number;
+  total_return: number;
+  total_trades: number;
+  win_rate: number;
+  sharpe_ratio: number;
+  sortino_ratio: number;
+  max_drawdown: number;
+  profit_factor: number;
+  avg_win_loss_ratio?: number;
+  equity_curve: { i: number; equity: number }[];
+  trade_log: AIEngineBacktestTrade[];
+  indicator_stats?: Record<string, { signals: number; win_rate: number }>;
+  execution_time_ms?: number;
+}
+
+export interface AIEngineStrategyBacktestResult {
+  /** From backtest_engine.py — LLM strategy backtest */
+  total_return: number;
+  sharpe_ratio: number;
+  sortino_ratio: number;
+  max_drawdown: number;
+  win_rate: number;
+  total_trades: number;
+  profit_factor: number;
+  equity_curve: { i: number; equity: number }[];
+  trade_log: { entry_price: number; exit_price: number; pnl: number; pnl_pct: number; win: boolean; side: string; bar: number }[];
+  final_equity: number;
+  execution_time_ms: number;
+}
+
+// ── C# Backend backtest types (camelCase) ────────────────────────
+
 export interface MultiIndicatorStrategy {
   strategies: IndicatorStrategy[];
   confluenceMode: "AND" | "OR" | "THRESHOLD";

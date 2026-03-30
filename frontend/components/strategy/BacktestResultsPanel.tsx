@@ -2,26 +2,22 @@
 
 import { useEffect, useRef } from "react";
 
+import type { AIEngineStrategyBacktestResult } from "@/types/backtest";
+
 export interface TradeLogEntry {
   entry_price: number;
   exit_price: number;
-  side: "long" | "short";
+  side: "long" | "short" | string;
   pnl: number;
   pnl_pct: number;
-  entry_time: string;
-  exit_time: string;
+  entry_time?: string;
+  exit_time?: string;
 }
 
-export interface BacktestResult {
-  total_return: number;
-  sharpe_ratio: number;
-  win_rate: number;
-  max_drawdown: number;
-  total_trades: number;
-  profit_factor: number;
-  equity_curve?: { time: string; value: number }[];
-  trade_log?: TradeLogEntry[];
-}
+export type BacktestResult = AIEngineStrategyBacktestResult & {
+  equity_curve?: { i: number; equity: number }[] | { time: string; value: number }[];
+  trade_log?: TradeLogEntry[] | AIEngineStrategyBacktestResult["trade_log"];
+};
 
 interface BacktestResultsPanelProps {
   backtestResult: BacktestResult;

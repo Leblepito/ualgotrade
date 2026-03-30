@@ -13,42 +13,20 @@ import {
 } from "lucide-react";
 
 /* ═══════════════════════════════════════════════════════
-   Types — matches AI Engine /strategies/indicator-backtest response
+   Types — imported from shared types/backtest.ts
    ═══════════════════════════════════════════════════════ */
 
-interface BacktestTrade {
-  date: string;
-  symbol: string;
-  side: "LONG" | "SHORT";
-  entry: number;
-  exit: number;
-  pnl: number;
-  duration: string;
-  indicators?: string[];
-}
+import type { AIEngineBacktestResult, AIEngineBacktestTrade } from "@/types/backtest";
 
-interface BacktestResults {
-  data_source: string;
-  symbol: string;
-  timeframe: string;
-  period: string;
-  initial_capital: number;
-  final_capital: number;
-  total_return: number;
-  total_return_pct: number;
-  total_trades: number;
-  win_rate: number;
-  sharpe_ratio: number;
-  sortino_ratio: number;
-  max_drawdown: number;
-  profit_factor: number;
-  avg_win: number;
-  avg_loss: number;
-  avg_win_loss_ratio: number;
-  equity_curve: number[];
-  trades: BacktestTrade[];
-  indicator_stats?: Record<string, { win_rate: number; total: number }>;
-}
+/** Local alias for backward compat within this file */
+type BacktestResults = AIEngineBacktestResult & {
+  /** Compat: some older responses use final_capital instead of final_equity */
+  final_capital?: number;
+  total_return_pct?: number;
+  avg_win?: number;
+  avg_loss?: number;
+  trades?: AIEngineBacktestTrade[];
+};
 
 /* ═══════════════════════════════════════════════════════
    Constants
@@ -446,14 +424,14 @@ export default function BacktestPageClient() {
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-[10px] text-slate-500 uppercase tracking-wider">Equity Curve</span>
                       <span className={`text-sm font-bold tabular-nums ${results.total_return >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                        {formatPct(results.total_return_pct)}
+                        {formatPct(results.total_return_pct ?? results.total_return ?? 0)}
                       </span>
                     </div>
-                    <EquityCurve data={results.equity_curve} height={100} />
+                    <EquityCurve data={results.equity_curve.map((p: { i: number; equity: number } | number) => typeof p === "number" ? p : p.equity)} height={100} />
                     <div className="flex items-center justify-between mt-2 text-[10px] text-slate-500">
                       <span>${results.initial_capital.toLocaleString()}</span>
-                      <span className={results.final_capital >= results.initial_capital ? "text-[#00ff88]" : "text-[#ff3366]"}>
-                        ${results.final_capital.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      <span className={(results.final_capital ?? results.final_equity) >= results.initial_capital ? "text-[#00ff88]" : "text-[#ff3366]"}>
+                        ${(results.final_capital ?? results.final_equity).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </span>
                     </div>
                   </div>
@@ -503,7 +481,7 @@ export default function BacktestPageClient() {
                           <span className={`text-xs font-bold tabular-nums ${stats.win_rate >= 60 ? "text-[#00ff88]" : stats.win_rate >= 40 ? "text-[#ffaa00]" : "text-[#ff3366]"}`}>
                             {stats.win_rate.toFixed(1)}%
                           </span>
-                          <span className="text-[10px] text-slate-500">({stats.total} trades)</span>
+                          <span className="text-[10px] text-slate-500">({stats.signals ?? (stats as Record<string, unknown>).total ?? 0} trades)</span>
                         </div>
                       ))}
                     </div>
