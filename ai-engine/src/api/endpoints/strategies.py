@@ -57,6 +57,25 @@ class OptimizeRequest(BaseModel):
     commission_pct: float = Field(0.001, ge=0, le=0.01)
 
 
+class EWSMCBacktestRequest(BaseModel):
+    symbol: str = Field(..., min_length=2, max_length=20)
+    timeframe: str = Field(..., pattern=r"^(1m|3m|5m|15m|30m|1h|2h|4h|6h|8h|12h|1d|3d|1w)$")
+    start_date: str
+    end_date: str
+    initial_capital: float = Field(10000.0, gt=0, le=1000000)
+    risk_per_trade_pct: float = Field(2.0, gt=0, le=2.0)
+    enabled_setups: list[str] = Field(
+        default=["wave3_ob_entry", "wave5_reversal", "corrective_fvg", "breaker_wave"],
+        description="Setup types to scan: wave3_ob_entry, wave5_reversal, corrective_fvg, breaker_wave",
+    )
+    confluence_mode: str = Field("THRESHOLD", pattern=r"^(AND|OR|THRESHOLD)$")
+    min_confluence: int = Field(2, ge=1, le=5)
+    min_confidence: float = Field(0.55, ge=0.0, le=1.0)
+    min_risk_reward: float = Field(1.5, ge=1.0, le=10.0)
+    max_daily_trades: int = Field(10, ge=1, le=50)
+    entry_mode: str = Field("long_short", pattern=r"^(long_short|long_only|short_only)$")
+
+
 class IndicatorBacktestRequest(BaseModel):
     symbol: str = Field(..., min_length=2, max_length=20)
     timeframe: str = Field(..., pattern=r"^(1m|3m|5m|15m|30m|1h|2h|4h|6h|8h|12h|1d|3d|1w)$")
@@ -493,6 +512,58 @@ async def indicator_backtest(request: Request, body: IndicatorBacktestRequest) -
         raise HTTPException(status_code=503, detail=str(exc))
     except Exception as exc:
         logger.error("Indicator backtest failed: %s", exc)
+        raise HTTPException(status_code=500, detail=f"Backtest failed: {str(exc)[:200]}")
+
+    return result
+
+
+@router.post("/ew-smc-backtest")
+@limiter.limit("2/minute")
+async def ew_smc_backtest(request: Request, body: EWSMCBacktestRequest) -> dict:
+    """Run EW+SMC combined backtest with REAL Binance OHLCV data.
+
+    Scans for Elliott Wave + Smart Money Concepts confluence setups,
+    simulates trades with 3-stage exit (TP1 partial → TP2 close → SL trailing).
+    Returns per-setup-type breakdown and confidence calibration.
+    """
+    from src.services.combined_backtest import run_ew_smc_backtest
+
+    try:
+        start_dt = datetime.fromisoformat(body.start_date.replace("Z", "+00:00"))
+        end_dt = datetime.fromisoformat(body.end_date.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid date: {exc}")
+
+    if start_dt >= end_dt:
+        raise HTTPException(status_code=422, detail="start_date must be before end_date")
+
+    try:
+        result = await asyncio.wait_for(
+            run_ew_smc_backtest(
+                symbol=body.symbol,
+                timeframe=body.timeframe,
+                start_date=start_dt,
+                end_date=end_dt,
+                initial_capital=body.initial_capital,
+                risk_per_trade_pct=body.risk_per_trade_pct,
+                enabled_setups=body.enabled_setups,
+                confluence_mode=body.confluence_mode,
+                min_confluence=body.min_confluence,
+                min_confidence=body.min_confidence,
+                min_risk_reward=body.min_risk_reward,
+                max_daily_trades=body.max_daily_trades,
+                entry_mode=body.entry_mode,
+            ),
+            timeout=120,
+        )
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=408, detail="EW+SMC backtest timed out (2min limit)")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception as exc:
+        logger.error("EW+SMC backtest failed: %s", exc)
         raise HTTPException(status_code=500, detail=f"Backtest failed: {str(exc)[:200]}")
 
     return result
