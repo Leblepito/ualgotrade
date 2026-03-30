@@ -524,12 +524,19 @@ class TradeExecutor:
         elif hasattr(setup, '_position_pct_override'):
             _grade_pct = setup._position_pct_override
 
-        if _grade_pct is not None:
-            max_position_usdt = usable_balance * (_grade_pct / 100.0)
-        else:
-            max_position_usdt = usable_balance * (self._config.max_position_pct / 100.0)
+        # Hard caps: max 25% per asset, max 2% risk per trade (invariant #13)
+        _HARD_MAX_POSITION_PCT = 25.0
+        _HARD_MAX_RISK_PCT = 2.0
 
-        max_loss_usdt = usable_balance * (self._config.max_risk_per_trade_pct / 100.0)
+        if _grade_pct is not None:
+            effective_pos_pct = min(_grade_pct, _HARD_MAX_POSITION_PCT)
+            max_position_usdt = usable_balance * (effective_pos_pct / 100.0)
+        else:
+            effective_pos_pct = min(self._config.max_position_pct, _HARD_MAX_POSITION_PCT)
+            max_position_usdt = usable_balance * (effective_pos_pct / 100.0)
+
+        effective_risk_pct = min(self._config.max_risk_per_trade_pct, _HARD_MAX_RISK_PCT)
+        max_loss_usdt = usable_balance * (effective_risk_pct / 100.0)
         if sl_pct > 0:
             risk_based_size = max_loss_usdt / sl_pct
         else:

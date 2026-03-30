@@ -53,7 +53,9 @@ class ReconciliationService:
                         continue
 
                     exchange_orders = await self._client.get_open_orders(seal.symbol)
-                    position = await self._client.get_position(seal.symbol)
+                    position = await self._client.get_position(
+                        seal.symbol, seal.position_side or ""
+                    )
 
                     if not position or float(getattr(position, 'quantity', 0)) == 0:
                         await self._cleanup_closed(seal, exchange_orders)

@@ -171,7 +171,7 @@ class OrderPlacer:
                 return
 
         # Cooldown: prevent multiple replacements within 60 seconds
-        _cooldown_key = (trade.symbol, getattr(trade, 'position_side', ''))
+        _cooldown_key = (trade.symbol, getattr(trade, 'position_side', '') or 'ONE_WAY')
         _last = self._last_order_replace.get(_cooldown_key, 0.0)
         if not force and time.time() - _last < self._ORDER_REPLACE_COOLDOWN:
             logger.warning(

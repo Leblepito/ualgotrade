@@ -352,13 +352,10 @@ class HedgeCoordMixin:
             rounded_qty = self._trading_client.round_quantity(fill_qty, info)
             now = time.time()
 
-            try:
-                await self._trading_client.cancel_orders_for_position_side(
-                    hs.symbol, hs.direction
-                )
-            except (ConnectionError, TimeoutError, OSError, ValueError):
-                pass
-            await asyncio.sleep(0.5)
+            # NOTE: Previously used cancel_orders_for_position_side() here which
+            # would destroy parent position's SL/TP orders on the same positionSide.
+            # Hedge is newly opened — no stale orders to cancel. Skip blanket cancel.
+            # If old hedge orders exist, reconciler handles them independently.
 
             if sentinel.stop_loss > 0 and rounded_qty > 0:
                 await self._place_sl_tp_order(

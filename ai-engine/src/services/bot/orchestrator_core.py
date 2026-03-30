@@ -379,6 +379,7 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
                     for p in self.state.pending_orders
                 ],
                 "closed_trades_count": len(self.state.closed_trades),
+                "last_hedge_time": dict(self._last_hedge_time),
                 "saved_at": datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"),
                 "config": {
                     "mode": self.config.mode.value,
@@ -441,6 +442,7 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             self.state.current_month = data.get("current_month", "")
             self.state.kill_switch_triggered = data.get("kill_switch_triggered", False)
             self._trade_counter = data.get("trade_counter", 0)
+            self._last_hedge_time = data.get("last_hedge_time", {})
 
             for td in data.get("active_trades", []):
                 try:

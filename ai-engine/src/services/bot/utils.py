@@ -307,3 +307,45 @@ async def bot_close_all() -> dict:
         f"Closed: {closed_count} | Errors: {error_count}"
     )
     return {"closed": results, "bot_stopped": True, "closed_count": closed_count}
+
+
+# ── Exchange API Retry with Exponential Backoff ────────────────────────
+
+
+async def async_retry(
+    fn,
+    max_retries: int = 5,
+    base_delay: float = 0.5,
+    retryable: tuple = (ConnectionError, TimeoutError, OSError),
+):
+    """Execute an async callable with exponential backoff on transient failures.
+
+    Args:
+        fn: Async callable (no args) to execute.
+        max_retries: Maximum number of attempts.
+        base_delay: Initial delay in seconds (doubles each retry).
+        retryable: Exception types that trigger a retry.
+
+    Returns:
+        The result of fn() on success.
+
+    Raises:
+        The last exception if all retries are exhausted.
+    """
+    import random as _rng
+
+    last_exc: Exception | None = None
+    for attempt in range(max_retries):
+        try:
+            return await fn()
+        except retryable as e:
+            last_exc = e
+            if attempt == max_retries - 1:
+                raise
+            delay = base_delay * (2 ** attempt) + _rng.uniform(0, 0.1)
+            logger.warning(
+                "async_retry attempt %d/%d failed (%s), retrying in %.1fs",
+                attempt + 1, max_retries, e, delay,
+            )
+            await asyncio.sleep(delay)
+    raise last_exc  # type: ignore[misc]
