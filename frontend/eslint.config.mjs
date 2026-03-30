@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "__tests__/**",
     "e2e/**",
+    "jest.config.js",
+    "jest.setup.ts",
   ]),
   {
     rules: {
