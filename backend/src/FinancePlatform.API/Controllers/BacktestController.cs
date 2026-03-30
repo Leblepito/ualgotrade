@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using FinancePlatform.Application.Interfaces;
 using FinancePlatform.Domain.Models;
 using FinancePlatform.API.Auth;
+using FinancePlatform.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using System.Threading;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,7 @@ namespace FinancePlatform.API.Controllers
     public class BacktestController : ControllerBase
     {
         private readonly IBacktestEngineService _backtestEngineService;
+        private readonly AiSidecarClient _aiEngine;
         private readonly ILogger<BacktestController> _logger;
 
         /// <summary>Monthly return threshold (5%) for auto-saving winning setups.</summary>
@@ -27,9 +29,11 @@ namespace FinancePlatform.API.Controllers
 
         public BacktestController(
             IBacktestEngineService backtestEngineService,
+            AiSidecarClient aiEngine,
             ILogger<BacktestController> logger)
         {
             _backtestEngineService = backtestEngineService;
+            _aiEngine = aiEngine;
             _logger = logger;
         }
 
@@ -104,6 +108,62 @@ namespace FinancePlatform.API.Controllers
             {
                 return StatusCode(500, new { error = $"Backtest failed: {ex.Message}" });
             }
+        }
+
+        /// <summary>
+        /// AI Engine indicator-backtest proxy — runs backtest using AI Engine's advanced indicator engine.
+        /// Free: 3/day, Pro: unlimited. Rate limited: 5/min.
+        /// </summary>
+        [Authorize]
+        [HttpPost("indicator-backtest")]
+        public async Task<IActionResult> RunIndicatorBacktest([FromBody] JsonElement request, CancellationToken ct)
+        {
+            PostgresAuthRepository authRepo;
+            try { authRepo = HttpContext.RequestServices.GetRequiredService<PostgresAuthRepository>(); }
+            catch { return StatusCode(503, new { error = "Database unavailable." }); }
+
+            var userId = AuthService.GetUserId(User);
+            var (planCode, _, maxBacktestsPerDay) = await authRepo.GetEntitlementAsync(userId, ct);
+
+            // Free tier: enforce daily limit
+            if (planCode == "free")
+            {
+                var sinceUtc = DateTime.UtcNow.Date;
+                var usedToday = await authRepo.CountBacktestRunsSinceAsync(userId, sinceUtc, ct);
+                if (usedToday >= maxBacktestsPerDay)
+                {
+                    return StatusCode(429, new
+                    {
+                        error = $"Daily backtest limit reached ({maxBacktestsPerDay}). Upgrade to Pro for unlimited.",
+                        used = usedToday,
+                        limit = maxBacktestsPerDay,
+                        upgrade = true
+                    });
+                }
+            }
+
+            await authRepo.RecordBacktestRunAsync(userId, ct);
+
+            var result = await _aiEngine.RunIndicatorBacktestAsync(request);
+            if (result is null)
+            {
+                return StatusCode(502, new { error = "AI Engine backtest unavailable. Please try again." });
+            }
+
+            // Audit log
+            try
+            {
+                var auditService = HttpContext.RequestServices.GetService<IAuditService>();
+                if (auditService != null)
+                {
+                    await auditService.LogAsync(userId, "backtest_indicator",
+                        "backtest", null, null);
+                }
+            }
+            catch { /* audit failure should not break backtest */ }
+
+            _logger.LogInformation("Indicator backtest completed for user={UserId}, plan={Plan}", userId, planCode);
+            return Ok(result);
         }
 
         /// <summary>

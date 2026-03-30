@@ -154,14 +154,14 @@ async def _fetch_binance_ohlcv(
                 if len(klines) < 1000:
                     break  # No more data
     except Exception as e:
-        logger.warning("Binance OHLCV fetch failed, using synthetic: %s", e)
+        logger.error("Binance OHLCV fetch failed: %s", e)
+        raise RuntimeError(f"Failed to fetch real Binance data for {symbol}: {e}") from e
 
     if all_candles:
         logger.info("Fetched %d real candles from Binance for %s %s", len(all_candles), symbol, timeframe)
         return all_candles
 
-    logger.info("Using synthetic OHLCV data for %s %s", symbol, timeframe)
-    return _generate_synthetic_ohlcv(symbol, timeframe, start_date, end_date)
+    raise RuntimeError(f"No real candle data available for {symbol} {timeframe} in the given date range")
 
 
 # ---------------------------------------------------------------------------

@@ -103,6 +103,12 @@ namespace FinancePlatform.API.Services
             return await GetAsync($"/optimize/daily-pnl?days={days}");
         }
 
+        /// <summary>Proxy backtest to AI Engine indicator-backtest endpoint.</summary>
+        public async Task<JsonElement?> RunIndicatorBacktestAsync(object backtestRequest)
+        {
+            return await PostAsync("/strategies/indicator-backtest", backtestRequest);
+        }
+
         /// <summary>Get kill switch status.</summary>
         public async Task<JsonElement?> GetKillSwitchStatusAsync()
         {

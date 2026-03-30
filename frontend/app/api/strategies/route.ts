@@ -97,9 +97,14 @@ export async function POST(request: NextRequest) {
   const action = request.nextUrl.searchParams.get("action") || "generate";
 
   let path: string;
+  let timeout = 10_000;
   switch (action) {
     case "backtest":
       path = "/strategies/backtest";
+      break;
+    case "indicator-backtest":
+      path = "/strategies/indicator-backtest";
+      timeout = 60_000; // Binance data fetch can be slow
       break;
     case "save":
       path = "/strategies";
@@ -117,7 +122,7 @@ export async function POST(request: NextRequest) {
       method: "POST",
       headers: engineHeaders(),
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(timeout),
     });
 
     if (!res.ok) {
