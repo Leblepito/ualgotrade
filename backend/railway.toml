@@ -1,6 +1,6 @@
 [build]
 builder = "DOCKERFILE"
-dockerfilePath = "backend/Dockerfile"
+dockerfilePath = "Dockerfile"
 watchPatterns = ["backend/**", "database/postgres/**"]
 
 [deploy]
@@ -8,6 +8,8 @@ healthcheckPath = "/health"
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 10
 
-# NOTE: Railway backend service "Root Directory" must be set to "/" (repo root)
-# in the Railway dashboard so the build context includes database/postgres/.
+# NOTE: Railway backend service "Root Directory" must be set to "backend" in the
+# Railway dashboard. The Dockerfile path is relative to that root directory.
+# database/postgres/ SQL files must exist inside backend/database/postgres/ so
+# they are included in the Docker build context.
 

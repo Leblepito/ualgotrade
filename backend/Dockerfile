@@ -3,19 +3,19 @@
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
 
-# Build context is the REPO ROOT (not backend/).
+# Build context is backend/ (rootDirectory = backend in Railway).
 # Copy solution and project files to leverage Docker cache.
-COPY ["backend/FinancePlatform.sln", "."]
-COPY ["backend/src/FinancePlatform.API/FinancePlatform.API.csproj", "src/FinancePlatform.API/"]
-COPY ["backend/src/FinancePlatform.Application/FinancePlatform.Application.csproj", "src/FinancePlatform.Application/"]
-COPY ["backend/src/FinancePlatform.Domain/FinancePlatform.Domain.csproj", "src/FinancePlatform.Domain/"]
-COPY ["backend/src/FinancePlatform.Infrastructure/FinancePlatform.Infrastructure.csproj", "src/FinancePlatform.Infrastructure/"]
+COPY ["FinancePlatform.sln", "."]
+COPY ["src/FinancePlatform.API/FinancePlatform.API.csproj", "src/FinancePlatform.API/"]
+COPY ["src/FinancePlatform.Application/FinancePlatform.Application.csproj", "src/FinancePlatform.Application/"]
+COPY ["src/FinancePlatform.Domain/FinancePlatform.Domain.csproj", "src/FinancePlatform.Domain/"]
+COPY ["src/FinancePlatform.Infrastructure/FinancePlatform.Infrastructure.csproj", "src/FinancePlatform.Infrastructure/"]
 
 # Restore packages
 RUN dotnet restore "FinancePlatform.sln"
 
 # Copy the rest of the backend source code
-COPY backend/ .
+COPY . .
 
 # Build and Publish
 WORKDIR "/src/src/FinancePlatform.API"
@@ -31,6 +31,9 @@ WORKDIR /app
 COPY --from=build /app/publish .
 
 # Copy database migration SQL files into the image
+# Note: database/postgres/ must be copied into backend/ before building,
+# or managed via a volume / init container, since rootDirectory = backend
+# prevents Docker from accessing paths outside the build context.
 COPY database/postgres/ /app/database/postgres/
 
 RUN chown -R appuser:appuser /app
