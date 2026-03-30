@@ -21,5 +21,5 @@ EXPOSE 8000
 RUN useradd --uid 1001 --no-create-home --shell /bin/false appuser
 USER appuser
 
-# Shell form — ensures $PORT is expanded at runtime by Railway
-CMD uvicorn src.main:app --host 0.0.0.0 --port ${PORT:-8000}
+# Exec form with shell wrapper — ensures ${PORT:-8000} is expanded at runtime by Railway
+CMD ["sh", "-c", "uvicorn src.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
