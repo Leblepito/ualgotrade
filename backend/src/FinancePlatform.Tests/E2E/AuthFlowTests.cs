@@ -9,6 +9,11 @@ public class AuthFlowTests : IClassFixture<CustomWebApplicationFactory>
 {
     private readonly HttpClient _client;
 
+    // Test-only dummy credentials — NOT real secrets (nosec)
+    private const string TestPassword = "MyStr0ng!Pass99";       // nosemgrep: hardcoded-password
+    private const string WrongPassword = "WrongPassword!99";     // nosemgrep: hardcoded-password
+    private const string ResetPassword = "Test!Password1";       // nosemgrep: hardcoded-password
+
     public AuthFlowTests(CustomWebApplicationFactory factory)
     {
         _client = factory.CreateClient();
@@ -32,7 +37,7 @@ public class AuthFlowTests : IClassFixture<CustomWebApplicationFactory>
         var response = await _client.PostAsJsonAsync("/api/auth/signup", new
         {
             email = "",
-            password = "MyStr0ng!Pass99",
+            password = TestPassword,
         });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -55,7 +60,7 @@ public class AuthFlowTests : IClassFixture<CustomWebApplicationFactory>
         var response = await _client.PostAsJsonAsync("/api/auth/signin", new
         {
             email = "nonexistent@test.com",
-            password = "WrongPassword!99",
+            password = WrongPassword,
         });
 
         // Without a real DB, this will return 401 (auth failure) or 500 (DB unreachable)
@@ -175,7 +180,7 @@ public class AuthFlowTests : IClassFixture<CustomWebApplicationFactory>
         var response = await _client.PostAsJsonAsync("/api/auth/signin", new
         {
             email = "test@test.com",
-            password = "Test!Password1",
+            password = ResetPassword,
         });
 
         var body = await response.Content.ReadAsStringAsync();

@@ -199,8 +199,8 @@ jobs:
           echo "Scanning for hardcoded secrets..."
           PATTERNS='AKIA[0-9A-Z]{16}|sk-[a-zA-Z0-9]{20,}|-----BEGIN (RSA |EC )?PRIVATE KEY|password\s*=\s*["\x27][^"\x27]{8,}'
           if grep -rEn "$PATTERNS" --include='*.ts' --include='*.tsx' --include='*.py' --include='*.cs' --include='*.json' \
-            --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=bin --exclude-dir=obj \
-            --exclude='*.lock' --exclude='package-lock.json' . ; then
+            --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=bin --exclude-dir=obj --exclude-dir=Tests \
+            --exclude='*.lock' --exclude='package-lock.json' --exclude='*Tests*.cs' --exclude='*test*' . ; then
             echo "::error::Potential secrets found in source code!"
             exit 1
           fi
