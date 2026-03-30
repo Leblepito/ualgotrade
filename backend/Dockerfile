@@ -30,8 +30,9 @@ RUN groupadd -r appuser && useradd -r -g appuser -s /sbin/nologin appuser
 WORKDIR /app
 COPY --from=build /app/publish .
 
-# Copy database migration SQL files into the image
-COPY database/postgres/ /app/database/postgres/
+# Copy database migration SQL files into the image (if available)
+# Note: These files are managed separately via init containers or migrations
+# COPY database/postgres/ /app/database/postgres/
 
 RUN chown -R appuser:appuser /app
 USER appuser
