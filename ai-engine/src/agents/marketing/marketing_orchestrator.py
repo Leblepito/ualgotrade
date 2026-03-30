@@ -32,9 +32,15 @@ class MarketingOrchestrator:
     5. Analytics Agent: Analyzes performance and feeds back to strategy
     """
 
-    def __init__(self, output_dir: str = "frontend/content/blog"):
-        self.output_dir = Path(output_dir)
-        self.output_dir.mkdir(parents=True, exist_ok=True)
+    def __init__(self, output_dir: str | None = None):
+        default_dir = os.environ.get("MARKETING_OUTPUT_DIR", "/tmp/u2algo/content/blog")
+        self.output_dir = Path(output_dir or default_dir)
+        try:
+            self.output_dir.mkdir(parents=True, exist_ok=True)
+        except (PermissionError, OSError) as e:
+            logger.warning("Cannot create output_dir %s: %s — falling back to /tmp", self.output_dir, e)
+            self.output_dir = Path("/tmp/u2algo/content/blog")
+            self.output_dir.mkdir(parents=True, exist_ok=True)
         self.name = "marketing_orchestrator"
         self.version = "2.0.0"
 
