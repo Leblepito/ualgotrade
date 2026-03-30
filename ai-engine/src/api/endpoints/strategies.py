@@ -57,6 +57,21 @@ class OptimizeRequest(BaseModel):
     commission_pct: float = Field(0.001, ge=0, le=0.01)
 
 
+class IndicatorBacktestRequest(BaseModel):
+    symbol: str = Field(..., min_length=2, max_length=20)
+    timeframe: str = Field(..., pattern=r"^(1m|3m|5m|15m|30m|1h|2h|4h|6h|8h|12h|1d|3d|1w)$")
+    start_date: str
+    end_date: str
+    initial_capital: float = Field(10000.0, gt=0, le=1000000)
+    risk_per_trade_pct: float = Field(2.0, gt=0, le=5.0)
+    indicators: dict = Field(..., description="Indicator config: rsi, macd, bollinger with enabled/params")
+    confluence_mode: str = Field("AND", pattern=r"^(AND|OR)$")
+    min_confluence: int = Field(2, ge=1, le=5)
+    entry_mode: str = Field("long_short", pattern=r"^(long_short|long_only|short_only)$")
+    sl_atr_multiplier: float = Field(1.5, gt=0, le=5.0)
+    tp_atr_multiplier: float = Field(2.5, gt=0, le=10.0)
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -424,3 +439,60 @@ async def optimize_strategy(request: Request, strategy_id: str, body: OptimizeRe
         "strategy_id": strategy_id,
         **result,
     }
+
+
+@router.post("/indicator-backtest")
+@limiter.limit("5/minute")
+async def indicator_backtest(request: Request, body: IndicatorBacktestRequest) -> dict:
+    """Run indicator-based backtest with REAL Binance OHLCV data.
+
+    No synthetic/mock data. Returns real backtest results with:
+    - Full metrics (Sharpe, Sortino, drawdown, profit factor)
+    - Trade log with entry/exit/SL/TP/duration/indicators
+    - Per-indicator signal stats (win rate per indicator)
+    - Equity curve for charting
+    """
+    from src.services.indicator_backtest import run_indicator_backtest
+
+    try:
+        start_dt = datetime.fromisoformat(body.start_date.replace("Z", "+00:00"))
+        end_dt = datetime.fromisoformat(body.end_date.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid date: {exc}")
+
+    if start_dt >= end_dt:
+        raise HTTPException(status_code=422, detail="start_date must be before end_date")
+
+    # Validate at least one indicator is enabled
+    enabled = [k for k, v in body.indicators.items() if isinstance(v, dict) and v.get("enabled")]
+    if not enabled:
+        raise HTTPException(status_code=422, detail="At least one indicator must be enabled")
+
+    try:
+        result = await asyncio.wait_for(
+            run_indicator_backtest(
+                symbol=body.symbol,
+                timeframe=body.timeframe,
+                start_date=start_dt,
+                end_date=end_dt,
+                indicators=body.indicators,
+                initial_capital=body.initial_capital,
+                risk_per_trade_pct=body.risk_per_trade_pct,
+                confluence_mode=body.confluence_mode,
+                min_confluence=body.min_confluence,
+                entry_mode=body.entry_mode,
+                sl_atr_multiplier=body.sl_atr_multiplier,
+                tp_atr_multiplier=body.tp_atr_multiplier,
+            ),
+            timeout=120,
+        )
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=408, detail="Backtest timed out (2min limit)")
+    except RuntimeError as exc:
+        # Binance fetch failure
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception as exc:
+        logger.error("Indicator backtest failed: %s", exc)
+        raise HTTPException(status_code=500, detail=f"Backtest failed: {str(exc)[:200]}")
+
+    return result
