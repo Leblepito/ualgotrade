@@ -382,3 +382,24 @@ class TestEquityCurveDownsample:
         equities = [p["equity"] for p in sampled]
         assert max(equities) == 10000  # Peak preserved
         assert len(sampled) <= 55  # Roughly target size + extremes
+
+
+class TestIndicatorPerformance:
+    """Verify vectorized indicator computation is fast enough."""
+
+    def test_2000_candles_under_5_seconds(self):
+        """2000 candles with all 3 indicators should complete in < 5s."""
+        import time
+        candles = _make_candles(2000)
+        indicators = {
+            "rsi": {"enabled": True, "period": 14, "overbought": 70, "oversold": 30},
+            "macd": {"enabled": True, "fast": 12, "slow": 26, "signal": 9},
+            "bollinger": {"enabled": True, "period": 20, "std_dev": 2.0},
+        }
+        t0 = time.monotonic()
+        signals = generate_indicator_signals(candles, indicators, "OR", 1)
+        metrics = calculate_indicator_metrics(candles, signals, initial_capital=10000)
+        elapsed = time.monotonic() - t0
+        assert elapsed < 5.0, f"Took {elapsed:.1f}s — expected < 5s"
+        assert len(signals) == 2000
+        assert "total_trades" in metrics

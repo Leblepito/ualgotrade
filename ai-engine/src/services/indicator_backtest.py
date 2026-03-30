@@ -182,16 +182,28 @@ def generate_indicator_signals(
     closes = np.array([c["close"] for c in candles], dtype=float)
     n = len(candles)
 
-    # Full RSI series for signal generation
+    # ── Vectorized RSI series (O(n) instead of O(n²)) ──────────────
     rsi_series: list[float | None] = [None] * n
     if rsi_cfg.get("enabled", False):
         period = rsi_cfg.get("period", 14)
-        for i in range(period + 1, n):
-            window = closes[:i + 1]
-            r = compute_rsi(window, period)
-            rsi_series[i] = r["current"]
+        if n > period:
+            deltas = np.diff(closes, prepend=closes[0])
+            gains = np.where(deltas > 0, deltas, 0.0)
+            losses = np.where(deltas < 0, -deltas, 0.0)
+            avg_gain = np.zeros(n)
+            avg_loss = np.zeros(n)
+            if period > 0:
+                avg_gain[period] = gains[1:period + 1].mean()
+                avg_loss[period] = losses[1:period + 1].mean()
+                for i in range(period + 1, n):
+                    avg_gain[i] = (avg_gain[i - 1] * (period - 1) + gains[i]) / period
+                    avg_loss[i] = (avg_loss[i - 1] * (period - 1) + losses[i]) / period
+            _safe_loss = np.maximum(avg_loss, 1e-10)
+            _rsi_arr = 100.0 - 100.0 / (1.0 + avg_gain / _safe_loss)
+            for i in range(period + 1, n):
+                rsi_series[i] = float(_rsi_arr[i])
 
-    # Full MACD series
+    # ── Vectorized MACD series (O(n)) ──────────────────────────────
     macd_histograms: list[float | None] = [None] * n
     macd_crossovers: list[str] = ["none"] * n
     if macd_cfg.get("enabled", False):
@@ -199,20 +211,47 @@ def generate_indicator_signals(
         slow = macd_cfg.get("slow", 26)
         sig = macd_cfg.get("signal", 9)
         min_bars = slow + sig
-        for i in range(min_bars, n):
-            window = closes[:i + 1]
-            m = compute_macd(window, fast, slow, sig)
-            macd_histograms[i] = m["current_histogram"]
-            macd_crossovers[i] = m["crossover"]
 
-    # Full Bollinger series
+        def _ema(arr: np.ndarray, span: int) -> np.ndarray:
+            alpha = 2.0 / (span + 1)
+            out = np.zeros_like(arr)
+            out[0] = arr[0]
+            for j in range(1, len(arr)):
+                out[j] = alpha * arr[j] + (1 - alpha) * out[j - 1]
+            return out
+
+        ema_fast = _ema(closes, fast)
+        ema_slow = _ema(closes, slow)
+        macd_line = ema_fast - ema_slow
+        signal_line = _ema(macd_line, sig)
+        histogram = macd_line - signal_line
+
+        for i in range(min_bars, n):
+            macd_histograms[i] = float(histogram[i])
+            # Crossover detection
+            if i > 0:
+                prev_h = histogram[i - 1]
+                curr_h = histogram[i]
+                if prev_h <= 0 < curr_h:
+                    macd_crossovers[i] = "bullish_cross"
+                elif prev_h >= 0 > curr_h:
+                    macd_crossovers[i] = "bearish_cross"
+
+    # ── Vectorized Bollinger %B series (O(n)) ─────────────────────
     bb_pct_b: list[float | None] = [None] * n
     if bb_cfg.get("enabled", False):
         bb_period = bb_cfg.get("period", 20)
-        for i in range(bb_period, n):
-            window = closes[:i + 1]
-            b = compute_bollinger(window, bb_period, bb_cfg.get("std_dev", 2.0))
-            bb_pct_b[i] = b["percent_b"]
+        bb_std = bb_cfg.get("std_dev", 2.0)
+        for i in range(bb_period - 1, n):
+            window = closes[i - bb_period + 1:i + 1]
+            sma = window.mean()
+            std_val = window.std(ddof=0)
+            if std_val > 0:
+                upper = sma + bb_std * std_val
+                lower = sma - bb_std * std_val
+                bb_pct_b[i] = float((closes[i] - lower) / (upper - lower))
+            else:
+                bb_pct_b[i] = 0.5
 
     # Generate signals per bar
     overbought = rsi_cfg.get("overbought", 70)
