@@ -92,7 +92,9 @@ export function BacktestSettings({
         setSymbols(symbolsData);
         setTimeframes(timeframesData);
       })
-      .catch(() => {/* silently ignore fetch errors */});
+      .catch((err) => {
+        console.error("[BacktestSettings] Failed to load strategies/symbols/timeframes:", err);
+      });
 
     return () => {
       cancelled = true;

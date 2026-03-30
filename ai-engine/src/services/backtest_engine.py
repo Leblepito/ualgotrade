@@ -158,7 +158,21 @@ async def _fetch_binance_ohlcv(
         raise RuntimeError(f"Failed to fetch real Binance data for {symbol}: {e}") from e
 
     if all_candles:
-        logger.info("Fetched %d real candles from Binance for %s %s", len(all_candles), symbol, timeframe)
+        # Warn if data appears incomplete (non-200 mid-pagination)
+        tf_minutes = {
+            "1m": 1, "3m": 3, "5m": 5, "15m": 15, "30m": 30,
+            "1h": 60, "2h": 120, "4h": 240, "6h": 360, "8h": 480,
+            "12h": 720, "1d": 1440, "3d": 4320, "1w": 10080,
+        }
+        expected = max(1, (end_ms - start_ms) / (tf_minutes.get(timeframe, 60) * 60 * 1000))
+        coverage = len(all_candles) / expected
+        if coverage < 0.8:
+            logger.warning(
+                "Partial Binance data: got %d candles (%.0f%% of expected %d) for %s %s",
+                len(all_candles), coverage * 100, int(expected), symbol, timeframe,
+            )
+        else:
+            logger.info("Fetched %d real candles from Binance for %s %s", len(all_candles), symbol, timeframe)
         return all_candles
 
     raise RuntimeError(f"No real candle data available for {symbol} {timeframe} in the given date range")
@@ -252,6 +266,28 @@ async def _execute_strategy_in_subprocess(
 
 
 # ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _downsample_equity(curve: list[dict], target: int = 200) -> list[dict]:
+    """Downsample equity curve preserving peak and trough."""
+    if len(curve) <= target:
+        return curve
+    step = max(1, len(curve) // target)
+    sampled = curve[::step]
+    if curve:
+        min_pt = min(curve, key=lambda p: p["equity"])
+        max_pt = max(curve, key=lambda p: p["equity"])
+        sampled_indices = {p["i"] for p in sampled}
+        for pt in (min_pt, max_pt):
+            if pt["i"] not in sampled_indices:
+                sampled.append(pt)
+        sampled.sort(key=lambda p: p["i"])
+    return sampled
+
+
+# ---------------------------------------------------------------------------
 # Metrics calculation
 # ---------------------------------------------------------------------------
 
@@ -282,21 +318,19 @@ def _calculate_metrics(
         signal = int(sig.get("signal", 0))
 
         if not in_position and signal == 1 and close > 0:
-            # Enter LONG with slippage + commission
+            # Enter LONG with slippage + commission (per-position)
             fill_price = close * (1 + slippage_pct)
             if fill_price > 0:
-                commission = fill_price * commission_pct
-                position_size = (equity - commission) / fill_price
+                position_size = equity / (fill_price * (1 + commission_pct))
                 entry_price = fill_price
                 in_position = True
                 position_side = "LONG"
 
         elif not in_position and signal == -1 and close > 0:
-            # Enter SHORT with slippage + commission
+            # Enter SHORT with slippage + commission (per-position)
             fill_price = close * (1 - slippage_pct)
             if fill_price > 0:
-                commission = fill_price * commission_pct
-                position_size = (equity - commission) / fill_price
+                position_size = equity / (fill_price * (1 + commission_pct))
                 entry_price = fill_price
                 in_position = True
                 position_side = "SHORT"
@@ -447,7 +481,7 @@ def _calculate_metrics(
         "win_rate": round(win_rate, 2),
         "total_trades": total_trades,
         "profit_factor": round(profit_factor, 3),
-        "equity_curve": equity_curve[::max(1, len(equity_curve) // 200)],  # Downsample for storage
+        "equity_curve": _downsample_equity(equity_curve, 200),
         "trade_log": trade_log,
         "final_equity": round(equity, 4),
     }

@@ -86,6 +86,24 @@ async def fetch_binance_ohlcv_strict(
     return all_candles
 
 
+def _downsample_with_extremes(curve: list[dict], target: int = 200) -> list[dict]:
+    """Downsample equity curve preserving peak and trough for drawdown accuracy."""
+    if len(curve) <= target:
+        return curve
+    step = max(1, len(curve) // target)
+    sampled = curve[::step]
+    # Ensure min/max equity points are included
+    if curve:
+        min_pt = min(curve, key=lambda p: p["equity"])
+        max_pt = max(curve, key=lambda p: p["equity"])
+        sampled_indices = {p["i"] for p in sampled}
+        for pt in (min_pt, max_pt):
+            if pt["i"] not in sampled_indices:
+                sampled.append(pt)
+        sampled.sort(key=lambda p: p["i"])
+    return sampled
+
+
 def _compute_atr(candles: list[dict], period: int = 14) -> list[float]:
     """Compute ATR from OHLC candles."""
     if len(candles) < period + 1:
@@ -99,11 +117,13 @@ def _compute_atr(candles: list[dict], period: int = 14) -> list[float]:
         tr = max(h - l, abs(h - pc), abs(l - pc))
         trs.append(tr)
 
-    # Wilder smoothing
+    # Wilder smoothing (standard: initial = SMA of first `period` TRs,
+    # then ATR[i] = (ATR[i-1] * (period-1) + TR[i]) / period)
     atr_values = [0.0] * len(candles)
-    atr_values[period] = sum(trs[:period + 1]) / (period + 1)
-    for i in range(period + 1, len(candles)):
-        atr_values[i] = (atr_values[i - 1] * period + trs[i]) / (period + 1)
+    if period > 0:
+        atr_values[period - 1] = sum(trs[:period]) / period
+        for i in range(period, len(candles)):
+            atr_values[i] = (atr_values[i - 1] * (period - 1) + trs[i]) / period
 
     return atr_values
 
@@ -128,13 +148,39 @@ def generate_indicator_signals(
         list of signal dicts with: close, signal (1/-1/0), signal_strength,
         indicator_detail (per-bar indicator values)
     """
-    closes = np.array([c["close"] for c in candles], dtype=float)
-    n = len(candles)
-
-    # Compute indicators
+    # Validate indicator parameters
     rsi_cfg = indicators.get("rsi", {})
     macd_cfg = indicators.get("macd", {})
     bb_cfg = indicators.get("bollinger", {})
+
+    if rsi_cfg.get("enabled"):
+        p = rsi_cfg.get("period", 14)
+        if not isinstance(p, (int, float)) or p < 2:
+            raise ValueError(f"RSI period must be >= 2, got {p}")
+        ob = rsi_cfg.get("overbought", 70)
+        os_ = rsi_cfg.get("oversold", 30)
+        if os_ >= ob:
+            raise ValueError(f"RSI oversold ({os_}) must be < overbought ({ob})")
+
+    if macd_cfg.get("enabled"):
+        fast = macd_cfg.get("fast", 12)
+        slow = macd_cfg.get("slow", 26)
+        if fast >= slow:
+            raise ValueError(f"MACD fast ({fast}) must be < slow ({slow})")
+        sig = macd_cfg.get("signal", 9)
+        if sig < 1:
+            raise ValueError(f"MACD signal period must be >= 1, got {sig}")
+
+    if bb_cfg.get("enabled"):
+        std = bb_cfg.get("std_dev", 2.0)
+        if std <= 0:
+            raise ValueError(f"Bollinger std_dev must be > 0, got {std}")
+        bp = bb_cfg.get("period", 20)
+        if bp < 2:
+            raise ValueError(f"Bollinger period must be >= 2, got {bp}")
+
+    closes = np.array([c["close"] for c in candles], dtype=float)
+    n = len(candles)
 
     # Full RSI series for signal generation
     rsi_series: list[float | None] = [None] * n
@@ -371,29 +417,33 @@ def calculate_indicator_metrics(
 
         # Enter position on signal
         if not in_position and signal != 0 and close > 0 and atr > 0:
-            fill_price = close * (1 + slippage_pct) if signal == 1 else close * (1 - slippage_pct)
-            if fill_price > 0:
-                # Position sizing: risk-based (2% of equity per trade)
-                risk_amount = equity * 0.02
-                sl_distance = atr * sl_atr_mult
-                position_size = risk_amount / sl_distance if sl_distance > 0 else 0
+            sl_distance = atr * sl_atr_mult
+            # Guard: skip if ATR too small (< 0.1% of price) to avoid degenerate sizing
+            if sl_distance < close * 0.001:
+                pass  # Skip trade entry, ATR too small
+            else:
+                fill_price = close * (1 + slippage_pct) if signal == 1 else close * (1 - slippage_pct)
+                if fill_price > 0:
+                    # Position sizing: risk-based (2% of equity per trade)
+                    risk_amount = equity * 0.02
+                    position_size = risk_amount / sl_distance
 
-                # Cap at 25% of equity
-                max_size = (equity * 0.25) / fill_price
-                position_size = min(position_size, max_size)
+                    # Cap at 25% of equity
+                    max_size = (equity * 0.25) / fill_price
+                    position_size = min(position_size, max_size)
 
-                entry_price = fill_price
-                in_position = True
-                entry_bar = i
+                    entry_price = fill_price
+                    in_position = True
+                    entry_bar = i
 
-                if signal == 1:
-                    position_side = "LONG"
-                    entry_sl = fill_price - sl_distance
-                    entry_tp = fill_price + atr * tp_atr_mult
-                else:
-                    position_side = "SHORT"
-                    entry_sl = fill_price + sl_distance
-                    entry_tp = fill_price - atr * tp_atr_mult
+                    if signal == 1:
+                        position_side = "LONG"
+                        entry_sl = fill_price - sl_distance
+                        entry_tp = fill_price + atr * tp_atr_mult
+                    else:
+                        position_side = "SHORT"
+                        entry_sl = fill_price + sl_distance
+                        entry_tp = fill_price - atr * tp_atr_mult
 
         # Mark-to-market
         if in_position and position_side == "LONG":
@@ -497,7 +547,7 @@ def calculate_indicator_metrics(
         "sortino_ratio": round(sortino, 3),
         "max_drawdown": round(max_dd * 100, 3),
         "avg_win_loss_ratio": round(min(avg_wl_ratio, 999.0), 2),
-        "equity_curve": equity_curve[::max(1, len(equity_curve) // 200)],
+        "equity_curve": _downsample_with_extremes(equity_curve, 200),
         "trade_log": trade_log[:500],  # Cap for response size
         "indicator_stats": ind_stats,
     }
