@@ -140,13 +140,17 @@ export interface ArenaMatch {
   startedAt: string | null;
 }
 
+/** GDD move names: Peck (scalp), Wing Strike (swing), Heavy Kick (momentum), Dodge (stop loss), Taunt (manipulation), Fury (YOLO) */
+export type CombatMoveId = "peck" | "wing_strike" | "heavy_kick" | "dodge" | "taunt" | "fury" | "counter" | "special" | "rest";
+
 export interface CombatAction {
   round: number;
   attacker: string;
-  action: "strike" | "wing_slap" | "talon_kick" | "dodge" | "block" | "counter" | "special";
+  action: CombatMoveId;
   damage: number;
   critical: boolean;
   description: string;
+  staminaCost?: number;
 }
 
 export interface BattleState {
@@ -189,17 +193,8 @@ export interface InventoryItem {
 }
 
 // ============================================================
-// EGGS
+// EGGS (basic — see RoosterEggFull below for extended version)
 // ============================================================
-export interface RoosterEgg {
-  id: string;
-  rarity: Rarity;
-  hatchAt: string;
-  hatched: boolean;
-  parent1: string;
-  parent2: string;
-  createdAt: string;
-}
 
 // ============================================================
 // BREED INFO
@@ -412,7 +407,7 @@ export interface QuestProgress {
 }
 
 // ============================================================
-// EGG (detailed)
+// EGG
 // ============================================================
 export interface RoosterEgg {
   id: string;
@@ -422,6 +417,7 @@ export interface RoosterEgg {
   hatchAt: string;
   hatched: boolean;
   childId: string | null;
+  createdAt?: string;
 }
 
 // ============================================================

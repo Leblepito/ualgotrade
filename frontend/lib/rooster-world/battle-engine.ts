@@ -33,10 +33,10 @@ const ATTACK_TYPES: Array<{
   multiplier: number;
   accuracy: number;
 }> = [
-  { name: "strike", label: "beak strike", multiplier: 1.0, accuracy: 0.9 },
-  { name: "wing_slap", label: "wing slap", multiplier: 0.8, accuracy: 0.95 },
-  { name: "talon_kick", label: "talon kick", multiplier: 1.4, accuracy: 0.75 },
-  { name: "special", label: "special move", multiplier: 1.8, accuracy: 0.6 },
+  { name: "peck", label: "peck (scalp trade)", multiplier: 0.6, accuracy: 0.95 },
+  { name: "wing_strike", label: "wing strike (swing trade)", multiplier: 1.0, accuracy: 0.9 },
+  { name: "heavy_kick", label: "heavy kick (momentum)", multiplier: 1.8, accuracy: 0.75 },
+  { name: "fury", label: "fury (all-in YOLO)", multiplier: 2.5, accuracy: 0.55 },
 ];
 
 function randomChoice<T>(arr: T[]): T {
