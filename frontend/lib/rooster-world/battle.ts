@@ -137,9 +137,9 @@ export function createFighterState(
   const baseStats: RoosterFullStats = character.stats;
   const level = character.level;
 
-  // Derived HP & STA
-  // hp stat = base vitality pool; sta stat = base stamina pool
-  const maxHp = 100 + baseStats.hp + level * 2;
+  // Derived HP — GDD formula: VIT × 3 + STR + 100
+  // baseStats.hp is the breed's VIT pool, baseStats.str is strength
+  const maxHp = baseStats.hp * 3 + baseStats.str + 100;
   const maxSta = 80 + baseStats.sta + baseStats.wis * 4 + level;
 
   // Effective combat stats (base + equipment)

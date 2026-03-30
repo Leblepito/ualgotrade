@@ -559,6 +559,71 @@ export const NPCS: NPCDef[] = [
       { level: 2, name: "Trusted", discount: 15, unlocks: ["suriya_champion_belt_replica", "underground_arena_pass"] },
     ],
   },
+  // -------------------------------------------------------
+  // NPC 8: Shadow Monk — Shadow Temple dark trainer
+  // -------------------------------------------------------
+  {
+    id: "shadow_monk",
+    name: "Shadow Monk",
+    title: "Keeper of Forbidden Techniques",
+    zone: "shadow_temple",
+    position: [0, 0, -30],
+    rotation: 0,
+    personality: "Cryptic, dangerous, speaks in riddles. Knows forbidden techniques. Tests warriors who dare enter the darkness.",
+    greeting: "So... you've come to the dark place. Few enter. Fewer leave... unchanged.",
+    bodyColor: "#1a1a1a",
+    accentColor: "#330033",
+    accessory: "shadow_hood",
+    shopType: "training",
+    inventory: [
+      { itemId: "shadow_cloak", stock: 1 },
+      { itemId: "venom_spur", stock: 3 },
+      { itemId: "dark_feather", stock: 5 },
+    ],
+    dialogTree: [
+      {
+        id: "root",
+        speaker: "Shadow Monk",
+        text: "The shadows speak of you... a wanderer seeking power. Are you willing to pay the price?",
+        choices: [
+          { text: "Teach me the dark arts", nextNodeId: "train", action: "train" },
+          { text: "What do you sell?", nextNodeId: "shop", action: "shop" },
+          { text: "Tell me about this place", nextNodeId: "lore" },
+          { text: "I should go...", nextNodeId: null, action: "close" },
+        ],
+      },
+      {
+        id: "train",
+        speaker: "Shadow Monk",
+        text: "Darkness is not evil — it is the unknown. In trading, the unknown is where profit hides. Embrace risk, but measure it. HIGH REWARD = HIGH RISK.",
+        choices: [{ text: "I understand", nextNodeId: null, action: "close" }],
+      },
+      {
+        id: "shop",
+        speaker: "Shadow Monk",
+        text: "These items are... not for the faint of heart. Each one carries a blessing AND a curse. Choose wisely.",
+        choices: [{ text: "Show me", nextNodeId: null, action: "shop" }],
+      },
+      {
+        id: "lore",
+        speaker: "Shadow Monk",
+        text: "This temple was once the seat of the Dragon Emperor's Shadow Guard. When the empire fell, its secrets remained. The walls remember...",
+        choices: [{ text: "Fascinating...", nextNodeId: null, action: "close" }],
+      },
+    ],
+    schedule: [
+      { hour: 0, action: "meditating", position: [0, 0, -30] },
+      { hour: 6, action: "shadow_training", position: [-5, 0, -35] },
+      { hour: 12, action: "resting", position: [3, 0, -32] },
+      { hour: 18, action: "guarding_entrance", position: [0, 0, -25] },
+      { hour: 22, action: "ritual", position: [-2, 0, -38] },
+    ],
+    relationLevels: [
+      { level: 0, name: "Stranger", discount: 0, unlocks: [] },
+      { level: 1, name: "Initiate", discount: 10, unlocks: ["shadow_training_scroll"] },
+      { level: 2, name: "Shadow Disciple", discount: 25, unlocks: ["forbidden_technique_manual", "shadow_monk_armor"] },
+    ],
+  },
 ];
 
 // -------------------------------------------------------

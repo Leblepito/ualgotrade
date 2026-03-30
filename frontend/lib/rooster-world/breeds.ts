@@ -37,7 +37,7 @@ export interface Breed {
   id: string;
   name: string;
   origin: string;
-  type: "aggressive" | "defensive" | "balanced" | "support" | "assassin" | "legendary";
+  type: "aggressive" | "defensive" | "balanced" | "support" | "assassin" | "legendary" | "all-rounder" | "tank" | "defender" | "crit-assassin";
   lore: string;
   specialAbility: SpecialAbility;
   baseStats: BreedStats;
@@ -264,6 +264,110 @@ const ONAGADORI: Breed = {
   obtainedBy: "breeding",
 };
 
+const BETONG: Breed = {
+  id: "betong",
+  name: "Betong",
+  origin: "Thailand",
+  type: "all-rounder",
+  lore: "Betong roosters hail from the southern Thai highlands. Adaptable and cunning, they mimic opponents' techniques — the ultimate generalist warrior.",
+  specialAbility: {
+    name: "Adaptive",
+    description: "Copy the last move used against you",
+    effect: "Copies the opponent's last move for your next turn",
+  },
+  baseStats: { str: 11, def: 11, agi: 11, wis: 11, cha: 11, crit: 8, hp: 100, sta: 85 },
+  appearance: {
+    bodyScale: [1.0, 1.0, 1.0],
+    bodyColor: "#A0522D",
+    combColor: "#DC143C",
+    combStyle: "single",
+    tailStyle: "fan",
+    tailColor: "#2F1B0E",
+    legColor: "#DAA520",
+    beakColor: "#BDB76B",
+    featherDensity: 0.6,
+    eyeColor: "#8B4513",
+  },
+};
+
+const MALAY: Breed = {
+  id: "malay",
+  name: "Malay",
+  origin: "SE Asia",
+  type: "tank",
+  lore: "Tallest fighting bird in existence. Malay roosters tower over opponents, intimidating with sheer presence. Their slow, methodical strikes crush defenses.",
+  specialAbility: {
+    name: "Towering Presence",
+    description: "Intimidate the enemy with size",
+    effect: "-10% enemy ATK for the duration of battle",
+  },
+  baseStats: { str: 13, def: 14, agi: 5, wis: 7, cha: 8, crit: 4, hp: 130, sta: 75 },
+  appearance: {
+    bodyScale: [1.3, 1.4, 1.3],
+    bodyColor: "#654321",
+    combColor: "#8B0000",
+    combStyle: "walnut",
+    tailStyle: "short",
+    tailColor: "#3B2313",
+    legColor: "#FFD700",
+    beakColor: "#DAA520",
+    featherDensity: 0.3,
+    eyeColor: "#FF6347",
+  },
+};
+
+const COCHIN: Breed = {
+  id: "cochin",
+  name: "Cochin",
+  origin: "China",
+  type: "defender",
+  lore: "Gentle giants from the Cochin region. Their dense, fluffy plumage absorbs blows like armor. Patient and enduring, they outlast opponents through attrition.",
+  specialAbility: {
+    name: "Gentle Giant",
+    description: "Passive healing aura",
+    effect: "Passively heal 2% max HP per turn",
+  },
+  baseStats: { str: 7, def: 14, agi: 4, wis: 10, cha: 12, crit: 3, hp: 140, sta: 65 },
+  appearance: {
+    bodyScale: [1.2, 1.1, 1.3],
+    bodyColor: "#DEB887",
+    combColor: "#CD5C5C",
+    combStyle: "single",
+    tailStyle: "plume",
+    tailColor: "#D2B48C",
+    legColor: "#F5DEB3",
+    beakColor: "#DAA520",
+    featherDensity: 1.0,
+    eyeColor: "#8B4513",
+  },
+};
+
+const SUMATRA: Breed = {
+  id: "sumatra",
+  name: "Sumatra",
+  origin: "Indonesia",
+  type: "crit-assassin",
+  lore: "Born from the volcanic jungles of Sumatra. Triple-spurred and deadly, these roosters strike with explosive precision. One hit can end a fight.",
+  specialAbility: {
+    name: "Triple Spur",
+    description: "Triple critical damage on next hit",
+    effect: "Next critical hit deals 3× multiplier instead of 1.8×",
+  },
+  baseStats: { str: 12, def: 5, agi: 14, wis: 6, cha: 6, crit: 15, hp: 75, sta: 90 },
+  appearance: {
+    bodyScale: [0.95, 1.15, 0.95],
+    bodyColor: "#1a1a2e",
+    combColor: "#8B0000",
+    combStyle: "pea",
+    tailStyle: "long",
+    tailColor: "#0a0a1a",
+    legColor: "#2F4F4F",
+    beakColor: "#696969",
+    featherDensity: 0.45,
+    eyeColor: "#FF4500",
+  },
+};
+
 // ============================================================
 // EXPORTS
 // ============================================================
@@ -274,6 +378,10 @@ export const BREEDS: Breed[] = [
   THAI_GAME,
   SILKIE,
   OGYE,
+  BETONG,
+  MALAY,
+  COCHIN,
+  SUMATRA,
   ONAGADORI,
 ];
 
