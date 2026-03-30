@@ -958,10 +958,12 @@ async def _polling_loop() -> None:
     global _last_update_id, _stop_flag
 
     logger.info("Telegram bot polling started")
+    _conflict_backoff = 5  # Start at 5s, increase on repeated 409
 
     while not _stop_flag:
         try:
             updates = await _get_updates(offset=_last_update_id + 1, timeout=25)
+            _conflict_backoff = 5  # Reset backoff on success
             for update in updates:
                 uid = update.get("update_id", 0)
                 if uid > _last_update_id:
@@ -973,8 +975,18 @@ async def _polling_loop() -> None:
         except asyncio.CancelledError:
             break
         except Exception as exc:
-            logger.warning("Polling error (will retry in 5s): %s", exc)
-            await asyncio.sleep(5)
+            exc_str = str(exc)
+            if "409" in exc_str or "Conflict" in exc_str:
+                # Another instance is polling — back off exponentially (max 120s)
+                logger.warning(
+                    "Telegram 409 Conflict — another instance is polling. Retrying in %ds",
+                    _conflict_backoff,
+                )
+                await asyncio.sleep(_conflict_backoff)
+                _conflict_backoff = min(_conflict_backoff * 2, 120)
+            else:
+                logger.warning("Polling error (will retry in 5s): %s", exc)
+                await asyncio.sleep(5)
 
     logger.info("Telegram bot polling stopped")
 
