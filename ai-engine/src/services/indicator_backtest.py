@@ -420,7 +420,7 @@ def calculate_indicator_metrics(
             sl_distance = atr * sl_atr_mult
             # Guard: skip if ATR too small (< 0.1% of price) to avoid degenerate sizing
             if sl_distance < close * 0.001:
-                pass  # Skip trade entry, ATR too small
+                logger.debug("ATR_SKIP bar=%d close=%.2f atr=%.6f sl_dist=%.6f — too small", i, close, atr, sl_distance)
             else:
                 fill_price = close * (1 + slippage_pct) if signal == 1 else close * (1 - slippage_pct)
                 if fill_price > 0:

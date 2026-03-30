@@ -127,7 +127,7 @@ src/
     market_regime.py         # ADX-based regime (trending/ranging/transition)
   models/                    # Pydantic: Signal, Trade, Position, OrderSeal, etc.
   tasks/                     # APScheduler: scan_loop.py, scheduler.py
-tests/                       # 48 test files, 576+ tests (pytest-asyncio)
+tests/                       # 60 test files, 773+ tests (pytest-asyncio)
 ```
 
 ## AI Agent Swarm
@@ -208,18 +208,19 @@ PrimeOrchestrator (The Brain)
 
 ## Bot Safety Invariants (13 madde -- KRITIK)
 1. Kill switch DB'de persist -- process restart'ta kaybolmaz
-2. Reconciler idempotent -- mevcut order'i yeniden olusturmaz
+2. Reconciler idempotent -- mevcut order'i yeniden olusturmaz (cooldown key: ONE_WAY fallback)
 3. Her pozisyona TAM 1 SL + max 2 TP -- duplicate YASAK
-4. Hedge mode: `(symbol, positionSide)` tuple ile key'lenmeli
+4. Hedge mode: `(symbol, positionSide)` tuple ile key'lenmeli (reconciliation.py get_position fixed)
 5. WebSocket kopma: otomatik reconnect + state recovery
-6. Exchange API hata: exponential backoff, max 5 retry
+6. Exchange API hata: exponential backoff, max 5 retry (async_retry in bot/utils.py)
 7. TP1-TP2 arasi pozisyon 0 olursa: graceful handle
 8. Order seal: bir kez yerlestirildiyse tekrar yerlestirilmez
-9. `live_pos_map` key: `(symbol, positionSide)` tuple
-10. Hedge cooldown: 5 dakika ayni symbol'e hedge YASAK
+9. `live_pos_map` key: `(symbol, positionSide)` tuple (reconciliation.py position_side passed)
+10. Hedge cooldown: 5 dakika ayni symbol'e hedge YASAK (state JSON'a persist edilir)
 11. Hedge pozisyon sayisi <= `max_hedge_positions` (default 3)
 12. Order seal: duplicate placement YASAK
-13. Cancel operations `positionSide`-aware olmali
+13. Cancel operations `positionSide`-aware olmali (blanket cancel kaldirildi, hedge_coord.py)
+14. Max risk/trade = 2%, max exposure/asset = 25% (executor.py hard cap)
 
 ## Database Tables
 | Table | Purpose |

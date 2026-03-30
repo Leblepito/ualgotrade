@@ -1,4 +1,9 @@
-"""Combined backtest engine for EW-SMC + Hedge bot simulation."""
+"""Combined backtest engine for EW-SMC + Hedge bot simulation.
+
+STATUS: SKELETON — not wired to actual bot simulation yet.
+run_combined_backtest() always returns zero PnL / zero trades.
+Do NOT expose via API until actual bot integration is implemented.
+"""
 from __future__ import annotations
 import math
 from typing import Dict, List
