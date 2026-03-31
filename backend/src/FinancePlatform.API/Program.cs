@@ -379,6 +379,18 @@ builder.Services.AddRateLimiter(options =>
         opt.Window = TimeSpan.FromMinutes(1);
     });
 
+    options.AddFixedWindowLimiter("betting", opt =>
+    {
+        opt.PermitLimit = 10;
+        opt.Window = TimeSpan.FromMinutes(1);
+    });
+
+    options.AddFixedWindowLimiter("coin-purchase", opt =>
+    {
+        opt.PermitLimit = 5;
+        opt.Window = TimeSpan.FromMinutes(1);
+    });
+
     // Tier-based global limiter: free=10, pro=60, premium=120 req/min
     // Testing environment: high limit to avoid flaky tests
     var isTesting = builder.Environment.IsEnvironment("Testing");

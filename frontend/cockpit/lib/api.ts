@@ -1,8 +1,3 @@
-﻿const GO_ENGINE_URL =
-  process.env.NEXT_PUBLIC_GO_ENGINE_URL || "http://localhost:8081";
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-
 export interface EngineStats {
   uptime: string;
   open_trades: number;
@@ -55,14 +50,14 @@ async function fetchJSON<T>(url: string): Promise<T | null> {
 }
 
 export const engine = {
-  getStats: () => fetchJSON<EngineStats>(`${GO_ENGINE_URL}/api/stats`),
-  getTrades: () => fetchJSON<Trade[]>(`${GO_ENGINE_URL}/api/trades`),
-  getLogs: () => fetchJSON<AgentLog[]>(`${GO_ENGINE_URL}/api/logs`),
-  getPrices: () => fetchJSON<PriceEntry[]>(`${GO_ENGINE_URL}/api/prices`),
+  getStats: () => fetchJSON<EngineStats>("/api/cockpit?action=stats"),
+  getTrades: () => fetchJSON<Trade[]>("/api/cockpit?action=trades"),
+  getLogs: () => fetchJSON<AgentLog[]>("/api/cockpit?action=logs"),
+  getPrices: () => fetchJSON<PriceEntry[]>("/api/cockpit?action=prices"),
 
   toggleKillSwitch: async () => {
     try {
-      const res = await fetch(`${GO_ENGINE_URL}/api/kill`, { method: "POST" });
+      const res = await fetch("/api/cockpit?action=kill", { method: "POST" });
       return res.json();
     } catch {
       return null;
@@ -73,6 +68,6 @@ export const engine = {
 export const backend = {
   getCandles: (symbol: string, interval = "1h", limit = 200) =>
     fetchJSON<unknown[]>(
-      `${API_BASE_URL}/api/MarketData/${symbol}?interval=${interval}&limit=${limit}`
+      `/api/cockpit?action=candles&symbol=${symbol}&interval=${interval}&limit=${limit}`
     ),
 };

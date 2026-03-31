@@ -158,17 +158,35 @@ function getTodayKey(): string {
 
 const XP_KEY = "u2algo_xp";
 const STREAK_KEY = "u2algo_streak";
+const MAX_XP_PER_ACTION = 500;
 
 export function getXP(): number {
   if (typeof window === "undefined") return 0;
   return parseInt(localStorage.getItem(XP_KEY) || "0", 10);
 }
 
+/**
+ * Add XP locally and attempt server sync.
+ * Amount is clamped to MAX_XP_PER_ACTION to prevent manipulation.
+ */
 export function addXP(amount: number): number {
   if (typeof window === "undefined") return 0;
+  // Clamp to prevent client-side inflation
+  const safeAmount = Math.max(0, Math.min(amount, MAX_XP_PER_ACTION));
   const current = getXP();
-  const next = current + amount;
+  const next = current + safeAmount;
   localStorage.setItem(XP_KEY, String(next));
+
+  // Fire-and-forget server sync via education endpoint
+  if (typeof fetch !== "undefined") {
+    fetch("/api/education/xp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amount: safeAmount, source: "game_engine" }),
+      credentials: "include",
+    }).catch(() => { /* offline — localStorage is the fallback */ });
+  }
+
   return next;
 }
 

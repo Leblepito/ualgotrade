@@ -1,5 +1,5 @@
 // Module completion tracking + certificate generation
-// All data persisted in localStorage (no backend dependency)
+// localStorage as cache, server as source of truth via /api/progress
 
 export interface ModuleProgress {
   moduleId: string;
@@ -97,6 +97,14 @@ export function updateLessonProgress(moduleId: string, lessonsCompleted: number)
     list.push(updated);
   }
   saveAllProgress(list);
+
+  // Write-through to server
+  syncProgressToServer({
+    action: "lesson_complete",
+    moduleId,
+    lessonsCompleted,
+    totalLessons: meta.totalLessons,
+  });
 }
 
 // Record quiz completion — returns true if certificate was newly earned
@@ -144,6 +152,17 @@ export function recordQuizCompletion(
     list.push(updated);
   }
   saveAllProgress(list);
+
+  // Write-through quiz completion to server
+  syncProgressToServer({
+    action: "quiz_complete",
+    moduleId,
+    score: percentage,
+    total,
+    lessonsCompleted: updated.lessonsCompleted,
+    totalLessons: updated.totalLessons,
+    studentName: studentName ?? "U2Algo Student",
+  });
 
   if (newlyEarned) {
     generateCertificate(moduleId, studentName ?? "U2Algo Student", percentage);
@@ -214,4 +233,80 @@ export function getCompletionStats(): {
 
 export function getCertificateShareText(cert: Certificate): string {
   return `I earned the "${cert.moduleName}" certificate on U2Algo School with a ${cert.score}% score! #u2algo #trading #education`;
+}
+
+// ── Server sync ──────────────────────────────────────────────────────────────
+
+function syncProgressToServer(payload: Record<string, unknown>): void {
+  if (!isClient()) return;
+  fetch("/api/progress", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(payload),
+  }).catch(() => { /* silent — localStorage is fallback */ });
+}
+
+/**
+ * Seed localStorage from server on app mount.
+ * Server data takes priority when it has more completions.
+ */
+export async function syncProgressFromServer(): Promise<void> {
+  if (!isClient()) return;
+  try {
+    const res = await fetch("/api/progress", {
+      method: "GET",
+      credentials: "include",
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+
+    // Merge server progress
+    if (Array.isArray(data.progress) && data.progress.length > 0) {
+      const local = getAllProgress();
+      for (const sp of data.progress) {
+        const idx = local.findIndex((p: ModuleProgress) => p.moduleId === sp.moduleId);
+        const serverEntry: ModuleProgress = {
+          moduleId: sp.moduleId,
+          moduleName: sp.moduleName,
+          lessonsCompleted: sp.lessonsCompleted,
+          totalLessons: sp.totalLessons,
+          quizScore: sp.quizScore,
+          quizTotal: sp.quizTotal,
+          certificateEarned: sp.certificateEarned,
+          completedAt: sp.completedAt,
+        };
+        if (idx >= 0) {
+          // Server wins if it has certificate or higher lesson count
+          if (serverEntry.certificateEarned || serverEntry.lessonsCompleted > local[idx].lessonsCompleted) {
+            local[idx] = serverEntry;
+          }
+        } else {
+          local.push(serverEntry);
+        }
+      }
+      saveAllProgress(local);
+    }
+
+    // Merge server certificates
+    if (Array.isArray(data.certificates) && data.certificates.length > 0) {
+      const localCerts = getCertificates();
+      for (const sc of data.certificates) {
+        if (!localCerts.find((c: Certificate) => c.moduleId === sc.moduleId)) {
+          localCerts.push({
+            id: sc.id,
+            studentName: sc.studentName,
+            moduleName: sc.moduleName,
+            moduleId: sc.moduleId,
+            score: sc.score,
+            earnedAt: sc.earnedAt,
+            level: sc.level,
+          });
+        }
+      }
+      localStorage.setItem(CERTS_KEY, JSON.stringify(localCerts));
+    }
+  } catch {
+    // Silent — localStorage remains as-is
+  }
 }

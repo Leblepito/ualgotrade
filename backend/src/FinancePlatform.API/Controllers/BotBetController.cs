@@ -1,6 +1,7 @@
 using System;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using FinancePlatform.API.Auth;
 using FinancePlatform.API.Services;
 using Npgsql;
@@ -35,6 +36,7 @@ public class BotBetController : ControllerBase
 
     /// <summary>Place a bet on a bot trade outcome.</summary>
     [HttpPost("place")]
+    [EnableRateLimiting("betting")]
     [ProducesResponseType(200)]
     [ProducesResponseType(400)]
     [ProducesResponseType(401)]

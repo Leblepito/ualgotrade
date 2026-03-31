@@ -143,6 +143,55 @@ class BinanceTradingClient:
     def _headers(self) -> dict:
         return {"X-MBX-APIKEY": self.api_key}
 
+    async def _request_with_retry(
+        self,
+        method: str,
+        url: str,
+        *,
+        params: dict | None = None,
+        timeout: int = 10,
+        max_retries: int = 3,
+    ) -> httpx.Response:
+        """HTTP request with exponential backoff on transient failures.
+
+        Retries on connection errors, timeouts, and 429/503 responses.
+        Raises on permanent failures (4xx except 429).
+        """
+        import random as _rng
+
+        last_exc: Exception | None = None
+        for attempt in range(max_retries):
+            try:
+                async with httpx.AsyncClient(timeout=timeout) as c:
+                    if method == "GET":
+                        r = await c.get(url, params=params, headers=self._headers())
+                    elif method == "POST":
+                        r = await c.post(url, params=params, headers=self._headers())
+                    elif method == "PUT":
+                        r = await c.put(url, params=params, headers=self._headers())
+                    elif method == "DELETE":
+                        r = await c.delete(url, params=params, headers=self._headers())
+                    else:
+                        raise ValueError(f"Unsupported HTTP method: {method}")
+
+                    # Retryable HTTP statuses
+                    if r.status_code in (429, 503):
+                        raise ConnectionError(
+                            f"Retryable HTTP {r.status_code}: {r.text[:200]}"
+                        )
+                    return r
+            except (ConnectionError, TimeoutError, OSError, httpx.ConnectError, httpx.ReadTimeout) as e:
+                last_exc = e
+                if attempt == max_retries - 1:
+                    raise
+                delay = 0.5 * (2 ** attempt) + _rng.uniform(0, 0.1)
+                logger.warning(
+                    "Exchange API retry %d/%d (%s %s): %s — retrying in %.1fs",
+                    attempt + 1, max_retries, method, url.split("/")[-1], e, delay,
+                )
+                await asyncio.sleep(delay)
+        raise last_exc  # type: ignore[misc]
+
     # ── Account ──────────────────────────────────────────────────────
 
     async def get_account(self) -> dict:
@@ -150,28 +199,25 @@ class BinanceTradingClient:
         await self._ensure_connectivity()
         params = self._sign({})
         path = "/fapi/v2/account" if self.market_type == "futures" else f"{self._api_prefix}/account"
-        async with httpx.AsyncClient(timeout=10) as c:
-            r = await c.get(
-                f"{self.base_url}{path}",
-                params=params,
-                headers=self._headers(),
-            )
-            r.raise_for_status()
-            data = r.json()
+        r = await self._request_with_retry(
+            "GET", f"{self.base_url}{path}", params=params,
+        )
+        r.raise_for_status()
+        data = r.json()
 
-            # Normalize futures response to match spot format
-            if self.market_type == "futures":
-                balances = []
-                for asset_info in data.get("assets", []):
-                    bal = float(asset_info.get("walletBalance", 0))
-                    if bal > 0:
-                        balances.append({
-                            "asset": asset_info["asset"],
-                            "free": str(asset_info.get("availableBalance", 0)),
-                            "locked": str(float(asset_info.get("walletBalance", 0)) - float(asset_info.get("availableBalance", 0))),
-                        })
-                data["balances"] = balances
-            return data
+        # Normalize futures response to match spot format
+        if self.market_type == "futures":
+            balances = []
+            for asset_info in data.get("assets", []):
+                bal = float(asset_info.get("walletBalance", 0))
+                if bal > 0:
+                    balances.append({
+                        "asset": asset_info["asset"],
+                        "free": str(asset_info.get("availableBalance", 0)),
+                        "locked": str(float(asset_info.get("walletBalance", 0)) - float(asset_info.get("availableBalance", 0))),
+                    })
+            data["balances"] = balances
+        return data
 
     async def get_balance(self, asset: str = "USDT") -> dict:
         """Get balance for a specific asset."""
@@ -576,14 +622,11 @@ class BinanceTradingClient:
         if symbol:
             p["symbol"] = symbol
         params = self._sign(p)
-        async with httpx.AsyncClient(timeout=10) as c:
-            r = await c.get(
-                f"{self.base_url}{self._api_prefix}/openOrders",
-                params=params,
-                headers=self._headers(),
-            )
-            r.raise_for_status()
-            return r.json()
+        r = await self._request_with_retry(
+            "GET", f"{self.base_url}{self._api_prefix}/openOrders", params=params,
+        )
+        r.raise_for_status()
+        return r.json()
 
     async def get_open_algo_orders(self, symbol: str | None = None) -> list[dict]:
         """DEPRECATED: Get open algo orders — kept for backward compatibility.
@@ -727,14 +770,11 @@ class BinanceTradingClient:
             return []
         await self._ensure_connectivity()
         params = self._sign({})
-        async with httpx.AsyncClient(timeout=10) as c:
-            r = await c.get(
-                f"{self.base_url}/fapi/v2/positionRisk",
-                params=params,
-                headers=self._headers(),
-            )
-            r.raise_for_status()
-            data = r.json()
+        r = await self._request_with_retry(
+            "GET", f"{self.base_url}/fapi/v2/positionRisk", params=params,
+        )
+        r.raise_for_status()
+        data = r.json()
 
         positions = []
         for p in data:

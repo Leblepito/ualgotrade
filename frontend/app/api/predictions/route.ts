@@ -10,6 +10,20 @@ const isRailway = !!(
   process.env.RAILWAY_PROJECT_ID
 );
 
+function resolveBackendUrl(): string {
+  const candidates = [
+    process.env.BACKEND_INTERNAL_URL,
+    process.env.BACKEND_URL,
+  ];
+  for (const url of candidates) {
+    if (url && url.length > 10 && !url.endsWith("://")) return url;
+  }
+  return isRailway
+    ? "http://backend.railway.internal:8080"
+    : "http://localhost:8080";
+}
+const BACKEND_URL = resolveBackendUrl();
+
 function resolveEngineUrl(): string {
   const candidates = [
     process.env.AI_ENGINE_URL,
@@ -31,6 +45,26 @@ function engineHeaders(): Record<string, string> {
   return h;
 }
 
+/**
+ * Verify user via backend auth cookie — prevents IDOR by extracting
+ * userId from the server-validated JWT instead of trusting query params.
+ */
+async function verifyUser(request: NextRequest): Promise<{ userId: string } | null> {
+  const cookies = request.headers.get("cookie") || "";
+  if (!cookies) return null;
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/account/me`, {
+      headers: { cookie: cookies, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.userId ? { userId: data.userId } : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(request: NextRequest) {
   const ip = request.headers.get("x-forwarded-for") || "unknown";
   const rl = rateLimit(ip);
@@ -39,25 +73,57 @@ export async function GET(request: NextRequest) {
   }
 
   const action = request.nextUrl.searchParams.get("action") || "active";
-  const userId = request.nextUrl.searchParams.get("userId") || "";
+
+  // Leaderboard is public — no auth needed
+  if (action === "leaderboard") {
+    try {
+      const res = await fetch(`${AI_ENGINE_URL}/education/predictions/leaderboard`, {
+        headers: engineHeaders(),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) {
+        return NextResponse.json({ error: `Engine ${res.status}` }, { status: res.status });
+      }
+      return NextResponse.json(await res.json());
+    } catch (e) {
+      return NextResponse.json({ error: "AI Engine unreachable", details: String(e) }, { status: 503 });
+    }
+  }
+
+  // Active predictions are public
+  if (action === "active") {
+    try {
+      const res = await fetch(`${AI_ENGINE_URL}/education/predictions/active`, {
+        headers: engineHeaders(),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) {
+        return NextResponse.json({ error: `Engine ${res.status}` }, { status: res.status });
+      }
+      return NextResponse.json(await res.json());
+    } catch (e) {
+      return NextResponse.json({ error: "AI Engine unreachable", details: String(e) }, { status: 503 });
+    }
+  }
+
+  // User-specific queries require auth
+  const user = await verifyUser(request);
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   let path: string;
   switch (action) {
     case "history":
-      path = `/education/predictions/history?userId=${encodeURIComponent(userId)}`;
-      break;
-    case "leaderboard":
-      path = "/education/predictions/leaderboard";
+      path = `/education/predictions/history?userId=${encodeURIComponent(user.userId)}`;
       break;
     case "detail": {
       const id = request.nextUrl.searchParams.get("id") || "";
       path = `/education/predictions/${encodeURIComponent(id)}`;
       break;
     }
-    case "active":
     default:
-      path = "/education/predictions/active";
-      break;
+      return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   }
 
   try {
@@ -66,10 +132,9 @@ export async function GET(request: NextRequest) {
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
-      return NextResponse.json({ error: `AI Engine returned ${res.status}` }, { status: res.status });
+      return NextResponse.json({ error: `Engine ${res.status}` }, { status: res.status });
     }
-    const data = await res.json();
-    return NextResponse.json(data);
+    return NextResponse.json(await res.json());
   } catch (e) {
     return NextResponse.json(
       { error: "AI Engine unreachable", details: String(e) },
@@ -85,6 +150,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
+  // All bet POST operations require auth
+  const user = await verifyUser(request);
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const action = request.nextUrl.searchParams.get("action") || "bet";
 
   let path: string;
@@ -97,17 +168,22 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json().catch(() => ({}));
+    // Override any client-supplied userId with server-verified userId
+    const secureBody = { ...body, user_id: user.userId, userId: user.userId };
+
     const res = await fetch(`${AI_ENGINE_URL}${path}`, {
       method: "POST",
       headers: engineHeaders(),
-      body: JSON.stringify(body),
+      body: JSON.stringify(secureBody),
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
-      return NextResponse.json({ error: `AI Engine returned ${res.status}` }, { status: res.status });
+      return NextResponse.json(
+        { error: `AI Engine returned ${res.status}` },
+        { status: res.status },
+      );
     }
-    const data = await res.json();
-    return NextResponse.json(data);
+    return NextResponse.json(await res.json());
   } catch (e) {
     return NextResponse.json(
       { error: "AI Engine unreachable", details: String(e) },

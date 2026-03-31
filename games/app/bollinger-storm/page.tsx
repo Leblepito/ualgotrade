@@ -75,7 +75,8 @@ export default function BollingerStormPage() {
       physics: { default: "arcade" as const, arcade: { gravity: { x: 0, y: 0 }, debug: false } },
       scene: [scene],
     };
-  }, [gameKey, containerSize.w, containerSize.h]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only rebuild on gameKey, not resize
+  }, [gameKey]);
 
   const startGame = () => { setScore(0); setRoundInfo({ round: 1, total: 5 }); setGameKey((k) => k + 1); setGameState("playing"); recordGamePlay("bollinger_storm"); };
   const handleSignOut = async () => { await signOut(); setMe(null); };

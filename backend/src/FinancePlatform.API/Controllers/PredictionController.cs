@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using FinancePlatform.API.Auth;
 using FinancePlatform.API.Services;
 using Npgsql;
@@ -37,6 +38,7 @@ public class PredictionController : ControllerBase
 
     /// <summary>Place a new price prediction.</summary>
     [HttpPost("place")]
+    [EnableRateLimiting("betting")]
     [ProducesResponseType(200)]
     [ProducesResponseType(400)]
     [ProducesResponseType(401)]

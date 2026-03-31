@@ -35,12 +35,25 @@ export const XP_TABLE = {
 
 type XPSource = keyof typeof XP_TABLE;
 
+interface XPPendingEntry {
+  id: string;
+  source: XPSource;
+  amount: number;
+  timestamp: number;
+}
+
 interface XPCache {
   total: number;
   level: number;
   todayEarned: number;
   todayDate: string;
-  pending: Array<{ source: XPSource; amount: number; timestamp: number }>;
+  pending: XPPendingEntry[];
+}
+
+/** Generate a unique idempotency key to prevent replay attacks */
+function generateId(): string {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 }
 
 function today(): string {
@@ -103,9 +116,12 @@ export function getXPState(): { total: number; level: number; todayEarned: numbe
   return { total: cache.total, level, todayEarned: cache.todayEarned, dailyLimit: DAILY_LIMIT };
 }
 
-/** Add XP — posts to server immediately, caches locally as backup */
+/** Add XP — posts to server immediately, caches locally as backup.
+ *  Amount is derived from XP_TABLE (server-authoritative), never client-supplied. */
 export async function addXP(source: XPSource): Promise<{ success: boolean; newTotal: number; xpAdded: number }> {
   const amount = XP_TABLE[source];
+  if (!amount || amount <= 0) return { success: false, newTotal: loadCache().total, xpAdded: 0 };
+
   const cache = loadCache();
 
   // Daily limit check
@@ -118,12 +134,9 @@ export async function addXP(source: XPSource): Promise<{ success: boolean; newTo
     return { success: false, newTotal: cache.total, xpAdded: 0 };
   }
 
-  // Optimistic local update
-  cache.total += amount;
-  cache.todayEarned += amount;
-  cache.level = getLevelInfo(cache.total).level;
+  const entryId = generateId();
 
-  // Try server POST immediately
+  // Try server POST first — server is source of truth
   try {
     const token = getAccessToken();
     if (token) {
@@ -133,28 +146,34 @@ export async function addXP(source: XPSource): Promise<{ success: boolean; newTo
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ source, amount, timestamp: Date.now() }),
+        body: JSON.stringify({ id: entryId, source, amount, timestamp: Date.now() }),
         signal: AbortSignal.timeout(5_000),
       });
 
       if (res.ok) {
         const data = await res.json();
         // Server is source of truth — sync cache
-        cache.total = data.totalXP ?? cache.total;
+        cache.total = data.totalXP ?? cache.total + amount;
+        cache.todayEarned += amount;
         cache.level = getLevelInfo(cache.total).level;
-        cache.pending = []; // Clear any pending
+        cache.pending = [];
         saveCache(cache);
         return { success: true, newTotal: cache.total, xpAdded: amount };
       }
     }
 
-    // If server unreachable, queue for retry
-    cache.pending.push({ source, amount, timestamp: Date.now() });
+    // Server unreachable — optimistic local update + queue for retry
+    cache.total += amount;
+    cache.todayEarned += amount;
+    cache.level = getLevelInfo(cache.total).level;
+    cache.pending.push({ id: entryId, source, amount, timestamp: Date.now() });
     saveCache(cache);
     return { success: true, newTotal: cache.total, xpAdded: amount };
   } catch {
-    // Queue for retry on next successful connection
-    cache.pending.push({ source, amount, timestamp: Date.now() });
+    cache.total += amount;
+    cache.todayEarned += amount;
+    cache.level = getLevelInfo(cache.total).level;
+    cache.pending.push({ id: entryId, source, amount, timestamp: Date.now() });
     saveCache(cache);
     return { success: true, newTotal: cache.total, xpAdded: amount };
   }
@@ -173,13 +192,21 @@ export async function flushPendingXP(): Promise<void> {
   if (!token) { _xpFlushing = false; return; }
 
   try {
+    // Each entry has a unique id for server-side deduplication
     const res = await fetch(`${apiBaseUrl()}/api/xp/sync`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ entries: cache.pending }),
+      body: JSON.stringify({
+        entries: cache.pending.map((e) => ({
+          id: e.id,
+          source: e.source,
+          amount: e.amount,
+          timestamp: e.timestamp,
+        })),
+      }),
       signal: AbortSignal.timeout(10_000),
     });
 

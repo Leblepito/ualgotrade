@@ -215,25 +215,40 @@ namespace FinancePlatform.API.Controllers
             else coinCost = isFree ? 0 : (long)(priceUsd * 100);
             await indReader.CloseAsync();
 
+            // Atomic transaction: ownership check + debit + insert (prevents double-spend)
+            await using var tx = await conn.BeginTransactionAsync(ct);
+
+            // 1. Check ownership FIRST (inside transaction)
+            await using var checkCmd = conn.CreateCommand();
+            checkCmd.Transaction = tx;
+            checkCmd.CommandText = "SELECT id FROM user_indicator_purchase WHERE user_id = $1 AND indicator_id = $2 AND is_active = true";
+            checkCmd.Parameters.AddWithValue(userId);
+            checkCmd.Parameters.AddWithValue(indicatorId);
+            var existing = await checkCmd.ExecuteScalarAsync(ct);
+            if (existing != null)
+            {
+                await tx.RollbackAsync(ct);
+                return Conflict(new { error = "You already own this indicator." });
+            }
+
+            // 2. Debit wallet (with row lock)
             if (coinCost > 0)
             {
-                // Debit wallet
-                await using var lockTx = await conn.BeginTransactionAsync(ct);
                 await using var lockCmd = conn.CreateCommand();
-                lockCmd.Transaction = lockTx;
+                lockCmd.Transaction = tx;
                 lockCmd.CommandText = "SELECT balance FROM u2coin_wallet WHERE user_id = $1 FOR UPDATE";
                 lockCmd.Parameters.AddWithValue(userId);
                 var balObj = await lockCmd.ExecuteScalarAsync(ct);
 
                 if (balObj == null || (long)balObj < coinCost)
                 {
-                    await lockTx.RollbackAsync(ct);
+                    await tx.RollbackAsync(ct);
                     return BadRequest(new { error = "Insufficient U2Coin balance.", required = coinCost, balance = balObj ?? (object)0L });
                 }
 
                 var newBal = (long)balObj - coinCost;
                 await using var updateBal = conn.CreateCommand();
-                updateBal.Transaction = lockTx;
+                updateBal.Transaction = tx;
                 updateBal.CommandText = "UPDATE u2coin_wallet SET balance = $1, total_spent = total_spent + $2, updated_at = NOW() WHERE user_id = $3";
                 updateBal.Parameters.AddWithValue(newBal);
                 updateBal.Parameters.AddWithValue(coinCost);
@@ -241,7 +256,7 @@ namespace FinancePlatform.API.Controllers
                 await updateBal.ExecuteNonQueryAsync(ct);
 
                 await using var txLog = conn.CreateCommand();
-                txLog.Transaction = lockTx;
+                txLog.Transaction = tx;
                 txLog.CommandText = @"
                     INSERT INTO u2coin_transaction (user_id, type, amount, balance_after, reference_id, description)
                     VALUES ($1, 'marketplace_purchase', $2, $3, $4, $5)";
@@ -251,34 +266,28 @@ namespace FinancePlatform.API.Controllers
                 txLog.Parameters.AddWithValue(request.IndicatorSlug);
                 txLog.Parameters.AddWithValue($"Purchase: {request.IndicatorSlug}");
                 await txLog.ExecuteNonQueryAsync(ct);
-
-                await lockTx.CommitAsync(ct);
             }
 
-            // Record ownership
-            await using var checkCmd = conn.CreateCommand();
-            checkCmd.CommandText = "SELECT id FROM user_indicator_purchase WHERE user_id = $1 AND indicator_id = $2 AND is_active = true";
-            checkCmd.Parameters.AddWithValue(userId);
-            checkCmd.Parameters.AddWithValue(indicatorId);
-            var existing = await checkCmd.ExecuteScalarAsync(ct);
-            if (existing != null)
-                return Conflict(new { error = "You already own this indicator." });
-
+            // 3. Record ownership (inside same transaction)
             await using var purchaseCmd = conn.CreateCommand();
+            purchaseCmd.Transaction = tx;
             purchaseCmd.CommandText = @"
                 INSERT INTO user_indicator_purchase (user_id, indicator_id, purchase_type, amount_usd, payment_ref)
                 VALUES ($1, $2, 'coin_purchase', $3, $4)
                 RETURNING id";
             purchaseCmd.Parameters.AddWithValue(userId);
             purchaseCmd.Parameters.AddWithValue(indicatorId);
-            purchaseCmd.Parameters.AddWithValue(0m);  // no fiat charged
+            purchaseCmd.Parameters.AddWithValue(0m);
             purchaseCmd.Parameters.AddWithValue($"u2coin:{coinCost}");
             var purchaseId = (Guid)await purchaseCmd.ExecuteScalarAsync(ct);
 
             await using var dlCmd = conn.CreateCommand();
+            dlCmd.Transaction = tx;
             dlCmd.CommandText = "UPDATE indicator_catalog SET download_count = download_count + 1 WHERE id = $1";
             dlCmd.Parameters.AddWithValue(indicatorId);
             await dlCmd.ExecuteNonQueryAsync(ct);
+
+            await tx.CommitAsync(ct);
 
             return Ok(new { purchaseId, indicatorSlug = request.IndicatorSlug, purchased = true, coinCost });
         }

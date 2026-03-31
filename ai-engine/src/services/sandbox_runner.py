@@ -251,3 +251,18 @@ async def run_in_sandbox(
         has_result=result["result"] is not None,
     )
     return result
+
+
+async def run_strategy_sandbox(
+    strategy_code: str,
+    candles: list[dict[str, Any]] | None = None,
+    context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Execute strategy code via sandbox (signal_engine compatibility wrapper).
+
+    Wraps run_in_sandbox with candle injection for signal engine use.
+    """
+    full_context = context or {}
+    if candles:
+        full_context["candles"] = candles
+    return await run_in_sandbox(strategy_code, full_context)

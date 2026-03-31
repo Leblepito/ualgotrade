@@ -94,6 +94,17 @@ class StrategyOptimizer:
         for i, params in enumerate(combinations):
             try:
                 modified_code = self._inject_params(strategy_code, params)
+
+                # SECURITY: Re-validate after param injection to prevent code injection
+                from src.services.code_validator import validate_code
+                validation = validate_code(modified_code)
+                if not validation["valid"]:
+                    logger.debug(
+                        "Combination %d produced invalid code after param injection: %s",
+                        i, validation["errors"],
+                    )
+                    raise ValueError(f"Invalid params: {validation['errors'][0]}")
+
                 result = await asyncio.wait_for(
                     run_backtest(
                         strategy_code=modified_code,

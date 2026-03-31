@@ -41,16 +41,23 @@ export function Watchlist({ onSelect, className = "" }: WatchlistProps) {
   }, []);
 
   const add = useCallback((symbol: string) => {
-    if (!watchlist.includes(symbol)) {
-      save([...watchlist, symbol]);
-    }
+    setWatchlist((prev) => {
+      if (prev.includes(symbol)) return prev;
+      const next = [...prev, symbol];
+      localStorage.setItem(WATCHLIST_KEY, JSON.stringify(next));
+      return next;
+    });
     setShowAdd(false);
     setSearch("");
-  }, [watchlist, save]);
+  }, []);
 
   const remove = useCallback((symbol: string) => {
-    save(watchlist.filter((s) => s !== symbol));
-  }, [watchlist, save]);
+    setWatchlist((prev) => {
+      const next = prev.filter((s) => s !== symbol);
+      localStorage.setItem(WATCHLIST_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
 
   const filtered = POPULAR_COINS.filter(
     (c) => !watchlist.includes(c) && c.toLowerCase().includes(search.toLowerCase())

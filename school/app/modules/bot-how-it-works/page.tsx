@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
 import QuizEngine from "@/components/QuizEngine";
-import type { Question } from "@/components/QuizEngine";
 import DrWaveChat, { type DrWaveChatRef } from "@/components/DrWaveChat";
 import { getMe, signOut, type MeResult } from "@/lib/auth";
 
@@ -95,68 +94,7 @@ If the account drawdown reaches **15% from its peak**, the kill switch triggers 
   },
 ];
 
-const QUIZ: Question[] = [
-  {
-    question: "What is the minimum average confidence threshold for a trade to pass consensus?",
-    options: ["0.50", "0.65", "0.75", "0.80"],
-    correctIndex: 1,
-    explanation: "The consensus mechanism requires min_confidence >= 0.65. Below this threshold, the trade is rejected regardless of other factors.",
-  },
-  {
-    question: "What is the minimum risk:reward ratio required for a trade to be accepted?",
-    options: ["1.0", "1.2", "1.5", "2.0"],
-    correctIndex: 2,
-    explanation: "The bot requires min_risk_reward >= 1.5. This ensures every accepted trade offers at least 1.5x the potential reward relative to the risk taken.",
-  },
-  {
-    question: "What is the maximum risk per trade as a percentage of account balance?",
-    options: ["1%", "2%", "5%", "10%"],
-    correctIndex: 1,
-    explanation: "Max risk per trade is 2% of account balance. This is calculated via: Position Size = (Account × 0.02) / |Entry - SL|.",
-  },
-  {
-    question: "At what drawdown percentage does the kill switch trigger?",
-    options: ["5%", "10%", "15%", "20%"],
-    correctIndex: 2,
-    explanation: "The kill switch triggers at 15% drawdown from peak equity. It halts all trading and cancels open orders to prevent further losses.",
-  },
-  {
-    question: "When TP1 fills, what percentage of the position must be closed to trigger the SL move to breakeven?",
-    options: ["25%", "40%", "50%", "60%"],
-    correctIndex: 3,
-    explanation: "TP1 fills 60% of the position. This triggers the SL to move to the entry price (breakeven), making the remaining 40% risk-free.",
-  },
-  {
-    question: "How many agents must independently agree on a direction to meet the confluence threshold?",
-    options: ["1", "2", "3", "All agents"],
-    correctIndex: 1,
-    explanation: "The confluence threshold is >= 2. At least 2 agents must independently signal the same direction for the trade to proceed.",
-  },
-  {
-    question: "What is the maximum number of trades the bot can place per day?",
-    options: ["5", "8", "10", "20"],
-    correctIndex: 2,
-    explanation: "The bot has a hard limit of 10 trades per day. This prevents overtrading in choppy or low-conviction market conditions.",
-  },
-  {
-    question: "What is the maximum exposure allowed in a single asset at any time?",
-    options: ["10%", "15%", "25%", "50%"],
-    correctIndex: 2,
-    explanation: "Max exposure per asset is 25% of account balance. This applies even if multiple positions are open on the same asset.",
-  },
-  {
-    question: "What does the bot use ATR (Average True Range) for?",
-    options: ["Predicting price direction", "Dynamic SL/TP sizing based on volatility", "Calculating position size only", "Determining trade frequency"],
-    correctIndex: 1,
-    explanation: "ATR measures current market volatility. The bot sets SL = Entry ± 1.5×ATR and TP = Entry ± 2.0×ATR, adapting stop distances to real volatility conditions.",
-  },
-  {
-    question: "Where is the kill switch state persisted to ensure it survives a server restart?",
-    options: ["In-memory (RAM)", "Local file system", "Database", "Environment variable"],
-    correctIndex: 2,
-    explanation: "Kill switch state is stored in the database. In-memory state would be lost on restart, which could allow a runaway bot to resume trading after a crash.",
-  },
-];
+// Quiz data moved to server-side quiz-registry.ts — fetched via /api/quiz/bot-how-it-works
 
 export default function BotHowItWorksPage() {
   const [me, setMe] = useState<MeResult | null>(null);
@@ -300,7 +238,7 @@ export default function BotHowItWorksPage() {
           {showQuiz && (
             <QuizEngine
               title="How the Bot Works Quiz"
-              questions={QUIZ}
+              serverModuleId="bot-how-it-works"
               onRequestHint={handleRequestHint}
               suggestedNextModule={{ title: "Risk Management", href: "/modules/risk-management" }}
             />

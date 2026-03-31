@@ -331,6 +331,15 @@ async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest
     if not python_code:
         raise HTTPException(status_code=422, detail="Strategy has no generated Python code yet")
 
+    # SECURITY: Re-validate stored code before backtest execution
+    from src.services.code_validator import validate_code
+    validation = validate_code(python_code)
+    if not validation["valid"]:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Strategy code is unsafe: {validation['errors'][0]}",
+        )
+
     try:
         start_dt = datetime.fromisoformat(body.start_date.replace("Z", "+00:00"))
         end_dt = datetime.fromisoformat(body.end_date.replace("Z", "+00:00"))

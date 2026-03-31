@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
@@ -34,7 +35,20 @@ public class EmailController : ControllerBase
     [HttpPost("send")]
     public async Task<IActionResult> Send([FromBody] SendEmailRequest request, CancellationToken ct)
     {
-        // Sidecar auth: only AI Engine should call this (X-Internal-Secret checked by middleware)
+        // Sidecar auth: verify X-Internal-Secret header matches configured secret
+        var expectedSecret = _config["AiEngine:Secret"]
+            ?? Environment.GetEnvironmentVariable("AI_ENGINE_INTERNAL_SECRET")
+            ?? "";
+        var providedSecret = Request.Headers["X-Internal-Secret"].FirstOrDefault() ?? "";
+
+        if (string.IsNullOrEmpty(expectedSecret) || !CryptographicOperations.FixedTimeEquals(
+                System.Text.Encoding.UTF8.GetBytes(expectedSecret),
+                System.Text.Encoding.UTF8.GetBytes(providedSecret)))
+        {
+            _logger.LogWarning("EmailController: X-Internal-Secret mismatch or not configured");
+            return Unauthorized(new { error = "Invalid internal secret." });
+        }
+
         var apiKey = _config["Resend:ApiKey"] ?? Environment.GetEnvironmentVariable("RESEND_API_KEY");
         if (string.IsNullOrEmpty(apiKey))
         {

@@ -83,7 +83,7 @@ export function TradingProvider({ children }: { children: ReactNode }) {
     botStatus, activePositions, sealedOrders, navigateToChart,
     scanTimeframe, setScanTimeframe, isTimeframeSynced, isDemo,
   }), [selectedSymbol, selectedTimeframe, botStatus, activePositions, sealedOrders,
-       navigateToChart, scanTimeframe, isTimeframeSynced, isDemo]);
+       navigateToChart, scanTimeframe, setScanTimeframe, isTimeframeSynced, isDemo]);
 
   return <TradingContext.Provider value={value}>{children}</TradingContext.Provider>;
 }

@@ -9,11 +9,6 @@ interface StrategyCodePreviewProps {
 
 type TabId = "python" | "javascript";
 
-const KEYWORD_COLORS: Record<string, string> = {
-  python: "#ff79c6",
-  javascript: "#ff79c6",
-};
-
 function highlightCode(code: string, lang: TabId): string {
   let escaped = code
     .replace(/&/g, "&amp;")
@@ -23,19 +18,19 @@ function highlightCode(code: string, lang: TabId): string {
   // Strings
   escaped = escaped.replace(
     /(["'`])(?:(?=(\\?))\2.)*?\1/g,
-    '<span style="color:#f1fa8c">$&</span>',
+    '<span class="code-string">$&</span>',
   );
 
   // Comments
   escaped = escaped.replace(
     /(#.*$|\/\/.*$)/gm,
-    '<span style="color:#6272a4">$&</span>',
+    '<span class="code-comment">$&</span>',
   );
 
   // Numbers
   escaped = escaped.replace(
     /\b(\d+\.?\d*)\b/g,
-    '<span style="color:#bd93f9">$&</span>',
+    '<span class="code-number">$&</span>',
   );
 
   // Keywords
@@ -43,16 +38,15 @@ function highlightCode(code: string, lang: TabId): string {
   const jsKeywords = "const|let|var|function|return|if|else|for|while|class|import|from|export|default|async|await|try|catch|finally|new|this|true|false|null|undefined|typeof|instanceof";
 
   const keywords = lang === "python" ? pyKeywords : jsKeywords;
-  const kwColor = KEYWORD_COLORS[lang] || "#ff79c6";
   escaped = escaped.replace(
     new RegExp(`\\b(${keywords})\\b`, "g"),
-    `<span style="color:${kwColor}">$&</span>`,
+    '<span class="code-keyword">$&</span>',
   );
 
   // Function calls
   escaped = escaped.replace(
     /\b([a-zA-Z_]\w*)(?=\()/g,
-    '<span style="color:#50fa7b">$&</span>',
+    '<span class="code-function">$&</span>',
   );
 
   return escaped;

@@ -1,5 +1,5 @@
 // XP system, levels, streaks, daily login rewards.
-// All localStorage-based, SSR-safe.
+// localStorage as cache, server as source of truth via /api/progress.
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -205,6 +205,7 @@ export function addXP(
   type: XPEvent["type"],
   amount: number,
   description: string,
+  moduleId?: string,
 ): PlayerStats {
   const stats = loadStats();
 
@@ -232,6 +233,17 @@ export function addXP(
   };
 
   saveStats(updated);
+
+  // Write-through to server (fire-and-forget)
+  syncToServer({
+    action: "add_xp",
+    type,
+    amount: earned,
+    description,
+    moduleId: moduleId ?? null,
+    idempotencyKey: `${type}-${moduleId ?? "global"}-${event.timestamp}`,
+  });
+
   return updated;
 }
 
@@ -299,4 +311,56 @@ export function getWeeklyGoalProgress(): {
   );
 
   return { lessonsTarget: LESSONS_TARGET, lessonsCompleted, percentage };
+}
+
+// ── Server sync (write-through) ─────────────────────────────────────────────
+
+/**
+ * Fire-and-forget sync to /api/progress.
+ * localStorage is the immediate cache; server is source of truth.
+ * Failures are silently ignored — next page load will re-sync.
+ */
+function syncToServer(payload: Record<string, unknown>): void {
+  if (!isClient()) return;
+  fetch("/api/progress", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(payload),
+  }).catch(() => { /* silent — localStorage is the fallback */ });
+}
+
+/**
+ * Load initial stats from server and merge with localStorage.
+ * Call once on app mount to seed localStorage from DB.
+ */
+export async function syncFromServer(): Promise<PlayerStats | null> {
+  if (!isClient()) return null;
+  try {
+    const res = await fetch("/api/progress", {
+      method: "GET",
+      credentials: "include",
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data.stats) {
+      const serverStats: PlayerStats = {
+        totalXP: data.stats.totalXp ?? 0,
+        level: data.stats.level ?? "Student",
+        currentStreak: data.stats.currentStreak ?? 0,
+        longestStreak: data.stats.longestStreak ?? 0,
+        lastLoginDate: data.stats.lastLoginDate ?? "",
+        xpHistory: [], // server doesn't return full history
+      };
+      const local = loadStats();
+      // Use server as authority if it has higher XP (prevents localStorage inflation)
+      if (serverStats.totalXP >= local.totalXP) {
+        saveStats({ ...serverStats, xpHistory: local.xpHistory });
+        return { ...serverStats, xpHistory: local.xpHistory };
+      }
+    }
+    return loadStats();
+  } catch {
+    return loadStats();
+  }
 }

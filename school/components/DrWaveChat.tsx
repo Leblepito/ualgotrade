@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from "react";
-import { getAccessToken } from "@/lib/auth";
 
 type Message = {
   role: "user" | "assistant";
@@ -90,13 +89,10 @@ const DrWaveChat = forwardRef<DrWaveChatRef, Props>(function DrWaveChat(
     setSending(true);
 
     try {
-      const token = getAccessToken();
       const res = await fetch("/api/drwave", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           message: text.trim(),
           history: snapshot.slice(-10).map((m) => ({ role: m.role, content: m.content })),

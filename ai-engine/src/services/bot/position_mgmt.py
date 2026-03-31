@@ -410,12 +410,24 @@ class PositionMgmtMixin:
         dd = self._current_drawdown_pct()
         if dd >= self.config.max_drawdown_pct:
             from datetime import datetime, timezone
+            reason = f"Drawdown {dd:.2f}% exceeded limit {self.config.max_drawdown_pct:.1f}%"
             self.state.kill_switch_triggered = True
-            self.state.kill_switch_reason = f"Drawdown {dd:.2f}% exceeded limit {self.config.max_drawdown_pct:.1f}%"
+            self.state.kill_switch_reason = reason
             self.state.kill_switch_activated_at = datetime.now(timezone.utc).isoformat()
             self.state.is_running = False
             logger.warning("KILL SWITCH: drawdown %.2f%% exceeded limit %.2f%%",
                            dd, self.config.max_drawdown_pct)
+
+            # CRITICAL: Persist kill switch to DB so it survives restart
+            try:
+                from src.services.db import db_pool
+                if db_pool and not getattr(db_pool, '_should_use_memory', False):
+                    asyncio.create_task(
+                        db_pool.set_kill_switch_state(True, reason, "bot_drawdown")
+                    )
+            except Exception as e:
+                logger.error("Failed to persist kill switch to DB: %s", e)
+
             asyncio.create_task(send_alert(
                 f"🚨 <b>KILL SWITCH TRIGGERED</b>\n"
                 f"Drawdown: {dd:.2f}% (limit: {self.config.max_drawdown_pct:.1f}%)\n"

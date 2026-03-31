@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
 import QuizEngine from "@/components/QuizEngine";
-import type { Question } from "@/components/QuizEngine";
 import DrWaveChat, { type DrWaveChatRef } from "@/components/DrWaveChat";
 import { getMe, signOut, type MeResult } from "@/lib/auth";
 
@@ -108,128 +107,7 @@ Individual trades are noise. Your equity curve over 100+ trades is signal. A 10-
   },
 ];
 
-// ─── Quiz ──────────────────────────────────────────────────────────────────────
-
-const QUIZ: Question[] = [
-  {
-    question:
-      "BTC just pumped 12% in 1 hour. You had no position. What should you do?",
-    options: [
-      "Buy immediately — don't miss out!",
-      "Wait for a pullback and proper entry setup",
-      "Short it because it went up too fast",
-      "Buy with maximum leverage",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Chasing a pump is FOMO. The disciplined approach is waiting for a pullback to a support level and entering with a proper setup.",
-  },
-  {
-    question: "You just lost 3 trades in a row. What's the correct response?",
-    options: [
-      "Double position size on next trade to recover",
-      "Take a break, review trades objectively, reduce size",
-      "Stop trading forever",
-      "Switch to a completely different strategy",
-    ],
-    correctIndex: 1,
-    explanation:
-      "After consecutive losses: step back, review if you followed your plan, reduce position size by 50%. Never revenge trade.",
-  },
-  {
-    question: "Your stop loss is about to get hit. You should:",
-    options: [
-      "Move the SL further away to give it room",
-      "Cancel the SL entirely",
-      "Let it execute as planned",
-      "Add to the losing position",
-    ],
-    correctIndex: 2,
-    explanation:
-      "Never move SL away from entry. Your SL was set for a reason based on your analysis. Let it execute. 'Hope is not a strategy.'",
-  },
-  {
-    question: "A trading plan should include all EXCEPT:",
-    options: [
-      "Entry criteria",
-      "Stop loss level",
-      "How you'll feel during the trade",
-      "Position size calculation",
-    ],
-    correctIndex: 2,
-    explanation:
-      "A trading plan includes entry, SL, TP, and position size — all objective. Emotions are managed separately through discipline, not included in the plan.",
-  },
-  {
-    question:
-      "You've held a losing position for 3 days hoping it will recover. This is:",
-    options: [
-      "Patience",
-      "Sunk cost fallacy",
-      "Smart position management",
-      "Dollar-cost averaging",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Holding a loser because 'you've already lost too much to close' is the sunk cost fallacy. Ask: would you enter this trade RIGHT NOW? If no — close it.",
-  },
-  {
-    question: "Loss aversion means:",
-    options: [
-      "You avoid all losses perfectly",
-      "Losing feels roughly 2x worse than an equal gain",
-      "You always set stop losses",
-      "You never take risks",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Kahneman & Tversky showed losses feel ~2x more painful than equivalent gains. This makes traders hold losers too long and cut winners too short.",
-  },
-  {
-    question: "After 5 winning trades, you should:",
-    options: [
-      "Increase leverage — you're on a hot streak",
-      "Maintain the same position size and risk rules",
-      "Risk your entire account on the next trade",
-      "Skip the next trade to lock in profits",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Overconfidence after wins is dangerous. Past results don't predict future outcomes. Maintain discipline and stick to your base position size.",
-  },
-  {
-    question: "The 'sleep test' for position sizing means:",
-    options: [
-      "Only trade during market hours",
-      "If your position keeps you awake, it's too large",
-      "Sleep 8 hours before trading",
-      "Set alerts so you can sleep",
-    ],
-    correctIndex: 1,
-    explanation:
-      "If your open position causes anxiety or keeps you awake, your position size exceeds your psychological comfort zone. Reduce it.",
-  },
-  {
-    question: "How many demo trades should you complete before going live?",
-    options: ["5–10", "20–30", "50", "At least 100"],
-    correctIndex: 3,
-    explanation:
-      "Minimum 100 demo trades gives you statistical significance about your strategy's win rate, average R:R, and drawdown before risking real money.",
-  },
-  {
-    question:
-      "A trader with a 45% win rate and 2.5:1 reward-to-risk ratio is:",
-    options: [
-      "Losing money overall",
-      "Profitable — expectancy is positive",
-      "Breaking even",
-      "It depends on the market",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Expectancy = (0.45 × 2.5) − (0.55 × 1) = 1.125 − 0.55 = 0.575 per unit risked. Positive expectancy = profitable over time despite losing more trades than winning.",
-  },
-];
+// Quiz data moved to server-side quiz-registry.ts — fetched via /api/quiz/trading-psychology
 
 // ─── Component ─────────────────────────────────────────────────────────────────
 
@@ -423,7 +301,7 @@ export default function TradingPsychologyClient() {
           {showQuiz && (
             <QuizEngine
               title="Trading Psychology Quiz"
-              questions={QUIZ}
+              serverModuleId="trading-psychology"
               onRequestHint={handleRequestHint}
               suggestedNextModule={{
                 title: "Advanced Strategies",

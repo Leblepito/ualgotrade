@@ -1,15 +1,6 @@
 // app/api/dr-wave/route.ts
-import { GoogleGenerativeAI } from "@google/generative-ai";
-import Anthropic from '@anthropic-ai/sdk';
 import { NextRequest, NextResponse } from 'next/server';
 import { rateLimit } from "@/lib/rate-limit";
-
-const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || "";
-const genAI = new GoogleGenerativeAI(geminiKey);
-
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
-});
 
 const SYSTEM_PROMPT = `
 ### IDENTITY
@@ -48,6 +39,9 @@ Hey... Little one! An Order Block is like "The Giant's Footprint". 👣 The Gian
 `;
 
 async function callGemini(message: string): Promise<string> {
+  const { GoogleGenerativeAI } = await import('@google/generative-ai');
+  const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || "";
+  const genAI = new GoogleGenerativeAI(geminiKey);
   const model = genAI.getGenerativeModel({
     model: "gemini-2.0-flash",
     systemInstruction: SYSTEM_PROMPT,
@@ -62,6 +56,8 @@ async function callGemini(message: string): Promise<string> {
 }
 
 async function callClaude(message: string): Promise<string> {
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
+  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const msg = await anthropic.messages.create({
     model: 'claude-sonnet-4-20250514',
     max_tokens: 1000,
@@ -83,6 +79,7 @@ export async function POST(req: NextRequest) {
     const { message } = await req.json();
 
     // Try Gemini first (primary for Dr. Wave), fallback to Claude
+    const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || "";
     if (geminiKey) {
       try {
         const text = await callGemini(message);

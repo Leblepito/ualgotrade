@@ -19,7 +19,9 @@ public class CsrfMiddleware
         }
 
         // Skip CSRF for endpoints that don't use cookie auth
-        if (!context.Request.Cookies.ContainsKey("access_token"))
+        // Check BOTH access_token and refresh_token — refresh/signout use refresh cookie
+        if (!context.Request.Cookies.ContainsKey("access_token")
+            && !context.Request.Cookies.ContainsKey("refresh_token"))
         {
             await _next(context);
             return;

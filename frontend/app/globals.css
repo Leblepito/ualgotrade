@@ -582,3 +582,10 @@ textarea:focus-visible {
     @apply font-sans;
   }
 }
+
+/* Strategy code preview syntax highlighting */
+.code-keyword { color: #ff79c6; }
+.code-string { color: #f1fa8c; }
+.code-comment { color: #6272a4; }
+.code-number { color: #bd93f9; }
+.code-function { color: #50fa7b; }

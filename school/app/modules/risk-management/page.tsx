@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
 import QuizEngine from "@/components/QuizEngine";
-import type { Question } from "@/components/QuizEngine";
 import DrWaveChat, { type DrWaveChatRef } from "@/components/DrWaveChat";
 import { getMe, signOut, type MeResult } from "@/lib/auth";
 
@@ -57,18 +56,7 @@ Full Kelly is too aggressive for real trading.`,
   },
 ];
 
-const QUIZ: Question[] = [
-  { question: "You have a $20,000 account and risk 1% per trade. SL is $3 away from entry. How many shares?", options: ["66", "200", "100", "33"], correctIndex: 0, explanation: "($20,000 × 0.01) / $3 = $200 / $3 = 66.67, rounded down to 66 shares." },
-  { question: "What is the maximum recommended risk per trade?", options: ["5%", "10%", "2%", "1%"], correctIndex: 2, explanation: "Standard risk management: max 2% of account per trade. Some aggressive traders use 3%, but 2% is the standard." },
-  { question: "A 30% drawdown requires what gain to recover?", options: ["30%", "43%", "50%", "35%"], correctIndex: 1, explanation: "Recovery = 1 / (1 - DD) - 1 = 1/0.70 - 1 = 0.4286 = 42.86%, approximately 43%." },
-  { question: "Kelly Criterion with 60% win rate and 1:1 risk:reward gives:", options: ["20%", "60%", "40%", "10%"], correctIndex: 0, explanation: "f = (1×0.60 - 0.40)/1 = 0.20 = 20%. Half-Kelly would be 10%." },
-  { question: "Why use Half-Kelly instead of Full Kelly?", options: ["Reduces equity curve volatility", "Higher returns", "More trades per day", "Better win rate"], correctIndex: 0, explanation: "Half-Kelly gives ~75% of full Kelly growth with significantly less drawdown and volatility." },
-  { question: "ATR-based position sizing uses ATR to determine:", options: ["Stop loss distance", "Entry price", "Win rate", "Timeframe"], correctIndex: 0, explanation: "ATR measures volatility. SL = Entry ± N × ATR. Wider ATR = wider SL = smaller position size." },
-  { question: "Your kill switch triggers at 15% drawdown. Account was $50K, now at:", options: ["$42,500", "$45,000", "$40,000", "$47,500"], correctIndex: 0, explanation: "$50,000 × (1 - 0.15) = $50,000 × 0.85 = $42,500. Trading stops automatically." },
-  { question: "Risk of ruin is highest when:", options: ["Risk per trade is too large relative to edge", "Using stop losses", "Trading trending markets", "Win rate > 60%"], correctIndex: 0, explanation: "Risk of ruin increases exponentially with position size. Even a positive edge goes to ruin with overbetting." },
-  { question: "Consecutive losses with 2% risk per trade: how many to reach 20% drawdown?", options: ["10", "20", "11", "8"], correctIndex: 2, explanation: "It's not exactly 10 because each 2% loss is of the declining balance. 0.98^n = 0.80 → n ≈ 11." },
-  { question: "Which factor does NOT affect position sizing?", options: ["Account balance", "Stop loss distance", "Risk percentage", "Chart timeframe"], correctIndex: 3, explanation: "Position size = (Balance × Risk%) / SL distance. Chart timeframe affects SL distance indirectly via ATR, but isn't a direct input." },
-];
+// Quiz data moved to server-side quiz-registry.ts — fetched via /api/quiz/risk-management
 
 export default function RiskManagementPage() {
   const [me, setMe] = useState<MeResult | null>(null);
@@ -166,7 +154,7 @@ export default function RiskManagementPage() {
           {showQuiz && (
             <QuizEngine
               title="Risk Management Quiz"
-              questions={QUIZ}
+              serverModuleId="risk-management"
               onRequestHint={handleRequestHint}
               suggestedNextModule={{ title: "Portfolio Theory", href: "/modules/portfolio-theory" }}
             />

@@ -17,27 +17,52 @@ export type BinanceWSStatus = "connecting" | "connected" | "disconnected" | "err
 
 const BINANCE_WS_BASE = "wss://stream.binance.com:9443/stream?streams=";
 const MAX_RECONNECTS = 10;
-const BASE_RECONNECT_DELAY = 3000;
+const BASE_RECONNECT_DELAY = 1000;
+const MAX_RECONNECT_DELAY = 30000;
+/** If no message arrives for this long, data is considered stale. */
+const STALE_THRESHOLD_MS = 15_000;
+
+function getBackoffDelay(attempt: number): number {
+  const delay = BASE_RECONNECT_DELAY * Math.pow(2, attempt);
+  return Math.min(delay, MAX_RECONNECT_DELAY);
+}
 
 /**
  * Hook that connects to Binance public WebSocket for real-time mini ticker data.
  * Uses the combined stream endpoint to subscribe to multiple symbols at once.
+ * Includes exponential backoff, stale data detection, and browser online/offline handling.
  */
 export function useBinanceStream(symbols: string[]) {
   const [tickers, setTickers] = useState<Record<string, TickerData>>({});
   const [status, setStatus] = useState<BinanceWSStatus>("disconnected");
+  const [isStale, setIsStale] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectCountRef = useRef(0);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const staleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const symbolsRef = useRef(symbols);
+  const lastMessageRef = useRef<number>(0);
 
   // Keep symbols ref in sync
   symbolsRef.current = symbols;
+
+  const resetStaleTimer = useCallback(() => {
+    lastMessageRef.current = Date.now();
+    setIsStale(false);
+    if (staleTimerRef.current) clearTimeout(staleTimerRef.current);
+    staleTimerRef.current = setTimeout(() => {
+      setIsStale(true);
+    }, STALE_THRESHOLD_MS);
+  }, []);
 
   const cleanup = useCallback(() => {
     if (reconnectTimerRef.current) {
       clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
+    }
+    if (staleTimerRef.current) {
+      clearTimeout(staleTimerRef.current);
+      staleTimerRef.current = null;
     }
     if (wsRef.current) {
       wsRef.current.onopen = null;
@@ -68,6 +93,7 @@ export function useBinanceStream(symbols: string[]) {
     ws.onopen = () => {
       setStatus("connected");
       reconnectCountRef.current = 0;
+      resetStaleTimer();
     };
 
     ws.onmessage = (event) => {
@@ -89,6 +115,7 @@ export function useBinanceStream(symbols: string[]) {
         };
 
         setTickers((prev) => ({ ...prev, [ticker.symbol]: ticker }));
+        resetStaleTimer();
       } catch {
         // ignore malformed messages
       }
@@ -102,15 +129,42 @@ export function useBinanceStream(symbols: string[]) {
       setStatus("disconnected");
       wsRef.current = null;
 
-      // Auto-reconnect with exponential backoff
+      // Mark data as stale on disconnect
+      setIsStale(true);
+      if (staleTimerRef.current) {
+        clearTimeout(staleTimerRef.current);
+        staleTimerRef.current = null;
+      }
+
+      // Auto-reconnect with true exponential backoff
       if (reconnectCountRef.current < MAX_RECONNECTS) {
-        const delay = BASE_RECONNECT_DELAY * Math.min(reconnectCountRef.current + 1, 5);
+        const delay = getBackoffDelay(reconnectCountRef.current);
         reconnectCountRef.current += 1;
-        // eslint-disable-next-line react-hooks/immutability
         reconnectTimerRef.current = setTimeout(connect, delay);
       }
     };
-  }, [cleanup]);
+  }, [cleanup, resetStaleTimer]);
+
+  // Reconnect on browser online event
+  useEffect(() => {
+    const handleOnline = () => {
+      if (symbolsRef.current.length > 0 && !wsRef.current) {
+        reconnectCountRef.current = 0;
+        connect();
+      }
+    };
+
+    const handleOffline = () => {
+      setIsStale(true);
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [connect]);
 
   // Connect/reconnect when symbols change
   useEffect(() => {
@@ -123,5 +177,5 @@ export function useBinanceStream(symbols: string[]) {
     return cleanup;
   }, [symbols.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { tickers, status };
+  return { tickers, status, isStale, lastMessage: lastMessageRef.current };
 }

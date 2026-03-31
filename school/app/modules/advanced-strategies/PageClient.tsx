@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
 import QuizEngine from "@/components/QuizEngine";
-import type { Question } from "@/components/QuizEngine";
 import DrWaveChat, { type DrWaveChatRef } from "@/components/DrWaveChat";
 import { getMe, signOut, type MeResult } from "@/lib/auth";
 import InteractiveChart, {
@@ -118,131 +117,7 @@ The squeeze tells you a large move is coming; the breakout candle tells you whic
   },
 ];
 
-// ─── Quiz ───────────────────────────────────────────────────────────────────
-
-const QUIZ: Question[] = [
-  {
-    question: "ADX reading is 15. Which strategy is more appropriate?",
-    options: [
-      "Trend following with breakout entry",
-      "Mean reversion with RSI extremes",
-      "High-leverage momentum trading",
-      "Elliott Wave impulse trading",
-    ],
-    correctIndex: 1,
-    explanation:
-      "ADX < 20 indicates a ranging market. Mean reversion works best in ranges — buy oversold, sell overbought. Trend following would produce whipsaws.",
-  },
-  {
-    question:
-      "RSI is 28, price touches lower Bollinger Band, MACD shows bullish crossover. This is:",
-    options: [
-      "A single indicator signal",
-      "Triple confluence — high probability long",
-      "A sell signal",
-      "Meaningless without volume",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Three independent indicators (momentum, volatility, trend) all pointing bullish = strong confluence. This is a B+ to A grade setup.",
-  },
-  {
-    question: "Price breaks above resistance with 0.5× average volume. What is likely?",
-    options: [
-      "Strong breakout, enter immediately",
-      "Likely a false breakout (fakeout)",
-      "Volume does not matter for breakouts",
-      "Sell signal",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Low volume on a breakout = weak conviction. True breakouts need 1.5–2× average volume. This is likely a fakeout that will return inside the range.",
-  },
-  {
-    question: "Why should you not use RSI and Stochastic together for confluence?",
-    options: [
-      "They are both momentum oscillators — not independent signals",
-      "Stochastic is always wrong",
-      "RSI is more accurate",
-      "They cancel each other out mathematically",
-    ],
-    correctIndex: 0,
-    explanation:
-      "Both RSI and Stochastic measure momentum from the same price data. Using correlated indicators is not true confluence. Combine different types: momentum + volatility + volume.",
-  },
-  {
-    question: "You are long BTC with $20,000 unrealized profit before FOMC. Best hedge approach:",
-    options: [
-      "Close the entire position",
-      "Open a short at 25–50% of position size",
-      "Add more to the long position",
-      "Do nothing — hedging is always wrong",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Hedging 25–50% protects partial profits while keeping upside exposure. Closing entirely means re-entering later (with potential slippage). Adding more increases risk before uncertainty.",
-  },
-  {
-    question: "After a breakout, the conservative entry is:",
-    options: [
-      "Buy immediately on the breakout candle",
-      "Wait for price to retest the broken level as support",
-      "Buy on the next candle regardless of price",
-      "Wait for a new all-time high",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Conservative entry: wait for the retest. Broken resistance often becomes support. Enter when price retests and holds above the level — this confirms the breakout was genuine.",
-  },
-  {
-    question: "A trend follower typically has:",
-    options: [
-      "High win rate with small winners",
-      "Low win rate (35–45%) with large winners",
-      "Exactly 50/50 win rate",
-      "100% win rate in trending markets",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Trend following catches big moves but gets stopped out frequently in noise. A 35–45% win rate is normal, but winners are 2–5× the size of losers — positive expectancy overall.",
-  },
-  {
-    question: "Bollinger Band squeeze means:",
-    options: [
-      "Price is trending strongly",
-      "Volatility is compressing — a breakout is coming",
-      "You should exit all positions immediately",
-      "The bands are broken",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Squeeze = bands narrowing = low volatility contraction. Low volatility always precedes high volatility. Wait for the directional breakout candle to determine which way to enter.",
-  },
-  {
-    question: "Hedging 100% of your position is equivalent to:",
-    options: [
-      "Perfect risk protection",
-      "Closing the position but paying double fees",
-      "Doubling your profit potential",
-      "A market-neutral strategy",
-    ],
-    correctIndex: 1,
-    explanation:
-      "A 100% hedge means gains and losses cancel out. You are effectively flat but paying fees on both sides. Just close the position instead — it is simpler and cheaper.",
-  },
-  {
-    question: "The correct stop loss placement for a long breakout trade is:",
-    options: [
-      "Fixed $100 below entry regardless of volatility",
-      "Below the breakout level by approximately 1 ATR",
-      "No stop loss is needed for breakouts",
-      "At the previous day's closing price",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Place SL below the breakout level (for longs) by approximately 1 ATR. If price falls back inside the range, the breakout failed and you exit. ATR-based placement adapts to actual market volatility.",
-  },
-];
+// Quiz data moved to server-side quiz-registry.ts — fetched via /api/quiz/advanced-strategies
 
 // ─── Chart config per lesson ─────────────────────────────────────────────────
 
@@ -482,7 +357,7 @@ export default function AdvancedStrategiesClient() {
           {showQuiz && (
             <QuizEngine
               title="Advanced Strategies Quiz"
-              questions={QUIZ}
+              serverModuleId="advanced-strategies"
               onRequestHint={handleRequestHint}
               suggestedNextModule={{
                 title: "View Your Certificates",

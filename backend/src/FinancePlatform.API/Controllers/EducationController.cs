@@ -251,6 +251,10 @@ namespace FinancePlatform.API.Controllers
             if (request == null || request.LessonId == Guid.Empty)
                 return BadRequest(new { error = "LessonId is required." });
 
+            // Server-side XP cap — prevent client-side manipulation
+            if (request.XpEarned.HasValue)
+                request.XpEarned = Math.Clamp(request.XpEarned.Value, 0, 500);
+
             var userId = AuthService.GetUserId(User);
             await using var conn = await _db.OpenConnectionAsync(ct);
             await using var cmd = conn.CreateCommand();
@@ -342,6 +346,14 @@ namespace FinancePlatform.API.Controllers
         {
             if (string.IsNullOrWhiteSpace(request?.GameId))
                 return BadRequest(new { error = "GameId is required." });
+
+            // Server-side caps — prevent client-side score/XP manipulation
+            if (request.Score.HasValue)
+                request.Score = Math.Clamp(request.Score.Value, 0, 100_000);
+            if (request.Streak.HasValue)
+                request.Streak = Math.Clamp(request.Streak.Value, 0, 1_000);
+            if (request.XpEarned.HasValue)
+                request.XpEarned = Math.Clamp(request.XpEarned.Value, 0, 500);
 
             var userId = AuthService.GetUserId(User);
             await using var conn = await _db.OpenConnectionAsync(ct);

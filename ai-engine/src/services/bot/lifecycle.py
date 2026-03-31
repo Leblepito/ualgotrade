@@ -71,6 +71,22 @@ class LifecycleMixin:
 
         self.state.is_running = True
 
+        # CRITICAL: Sync kill switch from DB (survives restarts)
+        try:
+            from src.services.db import db_pool
+            if db_pool and not getattr(db_pool, '_should_use_memory', False):
+                db_kill_switch = await db_pool.get_kill_switch_state()
+                if db_kill_switch and not self.state.kill_switch_triggered:
+                    self.state.kill_switch_triggered = True
+                    self.state.is_running = False
+                    logger.warning(
+                        "Kill switch is ACTIVE in DB — bot will not start. "
+                        "Deactivate via /bot-deploy/bot/kill-switch/deactivate"
+                    )
+                    return
+        except Exception as e:
+            logger.warning("Failed to check DB kill switch on startup: %s", e)
+
         if self.config.hedge_mode and self.config.market_type == "futures" and self._trading_client:
             try:
                 await self._trading_client.set_position_mode(hedge=True)
