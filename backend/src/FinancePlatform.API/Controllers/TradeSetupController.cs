@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FinancePlatform.API.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 
 namespace FinancePlatform.API.Controllers;
 
@@ -11,10 +12,12 @@ namespace FinancePlatform.API.Controllers;
 public class TradeSetupController : ControllerBase
 {
     private readonly FundingMsbSetupService _setupService;
+    private readonly ILogger<TradeSetupController> _logger;
 
-    public TradeSetupController(FundingMsbSetupService setupService)
+    public TradeSetupController(FundingMsbSetupService setupService, ILogger<TradeSetupController> logger)
     {
         _setupService = setupService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -39,7 +42,8 @@ public class TradeSetupController : ControllerBase
         }
         catch (Exception ex)
         {
-            return StatusCode(502, new { error = "Trade setup scan failed", detail = ex.Message });
+            _logger.LogError(ex, "Trade setup scan failed for {Symbol} {Htf}/{Ltf}", symbol, htf, ltf);
+            return StatusCode(502, new { error = "Trade setup scan failed. Please try again." });
         }
     }
 
@@ -69,7 +73,8 @@ public class TradeSetupController : ControllerBase
         }
         catch (Exception ex)
         {
-            return StatusCode(502, new { error = "Active setup scan failed", detail = ex.Message });
+            _logger.LogError(ex, "Active setup scan failed for {Symbol} {Htf}/{Ltf}", symbol, htf, ltf);
+            return StatusCode(502, new { error = "Active setup scan failed. Please try again." });
         }
     }
 }

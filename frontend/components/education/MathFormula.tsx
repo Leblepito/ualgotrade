@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import DOMPurify from "isomorphic-dompurify";
 import katex from "katex";
 
 interface MathFormulaProps {
@@ -12,9 +13,13 @@ interface MathFormulaProps {
 export default function MathFormula({ formula, label, displayMode = true }: MathFormulaProps) {
   const html = useMemo(() => {
     try {
-      return katex.renderToString(formula, {
+      const rendered = katex.renderToString(formula, {
         displayMode,
         throwOnError: false,
+      });
+      return DOMPurify.sanitize(rendered, {
+        ALLOWED_TAGS: ["span", "div", "svg", "path", "line", "rect", "g", "use", "defs", "clipPath", "foreignObject"],
+        ALLOWED_ATTR: ["class", "style", "xmlns", "viewBox", "d", "width", "height", "x", "y", "fill", "stroke", "aria-hidden"],
       });
     } catch {
       return null;

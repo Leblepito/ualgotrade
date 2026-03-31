@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { getUserPlan, filterSignalsByPlan } from "@/lib/server-plan";
 
 /**
  * Proxy GET /api/swarm?action=signals|status|scan
@@ -80,7 +81,17 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const data = await res.json();
+    let data = await res.json();
+
+    // Server-side signal delay enforcement: filter by user plan
+    if (action === "signals" && Array.isArray(data?.signals)) {
+      const planCode = await getUserPlan(request);
+      data = { ...data, signals: filterSignalsByPlan(data.signals, planCode) };
+    } else if (action === "signals" && Array.isArray(data)) {
+      const planCode = await getUserPlan(request);
+      data = filterSignalsByPlan(data, planCode);
+    }
+
     return NextResponse.json(data);
   } catch (e) {
     console.error(`[api/swarm] GET ${AI_ENGINE_URL}${path} failed:`, e);

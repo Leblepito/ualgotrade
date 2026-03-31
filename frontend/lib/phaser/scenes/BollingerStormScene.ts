@@ -918,7 +918,7 @@ export class BollingerStormScene extends BaseGameScene {
       this.bwLabelObj.destroy();
       this.bwLabelObj = null;
     }
-    // @ts-expect-error Phaser Scene lifecycle method
+    // @ts-ignore Phaser Scene lifecycle method
     if (typeof super["shutdown"] === "function") (super["shutdown"] as () => void)();
   }
 }

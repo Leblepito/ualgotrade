@@ -104,10 +104,8 @@ namespace FinancePlatform.API.Controllers
             {
                 return BadRequest(new { error = ex.Message });
             }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new { error = $"Backtest failed: {ex.Message}" });
-            }
+            // All other exceptions propagate to ExceptionHandlerMiddleware
+            // which sanitizes the response (generic message in production, details in dev)
         }
 
         /// <summary>

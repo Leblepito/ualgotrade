@@ -1,14 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Anthropic from '@anthropic-ai/sdk';
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import { rateLimit } from "@/lib/rate-limit";
-
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
-});
-
-const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || "";
-const genAI = new GoogleGenerativeAI(geminiKey);
 
 const systemPrompt = `
 You are a friendly, wise, and patient Trading Teacher for a 9-year-old child.
@@ -32,6 +23,8 @@ Example Format:
 `;
 
 async function callClaude(message: string): Promise<string> {
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
+  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const msg = await anthropic.messages.create({
     model: 'claude-sonnet-4-20250514',
     max_tokens: 1024,
@@ -43,6 +36,9 @@ async function callClaude(message: string): Promise<string> {
 }
 
 async function callGemini(message: string): Promise<string> {
+  const { GoogleGenerativeAI } = await import('@google/generative-ai');
+  const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || "";
+  const genAI = new GoogleGenerativeAI(geminiKey);
   const model = genAI.getGenerativeModel({
     model: "gemini-2.0-flash",
     systemInstruction: systemPrompt,
@@ -77,6 +73,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Gemini fallback
+    const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || "";
     if (geminiKey) {
       try {
         const reply = await callGemini(message);

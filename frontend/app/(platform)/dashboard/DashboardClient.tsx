@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo } from "react";
+import { useId } from "react";
 import { PlatformShell } from "@/components/layout/PlatformShell";
 import { AdminKPICard } from "@/components/admin/AdminKPICard";
 import { BotStatusCard } from "@/components/trading/BotStatusCard";
@@ -58,14 +58,10 @@ const RECENT_TRADES = [
 
 export default function DashboardClient() {
   const sparkGradId = useId();
-  const { greeting, dateStr, nowTs } = useMemo(() => {
-    const d = new Date();
-    return {
-      greeting: d.getHours() < 12 ? "Good morning" : d.getHours() < 18 ? "Good afternoon" : "Good evening",
-      dateStr: d.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" }),
-      nowTs: d.getTime(),
-    };
-  }, []);
+  const d = new Date();
+  const greeting = d.getHours() < 12 ? "Good morning" : d.getHours() < 18 ? "Good afternoon" : "Good evening";
+  const dateStr = d.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  const nowTs = d.getTime();
 
   return (
     <PlatformShell>

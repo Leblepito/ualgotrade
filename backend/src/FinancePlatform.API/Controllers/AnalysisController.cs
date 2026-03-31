@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using FinancePlatform.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 
 namespace FinancePlatform.API.Controllers
 {
@@ -11,11 +12,16 @@ namespace FinancePlatform.API.Controllers
     {
         private readonly IMarketDataProvider _marketDataProvider;
         private readonly ISupportResistanceService _supportResistanceService;
+        private readonly ILogger<AnalysisController> _logger;
 
-        public AnalysisController(IMarketDataProvider marketDataProvider, ISupportResistanceService supportResistanceService)
+        public AnalysisController(
+            IMarketDataProvider marketDataProvider,
+            ISupportResistanceService supportResistanceService,
+            ILogger<AnalysisController> logger)
         {
             _marketDataProvider = marketDataProvider;
             _supportResistanceService = supportResistanceService;
+            _logger = logger;
         }
 
         [HttpGet("sr/{symbol}")]
@@ -33,7 +39,8 @@ namespace FinancePlatform.API.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(502, new { error = "Analysis calculation failed", detail = ex.Message });
+                _logger.LogError(ex, "S/R analysis failed for {Symbol} {Interval}", symbol, interval);
+                return StatusCode(502, new { error = "Analysis calculation failed. Please try again." });
             }
         }
     }
