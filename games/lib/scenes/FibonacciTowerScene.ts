@@ -94,13 +94,17 @@ function generateRound(roundNum: number): RoundData {
 // SFX
 // ---------------------------------------------------------------------------
 
-class TowerSFX {
-  private ctx: AudioContext | null = null;
+/** Module-level singleton AudioContext — prevents leak on scene restart */
+let _sharedAudioCtx: AudioContext | null = null;
+function getSharedAudioCtx(): AudioContext | null {
+  if (!_sharedAudioCtx && typeof AudioContext !== "undefined") _sharedAudioCtx = new AudioContext();
+  if (_sharedAudioCtx?.state === "suspended") void _sharedAudioCtx.resume();
+  return _sharedAudioCtx;
+}
 
+class TowerSFX {
   private getCtx(): AudioContext | null {
-    if (!this.ctx && typeof AudioContext !== "undefined") this.ctx = new AudioContext();
-    if (this.ctx?.state === "suspended") void this.ctx.resume();
-    return this.ctx;
+    return getSharedAudioCtx();
   }
 
   correct(): void {

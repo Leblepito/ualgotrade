@@ -348,6 +348,15 @@ export abstract class BaseGameScene extends Phaser.Scene {
     });
   }
 
+  /** Clean up EventBus listeners and Phaser resources on scene shutdown */
+  shutdown(): void {
+    EventBus.typedOff("pause-toggle");
+    this.scale.off("resize");
+    this.tweens.killAll();
+    this.time.removeAllEvents();
+    this.input.removeAllListeners();
+  }
+
   private formatTime(seconds: number): string {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;

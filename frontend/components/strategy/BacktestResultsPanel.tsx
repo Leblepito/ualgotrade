@@ -80,8 +80,8 @@ export default function BacktestResultsPanel({ backtestResult }: BacktestResults
       });
 
       const data = backtestResult.equity_curve!.map((pt) => ({
-        time: pt.time as string,
-        value: pt.value,
+        time: ("time" in pt ? pt.time : String(pt.i)) as string,
+        value: "value" in pt ? pt.value : pt.equity,
       }));
 
       series.setData(data);

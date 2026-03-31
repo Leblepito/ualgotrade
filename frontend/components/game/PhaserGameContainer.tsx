@@ -67,7 +67,6 @@ export const PhaserGameContainer = forwardRef<PhaserGameContainerHandle, PhaserG
         EventBus.typedOff("score-update", onScore);
         EventBus.typedOff("game-over", onOver);
         EventBus.typedOff("xp-earned", onXP);
-        EventBus.cleanup();
       };
     }, [onGameOver, onXPEarned]);
 
