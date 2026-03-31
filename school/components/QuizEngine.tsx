@@ -4,16 +4,25 @@ import { useState, useEffect, useCallback, useRef } from "react";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
+/** Full question (legacy — used by candle-quiz where answers are client-side) */
 export type QuizQuestion = {
   question: string;
   options: string[];
   correctIndex: number;
   explanation: string;
-  type?: "multiple-choice" | "true-false"; // default "multiple-choice"
-  xpValue?: number; // default 10
+  type?: "multiple-choice" | "true-false";
+  xpValue?: number;
 };
 
-// Re-export for backward compatibility with existing Question type
+/** Server-safe question — no correctIndex or explanation */
+export type SecureQuizQuestion = {
+  question: string;
+  options: string[];
+  type?: "multiple-choice" | "true-false";
+  xpValue?: number;
+};
+
+// Re-export for backward compatibility
 export type Question = QuizQuestion;
 
 export type QuizResult = {
@@ -33,7 +42,10 @@ type AnswerRecord = {
 
 type QuizEngineProps = {
   title: string;
-  questions: QuizQuestion[];
+  /** Legacy: full questions with correctIndex (client-side validation) */
+  questions?: QuizQuestion[];
+  /** Secure: server-side validation via /api/quiz/[moduleId] */
+  serverModuleId?: string;
   timerPerQuestion?: number; // default 30, 0 = no timer
   onComplete?: (result: QuizResult) => void;
   onRequestHint?: (
@@ -78,12 +90,19 @@ function timerBarColor(ratio: number): string {
 
 export default function QuizEngine({
   title,
-  questions,
+  questions: legacyQuestions,
+  serverModuleId,
   timerPerQuestion = 30,
   onComplete,
   onRequestHint,
   suggestedNextModule,
 }: QuizEngineProps) {
+  // Server-mode state: fetch questions from API
+  const [serverQuestions, setServerQuestions] = useState<SecureQuizQuestion[] | null>(null);
+  const [serverLoading, setServerLoading] = useState(!!serverModuleId);
+  // Per-question server response cache (correctIndex + explanation for already-answered Qs)
+  const serverAnswersRef = useRef<Map<number, { correctIndex: number; explanation: string }>>(new Map());
+
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [showExplanation, setShowExplanation] = useState(false);
@@ -94,18 +113,68 @@ export default function QuizEngine({
   const [totalXP, setTotalXP] = useState(0);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
+  const [validating, setValidating] = useState(false);
+  const [currentExplanation, setCurrentExplanation] = useState<string>("");
+  const [currentCorrectIdx, setCurrentCorrectIdx] = useState<number | null>(null);
 
   const questionStartRef = useRef(Date.now());
   const timerActiveRef = useRef(timerPerQuestion > 0);
   const firstOptionRef = useRef<HTMLButtonElement>(null);
 
-  const current = questions[currentIdx];
+  // Fetch questions from server when serverModuleId is set
+  useEffect(() => {
+    if (!serverModuleId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/quiz/${serverModuleId}`, { credentials: "include" });
+        if (!res.ok) throw new Error("Failed to load quiz");
+        const data = await res.json();
+        if (!cancelled) {
+          setServerQuestions(data.questions);
+          setServerLoading(false);
+        }
+      } catch {
+        if (!cancelled) setServerLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [serverModuleId]);
+
+  const isServerMode = !!serverModuleId;
+  const questions: (QuizQuestion | SecureQuizQuestion)[] = isServerMode
+    ? (serverQuestions ?? [])
+    : (legacyQuestions ?? []);
+  const current = questions[currentIdx] as QuizQuestion & { correctIndex?: number; explanation?: string };
+
+  // In server mode, correctIndex and explanation come from server response
+  const effectiveCorrectIdx = isServerMode ? currentCorrectIdx : (current?.correctIndex ?? null);
+  const effectiveExplanation = isServerMode ? currentExplanation : (current?.explanation ?? "");
+
+  if (serverLoading) {
+    return (
+      <div className="glass-panel rounded-2xl p-5 sm:p-7 text-center">
+        <p className="text-sm text-slate-400">Loading quiz...</p>
+      </div>
+    );
+  }
+
+  if (questions.length === 0) {
+    return (
+      <div className="glass-panel rounded-2xl p-5 sm:p-7 text-center">
+        <p className="text-sm text-slate-400">No quiz questions available.</p>
+      </div>
+    );
+  }
 
   // Reset state when moving to a new question
   const resetForQuestion = useCallback(() => {
     setSelected(null);
     setShowExplanation(false);
     setTimedOut(false);
+    setValidating(false);
+    setCurrentCorrectIdx(null);
+    setCurrentExplanation("");
     if (timerPerQuestion > 0) setTimeLeft(timerPerQuestion);
     questionStartRef.current = Date.now();
     setTimeout(() => firstOptionRef.current?.focus(), 50);
@@ -120,7 +189,7 @@ export default function QuizEngine({
         if (prev <= 1) {
           clearInterval(interval);
           // Auto-select wrong: pick a wrong index (not the correct one)
-          const wrongIdx = current.correctIndex === 0 ? 1 : 0;
+          const wrongIdx = effectiveCorrectIdx === 0 ? 1 : 0;
           handleAutoTimeout(wrongIdx);
           return 0;
         }
@@ -132,51 +201,90 @@ export default function QuizEngine({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIdx, timerPerQuestion, selected, finished]);
 
+  /** Server-side answer validation */
+  const validateWithServer = useCallback(
+    async (questionIdx: number, selectedIdx: number): Promise<{ correct: boolean; correctIndex: number; explanation: string }> => {
+      if (!serverModuleId) {
+        // Legacy mode: read from question directly
+        const q = questions[questionIdx] as QuizQuestion;
+        return { correct: selectedIdx === q.correctIndex, correctIndex: q.correctIndex, explanation: q.explanation };
+      }
+      try {
+        const res = await fetch(`/api/quiz/${serverModuleId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ questionIdx, selectedIdx }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          serverAnswersRef.current.set(questionIdx, { correctIndex: data.correctIndex, explanation: data.explanation });
+          return data;
+        }
+      } catch { /* fall through */ }
+      // Fallback: treat as wrong if server unreachable
+      return { correct: false, correctIndex: -1, explanation: "Could not validate answer." };
+    },
+    [serverModuleId, questions],
+  );
+
   const handleAutoTimeout = useCallback(
     (wrongIdx: number) => {
       setTimedOut(true);
       setSelected(wrongIdx);
-      setShowExplanation(true);
-      const timeSpent = timerPerQuestion; // used the full time
+      setValidating(true);
+
+      validateWithServer(currentIdx, wrongIdx).then((result) => {
+        setCurrentCorrectIdx(result.correctIndex);
+        setCurrentExplanation(result.explanation);
+        setShowExplanation(true);
+        setValidating(false);
+      });
 
       const record: AnswerRecord = {
         questionIdx: currentIdx,
         selectedIdx: wrongIdx,
         correct: false,
-        timeSpent,
+        timeSpent: timerPerQuestion,
       };
       setAnswers((prev) => [...prev, record]);
       setStreak(0);
     },
-    [currentIdx, timerPerQuestion]
+    [currentIdx, timerPerQuestion, validateWithServer],
   );
 
   const handleSelect = useCallback(
     (optionIdx: number) => {
-      if (selected !== null) return;
+      if (selected !== null || validating) return;
 
       const timeSpent = Math.round((Date.now() - questionStartRef.current) / 1000);
-      const correct = optionIdx === current.correctIndex;
-      const baseXP = current.xpValue ?? 10;
-
-      const newStreak = correct ? streak + 1 : 0;
-      const xpGained = calcXP(correct, timeSpent, timerPerQuestion, baseXP, streak);
-
       setSelected(optionIdx);
-      setShowExplanation(true);
-      setStreak(newStreak);
-      setBestStreak((prev) => Math.max(prev, newStreak));
-      setTotalXP((prev) => prev + xpGained);
+      setValidating(true);
 
-      const record: AnswerRecord = {
-        questionIdx: currentIdx,
-        selectedIdx: optionIdx,
-        correct,
-        timeSpent,
-      };
-      setAnswers((prev) => [...prev, record]);
+      validateWithServer(currentIdx, optionIdx).then((result) => {
+        const correct = result.correct;
+        const baseXP = (current as QuizQuestion).xpValue ?? 10;
+        const newStreak = correct ? streak + 1 : 0;
+        const xpGained = calcXP(correct, timeSpent, timerPerQuestion, baseXP, streak);
+
+        setCurrentCorrectIdx(result.correctIndex);
+        setCurrentExplanation(result.explanation);
+        setShowExplanation(true);
+        setStreak(newStreak);
+        setBestStreak((prev) => Math.max(prev, newStreak));
+        setTotalXP((prev) => prev + xpGained);
+        setValidating(false);
+
+        const record: AnswerRecord = {
+          questionIdx: currentIdx,
+          selectedIdx: optionIdx,
+          correct,
+          timeSpent,
+        };
+        setAnswers((prev) => [...prev, record]);
+      });
     },
-    [selected, current, currentIdx, streak, timerPerQuestion]
+    [selected, validating, current, currentIdx, streak, timerPerQuestion, validateWithServer],
   );
 
   // Keyboard shortcut: press 1-4 to select answer
@@ -330,10 +438,10 @@ export default function QuizEngine({
     <div className="glass-panel rounded-2xl overflow-hidden">
       {/* Screen reader announcements */}
       <div aria-live="polite" aria-atomic="true" className="sr-only">
-        {showExplanation && selected !== null && (
-          selected === current.correctIndex
-            ? `Correct! ${current.explanation}`
-            : `Incorrect. The correct answer is ${current.options[current.correctIndex]}. ${current.explanation}`
+        {showExplanation && selected !== null && effectiveCorrectIdx !== null && (
+          selected === effectiveCorrectIdx
+            ? `Correct! ${effectiveExplanation}`
+            : `Incorrect. The correct answer is ${current.options[effectiveCorrectIdx] ?? ""}. ${effectiveExplanation}`
         )}
         {timedOut && "Time is up! Moving to explanation."}
         {finished && `Quiz complete! You scored ${answers.filter(a => a.correct).length} out of ${questions.length}.`}
@@ -402,7 +510,12 @@ export default function QuizEngine({
             if (selected === null) {
               cls =
                 "border border-white/10 bg-slate-800/40 text-slate-200 hover:bg-white/10 cursor-pointer";
-            } else if (i === current.correctIndex) {
+            } else if (validating) {
+              // Still waiting for server — highlight selected, dim others
+              cls = i === selected
+                ? "border border-cyan-500/50 bg-cyan-500/20 text-cyan-200 cursor-default animate-pulse"
+                : "border border-white/5 bg-slate-800/20 text-slate-500 cursor-default";
+            } else if (i === effectiveCorrectIdx) {
               cls =
                 "border border-emerald-500/50 bg-emerald-500/20 text-emerald-200 cursor-default";
             } else if (i === selected) {
@@ -446,11 +559,12 @@ export default function QuizEngine({
         {showExplanation && (
           <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-3 mb-4">
             <p className="text-xs text-slate-400 mb-1">Explanation</p>
-            <p className="text-sm text-slate-200">{current.explanation}</p>
+            <p className="text-sm text-slate-200">{effectiveExplanation}</p>
 
             {/* Dr. Wave hint button — only on wrong answer with handler provided */}
             {selected !== null &&
-              selected !== current.correctIndex &&
+              effectiveCorrectIdx !== null &&
+              selected !== effectiveCorrectIdx &&
               onRequestHint && (
                 <button
                   type="button"
@@ -458,7 +572,7 @@ export default function QuizEngine({
                     onRequestHint(
                       current.question,
                       current.options[selected],
-                      current.options[current.correctIndex]
+                      current.options[effectiveCorrectIdx] ?? "",
                     )
                   }
                   className="mt-2.5 inline-flex items-center gap-1.5 border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20 rounded-xl px-3 py-1.5 text-xs transition-colors"
@@ -479,8 +593,13 @@ export default function QuizEngine({
           </p>
         )}
 
+        {/* Validating indicator */}
+        {validating && (
+          <p className="text-xs text-cyan-400 mb-3 animate-pulse">Validating answer...</p>
+        )}
+
         {/* Next / Results button */}
-        {selected !== null && (
+        {selected !== null && !validating && (
           <button
             type="button"
             onClick={handleNext}

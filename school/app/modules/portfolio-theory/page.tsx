@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
 import QuizEngine from "@/components/QuizEngine";
-import type { Question } from "@/components/QuizEngine";
 import DrWaveChat, { type DrWaveChatRef } from "@/components/DrWaveChat";
 import { getMe, signOut, type MeResult } from "@/lib/auth";
 
@@ -64,18 +63,7 @@ In backtesting: if Sharpe > 2 on historical data, be skeptical — likely overfi
   },
 ];
 
-const QUIZ: Question[] = [
-  { question: "What does a correlation of -0.5 between BTC and an asset mean?", options: ["They tend to move in opposite directions", "They move together", "No relationship", "Perfect inverse"], correctIndex: 0, explanation: "-0.5 = moderate negative correlation. They tend to move opposite, but not perfectly." },
-  { question: "Sharpe Ratio of 1.5 with 10% stdev means the excess return is:", options: ["15%", "10%", "1.5%", "5%"], correctIndex: 0, explanation: "Sharpe × Stdev = Excess Return. 1.5 × 10% = 15% excess return (above risk-free rate)." },
-  { question: "During a market crash, crypto correlations tend to:", options: ["Converge toward 1.0", "Drop to 0", "Become negative", "Stay the same"], correctIndex: 0, explanation: "In crisis, correlations converge to 1 — everything sells together. This is why 'diversified' crypto portfolios still crash." },
-  { question: "What percentage of portfolio variance is explained by asset allocation?", options: ["90%", "50%", "10%", "75%"], correctIndex: 0, explanation: "Brinson, Hood, Beebower study: ~90% of portfolio variance comes from allocation, not individual security selection." },
-  { question: "Sortino Ratio differs from Sharpe by using:", options: ["Downside deviation only", "Total variance", "Maximum drawdown", "Win rate"], correctIndex: 0, explanation: "Sortino only penalizes downside volatility. Upside deviation (good thing) isn't penalized." },
-  { question: "A Sharpe Ratio of 3.0 in a backtest most likely indicates:", options: ["Overfitting or data snooping", "Exceptional strategy", "Low volatility", "Perfect risk management"], correctIndex: 0, explanation: "Sharpe > 2 in backtests is suspicious. Real-world strategies rarely sustain > 2 long-term." },
-  { question: "Rebalancing a portfolio forces you to:", options: ["Buy low, sell high", "Buy high, sell low", "Hold forever", "Add more risk"], correctIndex: 0, explanation: "Rebalancing sells winners (high) and buys underperformers (low), mechanically enforcing mean reversion." },
-  { question: "Maximum single-asset allocation recommended is:", options: ["25%", "50%", "10%", "75%"], correctIndex: 0, explanation: "No single asset should exceed 25% of portfolio. Concentration risk = single point of failure." },
-  { question: "Adding a high-correlation (0.9) asset to your portfolio provides:", options: ["Minimal diversification benefit", "Maximum diversification", "Risk reduction of 50%", "Zero correlation benefit"], correctIndex: 0, explanation: "0.9 correlation means the asset moves almost identically. Minimal diversification — almost just adding more of the same risk." },
-  { question: "Risk budgeting allocates what instead of just capital?", options: ["Risk contribution per asset", "Dollar amounts", "Number of trades", "Time in market"], correctIndex: 0, explanation: "Risk budgeting ensures each asset contributes a target amount of risk, not just capital. Prevents volatile assets from dominating." },
-];
+// Quiz data moved to server-side quiz-registry.ts — fetched via /api/quiz/portfolio-theory
 
 export default function PortfolioTheoryPage() {
   const [me, setMe] = useState<MeResult | null>(null);
@@ -152,7 +140,7 @@ export default function PortfolioTheoryPage() {
           {showQuiz && (
             <QuizEngine
               title="Portfolio Theory Quiz"
-              questions={QUIZ}
+              serverModuleId="portfolio-theory"
               onRequestHint={handleRequestHint}
               suggestedNextModule={{ title: "MACD Mastery", href: "/modules/macd-mastery" }}
             />

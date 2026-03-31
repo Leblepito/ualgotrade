@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
 import QuizEngine from "@/components/QuizEngine";
-import type { Question } from "@/components/QuizEngine";
 import DrWaveChat, { type DrWaveChatRef } from "@/components/DrWaveChat";
 import { getMe, signOut, type MeResult } from "@/lib/auth";
 import InteractiveChart, {
@@ -113,130 +112,7 @@ Look for volume at least 1.5× the 20-period average volume on the crossover can
   },
 ];
 
-// ─── Quiz ──────────────────────────────────────────────────────────────────────
-
-const QUIZ: Question[] = [
-  {
-    question: "What does the MACD line represent?",
-    options: [
-      "EMA(12) minus EMA(26)",
-      "SMA(12) minus SMA(26)",
-      "RSI of price",
-      "Bollinger Band width",
-    ],
-    correctIndex: 0,
-    explanation:
-      "MACD line = EMA(12) - EMA(26). It uses Exponential Moving Averages, not Simple.",
-  },
-  {
-    question: "The signal line is calculated as:",
-    options: [
-      "SMA(9) of price",
-      "EMA(9) of the MACD line",
-      "EMA(26) of price",
-      "Median of MACD",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Signal line = 9-period EMA of the MACD line itself, not of price.",
-  },
-  {
-    question: "MACD histogram shows:",
-    options: [
-      "Volume",
-      "MACD line minus Signal line",
-      "Price minus EMA(26)",
-      "RSI value",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Histogram = MACD line - Signal line. It visualises the gap between them.",
-  },
-  {
-    question: "A bullish crossover occurs when:",
-    options: [
-      "MACD crosses below signal",
-      "Signal crosses above MACD",
-      "MACD crosses above signal",
-      "Price crosses above EMA(26)",
-    ],
-    correctIndex: 2,
-    explanation:
-      "Bullish crossover = MACD line crosses ABOVE the signal line, indicating upward momentum.",
-  },
-  {
-    question: "Regular bearish divergence means:",
-    options: [
-      "Price higher high + MACD higher high",
-      "Price lower low + MACD higher low",
-      "Price higher high + MACD lower high",
-      "Price lower high + MACD lower high",
-    ],
-    correctIndex: 2,
-    explanation:
-      "Regular bearish divergence: price makes a Higher High but MACD makes a Lower High — momentum is weakening despite price rise.",
-  },
-  {
-    question: "Hidden bullish divergence indicates:",
-    options: [
-      "Trend reversal down",
-      "Trend continuation up",
-      "Range-bound market",
-      "Volume spike",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Hidden divergence signals trend continuation. Hidden bullish = price Higher Low + MACD Lower Low → uptrend continues.",
-  },
-  {
-    question: "Which crossover is typically a STRONGER buy signal?",
-    options: [
-      "MACD crossing above signal while both above zero",
-      "MACD crossing above signal while both below zero",
-      "Signal crossing above zero",
-      "Histogram turning positive",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Crossover below zero catches the momentum shift earlier — the move from negative to positive territory often produces stronger moves.",
-  },
-  {
-    question: "MACD + RSI combo: best buy setup is:",
-    options: [
-      "RSI > 70 + MACD bullish cross",
-      "RSI < 30 + MACD bearish cross",
-      "RSI < 30 + MACD bullish cross",
-      "RSI = 50 + MACD at zero",
-    ],
-    correctIndex: 2,
-    explanation:
-      "RSI < 30 (oversold) + MACD bullish crossover = double confirmation of reversal. RSI shows extreme, MACD shows momentum shift.",
-  },
-  {
-    question: "Bollinger Band squeeze + MACD crossover suggests:",
-    options: [
-      "Market will stay range-bound",
-      "Potential breakout",
-      "False signal",
-      "Need more indicators",
-    ],
-    correctIndex: 1,
-    explanation:
-      "BB squeeze = low volatility compression. When volatility contracts, a breakout follows. MACD crossover confirms the direction.",
-  },
-  {
-    question: "Why might a MACD crossover be a false signal?",
-    options: [
-      "Market is strongly trending",
-      "Volume is very high",
-      "Market is ranging/choppy",
-      "RSI confirms the signal",
-    ],
-    correctIndex: 2,
-    explanation:
-      "In ranging/choppy markets, MACD oscillates around the signal line causing frequent false crossovers. Always check the trend context.",
-  },
-];
+// Quiz data moved to server-side quiz-registry.ts — fetched via /api/quiz/macd-mastery
 
 // ─── Chart data per lesson ─────────────────────────────────────────────────────
 
@@ -478,7 +354,7 @@ export default function MACDMasteryClient() {
           {showQuiz && (
             <QuizEngine
               title="MACD Mastery Quiz"
-              questions={QUIZ}
+              serverModuleId="macd-mastery"
               onRequestHint={handleRequestHint}
               suggestedNextModule={{ title: "Multi-Timeframe Analysis", href: "/modules/multi-timeframe" }}
             />

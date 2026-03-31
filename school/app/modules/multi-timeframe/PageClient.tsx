@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
 import QuizEngine from "@/components/QuizEngine";
-import type { Question } from "@/components/QuizEngine";
 import DrWaveChat, { type DrWaveChatRef } from "@/components/DrWaveChat";
 import { getMe, signOut, type MeResult } from "@/lib/auth";
 import InteractiveChart, {
@@ -142,121 +141,7 @@ This is the complete multi-timeframe entry framework. Bias from the top, trigger
   },
 ];
 
-// ─── Quiz data ─────────────────────────────────────────────────────────────────
-
-const QUIZ: Question[] = [
-  {
-    question: "Which timeframe pair is best for day trading?",
-    options: ["Weekly + Daily", "Daily + 4H", "4H + 1H", "1m + 5m"],
-    correctIndex: 2,
-    explanation:
-      "Day traders typically use 4H for trend direction and 1H for entries. 1m/5m is scalping, Weekly/Daily is swing/position trading.",
-  },
-  {
-    question: "In top-down analysis, you start from:",
-    options: [
-      "The lowest timeframe",
-      "The timeframe you trade on",
-      "The highest timeframe",
-      "Any timeframe",
-    ],
-    correctIndex: 2,
-    explanation:
-      "Always start from the highest timeframe to establish the major trend, then work down to find entry opportunities.",
-  },
-  {
-    question: "Daily trend is bearish, 4H shows a bounce. You should:",
-    options: [
-      "Go long on the bounce",
-      "Look for short entries on the bounce failure",
-      "Switch to 1m for scalping",
-      "Ignore all timeframes",
-    ],
-    correctIndex: 1,
-    explanation:
-      "Never trade against the higher TF. A 4H bounce in a daily downtrend is likely a pullback — look for shorts when the bounce fails.",
-  },
-  {
-    question: "3/3 timeframe alignment means:",
-    options: [
-      "Use maximum leverage",
-      "All analyzed TFs show the same direction — A+ setup",
-      "Three different indicators agree",
-      "Enter on three timeframes simultaneously",
-    ],
-    correctIndex: 1,
-    explanation:
-      "3/3 alignment = all timeframes show the same directional bias. This is the highest probability setup, warranting full position size.",
-  },
-  {
-    question: "How do you determine if a timeframe is bullish?",
-    options: [
-      "Volume is increasing",
-      "Price is above EMA(50)",
-      "MACD is positive",
-      "All of the above can indicate bullish bias",
-    ],
-    correctIndex: 3,
-    explanation:
-      "Multiple methods work: price above EMA(50), positive MACD, increasing volume. Each confirms bullish bias differently.",
-  },
-  {
-    question: "For a 2/3 aligned setup (B grade), you should:",
-    options: [
-      "Trade full size",
-      "Reduce position size by 50%",
-      "Double position size",
-      "Skip the trade entirely",
-    ],
-    correctIndex: 1,
-    explanation:
-      "B setups have lower probability due to misalignment on one TF. Reduce size by 50% to manage the extra risk.",
-  },
-  {
-    question: "Stop loss should be placed based on:",
-    options: [
-      "Lower timeframe swing",
-      "Higher timeframe structure",
-      "Fixed dollar amount",
-      "ATR of the entry timeframe",
-    ],
-    correctIndex: 1,
-    explanation:
-      "SL based on higher TF structure (e.g., below 4H swing low) gives the trade room to breathe within the larger trend.",
-  },
-  {
-    question: "1 daily candle contains how many 4H candles?",
-    options: ["4", "6", "12", "24"],
-    correctIndex: 1,
-    explanation:
-      "24 hours / 4 hours = 6 candles. One daily candle represents the combined price action of six 4-hour candles.",
-  },
-  {
-    question:
-      "Best entry trigger on 1H when Daily trend is up and 4H is at support:",
-    options: [
-      "Short sell immediately",
-      "Wait for 1H bullish crossover/reversal candle",
-      "Buy at market open",
-      "Wait for Daily candle close",
-    ],
-    correctIndex: 1,
-    explanation:
-      "With higher TFs aligned bullish and price at 4H support, wait for a lower TF confirmation signal (MACD cross, bullish candle) before entering.",
-  },
-  {
-    question: "After TP1 is hit (60% position closed), you should:",
-    options: [
-      "Close the remaining position",
-      "Move SL to breakeven",
-      "Add to the position",
-      "Remove all stop losses",
-    ],
-    correctIndex: 1,
-    explanation:
-      "After TP1, move SL to breakeven (entry price). This makes the remaining position risk-free while letting profits run to TP2.",
-  },
-];
+// Quiz data moved to server-side quiz-registry.ts — fetched via /api/quiz/multi-timeframe
 
 // ─── Component ─────────────────────────────────────────────────────────────────
 
@@ -511,7 +396,7 @@ export default function MultiTimeframeClient() {
           {showQuiz && (
             <QuizEngine
               title="Multi-Timeframe Analysis Quiz"
-              questions={QUIZ}
+              serverModuleId="multi-timeframe"
               onRequestHint={handleRequestHint}
               suggestedNextModule={{ title: "Trading Psychology", href: "/modules/trading-psychology" }}
             />
