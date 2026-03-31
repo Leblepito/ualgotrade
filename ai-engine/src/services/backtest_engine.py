@@ -524,6 +524,15 @@ async def run_backtest(
     """
     t_start = time.monotonic()
 
+    # SECURITY: Validate strategy code before execution (prevents RCE)
+    from src.services.code_validator import validate_code
+
+    validation = validate_code(strategy_code)
+    if not validation["valid"]:
+        raise ValueError(
+            f"Strategy code validation failed: {'; '.join(validation['errors'])}"
+        )
+
     candles = await _fetch_binance_ohlcv(symbol, timeframe, start_date, end_date)
 
     if not candles:

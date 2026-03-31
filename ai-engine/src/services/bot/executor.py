@@ -443,6 +443,11 @@ class TradeExecutor:
         still run on all configured symbols -- this filter only applies to
         actual position opening.
         """
+        # -- KILL SWITCH GUARD: reject trade if kill switch is active --
+        if self._state.kill_switch_triggered:
+            logger.warning("[executor] Kill switch active — rejecting trade %s", symbol)
+            return
+
         # -- SYMBOL VALIDATION: verify symbol exists on exchange --
         if self._client:
             try:

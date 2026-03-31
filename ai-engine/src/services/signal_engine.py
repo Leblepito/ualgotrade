@@ -317,7 +317,10 @@ class SignalEngine:
     ) -> dict[str, Any]:
         """Write a signal row to ``ualgo_signal`` and return the persisted dict."""
         direction = "LONG" if action == "BUY" else "SHORT"
-        confidence = float(output.get("confidence", 0.5))
+        raw_confidence = output.get("confidence", 0.5)
+        confidence = max(0.0, min(1.0, float(raw_confidence)))
+        if confidence != float(raw_confidence):
+            logger.warning("Signal confidence clamped: %s -> %s", raw_confidence, confidence)
         entry_price = output.get("price")
         stop_loss = output.get("sl")
         take_profit = output.get("tp")

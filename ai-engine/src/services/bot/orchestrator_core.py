@@ -567,10 +567,39 @@ class BotOrchestrator(LifecycleMixin, PositionMgmtMixin, HedgeCoordMixin, UtilsM
             "enabled_setups", "enabled_indicators",
             "confluence_mode", "min_confluence",
         }
+
+        # Hard caps: enforce trading safety invariants regardless of input
+        HARD_CAPS: dict[str, tuple[float, float]] = {
+            "max_risk_per_trade_pct": (0.1, 2.0),
+            "max_position_pct": (1.0, 25.0),
+            "max_daily_trades": (1, 10),
+            "leverage": (1, 125),
+            "reserved_balance_pct": (0.0, 90.0),
+            "max_drawdown_pct": (5.0, 100.0),
+            "max_hedge_positions": (1, 10),
+            "hedge_sl_pct": (0.1, 10.0),
+            "hedge_tp_pct": (0.1, 20.0),
+            "hedge_cooldown_seconds": (60, 3600),
+        }
+
         changed = []
         for key, value in updates.items():
             if key not in ALLOWED_FIELDS:
                 continue
+
+            # Apply hard caps for numeric safety parameters
+            if key in HARD_CAPS and isinstance(value, (int, float)):
+                min_val, max_val = HARD_CAPS[key]
+                clamped = max(min_val, min(max_val, float(value)))
+                if isinstance(getattr(self.config, key, None), int):
+                    clamped = int(clamped)
+                if clamped != value:
+                    logger.warning(
+                        "Config hard cap applied: %s requested=%s clamped=%s (range %.1f-%.1f)",
+                        key, value, clamped, min_val, max_val,
+                    )
+                value = clamped
+
             old = getattr(self.config, key, None)
             if old == value:
                 continue

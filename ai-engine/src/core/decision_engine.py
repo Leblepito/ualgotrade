@@ -154,6 +154,14 @@ class DecisionEngine:
         total_weight = 0.0
 
         for vote in votes:
+            # SECURITY: Clamp confidence to [0, 1] — prevents vote manipulation
+            if not isinstance(vote.confidence, (int, float)) or not (0.0 <= vote.confidence <= 1.0):
+                logger.warning(
+                    "Invalid confidence from %s: %s — clamping to [0, 1]",
+                    vote.agent_name, vote.confidence,
+                )
+                vote.confidence = max(0.0, min(1.0, float(vote.confidence or 0)))
+
             w = self._get_effective_weight(vote.agent_name)
             total_weight += w
             if vote.vote == VoteType.APPROVE:
