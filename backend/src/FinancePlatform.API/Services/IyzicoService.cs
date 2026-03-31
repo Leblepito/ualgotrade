@@ -148,28 +148,44 @@ public sealed class IyzicoService
         {
             // Parse basketId: "userId|planCode|timestamp"
             var parts = result.BasketId?.Split('|');
-            if (parts is { Length: >= 2 } && Guid.TryParse(parts[0], out var userId))
-            {
-                var planCode = parts[1];
-
-                await _repo.UpsertSubscriptionAsync(
-                    userId,
-                    planCode,
-                    "active",
-                    provider: "iyzico",
-                    providerCustomerId: null,
-                    providerSubscriptionId: result.PaymentId,
-                    ct,
-                    periodStart: DateTime.UtcNow,
-                    periodEnd: DateTime.UtcNow.AddDays(30));
-
-                _logger.LogInformation("iyzico subscription activated: user {UserId}, plan {Plan}, paymentId {PaymentId}",
-                    userId, planCode, result.PaymentId);
-            }
-            else
+            if (parts is not { Length: >= 2 } || !Guid.TryParse(parts[0], out var userId))
             {
                 _logger.LogWarning("Invalid basketId format in iyzico callback: {BasketId}", result.BasketId);
+                return (false, _opts.CancelUrl + "?iyzico_error=invalid_basket");
             }
+
+            var planCode = parts[1];
+
+            // Verify conversationId matches userId (prevents token replay across users)
+            if (result.ConversationId != userId.ToString())
+            {
+                _logger.LogWarning("iyzico conversationId mismatch: expected {Expected}, got {Actual}",
+                    userId, result.ConversationId);
+                return (false, _opts.CancelUrl + "?iyzico_error=verification_failed");
+            }
+
+            // Verify payment amount matches expected plan price
+            var expectedPrice = GetPlanPrice(planCode);
+            if (result.PaidPrice != expectedPrice)
+            {
+                _logger.LogWarning("iyzico amount mismatch: expected {Expected}, got {Actual} for plan {Plan}",
+                    expectedPrice, result.PaidPrice, planCode);
+                return (false, _opts.CancelUrl + "?iyzico_error=amount_mismatch");
+            }
+
+            await _repo.UpsertSubscriptionAsync(
+                userId,
+                planCode,
+                "active",
+                provider: "iyzico",
+                providerCustomerId: null,
+                providerSubscriptionId: result.PaymentId,
+                ct,
+                periodStart: DateTime.UtcNow,
+                periodEnd: DateTime.UtcNow.AddDays(30));
+
+            _logger.LogInformation("iyzico subscription activated: user {UserId}, plan {Plan}, paymentId {PaymentId}",
+                userId, planCode, result.PaymentId);
 
             return (true, _opts.SuccessUrl + "?iyzico_success=1");
         }

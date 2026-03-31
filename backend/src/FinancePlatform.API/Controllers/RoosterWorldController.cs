@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Npgsql;
 
 namespace FinancePlatform.API.Controllers;
@@ -183,26 +184,44 @@ public sealed class RoosterWorldController(NpgsqlDataSource db) : ControllerBase
         var charId = await charCmd.ExecuteScalarAsync(ct) as Guid?;
         if (charId is null) return BadRequest(new { error = "No active rooster" });
 
-        // Deduct u2coin
-        await using var debit = db.CreateCommand("""
-            UPDATE u2coin_balances SET balance = balance - $1, total_spent = total_spent + $1, updated_at = NOW()
-            WHERE user_id = $2 AND balance >= $1 RETURNING balance
-        """);
-        debit.Parameters.AddWithValue(price);
-        debit.Parameters.AddWithValue(userId);
-        var newBal = await debit.ExecuteScalarAsync(ct);
-        if (newBal is null) return BadRequest(new { error = "Insufficient u2coin" });
+        // Atomic transaction: claim inventory slot FIRST, then debit (prevents double-spend)
+        await using var conn = await db.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
 
-        // Add to inventory
-        await using var inv = db.CreateCommand("""
+        // 1. Claim inventory slot (unique constraint prevents duplicates)
+        await using var inv = conn.CreateCommand();
+        inv.Transaction = tx;
+        inv.CommandText = """
             INSERT INTO rv_inventory (character_id, item_id) VALUES ($1, $2)
             ON CONFLICT (character_id, item_id) DO NOTHING
             RETURNING id
-        """);
+        """;
         inv.Parameters.AddWithValue(charId.Value);
         inv.Parameters.AddWithValue(dto.ItemId);
-        await inv.ExecuteScalarAsync(ct);
+        var invId = await inv.ExecuteScalarAsync(ct);
+        if (invId is null)
+        {
+            await tx.RollbackAsync(ct);
+            return Conflict(new { error = "You already own this item" });
+        }
 
+        // 2. Debit u2coin only after successful inventory claim
+        await using var debit = conn.CreateCommand();
+        debit.Transaction = tx;
+        debit.CommandText = """
+            UPDATE u2coin_balances SET balance = balance - $1, total_spent = total_spent + $1, updated_at = NOW()
+            WHERE user_id = $2 AND balance >= $1 RETURNING balance
+        """;
+        debit.Parameters.AddWithValue(price);
+        debit.Parameters.AddWithValue(userId);
+        var newBal = await debit.ExecuteScalarAsync(ct);
+        if (newBal is null)
+        {
+            await tx.RollbackAsync(ct);
+            return BadRequest(new { error = "Insufficient u2coin" });
+        }
+
+        await tx.CommitAsync(ct);
         return Ok(new { balance = (decimal)newBal, itemId = dto.ItemId });
     }
 
@@ -396,29 +415,47 @@ public sealed class RoosterWorldController(NpgsqlDataSource db) : ControllerBase
         var userId = GetUserId();
         if (dto.Amount < 10 || dto.Amount > 1000) return BadRequest(new { error = "Bet must be 10-1000 u2coin" });
 
-        // Deduct u2coin
-        await using var debit = db.CreateCommand("""
-            UPDATE u2coin_balances SET balance = balance - $1, total_spent = total_spent + $1
-            WHERE user_id = $2 AND balance >= $1 RETURNING balance
-        """);
-        debit.Parameters.AddWithValue(dto.Amount);
-        debit.Parameters.AddWithValue(userId);
-        var bal = await debit.ExecuteScalarAsync(ct);
-        if (bal is null) return BadRequest(new { error = "Insufficient u2coin" });
+        // Atomic transaction: insert bet claim FIRST, then debit (prevents double-spend)
+        await using var conn = await db.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
 
-        await using var cmd = db.CreateCommand("""
+        // 1. Claim the bet slot (unique constraint prevents duplicates)
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
             INSERT INTO rv_arena_bet (match_id, user_id, bet_on, amount)
             VALUES ($1, $2, $3, $4)
             ON CONFLICT (match_id, user_id) DO NOTHING
             RETURNING id
-        """);
+        """;
         cmd.Parameters.AddWithValue(dto.MatchId);
         cmd.Parameters.AddWithValue(userId);
         cmd.Parameters.AddWithValue(dto.BetOn);
         cmd.Parameters.AddWithValue(dto.Amount);
         var betId = await cmd.ExecuteScalarAsync(ct);
-        if (betId is null) return Conflict(new { error = "Already bet on this match" });
+        if (betId is null)
+        {
+            await tx.RollbackAsync(ct);
+            return Conflict(new { error = "Already bet on this match" });
+        }
 
+        // 2. Debit u2coin only after successful bet claim
+        await using var debit = conn.CreateCommand();
+        debit.Transaction = tx;
+        debit.CommandText = """
+            UPDATE u2coin_balances SET balance = balance - $1, total_spent = total_spent + $1
+            WHERE user_id = $2 AND balance >= $1 RETURNING balance
+        """;
+        debit.Parameters.AddWithValue(dto.Amount);
+        debit.Parameters.AddWithValue(userId);
+        var bal = await debit.ExecuteScalarAsync(ct);
+        if (bal is null)
+        {
+            await tx.RollbackAsync(ct);
+            return BadRequest(new { error = "Insufficient u2coin" });
+        }
+
+        await tx.CommitAsync(ct);
         return Ok(new { betId, balance = (decimal)bal });
     }
 
