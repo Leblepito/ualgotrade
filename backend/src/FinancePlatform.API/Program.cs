@@ -335,12 +335,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization();
 
-builder.Services.AddHealthChecks()
-    .AddNpgSql(
-        connectionString: builder.Configuration.GetConnectionString("DefaultConnection")
-            ?? Environment.GetEnvironmentVariable("DATABASE_URL") ?? "",
+var healthChecks = builder.Services.AddHealthChecks();
+// Only add PostgreSQL health check if we have a valid connection string
+if (!string.IsNullOrEmpty(connStr))
+{
+    healthChecks.AddNpgSql(
+        connectionString: connStr,
         name: "postgresql",
         tags: new[] { "ready" });
+}
 
 // Rate limiting — .NET 9 built-in
 builder.Services.AddRateLimiter(options =>
