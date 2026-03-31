@@ -7,3 +7,4 @@
 
 ## Project
 - [project_games_school_review_2026-03-27.md](project_games_school_review_2026-03-27.md) — Review of games+school changes: health routes, block-master, bollinger-storm, wallet, dr-wave
+- [project_quiz_drwave_refactor_2026-03-28.md](project_quiz_drwave_refactor_2026-03-28.md) — QuizEngine + DrWaveChat forwardRef refactor: hint/explain routes exist but are unreachable dead code
