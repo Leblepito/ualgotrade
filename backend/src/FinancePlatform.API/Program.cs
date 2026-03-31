@@ -207,9 +207,11 @@ builder.Services.AddScoped<FinancePlatform.API.Services.TradingExpertService>();
 builder.Services.AddHttpClient<FinancePlatform.API.Services.AiSidecarClient>();
 
 // NpgsqlDataSource — shared singleton for all DB access (controllers, repositories, services)
-var connStr = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? Environment.GetEnvironmentVariable("DATABASE_PRIVATE_URL")
-    ?? Environment.GetEnvironmentVariable("DATABASE_URL");
+var connStr = builder.Configuration.GetConnectionString("DefaultConnection");
+// Skip config value if it's a shell placeholder like ${VAR} or empty
+if (string.IsNullOrEmpty(connStr) || connStr.StartsWith("${"))
+    connStr = Environment.GetEnvironmentVariable("DATABASE_PRIVATE_URL")
+        ?? Environment.GetEnvironmentVariable("DATABASE_URL");
 if (!string.IsNullOrEmpty(connStr))
 {
     // Convert Railway DATABASE_URL format if needed
