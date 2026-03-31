@@ -72,7 +72,13 @@ if (!string.IsNullOrEmpty(webSentryDsn))
 var portEnv = Environment.GetEnvironmentVariable("PORT");
 if (int.TryParse(portEnv, out var port) && port > 0)
 {
+    Console.WriteLine($"[STARTUP] PORT={port} — binding to http://0.0.0.0:{port}");
     builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+else if (!builder.Environment.IsDevelopment())
+{
+    Console.WriteLine("[STARTUP] PORT not set — binding to http://0.0.0.0:8080");
+    builder.WebHost.UseUrls("http://0.0.0.0:8080");
 }
 
 builder.WebHost.ConfigureKestrel(options =>
@@ -243,6 +249,9 @@ builder.Services.AddHostedService<FinancePlatform.API.Services.EmailDripService>
 // Encryption Service — AES-256-GCM for sensitive data (e.g., TOTP secrets)
 var masterKey = builder.Configuration["Encryption:MasterKey"]
     ?? Environment.GetEnvironmentVariable("MASTER_ENCRYPTION_KEY");
+// Resolve shell placeholder from appsettings.Production.json
+if (masterKey?.StartsWith("${") == true)
+    masterKey = Environment.GetEnvironmentVariable(masterKey.TrimStart('$', '{').TrimEnd('}'));
 if (!string.IsNullOrEmpty(masterKey))
 {
     builder.Services.AddSingleton<IEncryptionService>(new EncryptionService(masterKey));
@@ -256,6 +265,19 @@ else
 }
 
 var authOptions = builder.Configuration.GetSection("Auth").Get<AuthOptions>() ?? new AuthOptions();
+// Detect unresolved shell placeholders like "${JWT_SIGNING_KEY}" from appsettings
+if (authOptions.SigningKey?.StartsWith("${") == true)
+{
+    var envKeyName = authOptions.SigningKey.TrimStart('$', '{').TrimEnd('}');
+    authOptions.SigningKey = Environment.GetEnvironmentVariable(envKeyName);
+}
+if (authOptions.SigningKey?.StartsWith("${") != true
+    && !string.IsNullOrWhiteSpace(authOptions.SigningKeyPrevious)
+    && authOptions.SigningKeyPrevious.StartsWith("${"))
+{
+    var envKeyName = authOptions.SigningKeyPrevious.TrimStart('$', '{').TrimEnd('}');
+    authOptions.SigningKeyPrevious = Environment.GetEnvironmentVariable(envKeyName);
+}
 if (string.IsNullOrWhiteSpace(authOptions.SigningKey))
 {
     if (!builder.Environment.IsDevelopment())

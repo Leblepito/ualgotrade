@@ -36,8 +36,9 @@ COPY database/postgres/ /app/database/postgres/
 RUN chown -R appuser:appuser /app
 USER appuser
 
-# Railway sets PORT dynamically; Program.cs reads it. Default to 8080 for local dev.
-ENV ASPNETCORE_URLS=http://+:${PORT:-8080}
+# Railway sets PORT dynamically; Program.cs reads it and calls UseUrls().
+# Do NOT set ASPNETCORE_URLS here — it overrides UseUrls() in .NET and
+# the ${PORT} substitution happens at build-time (always 8080), not runtime.
 EXPOSE 8080
 
 ENTRYPOINT ["dotnet", "FinancePlatform.API.dll"]
