@@ -54,6 +54,7 @@ builder.Host.UseSerilog();
 var webSentryDsn = builder.Configuration["Sentry:Dsn"]
     ?? Environment.GetEnvironmentVariable("SENTRY_DSN")
     ?? "";
+if (webSentryDsn.StartsWith("${")) webSentryDsn = "";
 if (!string.IsNullOrEmpty(webSentryDsn))
 {
     builder.WebHost.UseSentry(o =>
@@ -280,19 +281,17 @@ if (authOptions.SigningKey?.StartsWith("${") != true
 }
 if (string.IsNullOrWhiteSpace(authOptions.SigningKey))
 {
-    if (!builder.Environment.IsDevelopment())
-    {
-        throw new InvalidOperationException(
-            "Auth:SigningKey is required in production. Set Auth__SigningKey environment variable.");
-    }
-    var fallbackKey = "DEVELOPMENT-FALLBACK-KEY-CHANGE-ME-IN-PRODUCTION-" + Guid.NewGuid().ToString("N");
+    var fallbackKey = "EPHEMERAL-KEY-SET-Auth__SigningKey-" + Guid.NewGuid().ToString("N");
     authOptions.SigningKey = fallbackKey;
-    Console.WriteLine("⚠️  WARNING: Auth:SigningKey not configured. Using auto-generated fallback key (development only).");
+    Console.WriteLine("⚠️  CRITICAL: Auth:SigningKey not configured! Set Auth__SigningKey env var. Using ephemeral key (JWTs invalid on restart).");
 }
 
 var signingKey = authOptions.SigningKey;
-var previousKey = builder.Configuration["Auth:SigningKeyPrevious"]
+var previousKey = authOptions.SigningKeyPrevious
+    ?? builder.Configuration["Auth:SigningKeyPrevious"]
     ?? Environment.GetEnvironmentVariable("JWT_SIGNING_KEY_PREVIOUS");
+if (previousKey?.StartsWith("${") == true)
+    previousKey = Environment.GetEnvironmentVariable(previousKey.TrimStart('$', '{').TrimEnd('}'));
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -490,8 +489,9 @@ if (!app.Environment.IsEnvironment("Testing"))
     }
 
     // Ensure wallet + purchase tables exist on startup (fallback — uses CREATE TABLE IF NOT EXISTS)
-    using (var scope = app.Services.CreateScope())
+    if (dataSource != null)
     {
+        using var scope = app.Services.CreateScope();
         var wallet = scope.ServiceProvider.GetRequiredService<FinancePlatform.API.Services.WalletService>();
         await wallet.EnsureTablesAsync();
         await wallet.EnsurePurchaseTableAsync();
