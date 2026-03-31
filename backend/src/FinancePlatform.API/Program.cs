@@ -217,8 +217,14 @@ builder.Services.AddHttpClient<FinancePlatform.API.Services.AiSidecarClient>();
 var connStr = builder.Configuration.GetConnectionString("DefaultConnection");
 // Skip config value if it's a shell placeholder like ${VAR} or empty
 if (string.IsNullOrEmpty(connStr) || connStr.StartsWith("${"))
-    connStr = Environment.GetEnvironmentVariable("DATABASE_PRIVATE_URL")
-        ?? Environment.GetEnvironmentVariable("DATABASE_URL");
+{
+    // Try DATABASE_PRIVATE_URL first (Railway internal network), then DATABASE_URL
+    // Use NullIfEmpty because Railway may set the var to "" instead of leaving it unset
+    connStr = NullIfEmpty(Environment.GetEnvironmentVariable("DATABASE_PRIVATE_URL"))
+        ?? NullIfEmpty(Environment.GetEnvironmentVariable("DATABASE_URL"));
+}
+static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
+Console.WriteLine($"[STARTUP] DB connection: {(string.IsNullOrEmpty(connStr) ? "NOT CONFIGURED" : connStr[..Math.Min(connStr.Length, 30)] + "...")}");
 if (!string.IsNullOrEmpty(connStr))
 {
     // Convert Railway DATABASE_URL format if needed
