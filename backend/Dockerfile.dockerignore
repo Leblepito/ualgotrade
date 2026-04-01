@@ -1,14 +1,12 @@
-# Exclude everything by default (build context is repo root)
-*
+# Build context is backend/ (Railway Root Directory = backend/)
+# Exclude build artifacts only — source code must be included
 
-# Include only what the backend build needs
-!backend/
-!database/postgres/
-
-# Exclude build artifacts within backend
-backend/**/bin/
-backend/**/obj/
-backend/.vs/
-backend/*.user
-backend/*.suo
-backend/*.pdb
+**/bin/
+**/obj/
+.git/
+.github/
+.vs/
+*.user
+*.suo
+*.pdb
+tests/
