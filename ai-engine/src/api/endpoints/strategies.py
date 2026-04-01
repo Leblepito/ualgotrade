@@ -441,7 +441,11 @@ async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest
 
 @router.get("/backtest/task/{task_id}")
 async def get_backtest_task_status(request: Request, task_id: str):
-    """Poll backtest task progress. Returns status + result when complete."""
+    """Poll backtest task progress. Returns status + result when complete.
+
+    Security: validates that the requesting user owns the task via stored user_id
+    in job kwargs. Returns 404 (not 403) for non-owned tasks to avoid ID enumeration.
+    """
     from arq.jobs import Job
 
     arq_pool = getattr(request.app.state, "arq_pool", None)
@@ -452,6 +456,12 @@ async def get_backtest_task_status(request: Request, task_id: str):
     info = await job.info()
 
     if info is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    # Ownership check: compare requesting user with task's user_id
+    requesting_user = _get_user_id(request)
+    task_user = (info.kwargs or {}).get("user_id", "")
+    if requesting_user and task_user and requesting_user != task_user:
         raise HTTPException(status_code=404, detail="Task not found")
 
     status_map = {

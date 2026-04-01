@@ -77,7 +77,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 3
-    command: redis-server --appendonly no --maxmemory 256mb --maxmemory-policy allkeys-lru
+    command: redis-server --appendonly no --maxmemory 256mb --maxmemory-policy volatile-lru
 
   ai-engine:
     build:

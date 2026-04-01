@@ -113,12 +113,16 @@ def _parse_redis_url(url: str) -> RedisSettings:
 
 
 class WorkerSettings:
-    """ARQ worker configuration."""
+    """ARQ worker configuration.
+
+    Note: job_timeout here is the DEFAULT. Each task can override via
+    _job_timeout parameter in enqueue_job(). Strategy=35s, indicator/ew-smc=125s.
+    """
 
     functions = [backtest_strategy, backtest_ew_smc, backtest_indicator]
     redis_settings = _parse_redis_url(settings.redis_url)
-    max_jobs = settings.arq_max_jobs
-    job_timeout = settings.arq_job_timeout
+    max_jobs = 2  # Match combined_backtest._MAX_CONCURRENT semaphore
+    job_timeout = 125  # Max timeout (indicator/ew-smc need up to 120s)
     max_tries = 2  # 1 retry on failure
     health_check_interval = 30
     queue_name = "u2algo:backtest"
