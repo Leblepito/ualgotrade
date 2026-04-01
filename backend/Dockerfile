@@ -30,16 +30,17 @@ RUN groupadd -r appuser && useradd -r -g appuser -s /sbin/nologin appuser
 WORKDIR /app
 COPY --from=build /app/publish .
 
-# Copy database migration SQL files into the image
-# These are stored under backend/database/postgres/ (same build context)
-COPY database/postgres/ /app/database/postgres/
+# Copy database migration SQL files (optional — may not exist in all build contexts)
+COPY --from=build /src/database/postgres/ /app/database/postgres/
 
 RUN chown -R appuser:appuser /app
 USER appuser
 
 # Railway sets PORT dynamically; Program.cs reads it and calls UseUrls().
-# Do NOT set ASPNETCORE_URLS here — it overrides UseUrls() in .NET and
-# the ${PORT} substitution happens at build-time (always 8080), not runtime.
+ENV ASPNETCORE_ENVIRONMENT=Production
+ENV DOTNET_RUNNING_IN_CONTAINER=true
 EXPOSE 8080
 
+# Use exec form for proper signal handling. Console.WriteLine in Program.cs
+# outputs [STARTUP] messages that appear in Railway logs for debugging.
 ENTRYPOINT ["dotnet", "FinancePlatform.API.dll"]
