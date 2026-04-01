@@ -25,7 +25,8 @@ const BACKEND_URL =
     ? "http://backend.railway.internal:8080"
     : "http://localhost:8080");
 
-const PROXY_TIMEOUT_MS = 15_000;
+const PROXY_TIMEOUT_GET_MS = 10_000;
+const PROXY_TIMEOUT_WRITE_MS = 30_000;
 const MAX_RETRIES = 2;
 
 // Headers that should not be forwarded between client ↔ proxy ↔ backend
@@ -111,9 +112,12 @@ async function proxy(
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
+      const timeoutMs = request.method === "GET" || request.method === "HEAD"
+        ? PROXY_TIMEOUT_GET_MS
+        : PROXY_TIMEOUT_WRITE_MS;
       const res = await fetch(target, {
         ...init,
-        signal: AbortSignal.timeout(PROXY_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
 
       // Build response — forward body, status, and headers
@@ -155,7 +159,7 @@ async function proxy(
 
   const errMsg = lastError instanceof Error ? lastError.message : String(lastError);
   console.error(
-    `[api-proxy] ${request.method} ${path} → ${BACKEND_URL} failed after ${MAX_RETRIES + 1} attempts: ${errMsg}`,
+    `[api-proxy] ${request.method} ${path} → ${BACKEND_URL} failed after ${MAX_RETRIES + 1} attempts: ${errMsg} (timeout: ${request.method === "GET" || request.method === "HEAD" ? PROXY_TIMEOUT_GET_MS : PROXY_TIMEOUT_WRITE_MS}ms)`,
   );
 
   // Hint for debugging Railway internal networking

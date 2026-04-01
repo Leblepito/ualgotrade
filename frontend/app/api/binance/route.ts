@@ -21,7 +21,7 @@ async function fetchFromBinance(path: string, params: Record<string, string>) {
     try {
       const url = `${base}${path}?${qs}`;
       const res = await fetch(url, {
-        signal: AbortSignal.timeout(8_000),
+        signal: AbortSignal.timeout(10_000),
         headers: { Accept: "application/json" },
       });
       if (res.status === 451) continue; // geo-blocked

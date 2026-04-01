@@ -16,12 +16,12 @@ const BACKEND_URL =
   (isRailway ? "http://backend.railway.internal:8080" : "http://localhost:8080");
 
 const ACTION_MAP: Record<string, { url: string; method: string; timeout: number }> = {
-  stats:   { url: `${GO_ENGINE_URL}/api/stats`,  method: "GET",  timeout: 5_000 },
-  trades:  { url: `${GO_ENGINE_URL}/api/trades`, method: "GET",  timeout: 5_000 },
-  logs:    { url: `${GO_ENGINE_URL}/api/logs`,   method: "GET",  timeout: 5_000 },
-  prices:  { url: `${GO_ENGINE_URL}/api/prices`, method: "GET",  timeout: 5_000 },
-  kill:    { url: `${GO_ENGINE_URL}/api/kill`,   method: "POST", timeout: 10_000 },
-  candles: { url: "",                             method: "GET",  timeout: 8_000 },
+  stats:   { url: `${GO_ENGINE_URL}/api/stats`,  method: "GET",  timeout: 10_000 },
+  trades:  { url: `${GO_ENGINE_URL}/api/trades`, method: "GET",  timeout: 10_000 },
+  logs:    { url: `${GO_ENGINE_URL}/api/logs`,   method: "GET",  timeout: 10_000 },
+  prices:  { url: `${GO_ENGINE_URL}/api/prices`, method: "GET",  timeout: 10_000 },
+  kill:    { url: `${GO_ENGINE_URL}/api/kill`,   method: "POST", timeout: 30_000 },
+  candles: { url: "",                             method: "GET",  timeout: 10_000 },
 };
 
 export async function GET(request: NextRequest) {

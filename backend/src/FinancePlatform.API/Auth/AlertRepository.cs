@@ -7,7 +7,7 @@ using FinancePlatform.Domain.Models;
 
 namespace FinancePlatform.API.Auth;
 
-public sealed class AlertRepository
+public class AlertRepository
 {
     private readonly NpgsqlDataSource _db;
 
@@ -99,7 +99,17 @@ public sealed class AlertRepository
         return list;
     }
 
-    public async Task<Guid> CreateAlertAsync(Guid userId, CreateAlertRequest req, CancellationToken ct)
+    public virtual async Task<int> CountActiveAlertsAsync(Guid userId, CancellationToken ct)
+    {
+        const string sql = "SELECT COUNT(*) FROM user_alert WHERE user_id = @userId AND status = 'active';";
+        await using var conn = await _db.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("userId", userId);
+        var result = await cmd.ExecuteScalarAsync(ct);
+        return Convert.ToInt32(result);
+    }
+
+    public virtual async Task<Guid> CreateAlertAsync(Guid userId, CreateAlertRequest req, CancellationToken ct)
     {
         const string sql = """
             INSERT INTO user_alert (user_id, symbol, timeframe, alert_type, target_price, indicator_type, signal_subtype, name, condition, frequency, expiration_time, settings)
