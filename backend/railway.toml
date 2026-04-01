@@ -1,7 +1,7 @@
 [build]
 builder = "DOCKERFILE"
-dockerfilePath = "backend/Dockerfile"
-watchPatterns = ["backend/**", "database/postgres/**"]
+dockerfilePath = "Dockerfile"
+watchPatterns = ["backend/**"]
 
 [deploy]
 healthcheckPath = "/health/live"
@@ -9,6 +9,6 @@ healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 10
 
-# NOTE: Railway backend service "Root Directory" must be set to "/" (repo root)
-# in the Railway dashboard so the build context includes database/postgres/.
+# Root Directory in Railway dashboard should be "backend/"
+# Migration SQL files are in backend/database/postgres/ (copied from repo root)
 
