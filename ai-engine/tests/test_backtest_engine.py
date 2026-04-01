@@ -180,22 +180,24 @@ class TestMetricsCalculation:
 # ---------------------------------------------------------------------------
 
 class TestRunBacktest:
-    @pytest.mark.asyncio
-    async def test_sma_crossover_runs_successfully(self, monkeypatch):
-        # Mock Binance API to avoid geo-restriction (451) in CI
-        _fake_candles = [
-            {"open": str(40000 + i * 10), "high": str(40050 + i * 10), "low": str(39950 + i * 10), "close": str(40000 + i * 15), "volume": "100"}
-            for i in range(200)
-        ]
+    """Full backtest tests — mock Binance API to avoid geo-restriction (451) in CI."""
 
+    _fake_candles = [
+        {"open": str(40000 + i * 10), "high": str(40050 + i * 10), "low": str(39950 + i * 10), "close": str(40000 + i * 15), "volume": "100"}
+        for i in range(200)
+    ]
+
+    @pytest.fixture(autouse=True)
+    def _mock_binance(self, monkeypatch):
         async def _mock_fetch(*args, **kwargs):
-            return _fake_candles
-
+            return self._fake_candles
         monkeypatch.setattr(
             "src.services.backtest_engine._fetch_binance_ohlcv",
             _mock_fetch,
         )
 
+    @pytest.mark.asyncio
+    async def test_sma_crossover_runs_successfully(self):
         result = await run_backtest(
             strategy_code=_SMA_CROSSOVER_CODE,
             symbol="BTCUSDT",
@@ -218,20 +220,7 @@ class TestRunBacktest:
         assert "execution_time_ms" in result
 
     @pytest.mark.asyncio
-    async def test_execution_time_recorded(self, monkeypatch):
-        _fake_candles = [
-            {"open": str(2000 + i), "high": str(2050 + i), "low": str(1950 + i), "close": str(2000 + i * 2), "volume": "50"}
-            for i in range(200)
-        ]
-
-        async def _mock_fetch(*args, **kwargs):
-            return _fake_candles
-
-        monkeypatch.setattr(
-            "src.services.backtest_engine._fetch_binance_ohlcv",
-            _mock_fetch,
-        )
-
+    async def test_execution_time_recorded(self):
         result = await run_backtest(
             strategy_code=_SMA_CROSSOVER_CODE,
             symbol="ETHUSDT",
