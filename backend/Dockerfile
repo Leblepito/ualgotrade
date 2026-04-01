@@ -25,22 +25,16 @@ RUN dotnet publish "FinancePlatform.API.csproj" -c Release -o /app/publish /p:Us
 # Final stage/image
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
 
-# Run as non-root user for security
-RUN groupadd -r appuser && useradd -r -g appuser -s /sbin/nologin appuser
 WORKDIR /app
 COPY --from=build /app/publish .
 
-# Copy database migration SQL files (optional — may not exist in all build contexts)
+# Copy database migration SQL files from build stage
 COPY --from=build /src/database/postgres/ /app/database/postgres/
-
-RUN chown -R appuser:appuser /app
-USER appuser
 
 # Railway sets PORT dynamically; Program.cs reads it and calls UseUrls().
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV DOTNET_RUNNING_IN_CONTAINER=true
+ENV DOTNET_EnableDiagnostics=0
 EXPOSE 8080
 
-# Use exec form for proper signal handling. Console.WriteLine in Program.cs
-# outputs [STARTUP] messages that appear in Railway logs for debugging.
 ENTRYPOINT ["dotnet", "FinancePlatform.API.dll"]
