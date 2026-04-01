@@ -181,7 +181,21 @@ class TestMetricsCalculation:
 
 class TestRunBacktest:
     @pytest.mark.asyncio
-    async def test_sma_crossover_runs_successfully(self):
+    async def test_sma_crossover_runs_successfully(self, monkeypatch):
+        # Mock Binance API to avoid geo-restriction (451) in CI
+        _fake_candles = [
+            {"open": str(40000 + i * 10), "high": str(40050 + i * 10), "low": str(39950 + i * 10), "close": str(40000 + i * 15), "volume": "100"}
+            for i in range(200)
+        ]
+
+        async def _mock_fetch(*args, **kwargs):
+            return _fake_candles
+
+        monkeypatch.setattr(
+            "src.services.backtest_engine._fetch_binance_ohlcv",
+            _mock_fetch,
+        )
+
         result = await run_backtest(
             strategy_code=_SMA_CROSSOVER_CODE,
             symbol="BTCUSDT",
@@ -197,6 +211,10 @@ class TestRunBacktest:
         assert "profit_factor" in result
         assert "equity_curve" in result
         assert "trade_log" in result
+        # New QuantStats metrics
+        assert "calmar_ratio" in result
+        assert "var_95" in result
+        assert "monthly_returns" in result
         assert "execution_time_ms" in result
 
     @pytest.mark.asyncio

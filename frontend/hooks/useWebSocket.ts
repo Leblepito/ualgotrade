@@ -190,13 +190,14 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
 
   // Auto-connect on mount
   useEffect(() => {
-    if (autoConnect) connect();
+    if (autoConnect) connectRef.current();
     return () => {
       intentionalCloseRef.current = true; // prevent reconnect on unmount
       clearTimeout(reconnectTimerRef.current);
       wsRef.current?.close();
     };
-  }, [autoConnect, connect]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoConnect]);
 
   // Handle browser online/offline events to trigger reconnection
   useEffect(() => {
@@ -211,7 +212,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
       ) {
         clearTimeout(reconnectTimerRef.current);
         reconnectCountRef.current = 0; // reset backoff since network is fresh
-        connect();
+        connectRef.current();
       }
     };
 
@@ -233,7 +234,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, [connect]);
+  }, []);
 
   return { status, lastMessage, send, connect, disconnect, reconnect };
 }
