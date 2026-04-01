@@ -2,7 +2,10 @@
 
 import { useState, useMemo } from "react";
 import { Play, Star } from "lucide-react";
-import { seededRandom } from "@/lib/rooster-world/random";
+/** Simple seeded PRNG (mulberry32). */
+function seededRandom(seed: number): () => number {
+  return () => { let t = (seed += 0x6d2b79f5); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
 import { ScrollReveal } from "@/components/shared/ScrollReveal";
 import { PexelsImage } from "@/components/shared/PexelsImage";
 

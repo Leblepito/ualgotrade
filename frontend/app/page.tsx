@@ -2,15 +2,14 @@ import type { Metadata } from "next";
 import { LandingPageClient } from "./LandingPageClient";
 
 export const metadata: Metadata = {
-  title: "u2Algo — AI-Powered Crypto Trading & Education Platform",
+  title: "u2Algo — AI-Powered Crypto Trading Platform",
   description:
-    "Trade smarter with AI-powered signals, automated bots, and professional backtesting. 5 AI agents analyze markets 24/7. Free education hub with interactive games.",
+    "Trade smarter with AI-powered signals, automated bots, and professional backtesting. 5 AI agents analyze markets 24/7.",
   keywords: [
     "crypto trading bot",
     "AI trading signals",
     "algorithmic trading",
     "backtest crypto",
-    "trading education",
     "Elliott Wave",
     "SMC trading",
     "crypto bot",
@@ -35,7 +34,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "u2Algo — AI-Powered Crypto Trading",
-    description: "Trade smarter with 5 AI agents. Signals, bots, backtesting, education.",
+    description: "Trade smarter with 5 AI agents. Signals, bots, backtesting, strategy builder.",
   },
   alternates: {
     canonical: "https://u2algo.com",

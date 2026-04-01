@@ -23,7 +23,6 @@ public sealed class StripeController : ControllerBase
     private readonly StripeService _stripe;
     private readonly StripeOptions _opts;
     private readonly PostgresAuthRepository _repo;
-    private readonly WalletService _wallet;
     private readonly ILogger<StripeController> _logger;
     private readonly NpgsqlDataSource _db;
 
@@ -31,14 +30,12 @@ public sealed class StripeController : ControllerBase
         StripeService stripe,
         IOptions<StripeOptions> opts,
         PostgresAuthRepository repo,
-        WalletService wallet,
         ILogger<StripeController> logger,
         NpgsqlDataSource db)
     {
         _stripe = stripe;
         _opts = opts.Value;
         _repo = repo;
-        _wallet = wallet;
         _logger = logger;
         _db = db;
     }
@@ -165,16 +162,7 @@ public sealed class StripeController : ControllerBase
                     if (session is not null)
                     {
                         var paymentType = session.Metadata?.GetValueOrDefault("payment_type");
-                        if (paymentType == "coin_purchase")
-                        {
-                            var purchaseIdStr = session.Metadata?.GetValueOrDefault("purchase_id");
-                            if (Guid.TryParse(purchaseIdStr, out var purchaseId))
-                            {
-                                _logger.LogInformation("Stripe coin purchase completed: {PurchaseId}", purchaseId);
-                                await _wallet.CompletePurchaseAsync(purchaseId, ct);
-                            }
-                        }
-                        else if (paymentType == "onetime")
+                        if (paymentType == "onetime")
                             await _stripe.HandleOnetimeCheckoutCompleted(session, ct);
                         else
                             await _stripe.HandleCheckoutCompleted(session, ct);

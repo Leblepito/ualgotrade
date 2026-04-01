@@ -24,15 +24,15 @@ const FAQ_DATA: FAQItem[] = [
   },
   {
     question: "Is there a free trial?",
-    answer: "Yes! The Free plan includes basic indicators, education hub, 3 backtests/day, and paper trading. Pro and Premium plans include a 7-day free trial with full access. No credit card required to start.",
+    answer: "Yes! The Free plan includes basic indicators, 3 backtests/day, and paper trading. Pro and Premium plans include a 7-day free trial with full access. No credit card required to start.",
   },
   {
     question: "How does the AI signal engine work?",
     answer: "Five specialized AI agents (Elliott Wave, SMC, Momentum, Risk, Alpha Scout) independently analyze each market. When 3+ agents agree, a consensus signal is generated with entry, stop-loss, and take-profit levels. Higher agreement = higher confidence.",
   },
   {
-    question: "What is u2Coin?",
-    answer: "u2Coin is our virtual currency used for the education platform — prediction arena, games, and daily quests. It is NOT real money and cannot be withdrawn. It gamifies learning and rewards engagement.",
+    question: "What strategies does the bot support?",
+    answer: "The bot combines Elliott Wave analysis with Smart Money Concepts (SMC) — including order blocks, fair value gaps, and market structure breaks. You can configure confluence modes, timeframes, risk parameters, and hedge mode for advanced multi-directional trading.",
   },
   {
     question: "Can I cancel my subscription anytime?",
@@ -40,7 +40,7 @@ const FAQ_DATA: FAQItem[] = [
   },
   {
     question: "Do I need trading experience?",
-    answer: "No. The Education Hub teaches trading from scratch with interactive games, math academy, and guided lessons. The AI handles complex analysis — you just review and approve signals. Start with the Kids section for absolute basics.",
+    answer: "No. The AI handles complex analysis — you just review and approve signals. Start with paper trading on the Free plan, explore the strategy builder, and let the bot handle execution while you learn.",
   },
 ];
 

@@ -143,13 +143,6 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.warning("Telegram bot start failed (non-fatal): %s", e)
 
-    # Start uptime monitor (health checks → Telegram alerts)
-    try:
-        from src.services.uptime_monitor import start_uptime_monitor
-        await start_uptime_monitor()
-    except Exception as e:
-        logger.warning("Uptime monitor start failed (non-fatal): %s", e)
-
     # Auto-restart bots from saved config (survives deploy/crash)
     # NOTE: Old _auto_restart_bot() removed — config-based restart supersedes it
     try:
@@ -193,28 +186,11 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("Auto-restart failed (non-fatal): %s", e)
 
-    # Start COWORK-main bridge if enabled
-    if settings.cowork_bridge_enabled:
-        try:
-            from src.services.cowork_bridge import cowork_bridge
-            cowork_bridge._url = settings.cowork_bridge_url
-            await cowork_bridge.start()
-        except Exception as e:
-            logger.warning("Cowork bridge start failed (non-fatal): %s", e)
-
     record_startup_time()
     logger.info("Startup complete — all services initialized")
 
     yield
     stop_scheduler()
-
-    # Stop COWORK-main bridge
-    if settings.cowork_bridge_enabled:
-        try:
-            from src.services.cowork_bridge import cowork_bridge
-            await cowork_bridge.stop()
-        except Exception as e:
-            logger.debug("Cowork bridge stop failed: %s", e)
 
     # Stop Telegram bot gracefully
     try:
@@ -327,9 +303,6 @@ app.include_router(api_router)
 from src.api.endpoints.strategies import router as strategy_router
 app.include_router(strategy_router, prefix="/strategies", tags=["strategies"])
 
-from src.api.endpoints.education import router as education_router
-app.include_router(education_router, prefix="/education", tags=["education"])
-
 from src.api.endpoints.bot_deploy import router as bot_deploy_router
 app.include_router(bot_deploy_router, prefix="/bot-deploy", tags=["bot-deploy"])
 
@@ -339,24 +312,11 @@ app.include_router(smc_router, tags=["SMC Scanner"])
 from src.api.endpoints.indicators import router as indicators_router
 app.include_router(indicators_router, prefix="/indicators", tags=["indicators"])
 
-from src.api.endpoints.drwave import router as drwave_router
-app.include_router(drwave_router, prefix="/drwave", tags=["dr-wave"])
-
-from src.api.endpoints.copy_trade import router as copy_trade_router
-app.include_router(copy_trade_router, prefix="/copy-trade", tags=["copy-trade"])
-
 from src.api.endpoints.signal_v2 import router as signal_v2_router
 app.include_router(signal_v2_router, prefix="/signals", tags=["signals-v2"])
 
 from src.api.endpoints.warmup import router as warmup_router, record_startup_time
 app.include_router(warmup_router, tags=["warmup"])
-
-try:
-    from src.api.marketing_router import router as marketing_router
-    app.include_router(marketing_router)
-except Exception as _marketing_err:
-    logger.warning("Marketing router failed to load (non-fatal): %s", _marketing_err)
-
 
 @app.get("/health")
 async def health():

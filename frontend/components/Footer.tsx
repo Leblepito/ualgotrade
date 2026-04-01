@@ -16,11 +16,10 @@ const NAV_LINKS = {
     { label: "Signals", href: "/signals" },
     { label: "Trading Bot", href: "/bot" },
   ],
-  Learn: [
-    { label: "Education Hub", href: "/education" },
-    { label: "Blog", href: "/blog" },
+  Resources: [
     { label: "Marketplace", href: "/marketplace" },
     { label: "Pricing", href: "/pricing" },
+    { label: "How It Works", href: "/how-it-works" },
   ],
   Company: [
     { label: "Privacy Policy", href: "/privacy-policy" },

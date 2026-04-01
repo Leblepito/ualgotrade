@@ -18,18 +18,15 @@ namespace FinancePlatform.API.Controllers;
 public sealed class CryptoPaymentController : ControllerBase
 {
     private readonly NowPaymentsService _nowPayments;
-    private readonly WalletService _wallet;
     private readonly ILogger<CryptoPaymentController> _logger;
     private readonly NpgsqlDataSource _db;
 
     public CryptoPaymentController(
         NowPaymentsService nowPayments,
-        WalletService wallet,
         ILogger<CryptoPaymentController> logger,
         NpgsqlDataSource db)
     {
         _nowPayments = nowPayments;
-        _wallet = wallet;
         _logger = logger;
         _db = db;
     }
@@ -109,19 +106,7 @@ public sealed class CryptoPaymentController : ControllerBase
             {
                 if (paymentStatus == "finished" && !string.IsNullOrEmpty(orderId))
                 {
-                    if (orderId.StartsWith("coin|"))
-                    {
-                        var parts = orderId.Split('|');
-                        if (parts.Length >= 2 && Guid.TryParse(parts[1], out var purchaseId))
-                        {
-                            _logger.LogInformation("NOWPayments coin purchase completed: {PurchaseId}", purchaseId);
-                            await _wallet.CompletePurchaseAsync(purchaseId, ct);
-                        }
-                    }
-                    else
-                    {
-                        await _nowPayments.HandlePaymentFinishedAsync(orderId, paymentId ?? "unknown", ct);
-                    }
+                    await _nowPayments.HandlePaymentFinishedAsync(orderId, paymentId ?? "unknown", ct);
                 }
                 else if (paymentStatus is "partially_paid" or "confirming" or "sending")
                 {

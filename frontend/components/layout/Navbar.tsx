@@ -12,8 +12,7 @@ import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/co
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/Button";
-import { Menu, X, LogOut, Settings, User, Bell, ShieldCheck, Coins, Youtube, Twitter, Instagram } from "lucide-react";
-import { useCoinBalance } from "@/hooks/useCoinBalance";
+import { Menu, X, LogOut, Settings, User, Bell, ShieldCheck, Youtube, Twitter, Instagram } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /*  Language Switcher Dropdown                                          */
@@ -159,8 +158,6 @@ export const Navbar = () => {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [user, setUser] = useState<{ displayName: string | null; email: string | null; isAdmin: boolean } | null>(null);
     const [signingOut, setSigningOut] = useState(false);
-    const { data: coinData } = useCoinBalance();
-
     const fetchUser = useCallback(async () => {
         if (!getAccessToken()) {
             setUser(null);
@@ -248,7 +245,6 @@ export const Navbar = () => {
                             { href: "/indicators", label: t("nav_indicators") },
                             { href: "/backtest", label: t("nav_backtest") },
                             { href: "/strategies", label: t("nav_strategies") },
-                            { href: "/education", label: t("nav_education") },
                             { href: "/signals", label: t("nav_signals") },
                             { href: "/pricing", label: t("nav_pricing") },
                         ].map(({ href, label }) => (
@@ -340,21 +336,6 @@ export const Navbar = () => {
 
                         {user ? (
                             <>
-                                {/* u2coin badge */}
-                                {coinData && (
-                                    <Link
-                                        href="/education/wallet"
-                                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors hover:bg-[#ffaa00]/10 hover:border-[#ffaa00]/30"
-                                        style={{ borderColor: 'var(--u2-border-default)' }}
-                                        title="u2coin Wallet"
-                                    >
-                                        <Coins className="w-4 h-4 text-[#ffaa00]" />
-                                        <span className="text-sm font-bold text-[#ffaa00]">
-                                            {coinData.balance.toLocaleString()}
-                                        </span>
-                                    </Link>
-                                )}
-
                                 {/* Notification bell */}
                                 <button
                                     type="button"
@@ -447,9 +428,6 @@ export const Navbar = () => {
                                 <Link href="/strategies" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
                                     {t("nav_strategies")}
                                 </Link>
-                                <Link href="/education" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
-                                    {t("nav_education")}
-                                </Link>
                                 {user?.isAdmin && (
                                     <Link href="/swarm" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-[#00f0ff] hover:text-white hover:bg-[#00f0ff]/10 rounded-lg transition-all font-display">
                                         {t("nav_ai_swarm")}
@@ -469,11 +447,6 @@ export const Navbar = () => {
                                         Trading Bot
                                     </Link>
                                 )}
-                                {user?.isAdmin && (
-                                    <Link href="/admin/marketing" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-pink-400 hover:text-white hover:bg-pink-500/10 rounded-lg transition-all font-display">
-                                        Marketing
-                                    </Link>
-                                )}
                                 <Link href="/pricing" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
                                     {t("nav_pricing")}
                                 </Link>
@@ -486,16 +459,6 @@ export const Navbar = () => {
 
                                 {user ? (
                                     <>
-                                        {coinData && (
-                                            <Link
-                                                href="/education/wallet"
-                                                onClick={() => setMobileMenuOpen(false)}
-                                                className="flex items-center gap-2 px-4 py-2.5 mx-2 rounded-lg border border-[#ffaa00]/20 bg-[#ffaa00]/5"
-                                            >
-                                                <Coins className="w-4 h-4 text-[#ffaa00]" />
-                                                <span className="text-sm font-bold text-[#ffaa00]">{coinData.balance.toLocaleString()} u2coin</span>
-                                            </Link>
-                                        )}
                                         <Link
                                             href="/settings"
                                             onClick={() => setMobileMenuOpen(false)}

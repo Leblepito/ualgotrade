@@ -5,7 +5,6 @@ import {
   Bot,
   BarChart3,
   Radio,
-  GraduationCap,
   Activity,
   Layers,
   ArrowRight,
@@ -53,16 +52,6 @@ const FEATURES: Feature[] = [
     accent: "text-[#00ff88]",
     glowColor: "rgba(0, 255, 136, 0.35)",
     iconBg: "bg-[#00ff88]/10 border-[#00ff88]/20",
-  },
-  {
-    icon: GraduationCap,
-    title: "Education Hub",
-    description:
-      "Interactive academy, math games, prediction arena. Learn trading by playing.",
-    href: "/education",
-    accent: "text-[#a855f7]",
-    glowColor: "rgba(168, 85, 247, 0.35)",
-    iconBg: "bg-[#a855f7]/10 border-[#a855f7]/20",
   },
   {
     icon: Activity,

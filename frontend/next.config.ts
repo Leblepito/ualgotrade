@@ -10,7 +10,6 @@ const nextConfig: NextConfig = {
     turbopack: {
         root: process.cwd(),
     },
-    transpilePackages: ["three", "@react-three/fiber", "@react-three/drei"],
     images: {
         formats: ["image/webp", "image/avif"],
         deviceSizes: [640, 750, 828, 1080, 1200, 1920],
@@ -25,10 +24,6 @@ const nextConfig: NextConfig = {
     },
     experimental: {
         optimizeCss: true,
-    },
-    // Exclude cockpit sub-app from standalone output tracing
-    outputFileTracingExcludes: {
-        "*": ["./cockpit/**/*"],
     },
     // OWASP security headers for all routes
     async headers() {
@@ -83,10 +78,9 @@ const nextConfig: NextConfig = {
         ];
     },
     webpack: (config) => {
-        // Prevent webpack from watching or bundling the cockpit sub-app
         config.watchOptions = {
             ...config.watchOptions,
-            ignored: ["**/cockpit/**", "**/node_modules/**"],
+            ignored: ["**/node_modules/**"],
         };
         return config;
     },

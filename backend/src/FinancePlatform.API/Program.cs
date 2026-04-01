@@ -166,7 +166,6 @@ builder.Services.AddScoped<FinancePlatform.API.Services.IPermissionService, Fina
 
 // Notification Dispatch — channel-specific senders + orchestrator
 builder.Services.AddSingleton<FinancePlatform.Application.Interfaces.ITelegramNotifier, FinancePlatform.API.Services.TelegramNotifier>();
-builder.Services.AddSingleton<FinancePlatform.Application.Interfaces.IDiscordNotifier, FinancePlatform.API.Services.DiscordNotifier>();
 builder.Services.AddSingleton<FinancePlatform.Application.Interfaces.IEmailNotifier, FinancePlatform.API.Services.EmailNotifier>();
 builder.Services.AddScoped<FinancePlatform.Application.Interfaces.INotificationDispatcher, FinancePlatform.API.Services.NotificationDispatcher>();
 
@@ -247,11 +246,6 @@ builder.Services.AddHostedService<FinancePlatform.API.Services.SwarmBroadcastSer
 // Admin user seed (runs once on startup when ADMIN_SEED_EMAIL is set)
 builder.Services.AddHostedService<FinancePlatform.API.Services.AdminSeedService>();
 
-// u2Coin Wallet & Prediction Settlement
-builder.Services.AddSingleton<FinancePlatform.API.Services.WalletService>();
-builder.Services.AddHostedService<FinancePlatform.API.Services.PredictionSettlementService>();
-builder.Services.AddHostedService<FinancePlatform.API.Services.BotBetSettlementService>();
-builder.Services.AddHostedService<FinancePlatform.API.Services.EmailDripService>();
 
 // Encryption Service — AES-256-GCM for sensitive data (e.g., TOTP secrets)
 var masterKey = builder.Configuration["Encryption:MasterKey"]
@@ -506,14 +500,6 @@ if (!app.Environment.IsEnvironment("Testing"))
         await FinancePlatform.API.Helpers.MigrationRunner.RunMigrationsAsync(dataSource, migrationsPath);
     }
 
-    // Ensure wallet + purchase tables exist on startup (fallback — uses CREATE TABLE IF NOT EXISTS)
-    if (dataSource != null)
-    {
-        using var scope = app.Services.CreateScope();
-        var wallet = scope.ServiceProvider.GetRequiredService<FinancePlatform.API.Services.WalletService>();
-        await wallet.EnsureTablesAsync();
-        await wallet.EnsurePurchaseTableAsync();
-    }
 }
 
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))

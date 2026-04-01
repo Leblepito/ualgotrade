@@ -336,11 +336,6 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
                       {item.isSubscription && <span className="text-sm" style={{ color: "var(--u2-text-muted)" }}>/month</span>}
                     </div>
                   )}
-                  {item.coinPrice && !item.isFree && (
-                    <p className="text-xs mt-1 text-[#ffaa00]">
-                      or {item.coinPrice.toLocaleString()} U2Coins
-                    </p>
-                  )}
                 </div>
 
                 <div className="p-5 space-y-4">
@@ -372,7 +367,7 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
 
                   {!item.isOwned && !item.isFree && (
                     <p className="text-[10px] text-center" style={{ color: "var(--u2-text-muted)" }}>
-                      Secure payment via Stripe or U2Coin
+                      Secure payment via Stripe
                     </p>
                   )}
 
@@ -418,7 +413,6 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
           itemSlug={item.slug}
           itemName={item.name}
           priceUsd={item.priceUsd}
-          coinPrice={item.coinPrice ?? item.priceUsd * 100}
           category={item.category}
           onSuccess={async () => {
             setToast("Purchase complete!");

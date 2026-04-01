@@ -21,7 +21,6 @@ import { FAQSection } from "@/components/landing/FAQSection";
 import { CTABanner } from "@/components/landing/CTABanner";
 import { TrustStrip } from "@/components/landing/TrustStrip";
 import { RiskDisclaimer } from "@/components/landing/RiskDisclaimer";
-import { NewsletterCapture } from "@/components/landing/NewsletterCapture";
 
 import { ArrowRight } from "lucide-react";
 
@@ -75,10 +74,7 @@ export function LandingPageClient() {
       {/* 9. FAQ */}
       <FAQSection />
 
-      {/* 10. Newsletter Capture */}
-      <NewsletterCapture />
-
-      {/* 11. CTA Banner */}
+      {/* 10. CTA Banner */}
       <CTABanner />
 
       {/* 12. Risk Disclaimer (after CTA — avoids dampening conversion) */}

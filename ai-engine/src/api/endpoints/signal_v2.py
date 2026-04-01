@@ -1,4 +1,4 @@
-"""Signal Engine v2 + Anomaly Detection + Agent Performance endpoints."""
+"""Signal Engine v2 + Agent Performance endpoints."""
 
 import logging
 
@@ -6,7 +6,6 @@ from fastapi import APIRouter, HTTPException, Query, Request
 
 from src.api.rate_limit import limiter
 from src.services.signal_v2_service import signal_v2_service
-from src.services.anomaly_service import anomaly_service
 from src.services.agent_performance_service import agent_performance_service
 
 logger = logging.getLogger(__name__)
@@ -31,23 +30,6 @@ async def get_signal_v2(request: Request, symbol: str) -> dict:
         logger.error("Signal v2 generation failed for %s: %s", symbol, e)
         raise HTTPException(status_code=500, detail="Signal generation failed")
 
-
-# ── Anomaly Detection ──────────────────────────────────────────────────
-
-@router.post("/anomaly/detect/{symbol}")
-@limiter.limit("30/minute")
-async def detect_anomalies(request: Request, symbol: str) -> dict:
-    """Detect market anomalies for a symbol.
-
-    Checks: volume spike (3x avg), BB deviation (%B outside 0-1),
-    extreme funding rate (>0.1%), rapid price change (>2% in 5min).
-    """
-    try:
-        result = await anomaly_service.detect(symbol)
-        return result
-    except Exception as e:
-        logger.error("Anomaly detection failed for %s: %s", symbol, e)
-        raise HTTPException(status_code=500, detail="Anomaly detection failed")
 
 
 # ── Agent Performance ──────────────────────────────────────────────────

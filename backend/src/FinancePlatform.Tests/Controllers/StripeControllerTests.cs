@@ -21,7 +21,6 @@ public sealed class StripeControllerTests : IDisposable
 {
     private readonly Mock<StripeService> _stripeMock;
     private readonly Mock<PostgresAuthRepository> _repoMock;
-    private readonly Mock<WalletService> _walletMock;
     private readonly Mock<ILogger<StripeController>> _loggerMock;
     private readonly NpgsqlDataSource _dummyDb;
     private readonly StripeOptions _stripeOptions;
@@ -44,7 +43,6 @@ public sealed class StripeControllerTests : IDisposable
         // Create mocks — use MockBehavior.Loose so unmocked members return defaults
         _repoMock = new Mock<PostgresAuthRepository>();
         _stripeMock = new Mock<StripeService>();
-        _walletMock = new Mock<WalletService>();
         _loggerMock = new Mock<ILogger<StripeController>>();
         // NpgsqlDataSource cannot be mocked directly; create a real but unused instance
         _dummyDb = new NpgsqlDataSourceBuilder("Host=localhost;Database=fake").Build();
@@ -53,7 +51,6 @@ public sealed class StripeControllerTests : IDisposable
             _stripeMock.Object,
             stripeOpts,
             _repoMock.Object,
-            _walletMock.Object,
             _loggerMock.Object,
             _dummyDb);
 

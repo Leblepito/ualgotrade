@@ -12,7 +12,7 @@ const labels: Record<string, string> = {
   marketplace: "Mağaza",
   pricing: "Fiyatlandırma",
   swarm: "Swarm",
-  education: "Eğitim",
+  performance: "Performans",
   signals: "Sinyaller",
 };
 

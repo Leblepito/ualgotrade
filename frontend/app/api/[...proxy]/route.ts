@@ -52,11 +52,9 @@ const ALLOWED_PREFIXES = [
   "/api/Alert",
   "/api/Analysis",
   "/api/Backtest",
-  "/api/bot-bets",
   "/api/composite-alerts",
   "/api/crypto",
   "/api/daily-analysis",
-  "/api/education",
   "/api/FundingRate",
   "/api/Indicators",
   "/api/iyzico",
@@ -64,11 +62,9 @@ const ALLOWED_PREFIXES = [
   "/api/marketplace",
   "/api/paytr",
   "/api/performance",
-  "/api/predictions",
   "/api/stripe",
   "/api/swarm",
   "/api/TradeSetup",
-  "/api/wallet",
   "/api/admin",
 ];
 

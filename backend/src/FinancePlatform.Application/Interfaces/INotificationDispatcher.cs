@@ -22,12 +22,6 @@ public interface ITelegramNotifier
     Task<bool> SendAsync(string chatId, string text, CancellationToken ct = default);
 }
 
-/// <summary>Channel-specific sender — Discord Webhook.</summary>
-public interface IDiscordNotifier
-{
-    Task<bool> SendAsync(string webhookUrl, string content, CancellationToken ct = default);
-}
-
 /// <summary>Channel-specific sender — Email via Resend.</summary>
 public interface IEmailNotifier
 {

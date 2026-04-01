@@ -275,11 +275,8 @@ class NotificationService:
             logger.warning("telegram_send_error", chat_id=chat_id, error=str(exc))
 
     async def _send_discord(self, webhook_url: str, message: str) -> None:
-        """Send *message* to a Discord webhook URL."""
-        from src.services.discord_notifier import DiscordNotifier
-
-        notifier = DiscordNotifier()
-        await notifier.send(webhook_url, message)
+        """Discord notifier removed — log and skip."""
+        logger.debug("discord_send_skipped", webhook_url=webhook_url[:30])
 
     async def _send_email(
         self, email: str, event: NotificationEvent, message: str

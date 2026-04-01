@@ -54,15 +54,6 @@ def start_scheduler():
         name="Agent Heartbeats",
     )
 
-    # Prediction auto-resolver: every 60s
-    _scheduler.add_job(
-        _run_prediction_resolver,
-        "interval",
-        seconds=60,
-        id="prediction_resolver",
-        name="Prediction Auto-Resolver",
-    )
-
     # ------------------------------------------------------------------
     # Signal Engine jobs — one per supported timeframe.
     # Cron triggers ensure alignment with bar close.
@@ -197,14 +188,6 @@ async def _run_heartbeats():
     except Exception as e:
         logger.error(f"Heartbeat error: {e}")
 
-
-async def _run_prediction_resolver():
-    """Resolve all expired predictions and distribute pools."""
-    try:
-        from src.services.prediction_service import prediction_service
-        await prediction_service.resolve_expired_predictions()
-    except Exception as exc:
-        logger.error(f"Prediction resolver error: {exc}")
 
 
 # ------------------------------------------------------------------

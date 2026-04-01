@@ -66,14 +66,8 @@ def check_signal_engine_status() -> bool:
 
 
 def check_prediction_resolver_status() -> bool:
-    """Return True when the prediction resolver is registered and active."""
-    try:
-        from src.services.prediction_service import is_resolver_running  # type: ignore
-
-        return is_resolver_running()
-    except Exception as exc:
-        logger.debug("prediction_resolver check skipped: %s", exc)
-        return False
+    """Prediction resolver removed -- always returns False."""
+    return False
 
 
 def check_scheduler_status() -> bool:

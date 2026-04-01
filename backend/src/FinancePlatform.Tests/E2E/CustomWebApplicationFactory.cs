@@ -36,9 +36,6 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             // Remove hosted services that need external connectivity
             RemoveHostedService<FinancePlatform.API.Services.SwarmBroadcastService>(services);
             RemoveHostedService<FinancePlatform.API.Services.AdminSeedService>(services);
-            RemoveHostedService<FinancePlatform.API.Services.PredictionSettlementService>(services);
-            RemoveHostedService<FinancePlatform.API.Services.BotBetSettlementService>(services);
-            RemoveHostedService<FinancePlatform.API.Services.EmailDripService>(services);
 
             // Remove AlertBackgroundService (registered via factory pattern)
             var alertBg = services.FirstOrDefault(d =>

@@ -11,20 +11,17 @@ public sealed class NotificationDispatcher : INotificationDispatcher
 {
     private readonly NpgsqlDataSource _ds;
     private readonly ITelegramNotifier _telegram;
-    private readonly IDiscordNotifier _discord;
     private readonly IEmailNotifier _email;
     private readonly ILogger<NotificationDispatcher> _logger;
 
     public NotificationDispatcher(
         NpgsqlDataSource ds,
         ITelegramNotifier telegram,
-        IDiscordNotifier discord,
         IEmailNotifier email,
         ILogger<NotificationDispatcher> logger)
     {
         _ds = ds;
         _telegram = telegram;
-        _discord = discord;
         _email = email;
         _logger = logger;
     }
@@ -40,13 +37,6 @@ public sealed class NotificationDispatcher : INotificationDispatcher
         {
             var ok = await _telegram.SendAsync(settings.TelegramChatId, FormatPlainText(message), ct);
             results.Add(new NotificationResult { Channel = NotificationChannel.Telegram, Success = ok });
-        }
-
-        // Discord
-        if (!string.IsNullOrWhiteSpace(settings.DiscordWebhookUrl) && IsEnabled(settings, "discord", eventKey))
-        {
-            var ok = await _discord.SendAsync(settings.DiscordWebhookUrl, FormatPlainText(message), ct);
-            results.Add(new NotificationResult { Channel = NotificationChannel.Discord, Success = ok });
         }
 
         // Email

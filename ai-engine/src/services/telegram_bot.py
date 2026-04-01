@@ -751,29 +751,8 @@ async def _cmd_start_bot(chat_id: str) -> None:
 
 
 async def _cmd_uptime(chat_id: str) -> None:
-    """Show uptime status of all monitored services."""
-    try:
-        from src.services.uptime_monitor import get_uptime_status
-        services = get_uptime_status()
-        if not services:
-            await _send(chat_id, "📊 <b>Uptime Monitor</b>\n━━━━━━━━━━━━━━━━━━━\nMonitor not started yet.")
-            return
-
-        lines = ["📊 <b>Uptime Monitor</b>", "━━━━━━━━━━━━━━━━━━━"]
-        for svc in services:
-            icon = "🟢" if svc["healthy"] else "🔴"
-            last = ""
-            if svc["last_check"]:
-                ago = int((_time.time() - svc["last_check"]) / 60)
-                last = f" ({ago}m ago)"
-            lines.append(f"{icon} <b>{svc['name']}</b>{last}")
-            if not svc["healthy"]:
-                lines.append(f"   ⚠️ {svc['consecutive_failures']} consecutive failures")
-
-        await _send(chat_id, "\n".join(lines))
-    except Exception as exc:
-        logger.exception("Error in /uptime handler")
-        await _send(chat_id, f"❌ Error: <code>{exc}</code>")
+    """Show basic uptime info (uptime monitor removed)."""
+    await _send(chat_id, "📊 <b>Uptime</b>\n━━━━━━━━━━━━━━━━━━━\nUse /status for bot health info.")
 
 
 # ── Message bus alert handlers ────────────────────────────────────────────
