@@ -186,11 +186,33 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("Auto-restart failed (non-fatal): %s", e)
 
+    # Initialize ARQ Redis pool for async backtest queue
+    if settings.use_arq_queue:
+        try:
+            from arq import create_pool
+            from src.workers.arq_worker import _parse_redis_url
+            app.state.arq_pool = await create_pool(
+                _parse_redis_url(settings.redis_url),
+            )
+            logger.info("ARQ Redis pool initialized: %s", settings.redis_url)
+        except Exception as e:
+            logger.warning("ARQ Redis pool failed (fallback to sync): %s", e)
+            app.state.arq_pool = None
+    else:
+        app.state.arq_pool = None
+
     record_startup_time()
     logger.info("Startup complete — all services initialized")
 
     yield
     stop_scheduler()
+
+    # Close ARQ Redis pool
+    if getattr(app.state, "arq_pool", None):
+        try:
+            await app.state.arq_pool.close()
+        except Exception:
+            pass
 
     # Stop Telegram bot gracefully
     try:
@@ -302,6 +324,13 @@ app.include_router(api_router)
 
 from src.api.endpoints.strategies import router as strategy_router
 app.include_router(strategy_router, prefix="/strategies", tags=["strategies"])
+
+# Backtest task polling (separate prefix to avoid /{strategy_id} route conflict)
+from src.api.endpoints.strategies import get_backtest_task_status
+from fastapi import APIRouter as _AR
+_bt_router = _AR()
+_bt_router.add_api_route("/backtest/task/{task_id}", get_backtest_task_status, methods=["GET"], tags=["backtest"])
+app.include_router(_bt_router)
 
 from src.api.endpoints.bot_deploy import router as bot_deploy_router
 app.include_router(bot_deploy_router, prefix="/bot-deploy", tags=["bot-deploy"])

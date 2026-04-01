@@ -12,11 +12,17 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from src.api.rate_limit import limiter
+from src.config import settings
 from src.services.db import db_pool
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+def _get_user_id(request: Request) -> str:
+    """Extract user ID from request state (set by auth middleware)."""
+    return getattr(request.state, "user_id", "") or request.headers.get("x-user-id", "")
 
 
 # ---------------------------------------------------------------------------
@@ -315,11 +321,9 @@ async def delete_strategy(strategy_id: str, user_id: str = Query(...)):
 
 
 @router.post("/{strategy_id}/backtest")
-@limiter.limit("10/minute")
+@limiter.limit("100/minute")
 async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest):
-    """Run a backtest for the given strategy."""
-    from src.services.backtest_engine import run_backtest as engine_run
-
+    """Queue a backtest for async execution (or run sync if ARQ unavailable)."""
     strategy = await db_pool.fetchrow(
         "SELECT * FROM strategies WHERE id = $1",
         strategy_id,
@@ -349,6 +353,32 @@ async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest
     if start_dt >= end_dt:
         raise HTTPException(status_code=422, detail="start_date must be before end_date")
 
+    user_id = _get_user_id(request)
+
+    # --- ARQ async queue path ---
+    arq_pool = getattr(request.app.state, "arq_pool", None)
+    if arq_pool and settings.use_arq_queue:
+        job = await arq_pool.enqueue_job(
+            "backtest_strategy",
+            strategy_code=python_code,
+            symbol=body.symbol,
+            timeframe=body.timeframe,
+            start_date=start_dt.isoformat(),
+            end_date=end_dt.isoformat(),
+            user_id=user_id or "",
+            _queue_name="u2algo:backtest",
+        )
+        return {
+            "task_id": job.job_id,
+            "strategy_id": strategy_id,
+            "status": "queued",
+            "status_url": f"/backtest/task/{job.job_id}",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+    # --- Sync fallback (ARQ unavailable) ---
+    from src.services.backtest_engine import run_backtest as engine_run
+
     try:
         result = await engine_run(
             strategy_code=python_code,
@@ -370,10 +400,14 @@ async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest
         await db_pool.execute(
             """INSERT INTO backtest_results
                (id, strategy_id, symbol, timeframe, start_date, end_date,
-                total_return, sharpe_ratio, max_drawdown, win_rate,
-                total_trades, profit_factor, equity_curve, trade_log,
+                total_return, sharpe_ratio, sortino_ratio, calmar_ratio,
+                max_drawdown, win_rate, total_trades, profit_factor,
+                avg_win_pct, avg_loss_pct, payoff_ratio,
+                var_95, expected_shortfall, recovery_factor,
+                max_consecutive_wins, max_consecutive_losses,
+                equity_curve, trade_log, monthly_returns,
                 execution_time_ms, created_at)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15,$16)""",
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23::jsonb,$24::jsonb,$25::jsonb,$26,$27)""",
             backtest_id,
             strategy_id,
             body.symbol,
@@ -382,16 +416,26 @@ async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest
             end_dt,
             result.get("total_return"),
             result.get("sharpe_ratio"),
+            result.get("sortino_ratio"),
+            result.get("calmar_ratio"),
             result.get("max_drawdown"),
             result.get("win_rate"),
             result.get("total_trades"),
             result.get("profit_factor"),
+            result.get("avg_win_pct"),
+            result.get("avg_loss_pct"),
+            result.get("payoff_ratio"),
+            result.get("var_95"),
+            result.get("expected_shortfall"),
+            result.get("recovery_factor"),
+            result.get("max_consecutive_wins", 0),
+            result.get("max_consecutive_losses", 0),
             json.dumps(result.get("equity_curve", [])),
             json.dumps(result.get("trade_log", [])),
+            json.dumps(result.get("monthly_returns", [])),
             result.get("execution_time_ms"),
             now,
         )
-        # Update strategy status to 'backtested'
         await db_pool.execute(
             "UPDATE strategies SET status='backtested', updated_at=$2 WHERE id=$1",
             strategy_id,
@@ -408,6 +452,57 @@ async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest
         **result,
         "created_at": now.isoformat(),
     }
+
+
+@router.get("/backtest/task/{task_id}")
+async def get_backtest_task_status(request: Request, task_id: str):
+    """Poll backtest task progress. Returns status + result when complete.
+
+    Security: validates that the requesting user owns the task via stored user_id
+    in job kwargs. Returns 404 (not 403) for non-owned tasks to avoid ID enumeration.
+    """
+    from arq.jobs import Job
+
+    arq_pool = getattr(request.app.state, "arq_pool", None)
+    if not arq_pool:
+        raise HTTPException(status_code=503, detail="Task queue unavailable")
+
+    job = Job(task_id, redis=arq_pool)
+    info = await job.info()
+
+    if info is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    # Ownership check: compare requesting user with task's user_id
+    requesting_user = _get_user_id(request)
+    task_user = (info.kwargs or {}).get("user_id", "")
+    if requesting_user and task_user and requesting_user != task_user:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    status_map = {
+        "deferred": "queued",
+        "queued": "queued",
+        "in_progress": "running",
+        "complete": "complete",
+        "not_found": "not_found",
+    }
+    status = status_map.get(info.status, info.status)
+
+    response: dict = {
+        "task_id": task_id,
+        "status": status,
+    }
+
+    if status == "complete":
+        response["result"] = info.result
+    elif status == "running":
+        response["started_at"] = info.enqueue_time.isoformat() if info.enqueue_time else None
+
+    if info.success is False:
+        response["status"] = "failed"
+        response["error"] = str(info.result) if info.result else "Unknown error"
+
+    return response
 
 
 @router.post("/{strategy_id}/optimize")

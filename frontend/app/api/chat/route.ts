@@ -24,7 +24,10 @@ Example Format:
 
 async function callClaude(message: string): Promise<string> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  const anthropic = new Anthropic({
+    apiKey: process.env.ANTHROPIC_API_KEY,
+    timeout: 30_000,
+  });
   const msg = await anthropic.messages.create({
     model: 'claude-sonnet-4-20250514',
     max_tokens: 1024,
@@ -47,7 +50,12 @@ async function callGemini(message: string): Promise<string> {
     history: [],
     generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
   });
-  const result = await chat.sendMessage(message);
+  const result = await Promise.race([
+    chat.sendMessage(message),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("Gemini timeout")), 30_000)
+    ),
+  ]);
   const response = await result.response;
   return response.text();
 }

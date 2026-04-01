@@ -67,6 +67,18 @@ services:
     depends_on:
       - backend
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+    command: redis-server --appendonly no --maxmemory 256mb --maxmemory-policy volatile-lru
+
   ai-engine:
     build:
       context: ./ai-engine
@@ -76,6 +88,7 @@ services:
       - "8000:8000"
     environment:
       U2ALGO_DATABASE_URL: "postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-ukeytr}"
+      U2ALGO_REDIS_URL: "redis://redis:6379/0"
       U2ALGO_BINANCE_API_KEY: ${BINANCE_API_KEY:-}
       U2ALGO_BINANCE_API_SECRET: ${BINANCE_API_SECRET:-}
       U2ALGO_BINANCE_TRADE_API_KEY: ${BINANCE_TRADE_API_KEY:-}
@@ -97,6 +110,8 @@ services:
       start_period: 15s
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
 

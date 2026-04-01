@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
     const res = await fetch(`${AI_ENGINE_URL}${target.path}`, {
       method: target.method,
       headers: engineHeaders(),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(30_000),
     });
 
     if (!res.ok) {

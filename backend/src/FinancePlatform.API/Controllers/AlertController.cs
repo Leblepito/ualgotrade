@@ -18,12 +18,14 @@ namespace FinancePlatform.API.Controllers
     {
         private readonly AlertRepository _repo;
         private readonly AlertBackgroundService _alertService;
+        private readonly IPermissionService _permissionService;
         private readonly ILogger<AlertController> _logger;
 
-        public AlertController(AlertRepository repo, AlertBackgroundService alertService, ILogger<AlertController> logger)
+        public AlertController(AlertRepository repo, AlertBackgroundService alertService, IPermissionService permissionService, ILogger<AlertController> logger)
         {
             _repo = repo;
             _alertService = alertService;
+            _permissionService = permissionService;
             _logger = logger;
         }
 
@@ -52,6 +54,12 @@ namespace FinancePlatform.API.Controllers
                 return BadRequest(new { error = "SetupConfig is required for setup alerts." });
 
             var userId = AuthService.GetUserId(User);
+
+            var maxAlerts = await _permissionService.GetLimit(userId, "alert:create");
+            var activeCount = await _repo.CountActiveAlertsAsync(userId, ct);
+            if (activeCount >= maxAlerts)
+                return StatusCode(429, new { error = "Alert limit reached for your plan.", limit = maxAlerts, current = activeCount });
+
             var id = await _repo.CreateAlertAsync(userId, request, ct);
 
             _ = Task.Run(async () =>
