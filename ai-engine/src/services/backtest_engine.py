@@ -473,14 +473,85 @@ def _calculate_metrics(
     if profit_factor == float("inf"):
         profit_factor = 999.0  # Cap for JSON serialisability
 
+    # --- Advanced metrics (QuantStats-inspired) ---
+    avg_win = 0.0
+    avg_loss = 0.0
+    max_consecutive_wins = 0
+    max_consecutive_losses = 0
+
+    if trade_log:
+        wins = [t["pnl_pct"] for t in trade_log if t.get("win")]
+        losses = [t["pnl_pct"] for t in trade_log if not t.get("win")]
+        avg_win = round(sum(wins) / len(wins), 3) if wins else 0.0
+        avg_loss = round(sum(losses) / len(losses), 3) if losses else 0.0
+
+        # Max consecutive wins/losses
+        streak = 0
+        for t in trade_log:
+            if t.get("win"):
+                streak = max(streak + 1, 1) if streak >= 0 else 1
+                max_consecutive_wins = max(max_consecutive_wins, streak)
+            else:
+                streak = min(streak - 1, -1) if streak <= 0 else -1
+                max_consecutive_losses = max(max_consecutive_losses, abs(streak))
+
+    # Calmar ratio: annualized return / max drawdown
+    calmar = round((total_return / max_drawdown_pct), 3) if max_drawdown_pct > 0 else 0.0
+
+    # Value at Risk (95%) — parametric
+    var_95 = 0.0
+    expected_shortfall = 0.0
+    if len(returns) > 1:
+        import statistics
+        _mean = statistics.mean(returns)
+        _std = statistics.stdev(returns)
+        var_95 = round((_mean - 1.645 * _std) * 100, 3)  # 95% VaR as percentage
+        # Expected Shortfall (CVaR): average of returns below VaR
+        var_threshold = _mean - 1.645 * _std
+        tail_returns = [r for r in returns if r < var_threshold]
+        if tail_returns:
+            expected_shortfall = round(statistics.mean(tail_returns) * 100, 3)
+
+    # Recovery factor: total return / max drawdown
+    recovery_factor = round(total_return / max_drawdown_pct, 3) if max_drawdown_pct > 0 else 0.0
+
+    # Payoff ratio: avg win / avg loss
+    payoff_ratio = round(abs(avg_win / avg_loss), 3) if avg_loss != 0 else 0.0
+
+    # Monthly returns breakdown (from equity curve)
+    monthly_returns: list[dict] = []
+    try:
+        if len(equity_curve) > 30:
+            step = max(1, len(equity_curve) // 12)
+            for m in range(0, len(equity_curve) - step, step):
+                start_eq = equity_curve[m]["equity"]
+                end_eq = equity_curve[min(m + step, len(equity_curve) - 1)]["equity"]
+                if start_eq > 0:
+                    monthly_returns.append({
+                        "period": m // step + 1,
+                        "return_pct": round(((end_eq - start_eq) / start_eq) * 100, 2),
+                    })
+    except Exception:
+        pass  # Non-critical, skip on error
+
     return {
         "total_return": round(total_return, 4),
         "sharpe_ratio": round(sharpe, 3),
         "sortino_ratio": round(sortino, 3),
+        "calmar_ratio": calmar,
         "max_drawdown": round(max_drawdown_pct, 3),
         "win_rate": round(win_rate, 2),
         "total_trades": total_trades,
         "profit_factor": round(profit_factor, 3),
+        "avg_win_pct": avg_win,
+        "avg_loss_pct": avg_loss,
+        "payoff_ratio": payoff_ratio,
+        "max_consecutive_wins": max_consecutive_wins,
+        "max_consecutive_losses": max_consecutive_losses,
+        "var_95": var_95,
+        "expected_shortfall": expected_shortfall,
+        "recovery_factor": recovery_factor,
+        "monthly_returns": monthly_returns,
         "equity_curve": _downsample_equity(equity_curve, 200),
         "trade_log": trade_log,
         "final_equity": round(equity, 4),
