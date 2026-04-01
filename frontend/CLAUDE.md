@@ -16,7 +16,8 @@ npm run analyze      # Bundle analysis (ANALYZE=true)
 - **Styling**: Tailwind CSS 4 (OKLCH color space, CSS custom properties)
 - **State**: SWR (auto-refetch, deduping) + React Context
 - **Auth**: HTTP-only cookies + CSRF token validation
-- **Testing**: Jest (unit) + Playwright (E2E, 14 spec files)
+- **Charting**: TradingView Charting Library (private plugin, BinanceDatafeed)
+- **Testing**: Jest (unit) + Playwright (E2E)
 - **Fonts**: Inter (body), JetBrains Mono (code), Outfit (display)
 - **i18n**: 6 languages (en, tr, th, ar-RTL, ru, zh)
 - **Monitoring**: Sentry (PII-safe)
@@ -40,27 +41,31 @@ app/
     strategies/            # Strategy builder (prompt → AI code)
     swarm/                 # AI agent swarm dashboard
   auth/                    # Login, register, forgot password, 2FA
-  blog/                    # Blog/content (SEO)
-  education/               # Education hub (academy, arena, games, school)
   pricing/                 # Subscription plans
   how-it-works/            # Product explainer
+  features/                # Feature showcase
   api/                     # API routes (BFF proxy pattern)
     [...proxy]/            # Catch-all proxy to .NET backend
-    swarm/, bot/, chat/    # Specific route handlers
+    binance/               # Multi-mirror Binance REST proxy (price, klines, exchangeInfo)
+    bot/, chat/, swarm/    # Specific route handlers
+    strategies/            # AI strategy CRUD + generate + backtest
+    smc-scanner/           # SMC pattern scanning
   layout.tsx               # Root layout (I18n, Analytics, CookieConsent providers)
   page.tsx                 # Landing page
   globals.css              # Design tokens + animations
-  middleware.ts            # CORS bridge for /api/cowork/*
 
-components/                # 24+ subdirectories
+components/
   ui/                      # Base UI components (shadcn-style)
+  chart/                   # TVChartContainer (TradingView wrapper)
   landing/                 # Landing page sections
   layout/                  # SiteNav, SiteFooter, Sidebar
   swarm/                   # Agent swarm dashboard components
   bot/                     # Bot management UI
-  trading/                 # Charts, signals, indicators
-  education/               # Academy, arena, games
+  trading/                 # Charts, signals, indicators, DrawdownGauge
   admin/                   # Admin panel components
+  dashboard/               # Widget grid + 6 widgets
+  strategy/                # Strategy builder components
+  marketplace/             # Marketplace UI
 
 contexts/
   SwarmWebSocketContext    # Agent health, signals, kill switch, toasts
@@ -74,8 +79,6 @@ hooks/
   useBinanceKline()        # Kline/candlestick WebSocket stream with auto-reconnect
   useBotEvents()           # Bot lifecycle events via SSE (EventSource)
   useUser()                # SWR hook for authenticated user data (deduping)
-  useCoinBalance()         # u2Coin wallet balance (polls every 30s)
-  useActiveBets()          # Active predictions + bot bets from u2coin system
   useSMCScanner()          # Smart Money Concepts scanner signals
   useCorrelationMatrix()   # Top 5 crypto pair correlations
   useWebSocket()           # Generic low-level WebSocket with reconnect (base hook)
@@ -84,20 +87,16 @@ lib/
   auth.ts                  # signIn, signUp, getMe, signOut, refresh
   fetcher.ts               # fetcher<T>(), postApi<T>(), patchApi<T>(), deleteApi<T>()
   design-tokens.ts         # Brand colors, spacing, radius, typography (synced with CSS vars)
-  game-engine.ts           # XP system, daily limits, game IDs, localStorage
   i18n/                    # 6-language translation system (122KB translations)
   analytics.ts             # Sentry + custom analytics
   swarm.ts                 # SwarmStatus, TradingSignal fetch functions
-  u2coin-api.ts            # getActivePredictions(), getActiveBotBets(), getWalletBalance()
-  u2coin-types.ts          # Prediction, BotBet, WalletBalance types
   notifications.ts         # notifySignal() and notification helpers
-  pexels.ts                # Pexels API query catalogs
-  blog-data.ts             # Blog post metadata
-  phaser/                  # Phaser game engine + 8 game scenes
-  rooster-world/           # Rooster World MMORPG (14+ files: breeding, battles, clans)
+  tradingview/             # TradingView Charting Library integration
+    datafeed.ts            # BinanceDatafeed (IBasicDataFeed) — REST + WS
+    index.ts               # Barrel export
 
 types/                     # Shared TypeScript type definitions
-e2e/                       # 14 Playwright spec files
+e2e/                       # Playwright spec files
 __tests__/                 # Jest unit tests
 ```
 
@@ -123,9 +122,9 @@ __tests__/                 # Jest unit tests
 ## Auth & Plan Gating
 ```tsx
 const { user, isPro, planCode } = useUser();
-// free: 3 strategy/day, 3 backtest/day, 3 predictions/day
-// pro: unlimited backtest + paper trade, 20 predictions/day
-// premium: live trade bot, unlimited predictions
+// free: 3 strategy/day, 3 backtest/day
+// pro: unlimited backtest + paper trade
+// premium: live trade bot, unlimited strategies
 ```
 - HTTP-only cookies (XSS-safe)
 - CSRF token on POST/PATCH/DELETE (double-submit cookie)
@@ -145,31 +144,16 @@ deleteApi<T>(url)                  // DELETE with CSRF
 - AI Engine: proxied through backend or `/api/` BFF routes
 - Error class: `ApiError` with status + message
 
-### BFF API Routes (19 routes)
+### BFF API Routes
 | Route | Purpose |
 |-------|---------|
 | `/api/[...proxy]` | Catch-all → .NET backend |
-| `/api/academy` | AI Engine → education content |
-| `/api/binance` | Multi-mirror Binance REST proxy |
+| `/api/binance` | Multi-mirror Binance REST proxy (price, klines, exchangeInfo, tickers) |
 | `/api/bot` | AI Engine → bot status, start/stop, scan |
-| `/api/chat` | Claude + Gemini AI chat (Dr. Wave) |
-| `/api/cowork/positions` | COWORK bridge → bot positions |
-| `/api/cowork/prices` | COWORK bridge → live BTC/ETH prices |
-| `/api/cowork/signals` | COWORK bridge → active signals |
-| `/api/dr-wave` | Dr. Wave mentor (Gemini + Anthropic) |
-| `/api/images` | Pexels API proxy |
-| `/api/marketing` | AI Engine → marketing/analytics |
-| `/api/meshy` | Meshy.ai 3D model generation |
-| `/api/newsletter/subscribe` | Email capture (rate limited) |
-| `/api/predictions` | AI Engine → price predictions |
-| `/api/rooster-world/[...path]` | Backend proxy → Rooster World game |
+| `/api/chat` | Claude + Gemini AI chat |
 | `/api/smc-scanner` | AI Engine → SMC scanner |
 | `/api/strategies` | AI Engine → strategy CRUD + generate + backtest |
 | `/api/swarm` | AI Engine → swarm signals, status |
-| `/api/u2coin` | AI Engine → u2coin economy |
-
-### Middleware
-- `middleware.ts` — COWORK.ARMY CORS bridge for `/api/cowork/*` (preflight + header injection)
 
 ### Additional Pages (not in route groups)
 - `/demo` — Demo trading ($10K virtual balance)
@@ -177,7 +161,6 @@ deleteApi<T>(url)                  // DELETE with CSRF
 - `/onboarding` — 4-step setup wizard
 - `/status` — System status dashboard
 - `/privacy-policy`, `/terms-of-service` — Legal pages
-- `/education/*` — 21 subroutes (academy lessons, arena, games, kids, school, wallet)
 
 ## Internationalization (i18n)
 - 6 languages: `en`, `tr`, `th`, `ar` (RTL), `ru`, `zh`
@@ -200,7 +183,6 @@ deleteApi<T>(url)                  // DELETE with CSRF
 - Follow design system exactly — no custom colors outside token set
 - All pages SSR-safe — no `window`/`localStorage` at top level
 - Use `"use client"` directive only where needed
-- u2coin is virtual currency — always "sanal para" / "oyun parasi"
 - Keep bundle size in check — dynamic imports for heavy components
 - Prefer `Edit` over full file rewrites for existing components
 - SWR for data fetching (not raw useEffect + fetch)
@@ -235,18 +217,26 @@ Available utility classes:
 ## Contextual CSS Palettes (globals.css :root)
 ```css
 /* Landing cinematic */  --u2-hero-gradient-start/mid/end, --u2-hero-glow, --u2-hero-accent
-/* Education warm */     --u2-edu-surface, --u2-edu-accent, --u2-edu-warm, --u2-edu-fun
 /* Trading pro */        --u2-trade-surface, --u2-trade-grid, --u2-trade-bullish/bearish
 ```
 
-## Recent Additions (Phase 0-1 Redesign)
-- `lib/design-tokens.ts` — TS constants: colors, spacing, radius, typography, effects, tw class helpers
-- `components/shared/GlassCard.tsx` — Reusable glassmorphism card wrapper (server component)
-- `components/trading/RiskGauge.tsx` → `DrawdownGauge` — Radial SVG arc for bot drawdown (ARIA role="meter")
-- Landing page: SocialProofStrip (hero), cta-glow animation, NewsletterCapture + RiskDisclaimer wired
-- Bot page: live drawdown fetch, glassmorphism panels, DrawdownGauge in header
-- Signals page: confidence range slider (0-100%), staggered fade-in, signal count badge
-- Dashboard: sparkline SVG in account card, glow hover on trades table, useId() gradient IDs
+## TradingView Charting Library Integration
+
+```typescript
+// Usage — always dynamic import with ssr: false
+import dynamic from "next/dynamic";
+const TVChart = dynamic(
+  () => import("@/components/chart/TVChartContainer").then(m => m.TVChartContainer),
+  { ssr: false }
+);
+<TVChart symbol="BTCUSDT" interval="60" />
+```
+
+- **Datafeed**: `lib/tradingview/datafeed.ts` (BinanceDatafeed — IBasicDataFeed)
+- **REST**: `/api/binance?action=klines` for historical data
+- **WebSocket**: `wss://stream.binance.com:9443/ws/{symbol}@kline_{interval}` for real-time
+- **Setup**: Private library → `npm run setup:charting-library` (copies to `public/static/charting_library/`)
+- **15 resolutions**: 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1D, 3D, 1W, 1M
 
 ## API Route Template
 ```typescript
@@ -259,8 +249,6 @@ const AI_ENGINE_URL = process.env.AI_ENGINE_URL ||
 ```
 
 ## DOKUNMA (Baska terminal'in sorumlulugunda)
+
 - `ai-engine/` → AI-ENGINE terminal'i
 - `backend/` → BACKEND terminal'i
-- `games/` → GAMES terminal'i
-- `school/` → SCHOOL terminal'i
-- `office/` → Supervisor sistemi
