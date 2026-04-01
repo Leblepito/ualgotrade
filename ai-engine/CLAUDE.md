@@ -10,12 +10,12 @@ cd ai-engine && python -m pytest tests/ -x --tb=short       # Run tests
 - **Framework**: FastAPI 0.115+ / Uvicorn
 - **Language**: Python 3.12
 - **Database**: PostgreSQL via asyncpg (async pool singleton)
-- **AI/LLM**: Google Gemini (Dr. Wave tutor) + OpenAI + Anthropic (Claude) SDKs
+- **AI/LLM**: OpenAI + Anthropic (Claude) SDKs
 - **Trading**: Binance REST + WebSocket, numpy/pandas
 - **Scheduling**: APScheduler (scan 60s, risk 5s, heartbeat 30s, nightly optimization)
 - **Observability**: Structlog (JSON) + Sentry + Prometheus
 - **Security**: RestrictedPython sandbox, Fernet AES-256 encryption
-- **Notifications**: Telegram bot (long-polling) + Discord
+- **Notifications**: Telegram bot (long-polling)
 - **Deploy**: Railway (Docker standalone)
 
 ## Project Structure
@@ -27,8 +27,7 @@ src/
   api/
     router.py                # Main API router aggregator
     rate_limit.py            # SlowAPI + DailyRateLimiter (plan-based)
-    marketing_router.py      # Marketing/SEO endpoints
-    endpoints/               # 16 route modules:
+    endpoints/               # Route modules:
       health.py              #   /health, /ping, /readiness
       signals.py             #   Signal scanning & retrieval
       agents.py              #   Agent status & heartbeats
@@ -36,16 +35,12 @@ src/
       setups.py              #   EW+SMC setup scanner + hedge router
       bot_deploy.py          #   Bot start/stop/status/config/wallet/positions
       execution.py           #   Orders, positions, emergency stop
-      education.py           #   Academy, u2coin, predictions, modules, quiz
       strategies.py          #   LLM strategy generation + backtest
       indicators.py          #   MACD, RSI divergence, multi-TF analysis
-      drwave.py              #   Dr. Wave AI Tutor (ask/hint/explain)
-      copy_trade.py          #   Copy-trade leader analysis + signal generation
-      learning.py            #   AI learning insights + performance metrics
       admin.py               #   Admin operations, weight management
       smc_scanner.py         #   SMC pattern scanning
       daily_analysis.py      #   Daily market analysis
-  agents/                    # AI Agent Swarm (5 trading + 6 marketing)
+  agents/                    # AI Agent Swarm (6 trading agents)
     base_agent.py            # Abstract base: heartbeat, memory, feedback
     orchestrator.py          # PrimeOrchestrator: coordinates scan cycles
     alpha_scout.py           # Sentiment hunter (RSS + NLP)
@@ -54,7 +49,6 @@ src/
     quant_lab.py             # Nightly optimizer, agent accuracy analysis
     hedge_agent.py           # Defensive hedge strategies
     signal_team.py           # Multi-agent signal consensus
-    marketing/               # SEO, content, localization, analytics, social media agents
   core/
     decision_engine.py       # Consensus: 70% supermajority + performance-based weights
     message_bus.py           # Async pub/sub (dead-letter queue, throttling, 20+ topics)
@@ -94,24 +88,12 @@ src/
     code_validator.py        # RestrictedPython LLM code sandbox
     sandbox_runner.py        # LLM code execution sandbox
     llm_strategy.py          # AI strategy code generation
-    academy_service.py       # Education: lesson tracking, XP/u2coin (5 lessons)
-    education_content_service.py # Module/lesson registry + quiz (5 modules, 14 lessons)
-    drwave_service.py        # Dr. Wave AI Tutor (Gemini + 20-concept template fallback)
-    copy_trade_service.py    # Copy-trade: leader analysis (Sharpe, risk score) + signal gen
-    learning_insights_service.py # AI learning: confidence scoring, pattern aggregation
-    u2coin_service.py        # u2coin balance, credit/debit, XP->coin conversion
-    prediction_service.py    # Prediction arena + binary betting pools (95/5 split)
-    shared_wallet.py         # Shared wallet management
     backtest_engine.py       # Strategy backtesting
     combined_backtest.py     # Multi-strategy combined backtest
     signal_engine.py         # Signal generation engine
     smc_engine.py            # SMC pattern detection engine
     funding_rate.py          # Funding rate monitoring
-    content_generator.py     # AI blog/content generation
     notification_service.py  # Multi-channel notifications
-    discord_notifier.py      # Discord webhook notifications
-    cowork_bridge.py         # COWORK 3D office bridge (ireska.com)
-    uptime_monitor.py        # Health checks + Telegram alerts
     trade_feedback.py        # trade.closed -> ualgo_trade_history + signal.outcome
     trade_learning.py        # Stop-loss analysis -> ualgo_trade_lessons + recommendations
   indicators/
@@ -127,7 +109,7 @@ src/
     market_regime.py         # ADX-based regime (trending/ranging/transition)
   models/                    # Pydantic: Signal, Trade, Position, OrderSeal, etc.
   tasks/                     # APScheduler: scan_loop.py, scheduler.py
-tests/                       # 60 test files, 773+ tests (pytest-asyncio)
+tests/                       # Test files (pytest-asyncio)
 ```
 
 ## AI Agent Swarm
@@ -146,7 +128,7 @@ PrimeOrchestrator (The Brain)
 2. **70% supermajority**: approve_count / voting_agents >= 0.70, minimum 2 non-abstaining voters
 3. **Risk sentinel hard-veto**: confidence > 0.7 -> signal rejected regardless of votes
 
-## API Endpoints (70+)
+## API Endpoints
 | Category | Endpoint | Method | Purpose |
 |----------|----------|--------|---------|
 | **Health** | `/health` | GET | Service health + agent heartbeats |
@@ -173,21 +155,6 @@ PrimeOrchestrator (The Brain)
 | **Indicators** | `/indicators/macd/{symbol}` | GET | MACD + crossover detection |
 | | `/indicators/rsi-divergence/{symbol}` | GET | RSI divergence + pivots |
 | | `/indicators/multi-timeframe/{symbol}` | GET | Multi-TF consensus |
-| **Dr. Wave** | `/drwave/ask` | POST | AI tutor answer (10/min) |
-| | `/drwave/hint` | POST | 3-level progressive hint |
-| | `/drwave/explain/{concept}` | GET | 20+ concept explanations |
-| **Copy-Trade** | `/copy-trade/analyze-leader/{user_id}` | POST | Sharpe, risk score 1-10 |
-| | `/copy-trade/generate-signal` | POST | Leader->follower signal |
-| **Learning** | `/learning/insights/{symbol}` | GET | Pattern insights |
-| | `/learning/performance` | GET | Agent accuracy metrics |
-| **Education** | `/education/modules` | GET | 5 education modules |
-| | `/education/modules/{id}/lessons` | GET | Lessons + quiz |
-| | `/education/quiz/evaluate` | POST | Quiz scoring |
-| | `/education/progress/{user_id}` | GET | Module progress |
-| | `/education/u2coin/*` | GET/POST | u2Coin economy |
-| | `/education/academy/*` | GET/POST | Lesson tracking |
-| | `/education/predictions/*` | GET/POST | Prediction arena |
-| | `/education/leaderboard/{period}` | GET | Arena leaderboard |
 | **Strategies** | `/strategies/generate` | POST | AI strategy generation |
 | | `/strategies/{id}/backtest` | POST | Run backtest |
 | | `/strategies/{id}` | GET/PUT/DELETE | Strategy CRUD |
@@ -200,11 +167,10 @@ PrimeOrchestrator (The Brain)
 - **Rate limiting**: SlowAPI (60 req/min default) + DailyRateLimiter (free=3, pro=50, premium=999)
 - **Sidecar auth**: `X-Internal-Secret` header on all internal service calls
 - **Kill switch**: DB-persisted (`ualgo_kill_switch_state`), checked before every trade
-- **Max risk/trade**: 2%, enforced in `risk_sentinel.py` + `copy_trade_service.py`
+- **Max risk/trade**: 2%, enforced in `risk_sentinel.py`
 - **Max 25% per asset**: enforced with existing exposure check
 - **Reconciler is idempotent** -- never recreates existing orders
 - **Withdraw permission rejection** -- API keys with withdraw perms rejected
-- **Gemini API key**: sent via `x-goog-api-key` header (never in URL)
 
 ## Bot Safety Invariants (13 madde -- KRITIK)
 1. Kill switch DB'de persist -- process restart'ta kaybolmaz
@@ -238,16 +204,13 @@ PrimeOrchestrator (The Brain)
 | `bot_trade` | Live position tracking |
 | `ualgo_order` | Order records |
 | `ualgo_position` | Position state |
-| `academy_progress` | Lesson completion + quiz scores |
 
 ## Startup Sequence (main.py lifespan)
 1. DB pool connect + load kill switch + load agent weights + load performance weights
 2. Register trade feedback/learning handlers on MessageBus
 3. Start APScheduler (scan 60s, risk 5s, heartbeat 30s, nightly)
 4. Start Telegram bot (long-polling)
-5. Start uptime monitor
-6. Auto-restart EWSMCBot from `/tmp/bot_last_config.json`
-7. Start COWORK bridge (ireska.com 3D visualization)
+5. Auto-restart EWSMCBot from `/tmp/bot_last_config.json`
 
 ## MessageBus Event Flow
 ```
@@ -270,7 +233,6 @@ U2ALGO_BINANCE_TRADE_API_SECRET  -- Trading secret (encrypted)
 U2ALGO_BINANCE_TESTNET=true      -- Testnet mode
 U2ALGO_TELEGRAM_BOT_TOKEN        -- Telegram bot
 U2ALGO_TELEGRAM_CHAT_ID          -- Notification chat
-U2ALGO_GEMINI_API_KEY            -- Google Gemini (Dr. Wave tutor)
 U2ALGO_SCAN_INTERVAL_SECONDS=60  -- Scan frequency
 U2ALGO_RISK_CHECK_INTERVAL_SECONDS=5
 OPENAI_API_KEY                   -- GPT models
@@ -282,7 +244,7 @@ INTERNAL_SECRET                  -- X-Internal-Secret auth
 
 ## Testing
 ```bash
-pytest                          # All tests (48 files, 576+ tests)
+pytest                          # All tests
 pytest tests/ -v                # Verbose
 pytest tests/ -k "test_bot"     # Filter
 pytest --asyncio-mode=auto      # Async (default)
@@ -306,6 +268,3 @@ pytest --asyncio-mode=auto      # Async (default)
 ## DOKUNMA (Baska terminal'in sorumlulugunda)
 - `frontend/` → FRONTEND terminal'i
 - `backend/` → BACKEND terminal'i
-- `games/` → GAMES terminal'i
-- `school/` → SCHOOL terminal'i
-- `office/` → Supervisor sistemi

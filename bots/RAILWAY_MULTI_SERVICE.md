@@ -28,10 +28,10 @@ github-repo/
 | Healthcheck Path | `/` |
 | Healthcheck Timeout | 60 |
 | Restart Policy | ON_FAILURE (5) |
-| Domain | `ireska.com`, `www.ireska.com` |
+| Domain | `u2algo.com`, `www.u2algo.com` |
 | Private Network | `frontend.railway.internal` |
 
-*(Bunlar zaten screenshot'taki ayarlar — değiştirme)*
+*(Mevcut ayarlar — değiştirme)*
 
 ---
 
@@ -58,7 +58,7 @@ TRADING_MODE=paper
 BOT_SYMBOLS=BTC/USDT,ETH/USDT
 BOT_TIMEFRAME=1h
 ANALYSIS_INTERVAL=900
-CORS_ORIGINS=https://ireska.com,https://u2algo.com,http://localhost:3000
+CORS_ORIGINS=https://u2algo.com,https://www.u2algo.com,http://localhost:3000
 API_SECRET_KEY=rastgele-64-char
 LOG_LEVEL=INFO
 DATABASE_URL=${{Postgres.DATABASE_URL}}
@@ -110,7 +110,7 @@ Frontend'den bot API'ye 2 yol var:
 
 **Yol A — Public Domain (basit, önerilen):**
 ```
-ireska.com → HTTPS → bot.u2algo.com/api/v1/signals
+u2algo.com → HTTPS → bot.u2algo.com/api/v1/signals
 ```
 CORS ayarları zaten yapıldı.
 

@@ -48,7 +48,7 @@ Her service kendi Root Directory'sini kullanır:
 
 ```
 Railway Projesi
-├── frontend        → Root: /frontend          → ireska.com
+├── frontend        → Root: /frontend          → u2algo.com
 ├── ew-smc-trader   → Root: /bots/ew-smc-trader → bot.u2algo.com
 ├── hedge-bot       → Root: /bots/hedge-bot     → hedge.u2algo.com
 ├── arbitrage-bot   → Root: /bots/arbitrage-bot → arb.u2algo.com
