@@ -42,6 +42,7 @@ export function useBinanceStream(symbols: string[]) {
   const staleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const symbolsRef = useRef(symbols);
   const lastMessageRef = useRef<number>(0);
+  const connectRef = useRef<() => void>(() => {});
 
   // Keep symbols ref in sync
   symbolsRef.current = symbols;
@@ -140,17 +141,19 @@ export function useBinanceStream(symbols: string[]) {
       if (reconnectCountRef.current < MAX_RECONNECTS) {
         const delay = getBackoffDelay(reconnectCountRef.current);
         reconnectCountRef.current += 1;
-        reconnectTimerRef.current = setTimeout(connect, delay);
+        reconnectTimerRef.current = setTimeout(() => connectRef.current(), delay);
       }
     };
   }, [cleanup, resetStaleTimer]);
+
+  connectRef.current = connect;
 
   // Reconnect on browser online event
   useEffect(() => {
     const handleOnline = () => {
       if (symbolsRef.current.length > 0 && !wsRef.current) {
         reconnectCountRef.current = 0;
-        connect();
+        connectRef.current();
       }
     };
 
@@ -164,7 +167,7 @@ export function useBinanceStream(symbols: string[]) {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, [connect]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Connect/reconnect when symbols change
   useEffect(() => {
@@ -173,7 +176,7 @@ export function useBinanceStream(symbols: string[]) {
       setStatus("disconnected");
       return;
     }
-    connect();
+    connectRef.current();
     return cleanup;
   }, [symbols.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 

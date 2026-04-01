@@ -146,7 +146,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────
   games:
     needs: changes
-    if: needs.changes.outputs.games == 'true' || github.ref == 'refs/heads/main'
+    if: needs.changes.outputs.games == 'true' && false  # Disabled: games/ has no package.json yet
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -167,7 +167,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────
   school:
     needs: changes
-    if: needs.changes.outputs.school == 'true' || github.ref == 'refs/heads/main'
+    if: needs.changes.outputs.school == 'true' && false  # Disabled: school/ has no package.json yet
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -213,7 +213,7 @@ jobs:
   # DEPLOY — Railway (main only, after all checks pass)
   # ──────────────────────────────────────────────────────────────
   deploy:
-    needs: [frontend, backend, ai-engine, games, school, security]
+    needs: [frontend, backend, ai-engine, security]
     if: |
       always() &&
       github.ref == 'refs/heads/main' &&
@@ -239,13 +239,5 @@ jobs:
         run: railway up --service frontend --detach
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-      - name: Deploy Games
-        if: needs.games.result == 'success'
-        run: railway up --service games --detach
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-      - name: Deploy School
-        if: needs.school.result == 'success'
-        run: railway up --service school --detach
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      # Games and School deploy disabled — no package.json yet
+      # Re-enable when these services have proper project setup
