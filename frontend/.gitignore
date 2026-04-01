@@ -40,8 +40,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# 3D models (generated via Meshy.ai, too large for git)
-/public/models/rooster-world/**/*.glb
+# TradingView Charting Library (private/licensed — NOT committed to git)
+/public/static/charting_library/
+/public/static/datafeeds/
 
 # Playwright
 /test-results/

@@ -12,7 +12,8 @@
     "test:watch": "jest --watch",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "test:e2e:headed": "playwright test --headed"
+    "test:e2e:headed": "playwright test --headed",
+    "setup:charting-library": "bash scripts/setup-charting-library.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.18.0",

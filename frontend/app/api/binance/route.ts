@@ -67,14 +67,23 @@ export async function GET(request: NextRequest) {
         return NextResponse.json(data);
       }
 
+      case "exchangeInfo": {
+        const data = await fetchFromBinance("/api/v3/exchangeInfo", { symbol });
+        if (!data) {
+          return NextResponse.json({ error: "All Binance mirrors failed" }, { status: 503 });
+        }
+        return NextResponse.json(data);
+      }
+
       case "klines": {
         const interval = request.nextUrl.searchParams.get("interval") || "1h";
         const limit = request.nextUrl.searchParams.get("limit") || "100";
-        const data = await fetchFromBinance("/api/v3/klines", {
-          symbol,
-          interval,
-          limit,
-        });
+        const startTime = request.nextUrl.searchParams.get("startTime");
+        const endTime = request.nextUrl.searchParams.get("endTime");
+        const params: Record<string, string> = { symbol, interval, limit };
+        if (startTime) params.startTime = startTime;
+        if (endTime) params.endTime = endTime;
+        const data = await fetchFromBinance("/api/v3/klines", params);
         if (!data) {
           return NextResponse.json({ error: "All Binance mirrors failed" }, { status: 503 });
         }
