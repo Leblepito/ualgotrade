@@ -31,10 +31,13 @@ COPY --from=build /app/publish .
 # Copy database migration SQL files from build stage
 COPY --from=build /src/database/postgres/ /app/database/postgres/
 
+# Diagnostic startup script — captures crash output
+RUN printf '#!/bin/sh\necho "[CONTAINER] pwd=$(pwd) files=$(ls *.dll 2>/dev/null | wc -l) PORT=${PORT:-unset}"\necho "[CONTAINER] Starting dotnet FinancePlatform.API.dll ..."\nexec dotnet FinancePlatform.API.dll 2>&1\n' > /app/start.sh && chmod +x /app/start.sh
+
 # Railway sets PORT dynamically; Program.cs reads it and calls UseUrls().
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV DOTNET_RUNNING_IN_CONTAINER=true
 ENV DOTNET_EnableDiagnostics=0
 EXPOSE 8080
 
-ENTRYPOINT ["dotnet", "FinancePlatform.API.dll"]
+ENTRYPOINT ["/app/start.sh"]
