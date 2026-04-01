@@ -65,6 +65,13 @@ class Settings(BaseSettings):
     high_volatility_atr_pct: float = 0.03
     low_volatility_atr_pct: float = 0.01
 
+    # Redis + ARQ
+    redis_url: str = "redis://localhost:6379/0"
+    arq_max_jobs: int = 4
+    arq_job_timeout: int = 35
+    arq_result_ttl: int = 3600
+    use_arq_queue: bool = True  # Feature flag: False = fallback to sync
+
     # Internal auth
     ai_engine_secret: str = ""
 

@@ -12,11 +12,17 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from src.api.rate_limit import limiter
+from src.config import settings
 from src.services.db import db_pool
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+def _get_user_id(request: Request) -> str:
+    """Extract user ID from request state (set by auth middleware)."""
+    return getattr(request.state, "user_id", "") or request.headers.get("x-user-id", "")
 
 
 # ---------------------------------------------------------------------------
@@ -315,11 +321,9 @@ async def delete_strategy(strategy_id: str, user_id: str = Query(...)):
 
 
 @router.post("/{strategy_id}/backtest")
-@limiter.limit("10/minute")
+@limiter.limit("100/minute")
 async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest):
-    """Run a backtest for the given strategy."""
-    from src.services.backtest_engine import run_backtest as engine_run
-
+    """Queue a backtest for async execution (or run sync if ARQ unavailable)."""
     strategy = await db_pool.fetchrow(
         "SELECT * FROM strategies WHERE id = $1",
         strategy_id,
@@ -348,6 +352,32 @@ async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest
 
     if start_dt >= end_dt:
         raise HTTPException(status_code=422, detail="start_date must be before end_date")
+
+    user_id = _get_user_id(request)
+
+    # --- ARQ async queue path ---
+    arq_pool = getattr(request.app.state, "arq_pool", None)
+    if arq_pool and settings.use_arq_queue:
+        job = await arq_pool.enqueue_job(
+            "backtest_strategy",
+            strategy_code=python_code,
+            symbol=body.symbol,
+            timeframe=body.timeframe,
+            start_date=start_dt.isoformat(),
+            end_date=end_dt.isoformat(),
+            user_id=user_id or "",
+            _queue_name="u2algo:backtest",
+        )
+        return {
+            "task_id": job.job_id,
+            "strategy_id": strategy_id,
+            "status": "queued",
+            "status_url": f"/backtest/task/{job.job_id}",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+    # --- Sync fallback (ARQ unavailable) ---
+    from src.services.backtest_engine import run_backtest as engine_run
 
     try:
         result = await engine_run(
@@ -391,7 +421,6 @@ async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest
             result.get("execution_time_ms"),
             now,
         )
-        # Update strategy status to 'backtested'
         await db_pool.execute(
             "UPDATE strategies SET status='backtested', updated_at=$2 WHERE id=$1",
             strategy_id,
@@ -408,6 +437,47 @@ async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest
         **result,
         "created_at": now.isoformat(),
     }
+
+
+@router.get("/backtest/task/{task_id}")
+async def get_backtest_task_status(request: Request, task_id: str):
+    """Poll backtest task progress. Returns status + result when complete."""
+    from arq.jobs import Job
+
+    arq_pool = getattr(request.app.state, "arq_pool", None)
+    if not arq_pool:
+        raise HTTPException(status_code=503, detail="Task queue unavailable")
+
+    job = Job(task_id, redis=arq_pool)
+    info = await job.info()
+
+    if info is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    status_map = {
+        "deferred": "queued",
+        "queued": "queued",
+        "in_progress": "running",
+        "complete": "complete",
+        "not_found": "not_found",
+    }
+    status = status_map.get(info.status, info.status)
+
+    response: dict = {
+        "task_id": task_id,
+        "status": status,
+    }
+
+    if status == "complete":
+        response["result"] = info.result
+    elif status == "running":
+        response["started_at"] = info.enqueue_time.isoformat() if info.enqueue_time else None
+
+    if info.success is False:
+        response["status"] = "failed"
+        response["error"] = str(info.result) if info.result else "Unknown error"
+
+    return response
 
 
 @router.post("/{strategy_id}/optimize")

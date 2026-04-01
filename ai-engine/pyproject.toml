@@ -30,6 +30,8 @@ dependencies = [
     "RestrictedPython>=7.1",
     "cryptography>=44.0",
     "python-multipart>=0.0.6",
+    "arq>=0.26.0",
+    "redis>=5.0.0",
 ]
 
 [project.optional-dependencies]
