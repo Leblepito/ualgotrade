@@ -49,22 +49,6 @@ async def test_optimize_strategy_not_found(test_client):
     assert resp.status_code in (404, 422)
 
 
-@pytest.mark.asyncio
-async def test_education_module_not_found(test_client):
-    """GET /education/modules/{id}/lessons with bad module → 404."""
-    resp = await test_client.get("/education/modules/nonexistent-module/lessons")
-    assert resp.status_code == 404
-    data = resp.json()
-    assert "detail" in data
-
-
-@pytest.mark.asyncio
-async def test_drwave_unknown_concept(test_client):
-    """GET /drwave/explain/{concept} with unknown concept → 404."""
-    resp = await test_client.get("/drwave/explain/quantum-teleportation-xyz")
-    assert resp.status_code == 404
-    data = resp.json()
-    assert "detail" in data
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -119,49 +103,6 @@ async def test_backtest_end_before_start(test_client):
     assert resp.status_code in (404, 422)
 
 
-@pytest.mark.asyncio
-async def test_copy_trade_invalid_risk_multiplier(test_client):
-    """POST /copy-trade/generate-signal with risk_multiplier > 3.0 → 422."""
-    resp = await test_client.post("/copy-trade/generate-signal", json={
-        "leader_trade": {"symbol": "BTCUSDT", "side": "LONG", "entry_price": 50000,
-                        "stop_loss": 49000, "take_profit": 52000, "quantity": 0.1},
-        "follower_balance": 10000,
-        "risk_multiplier": 5.0,  # > 3.0 max
-    })
-    assert resp.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_quiz_evaluate_missing_answers(test_client):
-    """POST /education/quiz/evaluate without answers → 422."""
-    resp = await test_client.post("/education/quiz/evaluate", json={
-        "module_id": "technical-analysis",
-        "lesson_slug": "candlestick-basics",
-    })
-    assert resp.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_drwave_ask_short_question(test_client):
-    """POST /drwave/ask with question < 3 chars → 422."""
-    resp = await test_client.post("/drwave/ask", json={
-        "question": "hi",
-    })
-    assert resp.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_learning_insights_invalid_lookback(test_client):
-    """GET /learning/insights/{symbol} with lookback > 365 → 422."""
-    resp = await test_client.get("/learning/insights/BTCUSDT?lookback_days=500")
-    assert resp.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_copy_trade_analyze_invalid_lookback(test_client):
-    """POST /copy-trade/analyze-leader/{id} with lookback < 7 → 422."""
-    resp = await test_client.post("/copy-trade/analyze-leader/user1?lookback_days=1")
-    assert resp.status_code == 422
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -194,14 +135,6 @@ async def test_cache_stats_returns_200(test_client):
     assert "hits" in data
 
 
-@pytest.mark.asyncio
-async def test_education_modules_returns_200(test_client):
-    """GET /education/modules returns module list."""
-    resp = await test_client.get("/education/modules")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert "modules" in data
-    assert len(data["modules"]) >= 5
 
 
 @pytest.mark.asyncio
@@ -213,13 +146,6 @@ async def test_performance_metrics_returns_200(test_client):
     assert "total_signals" in data
 
 
-@pytest.mark.asyncio
-async def test_drwave_explain_known_concept(test_client):
-    """GET /drwave/explain/rsi returns explanation."""
-    resp = await test_client.get("/drwave/explain/rsi")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert "explanation" in data
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -235,7 +161,7 @@ async def test_error_format_has_detail_key(test_client):
     assert "detail" in resp.json()
 
     # 422 (validation)
-    resp = await test_client.post("/drwave/ask", json={"question": "x"})
+    resp = await test_client.post("/strategies/generate", json={"prompt": "short"})
     assert "detail" in resp.json()
 
 

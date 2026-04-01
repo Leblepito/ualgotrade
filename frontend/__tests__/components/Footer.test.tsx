@@ -40,7 +40,6 @@ describe("Footer", () => {
     expect(screen.getByText("Indicators")).toBeInTheDocument();
     expect(screen.getByText("Backtest")).toBeInTheDocument();
     expect(screen.getByText("Signals")).toBeInTheDocument();
-    expect(screen.getByText("Education Hub")).toBeInTheDocument();
     expect(screen.getByText("Pricing")).toBeInTheDocument();
   });
 

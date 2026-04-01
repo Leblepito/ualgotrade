@@ -6,6 +6,7 @@ class MockEventSource {
   static instances: MockEventSource[] = [];
   url: string;
   onmessage: ((e: { data: string }) => void) | null = null;
+  onopen: (() => void) | null = null;
   onerror: (() => void) | null = null;
   closed = false;
 
@@ -33,7 +34,7 @@ describe("useBotEvents", () => {
   it("opens EventSource on mount", () => {
     renderHook(() => useBotEvents());
     expect(MockEventSource.instances).toHaveLength(1);
-    expect(MockEventSource.instances[0].url).toBe("/api/bot/events");
+    expect(MockEventSource.instances[0].url).toBe("/api/bot?action=events");
   });
 
   it("calls onEvent with parsed BotEvent on message", () => {
@@ -85,9 +86,9 @@ describe("useBotEvents", () => {
     // After onerror the hook should close the ES and schedule a reconnect
     expect(es.closed).toBe(true);
 
-    // Verify setTimeout was called with a 5000ms delay for reconnect
+    // Verify setTimeout was called with exponential backoff delay (1000ms first)
     const reconnectCall = setTimeoutSpy.mock.calls.find(
-      ([, delay]) => delay === 5000
+      ([, delay]) => delay === 1000
     );
     expect(reconnectCall).toBeDefined();
 

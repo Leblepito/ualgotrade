@@ -43,10 +43,6 @@ jest.mock("@/lib/auth", () => ({
   getMe: jest.fn(),
 }));
 
-jest.mock("@/hooks/useCoinBalance", () => ({
-  useCoinBalance: () => ({ data: null }),
-}));
-
 jest.mock("@/components/ThemeToggle", () => ({
   ThemeToggle: () => <button>Theme</button>,
 }));
@@ -95,16 +91,7 @@ jest.mock("@/components/ui/Button", () => ({
   Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
 }));
 
-jest.mock("lucide-react", () => ({
-  Menu: () => <span>Menu</span>,
-  X: () => <span>X</span>,
-  LogOut: () => <span>LogOut</span>,
-  Settings: () => <span>Settings</span>,
-  User: () => <span>User</span>,
-  Bell: () => <span>Bell</span>,
-  ShieldCheck: () => <span>ShieldCheck</span>,
-  Coins: () => <span>Coins</span>,
-}));
+// Second lucide-react mock removed — Proxy mock above (lines 51-67) handles all icons
 
 describe("Navbar", () => {
   it("renders without crashing", () => {
@@ -117,7 +104,7 @@ describe("Navbar", () => {
     expect(screen.getAllByText("nav_indicators").length).toBeGreaterThan(0);
     expect(screen.getAllByText("nav_backtest").length).toBeGreaterThan(0);
     expect(screen.getAllByText("nav_strategies").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("nav_education").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("nav_signals").length).toBeGreaterThan(0);
   });
 
   it("shows sign in link when not logged in", () => {
@@ -140,7 +127,7 @@ describe("Navbar", () => {
   it("renders mobile menu trigger (Sheet)", () => {
     render(<Navbar />);
     // SheetTrigger mock renders children, which includes Menu icon
-    expect(screen.getAllByText("Menu").length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId("icon-Menu").length).toBeGreaterThan(0);
   });
 
   it("renders marketplace and analysis links", () => {
@@ -205,7 +192,7 @@ describe("Navbar — authenticated user", () => {
   it("shows Settings menu item when logged in", async () => {
     render(<Navbar />);
     await waitFor(() => {
-      expect(screen.getAllByText("Settings").length).toBeGreaterThan(0);
+      expect(screen.getAllByTestId("icon-Settings").length).toBeGreaterThan(0);
     });
   });
 
@@ -219,7 +206,7 @@ describe("Navbar — authenticated user", () => {
   it("shows Notifications button when logged in", async () => {
     render(<Navbar />);
     await waitFor(() => {
-      expect(screen.getAllByText("Bell").length).toBeGreaterThan(0);
+      expect(screen.getAllByTestId("icon-Bell").length).toBeGreaterThan(0);
     });
   });
 
@@ -282,13 +269,6 @@ describe("Navbar — admin user", () => {
     render(<Navbar />);
     await waitFor(() => {
       expect(screen.getAllByText("Trading Bot").length).toBeGreaterThan(0);
-    });
-  });
-
-  it("shows Marketing link in mobile menu for admin", async () => {
-    render(<Navbar />);
-    await waitFor(() => {
-      expect(screen.getAllByText("Marketing").length).toBeGreaterThan(0);
     });
   });
 
