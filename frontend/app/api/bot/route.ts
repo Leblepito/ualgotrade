@@ -163,8 +163,18 @@ export async function GET(request: NextRequest) {
         });
         const closeData = await closeRes.json();
         return NextResponse.json(closeData);
-      } catch (e) {
-        return NextResponse.json({ error: "close-all failed", details: String(e) }, { status: 503 });
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
+        const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
+        return NextResponse.json(
+          {
+            error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
+            message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "close-all failed",
+            code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
+          },
+          { status: isTimeout ? 504 : 503 }
+        );
       }
     }
     case "events": {
@@ -207,11 +217,19 @@ export async function GET(request: NextRequest) {
 
     const data = await res.json();
     return NextResponse.json(data);
-  } catch (e) {
+  } catch (e: unknown) {
     console.error(`[api/bot] GET ${targetUrl}${path} failed:`, e);
+    const msg = e instanceof Error ? e.message : String(e);
+    const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
+    const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
     return NextResponse.json(
-      { error: "AI Engine unreachable", target: `${targetUrl}${path}`, details: String(e) },
-      { status: 503 },
+      {
+        error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
+        message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
+        code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
+        target: `${targetUrl}${path}`,
+      },
+      { status: isTimeout ? 504 : 503 },
     );
   }
 }
@@ -289,11 +307,19 @@ export async function POST(request: NextRequest) {
 
     const data = await res.json();
     return NextResponse.json(data);
-  } catch (e) {
+  } catch (e: unknown) {
     console.error(`[api/bot] POST ${postTargetUrl}${path} failed:`, e);
+    const msg = e instanceof Error ? e.message : String(e);
+    const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
+    const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
     return NextResponse.json(
-      { error: "AI Engine unreachable", target: `${postTargetUrl}${path}`, details: String(e) },
-      { status: 503 },
+      {
+        error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
+        message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
+        code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
+        target: `${postTargetUrl}${path}`,
+      },
+      { status: isTimeout ? 504 : 503 },
     );
   }
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit } from "@/lib/rate-limit";
 
 /**
  * Proxy to Binance REST API for initial data snapshots.
@@ -35,6 +36,10 @@ async function fetchFromBinance(path: string, params: Record<string, string>) {
 }
 
 export async function GET(request: NextRequest) {
+  const ip = request.headers.get("x-forwarded-for") || "unknown";
+  const rl = rateLimit(ip, { maxRequests: 120 });
+  if (!rl.allowed) return NextResponse.json({ error: "Rate limit exceeded", remaining: 0 }, { status: 429 });
+
   const action = request.nextUrl.searchParams.get("action") || "price";
   const symbol = request.nextUrl.searchParams.get("symbol") || "BTCUSDT";
 
@@ -103,10 +108,17 @@ export async function GET(request: NextRequest) {
       default:
         return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
     }
-  } catch (e) {
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
+    const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
     return NextResponse.json(
-      { error: "Binance API request failed", details: String(e) },
-      { status: 503 },
+      {
+        error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
+        message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
+        code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
+      },
+      { status: isTimeout ? 504 : 503 },
     );
   }
 }

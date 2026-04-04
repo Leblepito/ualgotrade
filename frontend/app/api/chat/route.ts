@@ -22,6 +22,13 @@ Example Format:
 [Myanmar Answer]
 `;
 
+/**
+ * Timeout strategy:
+ * - Anthropic SDK: native `timeout` option (30s) — uses AbortSignal internally
+ * - Google Generative AI SDK: does NOT support AbortSignal, so we use
+ *   Promise.race with a manual setTimeout (30s) as the standard workaround.
+ * Both paths enforce 30s max response time per CLAUDE.md spec.
+ */
 async function callClaude(message: string): Promise<string> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const anthropic = new Anthropic({
