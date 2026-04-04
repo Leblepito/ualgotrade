@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import useSWR from "swr";
 import { fetcher, ApiError } from "@/lib/fetcher";
-import { getAccessToken } from "@/lib/auth";
+import { getAccessToken, setAccessToken } from "@/lib/auth";
 import type { MeResult } from "@/lib/auth";
 
 /**
@@ -11,7 +12,6 @@ import type { MeResult } from "@/lib/auth";
  */
 export function useUser() {
   const { data, error, isLoading, mutate } = useSWR<MeResult>(
-    // Only fetch if we have a token
     getAccessToken() ? "/api/account/me" : null,
     fetcher,
     {
@@ -20,6 +20,24 @@ export function useUser() {
       dedupingInterval: 5000,
     },
   );
+
+  // Clear auth flag on 401 (cookie expired but localStorage flag lingered)
+  useEffect(() => {
+    if (error && (error as ApiError).status === 401) {
+      setAccessToken(null);
+    }
+  }, [error]);
+
+  // Cross-tab sync: re-validate when localStorage changes in another tab
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "fp_signed_in") {
+        mutate();
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [mutate]);
 
   return {
     user: data,

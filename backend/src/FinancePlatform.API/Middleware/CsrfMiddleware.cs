@@ -56,7 +56,7 @@ public class CsrfMiddleware
         {
             HttpOnly = false,  // JS needs to read it
             Secure = true,
-            SameSite = SameSiteMode.Strict,
+            SameSite = SameSiteMode.None,
             Path = "/",
         });
     }

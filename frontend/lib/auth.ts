@@ -34,7 +34,7 @@ const BASE = apiBaseUrl();
  */
 export function getAccessToken(): string | null {
   if (typeof window === "undefined") return null;
-  return window.sessionStorage.getItem("fp_signed_in") ? "__httponly__" : null;
+  return window.localStorage.getItem("fp_signed_in") ? "__httponly__" : null;
 }
 
 /**
@@ -43,8 +43,8 @@ export function getAccessToken(): string | null {
  */
 export function setAccessToken(token: string | null) {
   if (typeof window === "undefined") return;
-  if (token) window.sessionStorage.setItem("fp_signed_in", "1");
-  else window.sessionStorage.removeItem("fp_signed_in");
+  if (token) window.localStorage.setItem("fp_signed_in", "1");
+  else window.localStorage.removeItem("fp_signed_in");
   window.dispatchEvent(new CustomEvent("auth-change", { detail: { token } }));
 }
 

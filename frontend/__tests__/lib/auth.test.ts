@@ -34,7 +34,7 @@ function mockFetchResponse(status: number, body: unknown, ok?: boolean) {
 // ---------- setup / teardown ----------
 
 beforeEach(() => {
-  sessionStorage.clear();
+  localStorage.clear();
   jest.restoreAllMocks();
   global.fetch = jest.fn();
 });
@@ -47,7 +47,7 @@ describe("getAccessToken", () => {
   });
 
   it('returns "__httponly__" when session flag is set', () => {
-    sessionStorage.setItem("fp_signed_in", "1");
+    localStorage.setItem("fp_signed_in", "1");
     expect(getAccessToken()).toBe("__httponly__");
   });
 });
@@ -61,21 +61,21 @@ describe("setAccessToken", () => {
 
     setAccessToken("__httponly__");
 
-    expect(sessionStorage.getItem("fp_signed_in")).toBe("1");
+    expect(localStorage.getItem("fp_signed_in")).toBe("1");
     expect(handler).toHaveBeenCalledTimes(1);
 
     window.removeEventListener("auth-change", handler);
   });
 
   it("clears session flag when called with null", () => {
-    sessionStorage.setItem("fp_signed_in", "1");
+    localStorage.setItem("fp_signed_in", "1");
 
     const handler = jest.fn();
     window.addEventListener("auth-change", handler);
 
     setAccessToken(null);
 
-    expect(sessionStorage.getItem("fp_signed_in")).toBeNull();
+    expect(localStorage.getItem("fp_signed_in")).toBeNull();
     expect(handler).toHaveBeenCalledTimes(1);
 
     window.removeEventListener("auth-change", handler);
@@ -101,7 +101,7 @@ describe("signUp", () => {
     expect(url).toBe("/api/auth/signup");
     expect(opts.method).toBe("POST");
     expect(result).toEqual(authResult);
-    expect(sessionStorage.getItem("fp_signed_in")).toBe("1");
+    expect(localStorage.getItem("fp_signed_in")).toBe("1");
   });
 
   it("throws with error message on failure", async () => {
@@ -128,7 +128,7 @@ describe("signIn", () => {
     const result = await signIn("a@b.com", "pass123");
 
     expect(result).toEqual(authResult);
-    expect(sessionStorage.getItem("fp_signed_in")).toBe("1");
+    expect(localStorage.getItem("fp_signed_in")).toBe("1");
   });
 
   it("returns requires2FA and tempToken when 2FA is required", async () => {
@@ -139,7 +139,7 @@ describe("signIn", () => {
 
     expect(result).toEqual({ requires2FA: true, tempToken: "tmp-token-abc" });
     // Should NOT set session flag when 2FA is pending
-    expect(sessionStorage.getItem("fp_signed_in")).toBeNull();
+    expect(localStorage.getItem("fp_signed_in")).toBeNull();
   });
 
   it("throws on failure", async () => {
@@ -155,7 +155,7 @@ describe("signIn", () => {
 
 describe("signOut", () => {
   it("calls signout endpoint and clears session flag", async () => {
-    sessionStorage.setItem("fp_signed_in", "1");
+    localStorage.setItem("fp_signed_in", "1");
     (global.fetch as jest.Mock).mockReturnValue(mockFetchResponse(200, {}));
 
     await signOut();
@@ -163,7 +163,7 @@ describe("signOut", () => {
     expect(global.fetch).toHaveBeenCalledTimes(1);
     const [url] = (global.fetch as jest.Mock).mock.calls[0];
     expect(url).toBe("/api/auth/signout");
-    expect(sessionStorage.getItem("fp_signed_in")).toBeNull();
+    expect(localStorage.getItem("fp_signed_in")).toBeNull();
   });
 });
 
@@ -275,7 +275,7 @@ describe("refreshAccessToken", () => {
     const result = await refreshAccessToken();
 
     expect(result).toEqual(authResult);
-    expect(sessionStorage.getItem("fp_signed_in")).toBe("1");
+    expect(localStorage.getItem("fp_signed_in")).toBe("1");
   });
 
   it("throws on failure", async () => {
@@ -300,7 +300,7 @@ describe("validate2FA", () => {
     const result = await validate2FA("tmp-token", "123456");
 
     expect(result).toEqual(data);
-    expect(sessionStorage.getItem("fp_signed_in")).toBe("1");
+    expect(localStorage.getItem("fp_signed_in")).toBe("1");
     // setAccessToken dispatches once, then validate2FA dispatches again
     expect(handler).toHaveBeenCalled();
 
@@ -326,7 +326,7 @@ describe("validateBackupCode", () => {
     const result = await validateBackupCode("tmp-token", "backup-abc");
 
     expect(result).toEqual(data);
-    expect(sessionStorage.getItem("fp_signed_in")).toBe("1");
+    expect(localStorage.getItem("fp_signed_in")).toBe("1");
   });
 });
 
