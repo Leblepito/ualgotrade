@@ -365,7 +365,7 @@ public sealed class AuthService : IAuthService
         {
             HttpOnly = true,
             Secure = true,
-            SameSite = SameSiteMode.Strict,
+            SameSite = SameSiteMode.Lax,
             Path = "/",
             Expires = expiresAt.UtcDateTime
         });
@@ -378,7 +378,7 @@ public sealed class AuthService : IAuthService
         {
             HttpOnly = true,
             Secure = true,
-            SameSite = SameSiteMode.Strict,
+            SameSite = SameSiteMode.Lax,
             Path = "/"
         });
     }
@@ -389,8 +389,8 @@ public sealed class AuthService : IAuthService
         {
             HttpOnly = true,
             Secure = true,
-            SameSite = SameSiteMode.Strict,
-            Path = "/api",
+            SameSite = SameSiteMode.Lax,
+            Path = "/",
             MaxAge = maxAge,
         });
     }
@@ -401,8 +401,8 @@ public sealed class AuthService : IAuthService
         {
             HttpOnly = true,
             Secure = true,
-            SameSite = SameSiteMode.Strict,
-            Path = "/api",
+            SameSite = SameSiteMode.Lax,
+            Path = "/",
         });
     }
 

@@ -464,7 +464,7 @@ builder.Services.AddCors(options =>
         }
 
         policy.WithOrigins(allowedOrigins)
-            .WithHeaders("Authorization", "Content-Type", "Accept", "X-Requested-With")
+            .WithHeaders("Authorization", "Content-Type", "Accept", "X-Requested-With", "X-CSRF-Token")
             .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
             .AllowCredentials();
     });
@@ -497,7 +497,15 @@ if (!app.Environment.IsEnvironment("Testing"))
         if (!Directory.Exists(migrationsPath))
             migrationsPath = "/app/database/postgres"; // Docker/Railway path
 
-        await FinancePlatform.API.Helpers.MigrationRunner.RunMigrationsAsync(dataSource, migrationsPath);
+        try
+        {
+            using var migrationCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            await FinancePlatform.API.Helpers.MigrationRunner.RunMigrationsAsync(dataSource, migrationsPath, migrationCts.Token);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"⚠️  WARNING: Database migration failed: {ex.Message}. App will start without migrations — they will run on next deploy.");
+        }
     }
 
 }
