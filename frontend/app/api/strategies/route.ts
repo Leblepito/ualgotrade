@@ -14,27 +14,7 @@ export const dynamic = "force-dynamic";
  * DELETE /api/strategies?id=xyz       → DELETE /strategies/xyz
  */
 
-const isRailway = !!(
-  process.env.RAILWAY_ENVIRONMENT ||
-  process.env.RAILWAY_ENVIRONMENT_NAME ||
-  process.env.RAILWAY_SERVICE_NAME ||
-  process.env.RAILWAY_PROJECT_ID
-);
-
-function resolveEngineUrl(): string {
-  const candidates = [
-    process.env.AI_ENGINE_URL,
-    process.env.NEXT_PUBLIC_ENGINE_API_BASE_URL,
-  ];
-  for (const url of candidates) {
-    if (url && url.length > 10 && !url.endsWith("://")) return url;
-  }
-  return isRailway
-    ? "http://ualgotradeai.railway.internal:8000"
-    : "http://localhost:8000";
-}
-
-const AI_ENGINE_URL = resolveEngineUrl();
+const AI_ENGINE_URL = process.env.AI_ENGINE_URL || "http://localhost:8000";
 const AI_ENGINE_SECRET = process.env.AI_ENGINE_SECRET || "";
 
 function engineHeaders(): Record<string, string> {

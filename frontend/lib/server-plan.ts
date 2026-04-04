@@ -1,13 +1,6 @@
 import { NextRequest } from "next/server";
 
-const isRailway = !!(
-  process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID
-);
-
-const BACKEND_URL =
-  process.env.BACKEND_INTERNAL_URL ||
-  process.env.BACKEND_URL ||
-  (isRailway ? "http://backend.railway.internal:8080" : "http://localhost:8080");
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
 /**
  * Server-side plan check — reads auth cookies from the incoming request,

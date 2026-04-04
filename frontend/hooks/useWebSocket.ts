@@ -40,6 +40,10 @@ const WS_BASE =
           (process.env.NEXT_PUBLIC_API_HOST || window.location.host))
     : "";
 
+if (typeof window !== "undefined" && !process.env.NEXT_PUBLIC_WS_URL && window.location.protocol === "https:") {
+  console.warn("[useWebSocket] NEXT_PUBLIC_WS_URL not set — WebSocket will connect to frontend host, which may not be the backend.");
+}
+
 /**
  * React hook for a persistent WebSocket connection to the Swarm Hub.
  *
