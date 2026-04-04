@@ -131,7 +131,7 @@ export function ROICalculator() {
             </div>
 
             {/* Results */}
-            <div className="grid sm:grid-cols-4 gap-4 mb-8">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
               <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-4 text-center">
                 <TrendingUp className="w-5 h-5 text-[#00ff88]/60 mx-auto mb-2" />
                 <div className="text-2xl font-bold text-[#00ff88]">

@@ -3,6 +3,9 @@
 import { useState, useMemo } from "react";
 import { useTradingContext } from "@/contexts/TradingContext";
 import { PerformanceHeatmap } from "@/components/trading/PerformanceHeatmap";
+import { useI18n } from "@/lib/i18n/context";
+import { tw } from "@/lib/design-tokens";
+import { cn } from "@/lib/cn";
 
 // ------------------------------------------------------------------
 // Types
@@ -78,10 +81,7 @@ function generateHeatmapData(): DayData[] {
 // Monthly PnL mock data
 // TODO: Replace with real historical data when API provides it
 // ------------------------------------------------------------------
-const _MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
+// Month names are now provided via i18n: t("month_jan"), t("month_feb"), etc.
 
 const MONTHLY_DATA: MonthlyRow[] = [
   { month: "January", pnl: 4280, trades: 87, winRate: 71.3 },
@@ -227,10 +227,26 @@ function DonutChart({
 // Main Client Component
 // ------------------------------------------------------------------
 export default function PerformanceClient() {
+  const { t } = useI18n();
   const { botStatus } = useTradingContext();
   const [activePeriod, setActivePeriod] = useState<number>(365);
 
   const heatmapData = useMemo(() => generateHeatmapData(), []);
+
+  const monthTranslations: Record<string, string> = useMemo(() => ({
+    January: t("month_jan"),
+    February: t("month_feb"),
+    March: t("month_mar"),
+    April: t("month_apr"),
+    May: t("month_may"),
+    June: t("month_jun"),
+    July: t("month_jul"),
+    August: t("month_aug"),
+    September: t("month_sep"),
+    October: t("month_oct"),
+    November: t("month_nov"),
+    December: t("month_dec"),
+  }), [t]);
 
   // Real bot stats (fallback to 0 when no data)
   const winCount = botStatus?.win_count ?? 0;
@@ -259,19 +275,23 @@ export default function PerformanceClient() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                Trading <span className="text-[#00f0ff]">Performance</span>
+                {t("perf_title").split(" ").length > 1 ? (
+                  <>{t("perf_title").split(" ")[0]} <span className="text-[#00f0ff]">{t("perf_title").split(" ").slice(1).join(" ")}</span></>
+                ) : (
+                  <span className="text-[#00f0ff]">{t("perf_title")}</span>
+                )}
               </h1>
               {botStatus ? (
                 <span className="text-[10px] text-[#00ff88] flex items-center gap-1">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#00ff88] animate-pulse" />
-                  Live Data
+                  {t("perf_live_data")}
                 </span>
               ) : (
-                <span className="text-[10px] text-slate-500">Demo Data</span>
+                <span className="text-[10px] text-slate-500">{t("perf_demo_data")}</span>
               )}
             </div>
             <p className="text-[11px] text-slate-500 mt-1 uppercase tracking-wider">
-              Comprehensive portfolio analytics & trade history
+              {t("perf_subtitle")}
             </p>
           </div>
 
@@ -310,7 +330,7 @@ export default function PerformanceClient() {
             ].map((kpi) => (
               <div
                 key={kpi.label}
-                className="bg-white/[0.03] border border-white/[0.06] rounded-xl px-4 py-3 flex flex-col gap-1"
+                className={cn(tw.card, "px-4 py-3 flex flex-col gap-1")}
               >
                 <span className="text-[10px] text-slate-500 uppercase tracking-wider font-medium">
                   {kpi.label}
@@ -332,9 +352,9 @@ export default function PerformanceClient() {
         {/* ── 2-column: Monthly PnL + Trade Distribution ── */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
           {/* LEFT: Monthly PnL Table */}
-          <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl overflow-hidden">
+          <div className={cn(tw.card, "overflow-hidden")}>
             <div className="px-5 py-4 border-b border-white/[0.06]">
-              <h2 className="text-sm font-bold text-white">Monthly PnL Summary</h2>
+              <h2 className="text-sm font-bold text-white">{t("perf_monthly_pnl")}</h2>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -361,7 +381,7 @@ export default function PerformanceClient() {
                       className="border-b border-white/[0.03] hover:bg-white/[0.02] transition-colors duration-150"
                     >
                       <td className="px-4 py-2.5 text-slate-300 text-xs">
-                        {row.month}
+                        {monthTranslations[row.month] ?? row.month}
                       </td>
                       <td
                         className={`px-4 py-2.5 text-right font-bold font-mono text-xs ${
@@ -382,7 +402,7 @@ export default function PerformanceClient() {
                   {/* Total row */}
                   <tr className="border-t border-white/[0.10] bg-white/[0.02]">
                     <td className="px-4 py-3 text-white font-bold text-xs">
-                      Total
+                      {t("perf_total")}
                     </td>
                     <td
                       className={`px-4 py-3 text-right font-bold font-mono text-xs ${
@@ -407,9 +427,9 @@ export default function PerformanceClient() {
           </div>
 
           {/* RIGHT: Trade Distribution Donuts */}
-          <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-6">
+          <div className={cn(tw.card, "p-6")}>
             <h2 className="text-sm font-bold text-white mb-6">
-              Trade Distribution
+              {t("perf_trade_distribution")}
             </h2>
             <div className="flex items-start justify-around gap-6">
               <DonutChart
@@ -437,10 +457,10 @@ export default function PerformanceClient() {
         {/* ── Bottom: Best & Worst Trades ── */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Best Trades */}
-          <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl overflow-hidden">
+          <div className={cn(tw.card, "overflow-hidden")}>
             <div className="px-5 py-4 border-b border-white/[0.06] flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#00ff88]" />
-              <h2 className="text-sm font-bold text-white">Top 5 Best Trades</h2>
+              <h2 className="text-sm font-bold text-white">{t("perf_best_trades")}</h2>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -498,10 +518,10 @@ export default function PerformanceClient() {
           </div>
 
           {/* Worst Trades */}
-          <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl overflow-hidden">
+          <div className={cn(tw.card, "overflow-hidden")}>
             <div className="px-5 py-4 border-b border-white/[0.06] flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#ff3366]" />
-              <h2 className="text-sm font-bold text-white">Top 5 Worst Trades</h2>
+              <h2 className="text-sm font-bold text-white">{t("perf_worst_trades")}</h2>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">

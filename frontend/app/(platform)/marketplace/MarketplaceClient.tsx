@@ -2,6 +2,8 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { tw } from "@/lib/design-tokens";
+import { cn } from "@/lib/cn";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -259,7 +261,7 @@ export default function MarketplaceClient() {
           {filtered.map((strategy, i) => (
             <div
               key={strategy.id}
-              className="rounded-xl border border-white/[0.06] bg-white/[0.03] backdrop-blur-sm p-5 flex flex-col hover:border-[#00f0ff]/20 transition-all duration-300 group animate-fade-in"
+              className={cn(tw.card, tw.cardHover, "backdrop-blur-sm p-5 flex flex-col hover:border-[#00f0ff]/20 group animate-fade-in")}
               style={{ animationDelay: `${Math.min(i * 60, 360)}ms`, animationFillMode: "backwards" }}
             >
               {/* Top: icon + name + badge */}
@@ -313,7 +315,7 @@ export default function MarketplaceClient() {
       )}
 
       {/* Compare Placeholder */}
-      <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-6 py-8 text-center">
+      <div className={cn(tw.card, "px-6 py-8 text-center")}>
         <p className="text-sm text-slate-400">Select strategies to compare</p>
       </div>
     </div>

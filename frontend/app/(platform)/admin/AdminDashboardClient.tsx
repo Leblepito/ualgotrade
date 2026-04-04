@@ -5,6 +5,9 @@ import { Users, DollarSign, Bot, Radio } from "lucide-react";
 import { AdminKPICard } from "@/components/admin/AdminKPICard";
 import { RevenueChart } from "@/components/admin/RevenueChart";
 import { UserFunnelChart } from "@/components/admin/UserFunnelChart";
+import { useI18n } from "@/lib/i18n/context";
+import { tw } from "@/lib/design-tokens";
+import { cn } from "@/lib/cn";
 
 /* ------------------------------------------------------------------ */
 /*  Mock sparkline data (12 points each)                               */
@@ -58,6 +61,7 @@ function PlanBadge({ plan }: { plan: "Free" | "Pro" | "Premium" }) {
 /*  Admin Dashboard Client                                             */
 /* ------------------------------------------------------------------ */
 export default function AdminDashboardClient() {
+  const { t } = useI18n();
   const [currentDate] = useState(() =>
     new Date().toLocaleDateString("en-US", {
       weekday: "long",
@@ -73,20 +77,20 @@ export default function AdminDashboardClient() {
       <div>
         <div className="inline-flex items-center gap-2 rounded-full border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] px-3 py-1 text-[11px] font-semibold text-[#00f0ff] mb-3">
           <span className="h-1.5 w-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
-          Admin Panel
+          {t("admin_panel")}
         </div>
         <h1 className="text-2xl font-bold font-display text-white mb-1">
-          Admin Dashboard
+          {t("admin_dashboard_title")}
         </h1>
         <p className="text-sm text-slate-400" suppressHydrationWarning>
-          Platform health overview — {currentDate}
+          {t("admin_health_overview")} — {currentDate}
         </p>
       </div>
 
       {/* KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <AdminKPICard
-          title="Total Users"
+          title={t("admin_stats_total_users")}
           value="12,847"
           previousValue="11,923"
           changePercent={7.7}
@@ -95,7 +99,7 @@ export default function AdminDashboardClient() {
           accentColor="#00f0ff"
         />
         <AdminKPICard
-          title="Monthly Revenue"
+          title={t("admin_monthly_revenue")}
           value="$48,320"
           previousValue="$43,020"
           changePercent={12.3}
@@ -104,7 +108,7 @@ export default function AdminDashboardClient() {
           accentColor="#00ff88"
         />
         <AdminKPICard
-          title="Active Bots"
+          title={t("admin_active_bots_count")}
           value="3,241"
           previousValue="2,928"
           changePercent={10.7}
@@ -113,7 +117,7 @@ export default function AdminDashboardClient() {
           accentColor="#ffaa00"
         />
         <AdminKPICard
-          title="Signals Today"
+          title={t("admin_signals_today")}
           value="156"
           previousValue="148"
           changePercent={5.2}
@@ -130,23 +134,23 @@ export default function AdminDashboardClient() {
       </div>
 
       {/* Recent Signups Table */}
-      <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] overflow-hidden">
+      <div className={cn(tw.card, "overflow-hidden")}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4 text-[#00f0ff]/60" />
-            <h3 className="text-sm font-bold text-white">Recent Signups</h3>
+            <h3 className="text-sm font-bold text-white">{t("admin_recent_signups")}</h3>
           </div>
-          <span className="text-[11px] text-slate-500">Last 10 registrations</span>
+          <span className="text-[11px] text-slate-500">{t("admin_last_registrations")}</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="border-b border-white/[0.06]">
-                <th className="px-5 py-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Name</th>
-                <th className="px-5 py-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Email</th>
-                <th className="px-5 py-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Plan</th>
-                <th className="px-5 py-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Signup Date</th>
+                <th className="px-5 py-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{t("admin_table_name")}</th>
+                <th className="px-5 py-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{t("admin_table_email")}</th>
+                <th className="px-5 py-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{t("admin_table_plan")}</th>
+                <th className="px-5 py-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{t("admin_table_signup_date")}</th>
               </tr>
             </thead>
             <tbody>
