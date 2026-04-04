@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useId } from "react";
+import { useState } from "react";
 import { Bot, Power, Pause, Play, AlertTriangle } from "lucide-react";
+import { MiniLineChart } from "@/components/shared/MiniLineChart";
 /** Simple seeded PRNG (mulberry32). */
 function seededRandom(seed: number): () => number {
   return () => { let t = (seed += 0x6d2b79f5); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -44,30 +45,7 @@ const MOCK_TRADES = [
   { symbol: "BNBUSDT", side: "SELL" as const, pnl: -23.1, time: "3h ago" },
 ];
 
-function Sparkline({ data, width = 200, height = 50 }: { data: number[]; width?: number; height?: number }) {
-  const gradId = useId();
-  if (data.length < 2) return null;
-  const min = Math.min(...data);
-  const max = Math.max(...data);
-  const range = max - min || 1;
-  const points = data.map((v, i) => `${(i / (data.length - 1)) * width},${height - ((v - min) / range) * height}`).join(" ");
-  const areaPath = `M0,${height} L${points.split(" ").map((p) => p).join(" L")} L${width},${height} Z`;
-  const isUp = data[data.length - 1] >= data[0];
-  const color = isUp ? "#00ff88" : "#ff3366";
-
-  return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="w-full" style={{ height }}>
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity={0.3} />
-          <stop offset="100%" stopColor={color} stopOpacity={0} />
-        </linearGradient>
-      </defs>
-      <path d={areaPath} fill={`url(#${gradId})`} />
-      <polyline points={points} fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
+// Sparkline replaced by shared MiniLineChart
 
 export function BotStatusCard(props: BotStatusCardProps) {
   const { botName, status, pnl, pnlPercent, todayPnl, winRate, totalTrades, sparklineData, recentTrades, onKillSwitch, onTogglePause } = props;
@@ -118,7 +96,7 @@ export function BotStatusCard(props: BotStatusCardProps) {
         </div>
 
         {/* Sparkline */}
-        <Sparkline data={sparklineData} height={40} />
+        <MiniLineChart data={sparklineData} height={40} />
 
         {/* Stats */}
         <div className="flex items-center gap-3 text-[11px]">

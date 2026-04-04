@@ -12,6 +12,9 @@ import HedgeBotDetail from "@/components/HedgeBotDetail";
 import { Badge } from "@/components/ui/Badge";
 import { DrawdownGauge } from "@/components/trading/RiskGauge";
 import Link from "next/link";
+import { useI18n } from "@/lib/i18n/context";
+import { tw } from "@/lib/design-tokens";
+import { cn } from "@/lib/cn";
 
 interface AIBot {
   id: string;
@@ -26,13 +29,15 @@ interface AIBot {
 }
 
 function AIBotsTab() {
+  const { t } = useI18n();
   const [bots, setBots] = useState<AIBot[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetcher<{ bots?: AIBot[] }>("/api/bot-deploy/bots")
       .then((d) => setBots(d.bots || []))
-      .catch(() => {})
+      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load bots"))
       .finally(() => setLoading(false));
   }, []);
 
@@ -40,7 +45,15 @@ function AIBotsTab() {
     return (
       <div className="py-12 text-center">
         <div className="h-5 w-5 mx-auto border-2 border-[#00f0ff]/40 border-t-[#00f0ff] rounded-full animate-spin mb-3" />
-        <span className="text-[10px] text-slate-400">Loading AI bots...</span>
+        <span className="text-[10px] text-slate-400">{t("bot_loading")}</span>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="py-12 text-center">
+        <p className="text-xs text-[#ff3366] mb-2">{error}</p>
       </div>
     );
   }
@@ -51,12 +64,12 @@ function AIBotsTab() {
         <div className="w-14 h-14 mx-auto mb-4 rounded-xl border border-white/[0.06] bg-white/[0.02] flex items-center justify-center text-2xl">
           🤖
         </div>
-        <p className="text-xs text-slate-500 mb-4">No AI bots deployed yet.</p>
+        <p className="text-xs text-slate-500 mb-4">{t("bot_no_bots")}</p>
         <Link
           href="/strategies"
-          className="inline-block px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-black hover:opacity-90 transition-all"
+          className={cn(tw.gradientBtn, "inline-block px-5 py-2.5 text-xs text-black hover:opacity-90")}
         >
-          Deploy Your First Strategy
+          {t("bot_deploy_first")}
         </Link>
       </div>
     );
@@ -72,7 +85,7 @@ function AIBotsTab() {
           <Link
             key={bot.id}
             href={`/strategies/${bot.id}/deploy`}
-            className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-4 hover:bg-white/[0.05] hover:border-white/[0.12] transition-all duration-150"
+            className={cn(tw.card, tw.cardHover, "p-4")}
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-white">{bot.name || "AI Bot"}</span>
@@ -102,6 +115,7 @@ function AIBotsTab() {
 }
 
 function EmergencyStopButton() {
+  const { t } = useI18n();
   const [confirmStep, setConfirmStep] = useState(0);
   const [stopping, setStopping] = useState(false);
 
@@ -139,18 +153,19 @@ function EmergencyStopButton() {
       {stopping ? (
         <span className="flex items-center gap-2">
           <span className="h-3 w-3 border-2 border-[#ff3366]/40 border-t-[#ff3366] rounded-full animate-spin" />
-          Stopping...
+          {t("bot_stopping")}
         </span>
       ) : confirmStep === 1 ? (
-        "Click Again to Confirm"
+        t("bot_click_confirm")
       ) : (
-        "Emergency Stop"
+        t("bot_emergency_stop")
       )}
     </button>
   );
 }
 
 export default function BotPageClient() {
+  const { t } = useI18n();
   const [selectedBot, setSelectedBot] = useState("ew-smc");
   const [activeTab, setActiveTab] = useState<"system" | "ai">("system");
   const [currentDrawdown, setCurrentDrawdown] = useState(0);
@@ -163,7 +178,7 @@ export default function BotPageClient() {
         setCurrentDrawdown(d.current_drawdown_pct ?? 0);
         setLiveBotStatus(d.status ?? "unknown");
       })
-      .catch(() => {});
+      .catch(() => setCurrentDrawdown(0));
   }, [selectedBot]);
 
   const botLabel = selectedBot === "hedge" ? "Hedge Bot" : "EW-SMC Trader";
@@ -177,7 +192,7 @@ export default function BotPageClient() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-4">
             <h1 className="text-xl font-bold text-white tracking-tight font-display">
-              Bot <span className="text-[#00f0ff]">Command Center</span>
+              Bot <span className="text-[#00f0ff]">{t("bot_command_center")}</span>
             </h1>
             <Badge
               variant="outline"
@@ -187,13 +202,13 @@ export default function BotPageClient() {
             </Badge>
           </div>
           <div className="flex items-center gap-4">
-            <DrawdownGauge drawdown={currentDrawdown} killSwitch={15} size={80} />
+            <div className="w-[60px] sm:w-[80px]"><DrawdownGauge drawdown={currentDrawdown} killSwitch={15} size={80} /></div>
             {isAdmin && <EmergencyStopButton />}
           </div>
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex items-center gap-1 mb-6 bg-white/[0.03] backdrop-blur-sm rounded-xl p-1 border border-white/[0.06] w-fit">
+        <div className={cn(tw.card, "flex items-center gap-1 mb-6 backdrop-blur-sm p-1 w-fit")}>
           <button
             type="button"
             onClick={() => setActiveTab("system")}
@@ -203,7 +218,7 @@ export default function BotPageClient() {
                 : "text-slate-500 hover:text-slate-300"
             }`}
           >
-            System Bots
+            {t("bot_system_bots")}
           </button>
           <button
             type="button"
@@ -214,15 +229,15 @@ export default function BotPageClient() {
                 : "text-slate-500 hover:text-slate-300"
             }`}
           >
-            AI Strategy Bots
+            {t("bot_ai_strategy_bots")}
           </button>
         </div>
 
         {activeTab === "ai" ? (
-          <div className="bg-white/[0.03] backdrop-blur-sm border border-white/[0.06] rounded-xl overflow-hidden">
+          <div className={cn(tw.card, "backdrop-blur-sm overflow-hidden")}>
             <div className="px-4 py-3 border-b border-white/[0.04]">
               <h2 className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
-                AI Strategy Bots
+                {t("bot_ai_strategy_bots")}
               </h2>
             </div>
             <div className="p-4">
@@ -232,10 +247,10 @@ export default function BotPageClient() {
         ) : (
         <>
           {/* Bot selector */}
-          <div className="bg-white/[0.03] backdrop-blur-sm border border-white/[0.06] rounded-xl overflow-hidden mb-6">
+          <div className={cn(tw.card, "backdrop-blur-sm overflow-hidden mb-6")}>
             <div className="px-4 py-3 border-b border-white/[0.04]">
               <h2 className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
-                Bot Secimi
+                {t("bot_selector")}
               </h2>
             </div>
             <div className="p-4">
@@ -249,7 +264,7 @@ export default function BotPageClient() {
 
           {/* Bot detail */}
           {(selectedBot === "hedge" || selectedBot === "ew-smc") && (
-            <div className="bg-white/[0.03] backdrop-blur-sm border border-white/[0.06] rounded-xl overflow-hidden animate-fade-in">
+            <div className={cn(tw.card, "backdrop-blur-sm overflow-hidden animate-fade-in")}>
               <div className="px-4 py-3 border-b border-white/[0.04] flex items-center justify-between">
                 <h2 className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
                   {botLabel} Dashboard

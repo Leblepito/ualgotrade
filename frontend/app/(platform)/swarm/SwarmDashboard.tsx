@@ -14,6 +14,7 @@ import { SwarmTopology } from "@/components/SwarmTopology";
 import WSStatusIndicator from "@/components/WSStatusIndicator";
 import { useSwarmContext } from "@/contexts/SwarmWebSocketContext";
 import type { SwarmStatus, TradingSignal, PortfolioSnapshot } from "@/types/swarm";
+import { MetricCell } from "@/components/shared/MetricCell";
 
 /* ── Types ──────────────────────────────────────────────── */
 
@@ -79,37 +80,7 @@ function LiveMetricsStrip({
   );
 }
 
-function MetricCell({
-  label,
-  value,
-  subValue,
-  accent,
-}: {
-  label: string;
-  value: string;
-  subValue?: string;
-  accent: string;
-}) {
-  return (
-    <div
-      className="flex-1 min-w-[100px] px-4 py-2.5 border-r border-white/[0.04] last:border-r-0"
-      style={{ borderLeft: `2px solid ${accent}20` }}
-    >
-      <p className="text-[9px] text-slate-400 uppercase tracking-widest font-display mb-0.5">
-        {label}
-      </p>
-      <p
-        className="text-sm font-bold font-mono-nums"
-        style={{ color: accent }}
-      >
-        {value}
-      </p>
-      {subValue && (
-        <p className="text-[9px] font-mono-nums text-slate-400">{subValue}</p>
-      )}
-    </div>
-  );
-}
+// MetricCell imported from @/components/shared/MetricCell
 
 /* ── Signal Strength Heatmap (compact) ─────────────────── */
 

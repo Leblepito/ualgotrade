@@ -1,14 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import {
-  createChart,
-  ColorType,
-  type IChartApi,
-  type ISeriesApi,
-  type Time,
-  AreaSeries,
-} from "lightweight-charts";
+import type { IChartApi, ISeriesApi, Time } from "lightweight-charts";
 import type { EquityPoint } from "@/types/backtest";
 import { formatCurrency } from "@/types/backtest";
 
@@ -21,9 +14,15 @@ export function EquityChart({ equityCurve }: EquityChartProps) {
   const chartRef = useRef<IChartApi | null>(null);
   const equitySeriesRef = useRef<ISeriesApi<"Area"> | null>(null);
   const drawdownSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
+  const resizeObserverRef = useRef<ResizeObserver | null>(null);
 
   useEffect(() => {
     if (!chartContainerRef.current || equityCurve.length === 0) return;
+    let disposed = false;
+
+    (async () => {
+      const { createChart, ColorType, AreaSeries } = await import("lightweight-charts");
+      if (disposed || !chartContainerRef.current) return;
 
     const chart = createChart(chartContainerRef.current, {
       layout: {
@@ -88,11 +87,18 @@ export function EquityChart({ equityCurve }: EquityChartProps) {
 
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(chartContainerRef.current);
+    resizeObserverRef.current = resizeObserver;
+
+    })();
 
     return () => {
-      resizeObserver.disconnect();
-      chart.remove();
-      chartRef.current = null;
+      disposed = true;
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
+      if (chartRef.current) {
+        chartRef.current.remove();
+        chartRef.current = null;
+      }
       equitySeriesRef.current = null;
       drawdownSeriesRef.current = null;
     };

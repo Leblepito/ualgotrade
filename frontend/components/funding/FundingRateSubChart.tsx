@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  ColorType,
-  createChart,
-  HistogramSeries,
-  LineSeries,
-  type IChartApi,
-  type Time,
-} from "lightweight-charts";
+import type { IChartApi, Time } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 import { fetcher } from "@/lib/fetcher";
 
@@ -141,6 +134,7 @@ export default function FundingRateSubChart({
 }: FundingRateSubChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  const observerRef = useRef<ResizeObserver | null>(null);
   const isSyncingRef = useRef(false);
   const histogramSeriesRef = useRef<ReturnType<IChartApi["addSeries"]> | null>(null);
   const smaSeriesRef = useRef<ReturnType<IChartApi["addSeries"]> | null>(null);
@@ -156,6 +150,11 @@ export default function FundingRateSubChart({
   // Create chart
   useEffect(() => {
     if (!visible || !containerRef.current) return;
+    let disposed = false;
+
+    (async () => {
+      const { createChart, ColorType, HistogramSeries, LineSeries } = await import("lightweight-charts");
+      if (disposed || !containerRef.current) return;
 
     const chart = createChart(containerRef.current, {
       layout: {
@@ -221,10 +220,15 @@ export default function FundingRateSubChart({
       chart.applyOptions({ width: containerRef.current.clientWidth });
     });
     observer.observe(containerRef.current);
+    observerRef.current = observer;
+
+    })();
 
     return () => {
-      observer.disconnect();
-      try { chart.remove(); } catch {}
+      disposed = true;
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+      try { if (chartRef.current) chartRef.current.remove(); } catch {}
       chartRef.current = null;
       histogramSeriesRef.current = null;
       smaSeriesRef.current = null;
