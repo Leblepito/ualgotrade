@@ -15,27 +15,8 @@ export const dynamic = "force-dynamic";
  * GET  /api/bot?action=scan&symbol=BTCUSDT&timeframe=4h → GET /setups/scan?symbol=...
  */
 
-const isRailway = !!(
-  process.env.RAILWAY_ENVIRONMENT ||
-  process.env.RAILWAY_ENVIRONMENT_NAME ||
-  process.env.RAILWAY_SERVICE_NAME ||
-  process.env.RAILWAY_PROJECT_ID
-);
-
-function resolveEngineUrl(): string {
-  // Validate URL is not empty/incomplete (e.g. "http://" without host)
-  const candidates = [
-    process.env.AI_ENGINE_URL,
-    process.env.NEXT_PUBLIC_ENGINE_API_BASE_URL,
-  ];
-  for (const url of candidates) {
-    if (url && url.length > 10 && !url.endsWith("://")) return url;
-  }
-  return isRailway
-    ? "http://ualgotradeai.railway.internal:8000"
-    : "http://localhost:8000";
-}
-const AI_ENGINE_URL = resolveEngineUrl();
+const AI_ENGINE_URL = process.env.AI_ENGINE_URL || "http://localhost:8000";
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
 const BOT_SERVICES: Record<string, string> = {
   "ew-smc": process.env.EW_SMC_BOT_URL || AI_ENGINE_URL,
@@ -53,11 +34,7 @@ function engineHeaders(): Record<string, string> {
 async function isAdmin(request: NextRequest): Promise<boolean> {
   const cookie = request.headers.get("cookie") || "";
   try {
-    const backendUrl =
-      process.env.BACKEND_INTERNAL_URL ||
-      process.env.BACKEND_URL ||
-      "http://localhost:8080";
-    const res = await fetch(`${backendUrl}/api/account/me`, {
+    const res = await fetch(`${BACKEND_URL}/api/account/me`, {
       headers: { cookie },
       signal: AbortSignal.timeout(5_000),
     });
