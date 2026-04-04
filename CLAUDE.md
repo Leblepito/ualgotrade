@@ -10,9 +10,10 @@ u2Algo is an AI-powered crypto trading platform where users write prompts to gen
 - **Database**: PostgreSQL with 59 migrations (`database/postgres/`)
 
 ## Deploy
-- Platform: **Railway** (NOT Vercel)
-- Deploy: `cd frontend && railway up` or push to main (GitHub auto-deploy)
-- Services: frontend, backend, ai-engine, postgres
+- Platform: **Hibrit — Frontend → Vercel (fra1), Backend + AI Engine → Railway**
+- Frontend deploy: push to main → Vercel auto-deploy
+- Backend/AI Engine: push to main → Railway auto-deploy
+- Services: frontend (Vercel), backend (Railway), ai-engine (Railway), postgres (Railway)
 
 ## Key Rules
 - NEVER break the running backend/ai-engine — protect production systems

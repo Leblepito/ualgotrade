@@ -21,7 +21,7 @@ npm run analyze      # Bundle analysis (ANALYZE=true)
 - **Fonts**: Inter (body), JetBrains Mono (code), Outfit (display)
 - **i18n**: 6 languages (en, tr, th, ar-RTL, ru, zh)
 - **Monitoring**: Sentry (PII-safe)
-- **Deploy**: Railway (NOT Vercel)
+- **Deploy**: Vercel (fra1 region) — Backend + AI Engine Railway'de kalıyor
 
 ## Project Structure
 ```
@@ -242,9 +242,9 @@ const TVChart = dynamic(
 ```typescript
 // app/api/[feature]/route.ts
 export const dynamic = "force-dynamic";
-const isRailway = !!(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID);
-const AI_ENGINE_URL = process.env.AI_ENGINE_URL ||
-  (isRailway ? "http://ai-engine.railway.internal:8000" : "http://localhost:8000");
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
+const AI_ENGINE_URL = process.env.AI_ENGINE_URL || "http://localhost:8000";
+const GO_ENGINE_URL = process.env.GO_ENGINE_URL || "http://localhost:8081";
 // GET/POST with AbortSignal.timeout(10_000), error → 503
 ```
 
