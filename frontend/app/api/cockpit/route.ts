@@ -2,18 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const isRailway = !!(
-  process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID
-);
-
-const GO_ENGINE_URL =
-  process.env.GO_ENGINE_URL ||
-  (isRailway ? "http://go-engine.railway.internal:8081" : "http://localhost:8081");
-
-const BACKEND_URL =
-  process.env.BACKEND_INTERNAL_URL ||
-  process.env.BACKEND_URL ||
-  (isRailway ? "http://backend.railway.internal:8080" : "http://localhost:8080");
+const GO_ENGINE_URL = process.env.GO_ENGINE_URL || "http://localhost:8081";
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
 const ACTION_MAP: Record<string, { url: string; method: string; timeout: number }> = {
   stats:   { url: `${GO_ENGINE_URL}/api/stats`,  method: "GET",  timeout: 10_000 },

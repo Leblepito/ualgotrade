@@ -5,25 +5,9 @@ import { NextRequest, NextResponse } from "next/server";
  *
  * Specific routes (api/swarm, api/bot, api/chat, api/dr-wave) are handled by
  * their own route.ts files and take precedence over this catch-all.
- *
- * On Railway, uses internal networking. Set BACKEND_INTERNAL_URL in Railway
- * Variables to match your backend service name (e.g. http://backend.railway.internal:8080).
- * Locally, forwards to localhost:8080.
  */
 
-const isRailway = !!(
-  process.env.RAILWAY_ENVIRONMENT ||
-  process.env.RAILWAY_ENVIRONMENT_NAME ||
-  process.env.RAILWAY_SERVICE_NAME ||
-  process.env.RAILWAY_PROJECT_ID
-);
-
-const BACKEND_URL =
-  process.env.BACKEND_INTERNAL_URL ||
-  process.env.BACKEND_URL ||
-  (isRailway
-    ? "http://backend.railway.internal:8080"
-    : "http://localhost:8080");
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
 const PROXY_TIMEOUT_GET_MS = 10_000;
 const PROXY_TIMEOUT_WRITE_MS = 30_000;
@@ -162,22 +146,16 @@ async function proxy(
     `[api-proxy] ${request.method} ${path} → ${BACKEND_URL} failed after ${MAX_RETRIES + 1} attempts: ${errMsg} (timeout: ${request.method === "GET" || request.method === "HEAD" ? PROXY_TIMEOUT_GET_MS : PROXY_TIMEOUT_WRITE_MS}ms)`,
   );
 
-  // Hint for debugging Railway internal networking
   if (errMsg.includes("fetch failed") || errMsg.includes("ENOTFOUND")) {
     console.error(
-      `[api-proxy] DNS resolution failed for ${BACKEND_URL}. ` +
-      `Ensure BACKEND_INTERNAL_URL is set correctly in Railway Variables ` +
-      `(e.g. http://<your-backend-service-name>.railway.internal:8080). ` +
-      `Current Railway env detection: ${isRailway ? "YES" : "NO"}.`,
+      `[api-proxy] DNS resolution failed for ${BACKEND_URL}. Ensure BACKEND_URL env var is correct.`,
     );
   }
 
   return NextResponse.json(
     {
       error: "Backend service unavailable",
-      hint: isRailway
-        ? "Check that BACKEND_INTERNAL_URL matches your Railway backend service name"
-        : "Ensure backend is running on port 8080",
+      hint: "Ensure BACKEND_URL env var points to the correct backend endpoint",
     },
     { status: 502 },
   );

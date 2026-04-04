@@ -2,19 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const isRailway = !!(
-  process.env.RAILWAY_ENVIRONMENT ||
-  process.env.RAILWAY_ENVIRONMENT_NAME ||
-  process.env.RAILWAY_SERVICE_NAME ||
-  process.env.RAILWAY_PROJECT_ID
-);
-
-const BACKEND_URL =
-  process.env.BACKEND_INTERNAL_URL ||
-  process.env.BACKEND_URL ||
-  (isRailway
-    ? "http://backend.railway.internal:8080"
-    : "http://localhost:8080");
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
 /**
  * Proxy /api/copy-trade → Backend /api/copy-trade
