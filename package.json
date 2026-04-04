@@ -7,5 +7,9 @@
     "dev:school": "cd school && npm run dev",
     "build:frontend": "cd frontend && npm run build",
     "build:school": "cd school && npm run build"
+  },
+  "devDependencies": {
+    "dotenv": "^17.3.1",
+    "tsx": "^4.21.0"
   }
 }
