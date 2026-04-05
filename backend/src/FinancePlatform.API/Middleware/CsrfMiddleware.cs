@@ -8,11 +8,23 @@ public class CsrfMiddleware
     private static readonly HashSet<string> SafeMethods = new(StringComparer.OrdinalIgnoreCase)
         { "GET", "HEAD", "OPTIONS" };
 
+    // Endpoints that accept credentials but cannot have a valid CSRF token yet
+    private static readonly HashSet<string> CsrfExemptPaths = new(StringComparer.OrdinalIgnoreCase)
+        { "/api/auth/signin", "/api/auth/signup", "/api/auth/2fa/validate", "/api/auth/2fa/backup-validate" };
+
     public CsrfMiddleware(RequestDelegate next) => _next = next;
 
     public async Task InvokeAsync(HttpContext context)
     {
         if (SafeMethods.Contains(context.Request.Method))
+        {
+            await _next(context);
+            return;
+        }
+
+        // Skip CSRF for auth endpoints where no valid CSRF token can exist yet
+        var path = context.Request.Path.Value ?? "";
+        if (CsrfExemptPaths.Contains(path))
         {
             await _next(context);
             return;
