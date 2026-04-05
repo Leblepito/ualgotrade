@@ -25,7 +25,7 @@ namespace FinancePlatform.API.Services
             _httpClient = httpClient;
             _logger = logger;
             _geminiService = geminiService;
-            _apiKey = configuration["AI:AnthropicApiKey"];
+            _apiKey = configuration["AI:AnthropicApiKey"] ?? string.Empty;
         }
 
         public async Task<string> GetExpertResponseAsync(string userMessage, string? marketContext = null, string ageGroup = "adults", string tradingStyle = "swing")
@@ -131,7 +131,7 @@ Generate the daily analysis JSON.";
             return "Both AI services are currently unavailable. Please try again later.";
         }
 
-        private async Task<string> TryClaudeAsync(string systemPrompt, string userMessage, int maxTokens)
+        private async Task<string?> TryClaudeAsync(string systemPrompt, string userMessage, int maxTokens)
         {
             var requestBody = new
             {

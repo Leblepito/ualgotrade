@@ -32,7 +32,7 @@ namespace FinancePlatform.API.Controllers
         [HttpGet]
         [Authorize]
         public async Task<IActionResult> GetAnalyses(
-            [FromQuery] string symbol = null,
+            [FromQuery] string? symbol = null,
             [FromQuery] int limit = 7,
             CancellationToken ct = default)
         {

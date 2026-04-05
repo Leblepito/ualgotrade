@@ -24,7 +24,8 @@ function FadeIn({ show, children }: { show: boolean; children: React.ReactNode }
       const t = setTimeout(() => setMounted(true), 20);
       return () => clearTimeout(t);
     }
-    setMounted(false);
+    const t = setTimeout(() => setMounted(false), 0);
+    return () => clearTimeout(t);
   }, [show]);
 
   if (!show) return null;

@@ -126,11 +126,11 @@ namespace FinancePlatform.API.Controllers
                 RETURNING id";
             cmd.Parameters.AddWithValue(id);
             cmd.Parameters.AddWithValue(userId);
-            cmd.Parameters.AddWithValue((object)request.Name ?? DBNull.Value);
+            cmd.Parameters.AddWithValue((object?)request.Name ?? DBNull.Value);
             cmd.Parameters.AddWithValue(request.IsActive.HasValue ? (object)request.IsActive.Value : DBNull.Value);
             cmd.Parameters.AddWithValue(request.Conditions != null ? (object)JsonSerializer.Serialize(request.Conditions) : DBNull.Value);
             cmd.Parameters.AddWithValue(request.MinConfidence.HasValue ? (object)request.MinConfidence.Value : DBNull.Value);
-            cmd.Parameters.AddWithValue((object)request.Frequency ?? DBNull.Value);
+            cmd.Parameters.AddWithValue((object?)request.Frequency ?? DBNull.Value);
 
             var result = await cmd.ExecuteScalarAsync(ct);
             if (result == null)

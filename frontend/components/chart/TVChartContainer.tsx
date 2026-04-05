@@ -48,7 +48,7 @@ export function TVChartContainer({
   onReady,
 }: TVChartContainerProps) {
   const chartContainerRef = useRef<HTMLDivElement>(null);
-  const tvWidgetRef = useRef<any>(null);
+  const tvWidgetRef = useRef<Record<string, unknown> | null>(null);
   const [libraryReady, setLibraryReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

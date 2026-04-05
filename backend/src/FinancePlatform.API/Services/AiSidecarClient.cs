@@ -51,7 +51,7 @@ namespace FinancePlatform.API.Services
         }
 
         /// <summary>Get recent signals.</summary>
-        public async Task<JsonElement?> GetRecentSignalsAsync(int limit = 20, string symbol = null, string status = null)
+        public async Task<JsonElement?> GetRecentSignalsAsync(int limit = 20, string? symbol = null, string? status = null)
         {
             var query = $"/signals/recent?limit={limit}";
             if (!string.IsNullOrEmpty(symbol)) query += $"&symbol={symbol}";

@@ -45,7 +45,9 @@ export function useBinanceStream(symbols: string[]) {
   const connectRef = useRef<() => void>(() => {});
 
   // Keep symbols ref in sync
-  symbolsRef.current = symbols;
+  useEffect(() => {
+    symbolsRef.current = symbols;
+  }, [symbols]);
 
   const resetStaleTimer = useCallback(() => {
     lastMessageRef.current = Date.now();
@@ -146,7 +148,9 @@ export function useBinanceStream(symbols: string[]) {
     };
   }, [cleanup, resetStaleTimer]);
 
-  connectRef.current = connect;
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
 
   // Reconnect on browser online event
   useEffect(() => {
@@ -167,18 +171,31 @@ export function useBinanceStream(symbols: string[]) {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   // Connect/reconnect when symbols change
   useEffect(() => {
     if (symbols.length === 0) {
       cleanup();
-      setStatus("disconnected");
-      return;
+      // Defer status update to avoid synchronous setState in effect body
+      const t = setTimeout(() => setStatus("disconnected"), 0);
+      return () => clearTimeout(t);
     }
     connectRef.current();
     return cleanup;
   }, [symbols.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { tickers, status, isStale, lastMessage: lastMessageRef.current };
+  const [lastMessage, setLastMessage] = useState(0);
+
+  // Sync lastMessageRef to state for safe render access
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (lastMessageRef.current !== lastMessage) {
+        setLastMessage(lastMessageRef.current);
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [lastMessage]);
+
+  return { tickers, status, isStale, lastMessage };
 }

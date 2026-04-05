@@ -80,17 +80,21 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
   const onMessageRef = useRef(onMessage);
   const onOpenRef = useRef(onOpen);
   const onCloseRef = useRef(onClose);
-  onMessageRef.current = onMessage;
-  onOpenRef.current = onOpen;
-  onCloseRef.current = onClose;
+  useEffect(() => {
+    onMessageRef.current = onMessage;
+    onOpenRef.current = onOpen;
+    onCloseRef.current = onClose;
+  }, [onMessage, onOpen, onClose]);
 
   // Keep stable refs for reconnect config so connect() doesn't change identity
   const reconnectDelayRef = useRef(reconnectDelay);
   const maxReconnectDelayRef = useRef(maxReconnectDelay);
   const maxReconnectsRef = useRef(maxReconnects);
-  reconnectDelayRef.current = reconnectDelay;
-  maxReconnectDelayRef.current = maxReconnectDelay;
-  maxReconnectsRef.current = maxReconnects;
+  useEffect(() => {
+    reconnectDelayRef.current = reconnectDelay;
+    maxReconnectDelayRef.current = maxReconnectDelay;
+    maxReconnectsRef.current = maxReconnects;
+  }, [reconnectDelay, maxReconnectDelay, maxReconnects]);
 
   const connect = useCallback(() => {
     // Prevent duplicate connections
@@ -158,7 +162,9 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
     };
   }, []);
 
-  connectRef.current = connect;
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
 
   const disconnect = useCallback(() => {
     intentionalCloseRef.current = true;
@@ -193,7 +199,6 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
       clearTimeout(reconnectTimerRef.current);
       wsRef.current?.close();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoConnect]);
 
   // Handle browser online/offline events to trigger reconnection

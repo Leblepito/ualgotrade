@@ -48,7 +48,7 @@ Example Format:
             }
         }
 
-        public async Task<string> GetResponseAsync(string userMessage, string marketContext = null)
+        public async Task<string> GetResponseAsync(string userMessage, string? marketContext = null)
         {
             var systemPrompt = SYSTEM_PROMPT;
 

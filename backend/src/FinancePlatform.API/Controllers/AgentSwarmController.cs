@@ -60,8 +60,8 @@ namespace FinancePlatform.API.Controllers
         [HttpGet("signals")]
         public async Task<IActionResult> GetRecentSignals(
             [FromQuery] int limit = 20,
-            [FromQuery] string symbol = null,
-            [FromQuery] string status = null)
+            [FromQuery] string? symbol = null,
+            [FromQuery] string? status = null)
         {
             var result = await _aiClient.GetRecentSignalsAsync(limit, symbol, status);
             if (result == null) return StatusCode(503, new { error = "AI Engine unavailable" });
