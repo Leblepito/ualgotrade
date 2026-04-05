@@ -37,6 +37,7 @@ const nextConfig: NextConfig = {
                     { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
                     { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
                     {
+                        // TODO: Migrate to nonce-based CSP for stronger XSS protection
                         key: "Content-Security-Policy",
                         value: [
                             "default-src 'self'",

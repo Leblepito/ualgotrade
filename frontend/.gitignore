@@ -44,6 +44,9 @@ next-env.d.ts
 /public/static/charting_library/
 /public/static/datafeeds/
 
+# 3D model assets (generated, large binaries)
+/public/models/
+
 # Playwright
 /test-results/
 /playwright-report/

@@ -147,36 +147,6 @@ export async function GET(request: NextRequest) {
       path = `${botPathPrefix}/trade-history?${qs.toString()}`;
       break;
     }
-    case "close-all": {
-      // Admin-only: close-all is a modifying action
-      if (!(await isAdmin(request))) {
-        return NextResponse.json({ error: "Only admin can control bots" }, { status: 403 });
-      }
-      // Proxy close-all as POST to backend (even though this is a GET handler)
-      try {
-        console.log(`[api/bot] GET close-all → POST ${targetUrl}${botPathPrefix}/close-all`);
-        const closeRes = await fetch(`${targetUrl}${botPathPrefix}/close-all`, {
-          method: "POST",
-          headers: engineHeaders(),
-          body: "{}",
-          signal: AbortSignal.timeout(30_000),
-        });
-        const closeData = await closeRes.json();
-        return NextResponse.json(closeData);
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
-        const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
-        return NextResponse.json(
-          {
-            error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
-            message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "close-all failed",
-            code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
-          },
-          { status: isTimeout ? 504 : 503 }
-        );
-      }
-    }
     case "events": {
       try {
         const eventRes = await fetch(`${targetUrl}/events`, {
@@ -227,7 +197,6 @@ export async function GET(request: NextRequest) {
         error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
         message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
         code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
-        target: `${targetUrl}${path}`,
       },
       { status: isTimeout ? 504 : 503 },
     );
@@ -317,7 +286,6 @@ export async function POST(request: NextRequest) {
         error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
         message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
         code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
-        target: `${postTargetUrl}${path}`,
       },
       { status: isTimeout ? 504 : 503 },
     );
