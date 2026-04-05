@@ -31,7 +31,7 @@ describe("apiBaseUrl", () => {
     // Actually, let's just test the server-side branch instead (typeof window === "undefined")
     const origWindow = globalThis.window;
     // @ts-expect-error — temporarily remove window to simulate server-side rendering
-    delete (globalThis as any).window;
+    delete (globalThis as unknown as Record<string, unknown>).window;
     // When window is undefined, returns localhost:8080 (line 13)
     expect(apiBaseUrl()).toBe("http://localhost:8080");
     globalThis.window = origWindow;

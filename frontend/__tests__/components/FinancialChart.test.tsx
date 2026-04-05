@@ -139,7 +139,7 @@ HTMLCanvasElement.prototype.getContext = jest.fn(() => ({
   setLineDash: jest.fn(),
   strokeRect: jest.fn(),
   drawImage: jest.fn(),
-})) as any;
+})) as unknown as CanvasRenderingContext2D;
 
 // Mock requestAnimationFrame
 global.requestAnimationFrame = jest.fn((cb) => {

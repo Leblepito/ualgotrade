@@ -25,13 +25,14 @@ class MockWebSocket {
 }
 
 // We need to set the global before the module is imported so WS_BASE resolves.
-(global as any).WebSocket = MockWebSocket;
+const globalWithWS = global as unknown as { WebSocket: typeof MockWebSocket };
+globalWithWS.WebSocket = MockWebSocket;
 
 // Provide a WS URL so WS_BASE is non-empty inside the hook
 process.env.NEXT_PUBLIC_WS_URL = "ws://localhost:3334";
 
 // Now import the hook (after env + global are ready)
-import { useWebSocket, WSStatus } from "@/hooks/useWebSocket";
+import { useWebSocket } from "@/hooks/useWebSocket";
 
 // Helper to grab the latest MockWebSocket instance created
 let latestWs: MockWebSocket | null = null;
@@ -42,18 +43,19 @@ beforeEach(() => {
   jest.useFakeTimers();
 
   // Wrap constructor to capture instance
-  (global as any).WebSocket = class extends OriginalMockWebSocket {
+  const g = global as unknown as { WebSocket: typeof MockWebSocket & { CONNECTING: number; OPEN: number; CLOSING: number; CLOSED: number } };
+  g.WebSocket = class extends OriginalMockWebSocket {
     constructor(url: string) {
       super(url);
       // eslint-disable-next-line @typescript-eslint/no-this-alias
       latestWs = this;
     }
-  };
+  } as typeof MockWebSocket;
   // Copy static constants
-  (global as any).WebSocket.CONNECTING = 0;
-  (global as any).WebSocket.OPEN = 1;
-  (global as any).WebSocket.CLOSING = 2;
-  (global as any).WebSocket.CLOSED = 3;
+  g.WebSocket.CONNECTING = 0;
+  g.WebSocket.OPEN = 1;
+  g.WebSocket.CLOSING = 2;
+  g.WebSocket.CLOSED = 3;
 });
 
 afterEach(() => {
@@ -145,7 +147,7 @@ describe("useWebSocket", () => {
   });
 
   it("handles connection error — sets status to error and closes", () => {
-    const { result } = renderHook(() => useWebSocket({ maxReconnects: 0 }));
+    const { result: _result } = renderHook(() => useWebSocket({ maxReconnects: 0 }));
 
     act(() => {
       jest.runAllTimers();

@@ -60,14 +60,14 @@ jest.mock("lucide-react", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const React = require("react");
   const createIcon = (name: string) => {
-    const Icon = React.forwardRef((props: any, ref: any) =>
+    const Icon = React.forwardRef((props: Record<string, unknown>, ref: React.Ref<SVGSVGElement>) =>
       React.createElement("svg", { ...props, ref, "data-testid": `icon-${name}` })
     );
     Icon.displayName = name;
     return Icon;
   };
   return new Proxy({}, {
-    get: (_target: any, prop: string) => {
+    get: (_target: unknown, prop: string) => {
       if (prop === "__esModule") return true;
       if (prop === "default") return undefined;
       return createIcon(prop);
@@ -76,28 +76,28 @@ jest.mock("lucide-react", () => {
 });
 
 jest.mock("@/components/ui/sheet", () => ({
-  Sheet: ({ children }: any) => <div>{children}</div>,
-  SheetContent: ({ children }: any) => <div>{children}</div>,
-  SheetTrigger: ({ children }: any) => <div>{children}</div>,
-  SheetHeader: ({ children }: any) => <div>{children}</div>,
-  SheetTitle: ({ children }: any) => <div>{children}</div>,
+  Sheet: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  SheetContent: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  SheetTrigger: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  SheetHeader: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  SheetTitle: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
 
 jest.mock("@/components/ui/dropdown-menu", () => ({
-  DropdownMenu: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuItem: ({ children, onClick, disabled, ...rest }: any) => <div onClick={onClick} aria-disabled={disabled} {...rest}>{children}</div>,
-  DropdownMenuTrigger: ({ children }: any) => <div>{children}</div>,
+  DropdownMenu: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  DropdownMenuContent: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  DropdownMenuItem: ({ children, onClick, disabled, ...rest }: { children?: React.ReactNode; onClick?: () => void; disabled?: boolean } & Record<string, unknown>) => <div onClick={onClick} aria-disabled={disabled} {...rest}>{children}</div>,
+  DropdownMenuTrigger: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   DropdownMenuSeparator: () => <hr />,
 }));
 
 jest.mock("@/components/ui/avatar", () => ({
-  Avatar: ({ children }: any) => <div>{children}</div>,
-  AvatarFallback: ({ children }: any) => <div>{children}</div>,
+  Avatar: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  AvatarFallback: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
 
 jest.mock("@/components/ui/Button", () => ({
-  Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
+  Button: ({ children, ...props }: { children?: React.ReactNode } & Record<string, unknown>) => <button {...props}>{children}</button>,
 }));
 
 // Second lucide-react mock removed — Proxy mock above (lines 51-67) handles all icons

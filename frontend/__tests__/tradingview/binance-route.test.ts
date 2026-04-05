@@ -23,7 +23,7 @@ describe("binance API route", () => {
   const createMockRequest = (searchParams: URLSearchParams) => ({
     nextUrl: { searchParams },
     headers: new Map([["x-forwarded-for", "127.0.0.1"]]),
-  }) as any;
+  }) as unknown as Request;
 
   it("exchangeInfo action proxies to Binance", async () => {
     const mockData = { symbols: [{ symbol: "BTCUSDT" }] };
@@ -62,7 +62,7 @@ describe("binance API route", () => {
     const fetchUrl = (global.fetch as jest.Mock).mock.calls[0][0] as string;
     expect(fetchUrl).toContain("startTime=1000");
     expect(fetchUrl).toContain("endTime=2000");
-    const respData = mockJson.mock.calls[0][0] as any[];
+    const respData = mockJson.mock.calls[0][0] as Array<Record<string, unknown>>;
     expect(respData[0].openTime).toBe(1700000000000);
     expect(respData[0].open).toBe(100);
   });

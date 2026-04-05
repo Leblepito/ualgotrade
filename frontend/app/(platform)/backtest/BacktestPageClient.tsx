@@ -10,7 +10,6 @@ import {
   TrendingDown,
   AlertTriangle,
   CheckCircle,
-  XCircle,
 } from "lucide-react";
 
 /* ═══════════════════════════════════════════════════════
@@ -87,7 +86,7 @@ export default function BacktestPageClient() {
   const [minConfluence, setMinConfluence] = useState(2);
   const [slMultiplier, setSlMultiplier] = useState(1.5);
   const [tpMultiplier, setTpMultiplier] = useState(2.0);
-  const [entryMode, setEntryMode] = useState<"market" | "limit">("market");
+  const [entryMode, _setEntryMode] = useState<"market" | "limit">("market");
 
   // Result state
   const [running, setRunning] = useState(false);
