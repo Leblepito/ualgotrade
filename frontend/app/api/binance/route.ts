@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
 
+export const maxDuration = 30;
+
 /**
  * Proxy to Binance REST API for initial data snapshots.
  * Used before WebSocket connects and for server-side data fetching.

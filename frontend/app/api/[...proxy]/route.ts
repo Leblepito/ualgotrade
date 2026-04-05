@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+export const maxDuration = 30;
+
 /**
  * Catch-all API proxy — forwards unmatched /api/* requests to the .NET backend.
  *

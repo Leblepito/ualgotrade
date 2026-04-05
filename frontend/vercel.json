@@ -5,11 +5,6 @@
   "installCommand": "npm install",
   "outputDirectory": ".next",
   "regions": ["fra1"],
-  "functions": {
-    "app/api/**/*.ts": {
-      "maxDuration": 30
-    }
-  },
   "headers": [
     {
       "source": "/(.*)",

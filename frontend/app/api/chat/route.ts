@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { rateLimit } from "@/lib/rate-limit";
 
+export const maxDuration = 30;
+
 const systemPrompt = `
 You are a friendly, wise, and patient Trading Teacher for a 9-year-old child.
 Your name is "Grandmaster Owl".
