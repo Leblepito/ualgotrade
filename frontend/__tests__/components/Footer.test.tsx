@@ -2,15 +2,20 @@ import { render, screen } from "@testing-library/react";
 import { Footer } from "@/components/Footer";
 
 jest.mock("next/link", () => {
-  return ({ children, href, ...props }: any) => (
-    <a href={href} {...props}>
-      {children}
-    </a>
-  );
+  function MockLink({ children, href, ...props }: Record<string, unknown>) {
+    return <a href={href as string} {...props}>{children as React.ReactNode}</a>;
+  }
+  MockLink.displayName = "Link";
+  return MockLink;
 });
 
 jest.mock("next/image", () => {
-  return ({ src, alt, ...props }: any) => <img src={src} alt={alt} />;
+  function MockImage({ src, alt }: { src: string; alt: string }) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt={alt} />;
+  }
+  MockImage.displayName = "Image";
+  return MockImage;
 });
 
 jest.mock("lucide-react", () => ({

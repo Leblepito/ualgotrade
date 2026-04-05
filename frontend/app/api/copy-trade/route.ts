@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const res = await fetch(`${BACKEND_URL}${path}`, {
       method: "POST",
       headers: forwardHeaders(request),

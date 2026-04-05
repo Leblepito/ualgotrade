@@ -45,6 +45,7 @@ beforeEach(() => {
   (global as any).WebSocket = class extends OriginalMockWebSocket {
     constructor(url: string) {
       super(url);
+      // eslint-disable-next-line @typescript-eslint/no-this-alias
       latestWs = this;
     }
   };

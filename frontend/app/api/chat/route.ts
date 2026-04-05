@@ -75,7 +75,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { message } = await request.json();
+    const { message } = await request.json().catch(() => ({ message: undefined }));
+    if (!message || typeof message !== "string") {
+      return NextResponse.json({ error: "Missing or invalid message" }, { status: 400 });
+    }
 
     // Try Claude first, fallback to Gemini on failure
     if (process.env.ANTHROPIC_API_KEY) {

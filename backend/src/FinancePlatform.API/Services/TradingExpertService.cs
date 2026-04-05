@@ -28,7 +28,7 @@ namespace FinancePlatform.API.Services
             _apiKey = configuration["AI:AnthropicApiKey"];
         }
 
-        public async Task<string> GetExpertResponseAsync(string userMessage, string marketContext = null, string ageGroup = "adults", string tradingStyle = "swing")
+        public async Task<string> GetExpertResponseAsync(string userMessage, string? marketContext = null, string ageGroup = "adults", string tradingStyle = "swing")
         {
             var systemPrompt = GetSystemPrompt(ageGroup, tradingStyle);
 

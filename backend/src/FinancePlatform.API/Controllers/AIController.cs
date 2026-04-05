@@ -273,19 +273,19 @@ Market context: {marketSummary}";
 
     public class ChatRequest
     {
-        public string Message { get; set; }
+        public required string Message { get; set; }
     }
 
     public class ExpertChatRequest
     {
-        public string Message { get; set; }
-        public string AgeGroup { get; set; }
-        public string TradingStyle { get; set; }
+        public required string Message { get; set; }
+        public required string AgeGroup { get; set; }
+        public required string TradingStyle { get; set; }
     }
 
     public class AnalyzeRequest
     {
-        public string Symbol { get; set; }
-        public string Timeframe { get; set; }
+        public required string Symbol { get; set; }
+        public required string Timeframe { get; set; }
     }
 }

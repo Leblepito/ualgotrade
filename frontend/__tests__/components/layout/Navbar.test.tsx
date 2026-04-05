@@ -1,5 +1,8 @@
 import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
 import { Navbar } from "@/components/layout/Navbar";
+import * as authModule from "@/lib/auth";
+
+const mockedAuth = jest.mocked(authModule);
 
 jest.mock("@/lib/i18n/context", () => ({
   useI18n: () => ({
@@ -16,15 +19,20 @@ jest.mock("@/lib/i18n/locales", () => ({
 }));
 
 jest.mock("next/link", () => {
-  return ({ children, href, ...props }: any) => (
-    <a href={href} {...props}>
-      {children}
-    </a>
-  );
+  function MockLink({ children, href, ...props }: Record<string, unknown>) {
+    return <a href={href as string} {...props}>{children as React.ReactNode}</a>;
+  }
+  MockLink.displayName = "Link";
+  return MockLink;
 });
 
 jest.mock("next/image", () => {
-  return ({ src, alt, ...props }: any) => <img src={src} alt={alt} />;
+  function MockImage({ src, alt }: { src: string; alt: string }) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt={alt} />;
+  }
+  MockImage.displayName = "Image";
+  return MockImage;
 });
 
 jest.mock("next/navigation", () => ({
@@ -49,6 +57,7 @@ jest.mock("@/components/ThemeToggle", () => ({
 
 // Mock all lucide-react icons as simple SVG elements
 jest.mock("lucide-react", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const React = require("react");
   const createIcon = (name: string) => {
     const Icon = React.forwardRef((props: any, ref: any) =>
@@ -160,9 +169,8 @@ describe("Navbar", () => {
 
 describe("Navbar — authenticated user", () => {
   beforeEach(() => {
-    const authModule = require("@/lib/auth");
-    authModule.getAccessToken.mockReturnValue("fake-token");
-    authModule.getMe.mockResolvedValue({
+    mockedAuth.getAccessToken.mockReturnValue("fake-token");
+    mockedAuth.getMe.mockResolvedValue({
       displayName: "TestUser",
       email: "test@example.com",
       roles: [],
@@ -170,9 +178,8 @@ describe("Navbar — authenticated user", () => {
   });
 
   afterEach(() => {
-    const authModule = require("@/lib/auth");
-    authModule.getAccessToken.mockReturnValue(null);
-    authModule.getMe.mockReset();
+    mockedAuth.getAccessToken.mockReturnValue(null);
+    mockedAuth.getMe.mockReset();
   });
 
   it("shows user display name when logged in", async () => {
@@ -222,9 +229,8 @@ describe("Navbar — authenticated user", () => {
 
 describe("Navbar — admin user", () => {
   beforeEach(() => {
-    const authModule = require("@/lib/auth");
-    authModule.getAccessToken.mockReturnValue("fake-token");
-    authModule.getMe.mockResolvedValue({
+    mockedAuth.getAccessToken.mockReturnValue("fake-token");
+    mockedAuth.getMe.mockResolvedValue({
       displayName: "AdminUser",
       email: "admin@example.com",
       roles: ["admin"],
@@ -232,9 +238,8 @@ describe("Navbar — admin user", () => {
   });
 
   afterEach(() => {
-    const authModule = require("@/lib/auth");
-    authModule.getAccessToken.mockReturnValue(null);
-    authModule.getMe.mockReset();
+    mockedAuth.getAccessToken.mockReturnValue(null);
+    mockedAuth.getMe.mockReset();
   });
 
   it("shows admin link when user is admin", async () => {
@@ -362,25 +367,22 @@ describe("Navbar — language switcher interaction", () => {
 
 describe("Navbar — sign out flow", () => {
   beforeEach(() => {
-    const authModule = require("@/lib/auth");
-    authModule.getAccessToken.mockReturnValue("fake-token");
-    authModule.getMe.mockResolvedValue({
+    mockedAuth.getAccessToken.mockReturnValue("fake-token");
+    mockedAuth.getMe.mockResolvedValue({
       displayName: "TestUser",
       email: "test@example.com",
       roles: [],
     });
-    authModule.signOut.mockResolvedValue(undefined);
+    mockedAuth.signOut.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
-    const authModule = require("@/lib/auth");
-    authModule.getAccessToken.mockReturnValue(null);
-    authModule.getMe.mockReset();
-    authModule.signOut.mockReset();
+    mockedAuth.getAccessToken.mockReturnValue(null);
+    mockedAuth.getMe.mockReset();
+    mockedAuth.signOut.mockReset();
   });
 
   it("clicking sign out button triggers sign out", async () => {
-    const authModule = require("@/lib/auth");
     render(<Navbar />);
     await waitFor(() => {
       expect(screen.getAllByText("nav_sign_out").length).toBeGreaterThan(0);
@@ -391,13 +393,12 @@ describe("Navbar — sign out flow", () => {
       fireEvent.click(signOutButtons[0]);
     });
     await waitFor(() => {
-      expect(authModule.signOut).toHaveBeenCalled();
+      expect(mockedAuth.signOut).toHaveBeenCalled();
     });
   });
 
   it("sign out handles error gracefully by calling setAccessToken(null)", async () => {
-    const authModule = require("@/lib/auth");
-    authModule.signOut.mockRejectedValue(new Error("network error"));
+    mockedAuth.signOut.mockRejectedValue(new Error("network error"));
     render(<Navbar />);
     await waitFor(() => {
       expect(screen.getAllByText("nav_sign_out").length).toBeGreaterThan(0);
@@ -407,13 +408,12 @@ describe("Navbar — sign out flow", () => {
       fireEvent.click(signOutButtons[0]);
     });
     await waitFor(() => {
-      expect(authModule.setAccessToken).toHaveBeenCalledWith(null);
+      expect(mockedAuth.setAccessToken).toHaveBeenCalledWith(null);
     });
   });
 
   it("getMe failure sets user to null", async () => {
-    const authModule = require("@/lib/auth");
-    authModule.getMe.mockRejectedValue(new Error("unauthorized"));
+    mockedAuth.getMe.mockRejectedValue(new Error("unauthorized"));
     render(<Navbar />);
     // Should fall back to showing sign in link since user is null
     await waitFor(() => {

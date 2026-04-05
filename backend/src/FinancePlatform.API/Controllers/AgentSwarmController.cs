@@ -92,13 +92,13 @@ namespace FinancePlatform.API.Controllers
 
     public class ScanRequest
     {
-        public List<string> Symbols { get; set; }
-        public string StrategyId { get; set; }
+        public required List<string> Symbols { get; set; }
+        public required string StrategyId { get; set; }
     }
 
     public class OrchestrationRequest
     {
-        public string Symbol { get; set; }
-        public string StrategyId { get; set; }
+        public required string Symbol { get; set; }
+        public required string StrategyId { get; set; }
     }
 }

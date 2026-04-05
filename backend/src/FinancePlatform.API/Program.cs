@@ -270,14 +270,14 @@ var authOptions = builder.Configuration.GetSection("Auth").Get<AuthOptions>() ??
 if (authOptions.SigningKey?.StartsWith("${") == true)
 {
     var envKeyName = authOptions.SigningKey.TrimStart('$', '{').TrimEnd('}');
-    authOptions.SigningKey = Environment.GetEnvironmentVariable(envKeyName);
+    authOptions.SigningKey = Environment.GetEnvironmentVariable(envKeyName) ?? string.Empty;
 }
 if (authOptions.SigningKey?.StartsWith("${") != true
     && !string.IsNullOrWhiteSpace(authOptions.SigningKeyPrevious)
     && authOptions.SigningKeyPrevious.StartsWith("${"))
 {
     var envKeyName = authOptions.SigningKeyPrevious.TrimStart('$', '{').TrimEnd('}');
-    authOptions.SigningKeyPrevious = Environment.GetEnvironmentVariable(envKeyName);
+    authOptions.SigningKeyPrevious = Environment.GetEnvironmentVariable(envKeyName) ?? string.Empty;
 }
 if (string.IsNullOrWhiteSpace(authOptions.SigningKey))
 {

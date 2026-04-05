@@ -390,7 +390,7 @@ public sealed class AuthService : IAuthService
             HttpOnly = true,
             Secure = true,
             SameSite = SameSiteMode.Lax,
-            Path = "/",
+            Path = "/api",
             MaxAge = maxAge,
         });
     }
@@ -402,7 +402,7 @@ public sealed class AuthService : IAuthService
             HttpOnly = true,
             Secure = true,
             SameSite = SameSiteMode.Lax,
-            Path = "/",
+            Path = "/api",
         });
     }
 

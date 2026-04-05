@@ -59,6 +59,6 @@ namespace FinancePlatform.API.Controllers
 
     public class OptimizationRequest
     {
-        public string StrategyId { get; set; }
+        public required string StrategyId { get; set; }
     }
 }

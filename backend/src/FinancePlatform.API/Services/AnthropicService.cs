@@ -80,7 +80,7 @@ Example Format:
             return await GetResponseAsync($"Tell me about {symbol} based on the current context.");
         }
 
-        private async Task<string> TryClaudeAsync(string systemPrompt, string userMessage, int maxTokens)
+        private async Task<string?> TryClaudeAsync(string systemPrompt, string userMessage, int maxTokens)
         {
             var requestBody = new
             {
