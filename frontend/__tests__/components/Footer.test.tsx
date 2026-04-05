@@ -10,9 +10,8 @@ jest.mock("next/link", () => {
 });
 
 jest.mock("next/image", () => {
-  function MockImage({ src, alt }: { src: string; alt: string }) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={alt} />;
+  function MockImage({ alt }: { src: string; alt: string }) {
+    return <span data-testid="mock-image">{alt}</span>;
   }
   MockImage.displayName = "Image";
   return MockImage;
