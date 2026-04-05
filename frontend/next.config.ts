@@ -41,7 +41,7 @@ const nextConfig: NextConfig = {
                         key: "Content-Security-Policy",
                         value: [
                             "default-src 'self'",
-                            `script-src 'self'${isDev ? " 'unsafe-eval'" : ""} 'wasm-unsafe-eval' 'unsafe-inline' https://js.stripe.com https://*.sentry.io https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms`,
+                            `script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' 'unsafe-inline' https://js.stripe.com https://*.sentry.io https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms`,
                             "style-src 'self' 'unsafe-inline'",
                             "img-src 'self' data: https: blob:",
                             "font-src 'self' data:",
