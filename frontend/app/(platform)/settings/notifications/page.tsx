@@ -127,7 +127,7 @@ export default function NotificationsSettingsPage() {
   // Redirect unauthenticated users
   useEffect(() => {
     if (!userLoading && !user) {
-      router.push("/auth/signin");
+      router.push("/auth");
     }
   }, [user, userLoading, router]);
 

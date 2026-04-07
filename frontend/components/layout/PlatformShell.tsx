@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Menu, Bell, Search, ChevronDown } from "lucide-react";
 import { PlatformSidebar } from "./PlatformSidebar";
+import { useUser } from "@/hooks/useUser";
 
 interface PlatformShellProps {
   children: React.ReactNode;
@@ -11,6 +12,9 @@ interface PlatformShellProps {
 export function PlatformShell({ children }: PlatformShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
+  const { user } = useUser();
+  const displayName = user?.displayName || user?.email?.split("@")[0] || "Trader";
+  const initial = displayName.charAt(0).toUpperCase();
 
   return (
     <div
@@ -68,9 +72,9 @@ export function PlatformShell({ children }: PlatformShellProps) {
               className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] transition-colors"
             >
               <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#00f0ff] to-[#0080ff] flex items-center justify-center text-[10px] font-bold text-black">
-                T
+                {initial}
               </div>
-              <span className="text-sm font-medium text-slate-300">Trader</span>
+              <span className="text-sm font-medium text-slate-300">{displayName}</span>
               <ChevronDown className="w-3 h-3 text-slate-500" />
             </button>
           </div>
