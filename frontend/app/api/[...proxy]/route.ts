@@ -53,6 +53,7 @@ const ALLOWED_PREFIXES = [
   "/api/swarm",
   "/api/TradeSetup",
   "/api/admin",
+  "/api/health",
 ];
 
 async function proxy(
@@ -154,7 +155,10 @@ async function proxy(
   return NextResponse.json(
     {
       error: "Backend service unavailable",
-      hint: "Ensure BACKEND_URL env var points to the correct backend endpoint",
+      detail: errMsg,
+      target: target.replace(/\/\/[^@]*@/, "//***@"),
+      backendUrl: BACKEND_URL ? BACKEND_URL.substring(0, 40) + "..." : "NOT_SET",
+      attempts: MAX_RETRIES + 1,
     },
     { status: 502 },
   );
