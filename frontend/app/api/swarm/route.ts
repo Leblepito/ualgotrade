@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { getUserPlan, filterSignalsByPlan } from "@/lib/server-plan";
 
+export const maxDuration = 30;
+
 /**
  * Proxy GET /api/swarm?action=signals|status|scan
  * to the AI Engine (Python FastAPI) running at AI_ENGINE_URL.

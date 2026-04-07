@@ -2,7 +2,6 @@ import type { NextConfig } from "next";
 import withBundleAnalyzer from "@next/bundle-analyzer";
 import { withSentryConfig } from "@sentry/nextjs";
 
-const isDev = process.env.NODE_ENV === "development";
 
 const nextConfig: NextConfig = {
     output: "standalone",
@@ -37,10 +36,11 @@ const nextConfig: NextConfig = {
                     { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
                     { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
                     {
+                        // TODO: Migrate to nonce-based CSP for stronger XSS protection
                         key: "Content-Security-Policy",
                         value: [
                             "default-src 'self'",
-                            `script-src 'self'${isDev ? " 'unsafe-eval'" : ""} 'wasm-unsafe-eval' 'unsafe-inline' https://js.stripe.com https://*.sentry.io https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms`,
+                            `script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' 'unsafe-inline' https://js.stripe.com https://*.sentry.io https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms`,
                             "style-src 'self' 'unsafe-inline'",
                             "img-src 'self' data: https: blob:",
                             "font-src 'self' data:",

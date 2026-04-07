@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo, useId } from "react";
+import { useState, useMemo } from "react";
+import { MiniLineChart } from "@/components/shared/MiniLineChart";
 import {
   BarChart3,
   Play,
@@ -9,7 +10,6 @@ import {
   TrendingDown,
   AlertTriangle,
   CheckCircle,
-  XCircle,
 } from "lucide-react";
 
 /* ═══════════════════════════════════════════════════════
@@ -67,30 +67,7 @@ function formatPct(n: number): string {
   return `${sign}${n.toFixed(2)}%`;
 }
 
-/* ── Mini Equity Curve SVG ─────────────────────────── */
-function EquityCurve({ data, width = 600, height = 120 }: { data: number[]; width?: number; height?: number }) {
-  const gradId = useId();
-  if (data.length < 2) return null;
-  const min = Math.min(...data);
-  const max = Math.max(...data);
-  const range = max - min || 1;
-  const pts = data.map((v, i) => `${(i / (data.length - 1)) * width},${height - ((v - min) / range) * (height - 10) - 5}`);
-  const isUp = data[data.length - 1] >= data[0];
-  const color = isUp ? "#00ff88" : "#ff3366";
-
-  return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="w-full" style={{ height }}>
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity={0.3} />
-          <stop offset="100%" stopColor={color} stopOpacity={0} />
-        </linearGradient>
-      </defs>
-      <path d={`M0,${height} L${pts.join(" L")} L${width},${height} Z`} fill={`url(#${gradId})`} />
-      <polyline points={pts.join(" ")} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
+// EquityCurve replaced by shared MiniLineChart
 
 /* ═══════════════════════════════════════════════════════
    Main Component
@@ -109,7 +86,7 @@ export default function BacktestPageClient() {
   const [minConfluence, setMinConfluence] = useState(2);
   const [slMultiplier, setSlMultiplier] = useState(1.5);
   const [tpMultiplier, setTpMultiplier] = useState(2.0);
-  const [entryMode, setEntryMode] = useState<"market" | "limit">("market");
+  const [entryMode, _setEntryMode] = useState<"market" | "limit">("market");
 
   // Result state
   const [running, setRunning] = useState(false);
@@ -427,7 +404,7 @@ export default function BacktestPageClient() {
                         {formatPct(results.total_return_pct ?? results.total_return ?? 0)}
                       </span>
                     </div>
-                    <EquityCurve data={results.equity_curve.map((p: { i: number; equity: number } | number) => typeof p === "number" ? p : p.equity)} height={100} />
+                    <MiniLineChart data={results.equity_curve.map((p: { i: number; equity: number } | number) => typeof p === "number" ? p : p.equity)} height={100} strokeWidth={2} />
                     <div className="flex items-center justify-between mt-2 text-[10px] text-slate-500">
                       <span>${results.initial_capital.toLocaleString()}</span>
                       <span className={(results.final_capital ?? results.final_equity) >= results.initial_capital ? "text-[#00ff88]" : "text-[#ff3366]"}>

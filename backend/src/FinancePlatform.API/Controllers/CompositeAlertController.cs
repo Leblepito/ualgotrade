@@ -102,7 +102,9 @@ namespace FinancePlatform.API.Controllers
             cmd.Parameters.AddWithValue(request.ExpirationTime.HasValue ? (object)request.ExpirationTime.Value : DBNull.Value);
             cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.NotificationChannels ?? new List<string> { "app" }));
 
-            var id = (Guid)await cmd.ExecuteScalarAsync(ct);
+            var result = await cmd.ExecuteScalarAsync(ct);
+            if (result is not Guid id)
+                return StatusCode(500, new { error = "Failed to create composite alert." });
             return Ok(new { id, created = true });
         }
 
@@ -124,11 +126,11 @@ namespace FinancePlatform.API.Controllers
                 RETURNING id";
             cmd.Parameters.AddWithValue(id);
             cmd.Parameters.AddWithValue(userId);
-            cmd.Parameters.AddWithValue((object)request.Name ?? DBNull.Value);
+            cmd.Parameters.AddWithValue((object?)request.Name ?? DBNull.Value);
             cmd.Parameters.AddWithValue(request.IsActive.HasValue ? (object)request.IsActive.Value : DBNull.Value);
             cmd.Parameters.AddWithValue(request.Conditions != null ? (object)JsonSerializer.Serialize(request.Conditions) : DBNull.Value);
             cmd.Parameters.AddWithValue(request.MinConfidence.HasValue ? (object)request.MinConfidence.Value : DBNull.Value);
-            cmd.Parameters.AddWithValue((object)request.Frequency ?? DBNull.Value);
+            cmd.Parameters.AddWithValue((object?)request.Frequency ?? DBNull.Value);
 
             var result = await cmd.ExecuteScalarAsync(ct);
             if (result == null)
@@ -200,30 +202,30 @@ namespace FinancePlatform.API.Controllers
 
     public class CreateCompositeAlertRequest
     {
-        public string Name { get; set; }
-        public string Symbol { get; set; }
-        public string Timeframe { get; set; }
-        public string LogicOperator { get; set; }
-        public List<AlertConditionDto> Conditions { get; set; }
+        public required string Name { get; set; }
+        public required string Symbol { get; set; }
+        public required string Timeframe { get; set; }
+        public required string LogicOperator { get; set; }
+        public required List<AlertConditionDto> Conditions { get; set; }
         public decimal? MinConfidence { get; set; }
-        public string Frequency { get; set; }
+        public required string Frequency { get; set; }
         public DateTime? ExpirationTime { get; set; }
-        public List<string> NotificationChannels { get; set; }
+        public required List<string> NotificationChannels { get; set; }
     }
 
     public class AlertConditionDto
     {
-        public string Indicator { get; set; }
-        public string Signal { get; set; }
+        public required string Indicator { get; set; }
+        public required string Signal { get; set; }
         public double Weight { get; set; } = 1.0;
     }
 
     public class UpdateCompositeAlertRequest
     {
-        public string Name { get; set; }
+        public string? Name { get; set; }
         public bool? IsActive { get; set; }
-        public List<AlertConditionDto> Conditions { get; set; }
+        public List<AlertConditionDto>? Conditions { get; set; }
         public decimal? MinConfidence { get; set; }
-        public string Frequency { get; set; }
+        public string? Frequency { get; set; }
     }
 }

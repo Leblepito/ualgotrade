@@ -270,14 +270,14 @@ var authOptions = builder.Configuration.GetSection("Auth").Get<AuthOptions>() ??
 if (authOptions.SigningKey?.StartsWith("${") == true)
 {
     var envKeyName = authOptions.SigningKey.TrimStart('$', '{').TrimEnd('}');
-    authOptions.SigningKey = Environment.GetEnvironmentVariable(envKeyName);
+    authOptions.SigningKey = Environment.GetEnvironmentVariable(envKeyName) ?? string.Empty;
 }
 if (authOptions.SigningKey?.StartsWith("${") != true
     && !string.IsNullOrWhiteSpace(authOptions.SigningKeyPrevious)
     && authOptions.SigningKeyPrevious.StartsWith("${"))
 {
     var envKeyName = authOptions.SigningKeyPrevious.TrimStart('$', '{').TrimEnd('}');
-    authOptions.SigningKeyPrevious = Environment.GetEnvironmentVariable(envKeyName);
+    authOptions.SigningKeyPrevious = Environment.GetEnvironmentVariable(envKeyName) ?? string.Empty;
 }
 if (string.IsNullOrWhiteSpace(authOptions.SigningKey))
 {
@@ -498,7 +498,15 @@ if (!app.Environment.IsEnvironment("Testing"))
         if (!Directory.Exists(migrationsPath))
             migrationsPath = "/app/database/postgres"; // Docker/Railway path
 
-        await FinancePlatform.API.Helpers.MigrationRunner.RunMigrationsAsync(dataSource, migrationsPath);
+        try
+        {
+            using var migrationCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            await FinancePlatform.API.Helpers.MigrationRunner.RunMigrationsAsync(dataSource, migrationsPath, migrationCts.Token);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"⚠️  WARNING: Database migration failed: {ex.Message}. App will start without migrations — they will run on next deploy.");
+        }
     }
 
 }

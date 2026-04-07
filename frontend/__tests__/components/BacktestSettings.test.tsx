@@ -1,5 +1,6 @@
+import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
-import type { BacktestFormState, IndicatorInfo } from "@/types/backtest";
+import type { IndicatorInfo } from "@/types/backtest";
 import { DEFAULT_FORM_STATE } from "@/types/backtest";
 
 jest.mock("@/lib/i18n/context", () => ({
@@ -29,7 +30,7 @@ jest.mock("@/lib/fetcher", () => ({
 
 // Mock UI components to avoid ESM issues with lucide-react and @base-ui
 jest.mock("@/components/ui/Button", () => ({
-  Button: ({ children, onClick, disabled, className }: any) => (
+  Button: ({ children, onClick, disabled, className }: { children?: React.ReactNode; onClick?: React.MouseEventHandler; disabled?: boolean; className?: string }) => (
     <button onClick={onClick} disabled={disabled} className={className}>
       {children}
     </button>
@@ -37,7 +38,7 @@ jest.mock("@/components/ui/Button", () => ({
 }));
 
 jest.mock("@/components/ui/Input", () => ({
-  Input: ({ label, type, value, onChange, ...rest }: any) => (
+  Input: ({ label, type, value, onChange, ...rest }: { label?: string; type?: string; value?: string | number; onChange?: React.ChangeEventHandler<HTMLInputElement>; [key: string]: unknown }) => (
     <div>
       {label && <label>{label}</label>}
       <input type={type} value={value} onChange={onChange} aria-label={label} {...rest} />
@@ -46,11 +47,11 @@ jest.mock("@/components/ui/Input", () => ({
 }));
 
 jest.mock("@/components/ui/Select", () => ({
-  Select: ({ label, options, value, onChange }: any) => (
+  Select: ({ label, options, value, onChange }: { label?: string; options?: Array<{ value: string; label: string }>; value?: string; onChange?: React.ChangeEventHandler<HTMLSelectElement> }) => (
     <div>
       {label && <label>{label}</label>}
       <select value={value} onChange={onChange} aria-label={label}>
-        {options?.map((opt: any) => (
+        {options?.map((opt) => (
           <option key={opt.value} value={opt.value}>
             {opt.label}
           </option>

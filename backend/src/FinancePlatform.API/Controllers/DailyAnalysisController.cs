@@ -32,7 +32,7 @@ namespace FinancePlatform.API.Controllers
         [HttpGet]
         [Authorize]
         public async Task<IActionResult> GetAnalyses(
-            [FromQuery] string symbol = null,
+            [FromQuery] string? symbol = null,
             [FromQuery] int limit = 7,
             CancellationToken ct = default)
         {
@@ -50,7 +50,7 @@ namespace FinancePlatform.API.Controllers
                 LEFT JOIN user_subscription us ON us.user_id = au.id AND us.is_active = true
                 WHERE au.id = $1";
             planCmd.Parameters.AddWithValue(userId);
-            var planCode = (string)await planCmd.ExecuteScalarAsync(ct) ?? "free";
+            var planCode = (await planCmd.ExecuteScalarAsync(ct) as string) ?? "free";
 
             // Free users get teaser (latest 1 with blurred entry zones)
             var isFree = planCode == "free";
@@ -161,7 +161,7 @@ namespace FinancePlatform.API.Controllers
                 LEFT JOIN user_subscription us ON us.user_id = au.id AND us.is_active = true
                 WHERE au.id = $1";
             planCmd.Parameters.AddWithValue(userId);
-            var planCode = (string)await planCmd.ExecuteScalarAsync(ct) ?? "free";
+            var planCode = (await planCmd.ExecuteScalarAsync(ct) as string) ?? "free";
 
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = @"

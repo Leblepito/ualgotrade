@@ -20,7 +20,7 @@ class MockWebSocket {
 beforeEach(() => {
   jest.useFakeTimers();
   MockWebSocket.instances = [];
-  (global as any).WebSocket = MockWebSocket as any;
+  (global as unknown as { WebSocket: typeof MockWebSocket }).WebSocket = MockWebSocket;
   (global.fetch as jest.Mock) = jest.fn();
 });
 afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
@@ -33,7 +33,7 @@ describe("BinanceDatafeed.searchSymbols",()=>{
     expect(onResult).toHaveBeenCalledTimes(1);
     const results=onResult.mock.calls[0][0];
     expect(results.length).toBeGreaterThan(0);
-    expect(results.some((r:any)=>r.symbol==="BTCUSDT")).toBe(true);
+    expect(results.some((r: Record<string, unknown>)=>r.symbol==="BTCUSDT")).toBe(true);
     expect(results[0].exchange).toBe("Binance");
   });
   it("returns empty array for non-matching query",()=>{
@@ -44,12 +44,12 @@ describe("BinanceDatafeed.searchSymbols",()=>{
   it("matches partial symbols",()=>{
     const df=new BinanceDatafeed();const onResult=jest.fn();
     df.searchSymbols("eth","","",onResult);jest.runAllTimers();
-    expect(onResult.mock.calls[0][0].some((r:any)=>r.symbol==="ETHUSDT")).toBe(true);
+    expect(onResult.mock.calls[0][0].some((r: Record<string, unknown>)=>r.symbol==="ETHUSDT")).toBe(true);
   });
   it("includes correct full_name and description",()=>{
     const df=new BinanceDatafeed();const onResult=jest.fn();
     df.searchSymbols("SOL","","",onResult);jest.runAllTimers();
-    const sol=onResult.mock.calls[0][0].find((r:any)=>r.symbol==="SOLUSDT");
+    const sol=onResult.mock.calls[0][0].find((r: Record<string, unknown>)=>r.symbol==="SOLUSDT");
     expect(sol).toBeDefined();
     expect(sol.full_name).toBe("Binance:SOLUSDT");
     expect(sol.description).toBe("SOL / USDT");

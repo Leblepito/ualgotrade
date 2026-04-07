@@ -72,9 +72,9 @@ export function LiveTickerBar({ tickers, status, symbols }: LiveTickerBarProps) 
   const hasData = Object.keys(tickers).length > 0;
 
   return (
-    <div className="mb-4 rounded-lg border border-white/[0.06] bg-[#0d1117] p-2">
+    <div className="mb-4 rounded-lg border border-white/[0.06] bg-[#0d1117] p-2" aria-label="Live cryptocurrency prices">
       <div className="flex items-center gap-2 mb-1.5 px-1">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5" role="status" aria-label={`Binance WebSocket: ${status}`}>
           <span
             className={`h-1.5 w-1.5 rounded-full ${
               status === "connected"
@@ -90,7 +90,7 @@ export function LiveTickerBar({ tickers, status, symbols }: LiveTickerBarProps) 
         </div>
       </div>
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-thin scrollbar-thumb-white/10">
+      <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-thin scrollbar-thumb-white/10" aria-live="polite">
         {hasData
           ? symbols.map((sym) => {
               const ticker = tickers[sym];

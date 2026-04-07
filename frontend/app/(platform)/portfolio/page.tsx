@@ -4,8 +4,12 @@ import { useEffect, useState } from "react";
 import { EquityCurveLarge } from "@/components/EquityCurveLarge";
 import { getPerformance } from "@/lib/swarm";
 import type { PerformanceData } from "@/types/swarm";
+import { useI18n } from "@/lib/i18n/context";
+import { tw } from "@/lib/design-tokens";
+import { cn } from "@/lib/cn";
 
 export default function PortfolioPage() {
+  const { t } = useI18n();
   const [performance, setPerformance] = useState<PerformanceData | null>(null);
   const [days, setDays] = useState(30);
   const [loading, setLoading] = useState(true);
@@ -33,7 +37,7 @@ export default function PortfolioPage() {
       <div className="min-h-screen trading-grid-bg flex items-center justify-center" style={{ background: "var(--u2-trade-surface, #0a0a0f)" }}>
         <div className="flex flex-col items-center gap-3">
           <div className="h-6 w-6 border-2 border-[#00f0ff]/40 border-t-[#00f0ff] rounded-full animate-spin" />
-          <span className="text-[10px] text-slate-500 uppercase tracking-widest">Loading Portfolio...</span>
+          <span className="text-[10px] text-slate-500 uppercase tracking-widest">{t("portfolio_loading")}</span>
         </div>
       </div>
     );
@@ -46,7 +50,11 @@ export default function PortfolioPage() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
           <div>
             <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-              Portfolio <span className="text-[#00f0ff]">Overview</span>
+              {t("portfolio_overview").split(" ").length > 1 ? (
+                <>{t("portfolio_overview").split(" ")[0]} <span className="text-[#00f0ff]">{t("portfolio_overview").split(" ").slice(1).join(" ")}</span></>
+              ) : (
+                <span className="text-[#00f0ff]">{t("portfolio_overview")}</span>
+              )}
             </h1>
             <p className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">
               Performance tracking and equity curve
@@ -71,19 +79,19 @@ export default function PortfolioPage() {
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6" aria-live="polite">
-          <StatBox label="Total Value" value={latest ? `$${latest.total_value.toLocaleString()}` : "--"} />
+          <StatBox label={t("portfolio_total_value")} value={latest ? `$${latest.total_value.toLocaleString()}` : "--"} />
           <StatBox
-            label="PnL"
+            label={t("portfolio_pnl")}
             value={latest ? `${latest.total_pnl >= 0 ? "+" : ""}${latest.total_pnl_pct.toFixed(2)}%` : "--"}
             color={latest && latest.total_pnl >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}
           />
-          <StatBox label="Win Rate" value={latest?.win_rate != null ? `${(latest.win_rate * 100).toFixed(1)}%` : "--"} />
-          <StatBox label="Sharpe Ratio" value={latest?.sharpe_ratio != null ? latest.sharpe_ratio.toFixed(2) : "--"} />
+          <StatBox label={t("portfolio_win_rate")} value={latest?.win_rate != null ? `${(latest.win_rate * 100).toFixed(1)}%` : "--"} />
+          <StatBox label={t("portfolio_sharpe_ratio")} value={latest?.sharpe_ratio != null ? latest.sharpe_ratio.toFixed(2) : "--"} />
         </div>
 
         {/* Equity Curve */}
-        <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 mb-4">
-          <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Equity Curve</h2>
+        <div className={cn(tw.card, "p-4 mb-4")}>
+          <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">{t("portfolio_equity_curve")}</h2>
           <EquityCurveLarge data={performance?.data || []} />
         </div>
 
@@ -91,8 +99,8 @@ export default function PortfolioPage() {
         {latest && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             {/* Portfolio Allocation */}
-            <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4">
-              <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Allocation</h2>
+            <div className={cn(tw.card, "p-4")}>
+              <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">{t("portfolio_allocation")}</h2>
               <div className="space-y-2">
                 <AllocationBar label="USDT" percentage={75} color="bg-[#00f0ff]" />
                 <AllocationBar label="BTC" percentage={15} color="bg-[#ffaa00]" />
@@ -102,8 +110,8 @@ export default function PortfolioPage() {
             </div>
 
             {/* Exposure vs Max */}
-            <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4">
-              <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Exposure</h2>
+            <div className={cn(tw.card, "p-4")}>
+              <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">{t("portfolio_exposure")}</h2>
               <div className="space-y-2">
                 <ExposureBar label="BTC" current={18} max={25} />
                 <ExposureBar label="ETH" current={12} max={25} />
@@ -116,9 +124,9 @@ export default function PortfolioPage() {
 
         {/* Max Drawdown */}
         {latest?.max_drawdown != null && (
-          <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4">
+          <div className={cn(tw.card, "p-4")}>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">Max Drawdown</span>
+              <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wider">{t("portfolio_max_drawdown")}</span>
               <span className="text-sm font-bold text-[#ff3366] font-mono-nums">
                 {(latest.max_drawdown * 100).toFixed(2)}%
               </span>
@@ -139,7 +147,7 @@ export default function PortfolioPage() {
 
 function StatBox({ label, value, color = "text-white" }: { label: string; value: string; color?: string }) {
   return (
-    <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-3 hover:border-white/[0.12] transition-colors duration-150">
+    <div className={cn(tw.card, "p-3 hover:border-white/[0.12] transition-colors duration-150")}>
       <p className="text-[10px] text-slate-500 mb-1 uppercase tracking-wider font-medium">{label}</p>
       <p className={`text-lg font-bold font-mono-nums ${color}`}>{value}</p>
     </div>

@@ -109,7 +109,7 @@ public sealed class PayTrController : ControllerBase
 
             await Helpers.WebhookIdempotencyHelper.MarkCompletedAsync(idempConn, merchantOid, ct);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             await Helpers.WebhookIdempotencyHelper.MarkFailedAsync(idempConn, merchantOid, ct);
             throw;

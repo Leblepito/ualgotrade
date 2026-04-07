@@ -141,7 +141,7 @@ function tabCount(key: TabKey): number {
 /*  Component                                                           */
 /* ------------------------------------------------------------------ */
 
-export default function BotDashboardClient() {
+export default function BotShowcaseClient() {
   const [activeTab, setActiveTab] = useState<TabKey>("all");
 
   const filteredBots =

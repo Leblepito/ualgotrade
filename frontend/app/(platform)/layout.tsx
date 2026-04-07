@@ -3,6 +3,7 @@ import { TradingProvider } from "@/contexts/TradingContext";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { SignalNotificationTray } from "@/components/SignalNotificationTray";
 import { AuthGuard } from "@/components/layout/AuthGuard";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 export default function PlatformLayout({
   children,
@@ -13,9 +14,11 @@ export default function PlatformLayout({
     <AuthGuard>
       <SwarmProvider>
         <TradingProvider>
-          <DemoModeBanner />
-          {children}
-          <SignalNotificationTray />
+          <ErrorBoundary>
+            <DemoModeBanner />
+            {children}
+            <SignalNotificationTray />
+          </ErrorBoundary>
         </TradingProvider>
       </SwarmProvider>
     </AuthGuard>

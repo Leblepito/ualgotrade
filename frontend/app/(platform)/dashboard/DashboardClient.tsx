@@ -13,6 +13,9 @@ import {
   BarChart3,
   ArrowUpRight,
 } from "lucide-react";
+import { useI18n } from "@/lib/i18n/context";
+import { tw } from "@/lib/design-tokens";
+import { cn } from "@/lib/cn";
 
 /* ------------------------------------------------------------------ */
 /*  Mock Data                                                           */
@@ -58,11 +61,12 @@ const RECENT_TRADES = [
 /* ------------------------------------------------------------------ */
 
 export default function DashboardClient() {
+  const { t } = useI18n();
   const sparkGradId = useId();
   const { user } = useUser();
   const displayName = user?.displayName || user?.email?.split("@")[0] || "Trader";
   const d = new Date();
-  const greeting = d.getHours() < 12 ? "Good morning" : d.getHours() < 18 ? "Good afternoon" : "Good evening";
+  const greeting = d.getHours() < 12 ? t("dashboard_greeting_morning") : d.getHours() < 18 ? t("dashboard_greeting_afternoon") : t("dashboard_greeting_evening");
   const dateStr = d.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   const nowTs = d.getTime();
 
@@ -78,7 +82,7 @@ export default function DashboardClient() {
         </div>
 
         {/* Account value card with sparkline */}
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] backdrop-blur-sm p-6 relative overflow-hidden">
+        <div className={cn(tw.card, "backdrop-blur-sm p-6 relative overflow-hidden")}>
           {/* Mini sparkline background */}
           <div className="absolute bottom-0 right-0 w-1/2 h-full opacity-20 pointer-events-none">
             <svg viewBox="0 0 200 60" preserveAspectRatio="none" className="w-full h-full">
@@ -104,7 +108,7 @@ export default function DashboardClient() {
           <div className="relative z-10">
             <div className="flex items-center gap-2 mb-1">
               <span className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
-                Account Value
+                {t("dashboard_account_value")}
               </span>
               <span className="flex items-center gap-0.5 text-[10px] text-[#00ff88] font-bold">
                 <ArrowUpRight className="w-3 h-3" />
@@ -123,7 +127,7 @@ export default function DashboardClient() {
         {/* KPI cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <AdminKPICard
-            title="Total PnL"
+            title={t("dashboard_total_pnl")}
             value="+$12,847"
             previousValue="+$10,420"
             changePercent={23.3}
@@ -132,7 +136,7 @@ export default function DashboardClient() {
             accentColor="#00ff88"
           />
           <AdminKPICard
-            title="Win Rate"
+            title={t("dashboard_win_rate")}
             value="73.2%"
             previousValue="71.8%"
             changePercent={1.9}
@@ -141,7 +145,7 @@ export default function DashboardClient() {
             accentColor="#00f0ff"
           />
           <AdminKPICard
-            title="Active Bots"
+            title={t("dashboard_active_bots")}
             value="3"
             previousValue="2"
             changePercent={50}
@@ -150,7 +154,7 @@ export default function DashboardClient() {
             accentColor="#a855f7"
           />
           <AdminKPICard
-            title="Open Positions"
+            title={t("dashboard_open_positions")}
             value="5"
             previousValue="4"
             changePercent={25}
@@ -165,7 +169,7 @@ export default function DashboardClient() {
           {/* Left: Bots */}
           <div className="space-y-4">
             <h2 className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
-              Active Bots
+              {t("dashboard_active_bots")}
             </h2>
             <BotStatusCard
               botName="EW-SMC Alpha"
@@ -194,7 +198,7 @@ export default function DashboardClient() {
           {/* Right: Signals */}
           <div className="space-y-4">
             <h2 className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
-              Latest Signals
+              {t("dashboard_latest_signals")}
             </h2>
             <SignalCard
               symbol="BTCUSDT"
@@ -236,9 +240,9 @@ export default function DashboardClient() {
         </div>
 
         {/* Recent trades table */}
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] backdrop-blur-sm overflow-hidden">
+        <div className={cn(tw.card, "backdrop-blur-sm overflow-hidden")}>
           <div className="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
-            <h2 className="text-sm font-bold text-white font-display">Recent Trades</h2>
+            <h2 className="text-sm font-bold text-white font-display">{t("dashboard_recent_trades")}</h2>
             <span className="text-[10px] text-slate-500 tabular-nums">{RECENT_TRADES.length} trades today</span>
           </div>
           <div className="overflow-x-auto">

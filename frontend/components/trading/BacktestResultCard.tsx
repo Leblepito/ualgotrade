@@ -9,6 +9,7 @@ import {
   Clock,
   BarChart2,
 } from "lucide-react";
+import { MetricCell } from "@/components/shared/MetricCell";
 
 interface BacktestResultCardProps {
   strategyName: string;
@@ -208,32 +209,7 @@ function EquityCurveSVG({
   );
 }
 
-// ------------------------------------------------------------------
-// Metric cell
-// ------------------------------------------------------------------
-interface MetricCellProps {
-  label: string;
-  value: string;
-  sentiment?: "good" | "bad" | "neutral";
-}
-
-function MetricCell({ label, value, sentiment = "neutral" }: MetricCellProps) {
-  const valueColor =
-    sentiment === "good"
-      ? "text-[#00ff88]"
-      : sentiment === "bad"
-        ? "text-[#ff3366]"
-        : "text-white";
-
-  return (
-    <div className="flex flex-col gap-0.5">
-      <span className="text-[11px] text-slate-500 uppercase tracking-wide">
-        {label}
-      </span>
-      <span className={`text-base font-bold ${valueColor}`}>{value}</span>
-    </div>
-  );
-}
+// MetricCell imported from @/components/shared/MetricCell
 
 // ------------------------------------------------------------------
 // Main component

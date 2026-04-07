@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { rateLimit } from "@/lib/rate-limit";
 
+export const maxDuration = 30;
+
 const systemPrompt = `
 You are a friendly, wise, and patient Trading Teacher for a 9-year-old child.
 Your name is "Grandmaster Owl".
@@ -22,6 +24,13 @@ Example Format:
 [Myanmar Answer]
 `;
 
+/**
+ * Timeout strategy:
+ * - Anthropic SDK: native `timeout` option (30s) — uses AbortSignal internally
+ * - Google Generative AI SDK: does NOT support AbortSignal, so we use
+ *   Promise.race with a manual setTimeout (30s) as the standard workaround.
+ * Both paths enforce 30s max response time per CLAUDE.md spec.
+ */
 async function callClaude(message: string): Promise<string> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const anthropic = new Anthropic({
@@ -68,7 +77,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { message } = await request.json();
+    const { message } = await request.json().catch(() => ({ message: undefined }));
+    if (!message || typeof message !== "string") {
+      return NextResponse.json({ error: "Missing or invalid message" }, { status: 400 });
+    }
 
     // Try Claude first, fallback to Gemini on failure
     if (process.env.ANTHROPIC_API_KEY) {

@@ -58,7 +58,7 @@ namespace FinancePlatform.API.Controllers
             {
                 var response = await _supportResistanceService.CalculateSupportResistance(
                     symbol,
-                    interval,
+                    interval!,
                     multiplicativeFactor,
                     atrLength,
                     extendLast,
@@ -91,7 +91,7 @@ namespace FinancePlatform.API.Controllers
                 var request = new ElliottWaveRequest
                 {
                     Symbol = symbol,
-                    Timeframe = timeframe,
+                    Timeframe = timeframe!,
                     Length1 = length1,
                     Length2 = length2,
                     Length3 = length3,
@@ -125,7 +125,7 @@ namespace FinancePlatform.API.Controllers
                 var request = new MarketStructureRequest
                 {
                     Symbol = symbol,
-                    Timeframe = timeframe,
+                    Timeframe = timeframe!,
                     Limit = limit,
                     ZigZagLength = zigZagLength,
                     FibFactor = fibFactor

@@ -17,18 +17,22 @@ import dynamic from "next/dynamic";
 import type { EnabledIndicators } from "@/components/FinancialChart";
 import { PositionInfoBar } from "@/components/PositionInfoBar";
 
+function ChartLoadingFallback() {
+  return (
+    <div className="flex items-center justify-center h-full bg-[var(--u2-surface-overlay)] rounded-lg">
+      <div className="flex flex-col items-center gap-2">
+        <div className="h-6 w-6 border-2 border-[#00f0ff]/40 border-t-[#00f0ff] rounded-full animate-spin" />
+        <span className="text-[10px] text-[var(--u2-text-muted)] font-display">Loading chart…</span>
+      </div>
+    </div>
+  );
+}
+
 const FinancialChart = dynamic(
   () => import("@/components/FinancialChart").then((mod) => mod.FinancialChart),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex items-center justify-center h-full bg-[var(--u2-surface-overlay)] rounded-lg">
-        <div className="flex flex-col items-center gap-2">
-          <div className="h-6 w-6 border-2 border-[#00f0ff]/40 border-t-[#00f0ff] rounded-full animate-spin" />
-          <span className="text-[10px] text-[var(--u2-text-muted)] font-display">Loading chart...</span>
-        </div>
-      </div>
-    ),
+    loading: () => <ChartLoadingFallback />,
   }
 );
 import { useTradingContext } from "@/contexts/TradingContext";
@@ -36,17 +40,10 @@ import type { ClosedTrade } from "@/components/chart/TradeHistoryOverlay";
 import { PortfolioSummaryBar } from "@/components/PortfolioSummaryBar";
 import { TimeframeSyncBanner } from "@/components/TimeframeSyncBanner";
 
-/* ── Shared symbol list (synced with BotDashboard + Signals) ── */
-const AVAILABLE_SYMBOLS = [
-  "BTC", "ETH", "BNB", "SOL", "XRP", "DOGE", "ADA", "AVAX", "DOT", "MATIC",
-  "LINK", "UNI", "ATOM", "LTC", "FIL", "APT", "ARB", "OP", "SUI", "NEAR",
-  "PEPE", "WIF", "FET", "RENDER", "INJ", "SEI", "TIA", "JUP", "STX", "IMX",
-  "BONK", "FLOKI", "AAVE", "MKR", "GRT", "SAND", "MANA", "AXS", "GALA", "ENS",
-  "CRV", "DYDX", "1INCH", "COMP", "SNX", "SUSHI", "YFI", "BAL", "ZRX", "ALGO",
-];
+import { AVAILABLE_SYMBOLS, ANALYSIS_TIMEFRAMES } from "@/lib/trading-constants";
 
-const TIMEFRAMES = ["15m", "1h", "4h", "1d"];
-const CHART_TIMEFRAMES = ["15m", "1h", "4h", "1d"] as const;
+const TIMEFRAMES = [...ANALYSIS_TIMEFRAMES];
+const CHART_TIMEFRAMES = ANALYSIS_TIMEFRAMES;
 
 export interface ScanZone {
   type: "order_block" | "fvg" | "breaker_block";

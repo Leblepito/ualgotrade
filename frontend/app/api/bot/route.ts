@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 // v3 — added admin-only guard for modifying actions
 
@@ -147,26 +148,6 @@ export async function GET(request: NextRequest) {
       path = `${botPathPrefix}/trade-history?${qs.toString()}`;
       break;
     }
-    case "close-all": {
-      // Admin-only: close-all is a modifying action
-      if (!(await isAdmin(request))) {
-        return NextResponse.json({ error: "Only admin can control bots" }, { status: 403 });
-      }
-      // Proxy close-all as POST to backend (even though this is a GET handler)
-      try {
-        console.log(`[api/bot] GET close-all → POST ${targetUrl}${botPathPrefix}/close-all`);
-        const closeRes = await fetch(`${targetUrl}${botPathPrefix}/close-all`, {
-          method: "POST",
-          headers: engineHeaders(),
-          body: "{}",
-          signal: AbortSignal.timeout(30_000),
-        });
-        const closeData = await closeRes.json();
-        return NextResponse.json(closeData);
-      } catch (e) {
-        return NextResponse.json({ error: "close-all failed", details: String(e) }, { status: 503 });
-      }
-    }
     case "events": {
       try {
         const eventRes = await fetch(`${targetUrl}/events`, {
@@ -207,11 +188,18 @@ export async function GET(request: NextRequest) {
 
     const data = await res.json();
     return NextResponse.json(data);
-  } catch (e) {
+  } catch (e: unknown) {
     console.error(`[api/bot] GET ${targetUrl}${path} failed:`, e);
+    const msg = e instanceof Error ? e.message : String(e);
+    const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
+    const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
     return NextResponse.json(
-      { error: "AI Engine unreachable", target: `${targetUrl}${path}`, details: String(e) },
-      { status: 503 },
+      {
+        error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
+        message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
+        code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
+      },
+      { status: isTimeout ? 504 : 503 },
     );
   }
 }
@@ -289,11 +277,18 @@ export async function POST(request: NextRequest) {
 
     const data = await res.json();
     return NextResponse.json(data);
-  } catch (e) {
+  } catch (e: unknown) {
     console.error(`[api/bot] POST ${postTargetUrl}${path} failed:`, e);
+    const msg = e instanceof Error ? e.message : String(e);
+    const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
+    const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
     return NextResponse.json(
-      { error: "AI Engine unreachable", target: `${postTargetUrl}${path}`, details: String(e) },
-      { status: 503 },
+      {
+        error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
+        message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
+        code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
+      },
+      { status: isTimeout ? 504 : 503 },
     );
   }
 }

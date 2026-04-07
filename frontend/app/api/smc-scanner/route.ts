@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 const AI_ENGINE_URL = process.env.AI_ENGINE_URL || "http://localhost:8000";
 const AI_ENGINE_SECRET = process.env.AI_ENGINE_SECRET || "";
@@ -71,11 +72,18 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: `AI Engine ${res.status}` }, { status: res.status });
     }
     return NextResponse.json(await res.json());
-  } catch (e) {
+  } catch (e: unknown) {
     console.error(`[api/smc-scanner] Failed:`, e);
+    const msg = e instanceof Error ? e.message : String(e);
+    const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
+    const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
     return NextResponse.json(
-      { error: "AI Engine unreachable", details: String(e) },
-      { status: 503 },
+      {
+        error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
+        message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
+        code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
+      },
+      { status: isTimeout ? 504 : 503 },
     );
   }
 }
@@ -99,10 +107,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `AI Engine ${res.status}` }, { status: res.status });
     }
     return NextResponse.json(await res.json());
-  } catch (e) {
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
+    const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
     return NextResponse.json(
-      { error: "AI Engine unreachable", details: String(e) },
-      { status: 503 },
+      {
+        error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
+        message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
+        code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
+      },
+      { status: isTimeout ? 504 : 503 },
     );
   }
 }

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
@@ -23,6 +25,10 @@ function forwardHeaders(req: NextRequest): Record<string, string> {
 }
 
 export async function GET(request: NextRequest) {
+  const ip = request.headers.get("x-forwarded-for") || "unknown";
+  const rl = rateLimit(ip);
+  if (!rl.allowed) return NextResponse.json({ error: "Rate limit exceeded", remaining: 0 }, { status: 429 });
+
   const action = request.nextUrl.searchParams.get("action") || "leaders";
 
   const pathMap: Record<string, string> = {
@@ -46,15 +52,26 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json(await res.json());
-  } catch (e) {
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
+    const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
     return NextResponse.json(
-      { error: "Backend unreachable", details: String(e) },
-      { status: 503 }
+      {
+        error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
+        message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
+        code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
+      },
+      { status: isTimeout ? 504 : 503 }
     );
   }
 }
 
 export async function POST(request: NextRequest) {
+  const ip = request.headers.get("x-forwarded-for") || "unknown";
+  const rl = rateLimit(ip);
+  if (!rl.allowed) return NextResponse.json({ error: "Rate limit exceeded", remaining: 0 }, { status: 429 });
+
   const action = request.nextUrl.searchParams.get("action") || "subscribe";
 
   const pathMap: Record<string, string> = {
@@ -68,7 +85,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const res = await fetch(`${BACKEND_URL}${path}`, {
       method: "POST",
       headers: forwardHeaders(request),
@@ -84,10 +101,17 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(await res.json());
-  } catch (e) {
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
+    const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
     return NextResponse.json(
-      { error: "Backend unreachable", details: String(e) },
-      { status: 503 }
+      {
+        error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
+        message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
+        code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
+      },
+      { status: isTimeout ? 504 : 503 }
     );
   }
 }

@@ -20,7 +20,7 @@ export function PurchaseModal({
   itemName,
   priceUsd,
   category,
-  onSuccess,
+  onSuccess: _onSuccess,
 }: PurchaseModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

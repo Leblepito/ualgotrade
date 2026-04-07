@@ -61,6 +61,7 @@ async function tryRefresh(): Promise<boolean> {
       headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
       body: JSON.stringify({}),
       credentials: "include",
+      signal: AbortSignal.timeout(10_000),
     });
     return res.ok;
   } catch {
@@ -74,6 +75,7 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
     body: JSON.stringify(body),
     credentials: "include",
+    signal: AbortSignal.timeout(15_000),
   });
 
   if (res.status === 401) {
@@ -84,6 +86,7 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
         headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
         body: JSON.stringify(body),
         credentials: "include",
+        signal: AbortSignal.timeout(15_000),
       });
       if (retry.ok) return (await retry.json()) as T;
     }
@@ -105,6 +108,7 @@ export async function getJson<T>(path: string): Promise<T> {
     method: "GET",
     credentials: "include",
     cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
   });
 
   if (res.status === 401) {
@@ -114,6 +118,7 @@ export async function getJson<T>(path: string): Promise<T> {
         method: "GET",
         credentials: "include",
         cache: "no-store",
+        signal: AbortSignal.timeout(15_000),
       });
       if (retry.ok) return (await retry.json()) as T;
     }
@@ -138,6 +143,7 @@ export async function patchJson<T>(path: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
     body: JSON.stringify(body),
     credentials: "include",
+    signal: AbortSignal.timeout(15_000),
   });
 
   if (res.status === 401) {
@@ -148,6 +154,7 @@ export async function patchJson<T>(path: string, body: unknown): Promise<T> {
         headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
         body: JSON.stringify(body),
         credentials: "include",
+        signal: AbortSignal.timeout(15_000),
       });
       if (retry.ok) return (await retry.json()) as T;
     }
@@ -176,6 +183,7 @@ export async function signUp(email: string, password: string, displayName?: stri
       preferredLanguage: preferredLanguage || "en",
     }),
     credentials: "include",
+    signal: AbortSignal.timeout(15_000),
   });
 
   if (!res.ok) {
@@ -198,6 +206,7 @@ export async function signIn(email: string, password: string): Promise<SignInRes
     headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
     body: JSON.stringify({ email, password }),
     credentials: "include",
+    signal: AbortSignal.timeout(15_000),
   });
 
   if (!res.ok) {
@@ -225,6 +234,7 @@ export async function refreshAccessToken(): Promise<AuthResult> {
     headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
     body: JSON.stringify({}),
     credentials: "include",
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!res.ok) {
@@ -245,6 +255,7 @@ export async function signOut(): Promise<void> {
     headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
     body: JSON.stringify({}),
     credentials: "include",
+    signal: AbortSignal.timeout(10_000),
   });
   setAccessToken(null);
 }
@@ -263,6 +274,7 @@ export async function validate2FA(tempToken: string, code: string) {
     headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
     credentials: "include",
     body: JSON.stringify({ tempToken, code }),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) {
     const errData = await res.json().catch(() => null);
@@ -280,6 +292,7 @@ export async function validateBackupCode(tempToken: string, code: string) {
     headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
     credentials: "include",
     body: JSON.stringify({ tempToken, code }),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) {
     const errData = await res.json().catch(() => null);

@@ -35,10 +35,6 @@ export function Watchlist({ onSelect, className = "" }: WatchlistProps) {
     }
   }, []);
 
-  const save = useCallback((list: string[]) => {
-    setWatchlist(list);
-    localStorage.setItem(WATCHLIST_KEY, JSON.stringify(list));
-  }, []);
 
   const add = useCallback((symbol: string) => {
     setWatchlist((prev) => {

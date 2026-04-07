@@ -30,7 +30,7 @@ namespace FinancePlatform.API.Controllers
 
         /// <summary>Get all available indicators in the marketplace.</summary>
         [HttpGet("indicators")]
-        public async Task<IActionResult> GetIndicators([FromQuery] string category = null, CancellationToken ct = default)
+        public async Task<IActionResult> GetIndicators([FromQuery] string? category = null, CancellationToken ct = default)
         {
             Guid? userId = null;
             try { userId = AuthService.GetUserId(User); }
@@ -233,7 +233,9 @@ namespace FinancePlatform.API.Controllers
             purchaseCmd.Parameters.AddWithValue(isFree ? 0m : price);
             purchaseCmd.Parameters.AddWithValue(request.PaymentRef ?? "pending");
 
-            var purchaseId = (Guid)await purchaseCmd.ExecuteScalarAsync(ct);
+            var purchaseResult = await purchaseCmd.ExecuteScalarAsync(ct);
+            if (purchaseResult is not Guid purchaseId)
+                return StatusCode(500, new { error = "Failed to create purchase record." });
 
             // Increment download count
             await using var dlCmd = conn.CreateCommand();
@@ -309,7 +311,7 @@ namespace FinancePlatform.API.Controllers
             reviewCmd.Parameters.AddWithValue(userId);
             reviewCmd.Parameters.AddWithValue(indicatorId.Value);
             reviewCmd.Parameters.AddWithValue(request.Rating);
-            reviewCmd.Parameters.AddWithValue((object)request.ReviewText ?? DBNull.Value);
+            reviewCmd.Parameters.AddWithValue((object?)request.ReviewText ?? DBNull.Value);
             var reviewId = await reviewCmd.ExecuteScalarAsync(ct);
 
             // Update avg rating
@@ -328,14 +330,14 @@ namespace FinancePlatform.API.Controllers
 
     public class PurchaseRequest
     {
-        public string IndicatorSlug { get; set; }
-        public string PaymentRef { get; set; }
+        public required string IndicatorSlug { get; set; }
+        public string? PaymentRef { get; set; }
     }
 
     public class ReviewRequest
     {
-        public string IndicatorSlug { get; set; }
+        public required string IndicatorSlug { get; set; }
         public int Rating { get; set; }
-        public string ReviewText { get; set; }
+        public string? ReviewText { get; set; }
     }
 }

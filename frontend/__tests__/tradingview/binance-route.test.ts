@@ -20,6 +20,11 @@ describe("binance API route", () => {
     jest.restoreAllMocks();
   });
 
+  const createMockRequest = (searchParams: URLSearchParams) => ({
+    nextUrl: { searchParams },
+    headers: new Map([["x-forwarded-for", "127.0.0.1"]]),
+  }) as unknown as Request;
+
   it("exchangeInfo action proxies to Binance", async () => {
     const mockData = { symbols: [{ symbol: "BTCUSDT" }] };
     (global.fetch as jest.Mock).mockResolvedValueOnce({
@@ -30,11 +35,10 @@ describe("binance API route", () => {
 
     const { GET } = await import("@/app/api/binance/route");
     const url = new URL("http://localhost/api/binance?action=exchangeInfo&symbol=BTCUSDT");
-    const req = { nextUrl: { searchParams: url.searchParams } } as any;
+    const req = createMockRequest(url.searchParams);
 
     await GET(req);
 
-    // fetch was called with exchangeInfo path
     const fetchUrl = (global.fetch as jest.Mock).mock.calls[0][0] as string;
     expect(fetchUrl).toContain("exchangeInfo");
     expect(fetchUrl).toContain("symbol=BTCUSDT");
@@ -51,15 +55,14 @@ describe("binance API route", () => {
 
     const { GET } = await import("@/app/api/binance/route");
     const url = new URL("http://localhost/api/binance?action=klines&symbol=BTCUSDT&interval=1h&startTime=1000&endTime=2000");
-    const req = { nextUrl: { searchParams: url.searchParams } } as any;
+    const req = createMockRequest(url.searchParams);
 
     await GET(req);
 
     const fetchUrl = (global.fetch as jest.Mock).mock.calls[0][0] as string;
     expect(fetchUrl).toContain("startTime=1000");
     expect(fetchUrl).toContain("endTime=2000");
-    // The response should transform kline arrays to objects
-    const respData = mockJson.mock.calls[0][0] as any[];
+    const respData = mockJson.mock.calls[0][0] as Array<Record<string, unknown>>;
     expect(respData[0].openTime).toBe(1700000000000);
     expect(respData[0].open).toBe(100);
   });
@@ -74,7 +77,7 @@ describe("binance API route", () => {
 
     const { GET } = await import("@/app/api/binance/route");
     const url = new URL("http://localhost/api/binance?action=klines&symbol=BTCUSDT&interval=1h");
-    const req = { nextUrl: { searchParams: url.searchParams } } as any;
+    const req = createMockRequest(url.searchParams);
 
     await GET(req);
 
@@ -89,11 +92,10 @@ describe("binance API route", () => {
 
     const { GET } = await import("@/app/api/binance/route");
     const url = new URL("http://localhost/api/binance?action=exchangeInfo&symbol=BTCUSDT");
-    const req = { nextUrl: { searchParams: url.searchParams } } as any;
+    const req = createMockRequest(url.searchParams);
 
     await GET(req);
 
-    // Should return 503
     expect(mockJson).toHaveBeenCalledWith(
       expect.objectContaining({ error: expect.any(String) }),
       expect.objectContaining({ status: 503 })

@@ -48,7 +48,7 @@ export function TVChartContainer({
   onReady,
 }: TVChartContainerProps) {
   const chartContainerRef = useRef<HTMLDivElement>(null);
-  const tvWidgetRef = useRef<any>(null);
+  const tvWidgetRef = useRef<{ remove: () => void; setSymbol: (symbol: string, interval: string) => void; onChartReady: (cb: () => void) => void } | null>(null);
   const [libraryReady, setLibraryReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -153,7 +153,7 @@ export function TVChartContainer({
           },
         };
 
-        const tvWidget = new widget(widgetOptions);
+        const tvWidget = new widget(widgetOptions) as { remove: () => void; setSymbol: (symbol: string, interval: string) => void; onChartReady: (cb: () => void) => void };
         tvWidgetRef.current = tvWidget;
 
         tvWidget.onChartReady(() => {

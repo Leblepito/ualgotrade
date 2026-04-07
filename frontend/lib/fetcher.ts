@@ -26,6 +26,7 @@ async function tryRefresh(): Promise<boolean> {
       headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
       body: JSON.stringify({}),
       credentials: "include",
+      signal: AbortSignal.timeout(10_000),
     });
     return res.ok;
   } catch {
@@ -62,6 +63,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         ...init,
         headers,
         credentials: "include",
+        signal: AbortSignal.timeout(15_000),
       });
       if (!retry.ok) {
         const data = await retry.json().catch(() => null);

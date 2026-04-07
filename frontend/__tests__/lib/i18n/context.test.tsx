@@ -23,6 +23,7 @@ afterEach(() => {
 });
 
 import { I18nProvider, useI18n } from "@/lib/i18n/context";
+import type { Locale } from "@/lib/i18n/locales";
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <I18nProvider>{children}</I18nProvider>
@@ -55,7 +56,7 @@ describe("useI18n", () => {
     const { result } = renderHook(() => useI18n(), { wrapper });
 
     act(() => {
-      result.current.setLocale("tr" as any);
+      result.current.setLocale("tr" as Locale);
     });
 
     expect(result.current.locale).toBe("tr");
@@ -66,7 +67,7 @@ describe("useI18n", () => {
     const { result } = renderHook(() => useI18n(), { wrapper });
 
     act(() => {
-      result.current.setLocale("ar" as any);
+      result.current.setLocale("ar" as Locale);
     });
 
     expect(result.current.locale).toBe("ar");
@@ -78,12 +79,12 @@ describe("useI18n", () => {
 
     // First set to ar (rtl), then back to en (ltr)
     act(() => {
-      result.current.setLocale("ar" as any);
+      result.current.setLocale("ar" as Locale);
     });
     expect(document.documentElement.dir).toBe("rtl");
 
     act(() => {
-      result.current.setLocale("en" as any);
+      result.current.setLocale("en" as Locale);
     });
     expect(document.documentElement.dir).toBe("ltr");
   });
@@ -93,13 +94,13 @@ describe("useI18n", () => {
 
     // Set a valid locale first
     act(() => {
-      result.current.setLocale("tr" as any);
+      result.current.setLocale("tr" as Locale);
     });
     expect(result.current.locale).toBe("tr");
 
     // Now pass an invalid locale — should be ignored, locale stays "tr"
     act(() => {
-      result.current.setLocale("xx" as any);
+      result.current.setLocale("xx" as Locale);
     });
     expect(result.current.locale).toBe("tr");
   });
@@ -113,7 +114,7 @@ describe("useI18n", () => {
     expect(result.current.t("anything")).toBe("anything");
     // setLocale is a no-op (should not throw)
     act(() => {
-      result.current.setLocale("tr" as any);
+      result.current.setLocale("tr" as Locale);
     });
     expect(result.current.locale).toBe("en");
   });
