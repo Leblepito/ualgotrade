@@ -28,7 +28,9 @@ const HOP_BY_HOP = new Set([
 
 // Don't forward Origin/Referer so backend CORS middleware doesn't interfere
 const STRIP_REQUEST = new Set([...HOP_BY_HOP, "origin", "referer"]);
-const STRIP_RESPONSE = new Set([...HOP_BY_HOP]);
+// Strip content-encoding/content-length: Node.js fetch() auto-decompresses gzip
+// but keeps the header, so forwarding it causes double-decompression in the browser
+const STRIP_RESPONSE = new Set([...HOP_BY_HOP, "content-encoding", "content-length"]);
 
 // Whitelist of allowed backend API path prefixes.
 // Requests to paths outside this list are rejected with 403.
