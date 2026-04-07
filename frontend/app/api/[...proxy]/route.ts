@@ -12,8 +12,8 @@ export const maxDuration = 10;
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
 const PROXY_TIMEOUT_GET_MS = 8_000;
-const PROXY_TIMEOUT_WRITE_MS = 9_000;
-const MAX_RETRIES = 1;
+const PROXY_TIMEOUT_WRITE_MS = 8_000;
+const MAX_RETRIES = 0;
 
 // Headers that should not be forwarded between client ↔ proxy ↔ backend
 const HOP_BY_HOP = new Set([
