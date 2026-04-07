@@ -81,7 +81,13 @@ export default function AuthClient() {
       }
       router.push("/dashboard");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
+      if (err instanceof TypeError && err.message === "Failed to fetch") {
+        setError("Could not connect to the server. Please check your internet connection and try again.");
+      } else if (err instanceof Error && err.name === "TimeoutError") {
+        setError("Request timed out. The server may be temporarily unavailable. Please try again.");
+      } else {
+        setError(err instanceof Error ? err.message : "Authentication failed");
+      }
     } finally {
       setLoading(false);
     }
