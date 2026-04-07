@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-export const maxDuration = 30;
+export const maxDuration = 10;
 
 /**
  * Catch-all API proxy — forwards unmatched /api/* requests to the .NET backend.
@@ -11,9 +11,9 @@ export const maxDuration = 30;
 
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
-const PROXY_TIMEOUT_GET_MS = 10_000;
-const PROXY_TIMEOUT_WRITE_MS = 30_000;
-const MAX_RETRIES = 2;
+const PROXY_TIMEOUT_GET_MS = 8_000;
+const PROXY_TIMEOUT_WRITE_MS = 9_000;
+const MAX_RETRIES = 1;
 
 // Headers that should not be forwarded between client ↔ proxy ↔ backend
 const HOP_BY_HOP = new Set([
@@ -82,16 +82,11 @@ async function proxy(
   fwdHeaders.set("X-Forwarded-Proto", request.nextUrl.protocol.replace(":", ""));
   fwdHeaders.set("X-Forwarded-Host", request.headers.get("host") || "");
 
-  const init: RequestInit = {
-    method: request.method,
-    headers: fwdHeaders,
-  };
-
   // Forward request body for methods that have one
+  // Read body as buffer so it can be re-sent on retry (streams are single-use)
+  let bodyBuffer: ArrayBuffer | null = null;
   if (request.method !== "GET" && request.method !== "HEAD") {
-    init.body = request.body;
-    // @ts-expect-error -- duplex required for streaming bodies in Node.js 18+
-    init.duplex = "half";
+    bodyBuffer = await request.arrayBuffer();
   }
 
   let lastError: unknown;
@@ -102,7 +97,9 @@ async function proxy(
         ? PROXY_TIMEOUT_GET_MS
         : PROXY_TIMEOUT_WRITE_MS;
       const res = await fetch(target, {
-        ...init,
+        method: request.method,
+        headers: fwdHeaders,
+        body: bodyBuffer,
         signal: AbortSignal.timeout(timeoutMs),
       });
 
