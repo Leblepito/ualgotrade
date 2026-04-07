@@ -5,6 +5,7 @@ import { PlatformShell } from "@/components/layout/PlatformShell";
 import { AdminKPICard } from "@/components/admin/AdminKPICard";
 import { BotStatusCard } from "@/components/trading/BotStatusCard";
 import { SignalCard } from "@/components/trading/SignalCard";
+import { useUser } from "@/hooks/useUser";
 import {
   DollarSign,
   TrendingUp,
@@ -62,6 +63,8 @@ const RECENT_TRADES = [
 export default function DashboardClient() {
   const { t } = useI18n();
   const sparkGradId = useId();
+  const { user } = useUser();
+  const displayName = user?.displayName || user?.email?.split("@")[0] || "Trader";
   const d = new Date();
   const greeting = d.getHours() < 12 ? t("dashboard_greeting_morning") : d.getHours() < 18 ? t("dashboard_greeting_afternoon") : t("dashboard_greeting_evening");
   const dateStr = d.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
@@ -73,7 +76,7 @@ export default function DashboardClient() {
         {/* Header */}
         <div>
           <h1 className="text-2xl font-bold text-white font-display">
-            {greeting}, <span className="text-[#00f0ff]">Trader</span>
+            {greeting}, <span className="text-[#00f0ff]">{displayName}</span>
           </h1>
           <p className="text-sm text-slate-500 mt-1">{dateStr}</p>
         </div>

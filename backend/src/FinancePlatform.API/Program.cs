@@ -466,7 +466,8 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(allowedOrigins)
             .WithHeaders("Authorization", "Content-Type", "Accept", "X-Requested-With", "X-CSRF-Token")
             .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
-            .AllowCredentials();
+            .AllowCredentials()
+            .WithExposedHeaders("X-CSRF-Token");
     });
 });
 

@@ -2,6 +2,7 @@ import { SwarmProvider } from "@/contexts/SwarmWebSocketContext";
 import { TradingProvider } from "@/contexts/TradingContext";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { SignalNotificationTray } from "@/components/SignalNotificationTray";
+import { AuthGuard } from "@/components/layout/AuthGuard";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 export default function PlatformLayout({
@@ -10,14 +11,16 @@ export default function PlatformLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <SwarmProvider>
-      <TradingProvider>
-        <ErrorBoundary>
-          <DemoModeBanner />
-          {children}
-          <SignalNotificationTray />
-        </ErrorBoundary>
-      </TradingProvider>
-    </SwarmProvider>
+    <AuthGuard>
+      <SwarmProvider>
+        <TradingProvider>
+          <ErrorBoundary>
+            <DemoModeBanner />
+            {children}
+            <SignalNotificationTray />
+          </ErrorBoundary>
+        </TradingProvider>
+      </SwarmProvider>
+    </AuthGuard>
   );
 }

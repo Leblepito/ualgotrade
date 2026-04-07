@@ -65,14 +65,15 @@ U2ALGO_TELEGRAM_BOT_TOKEN=<optional>
 U2ALGO_TELEGRAM_CHAT_ID=<optional>
 ```
 
-**Frontend (build args — set in Railway Variables):**
+**Frontend (Vercel environment variables):**
 ```
-NEXT_PUBLIC_API_BASE_URL=https://api.u2algo.com
+BACKEND_URL=https://u2algo-backend-production.up.railway.app   # Server-side only — used by API proxy routes
 ```
 
-> **Note:** `NEXT_PUBLIC_API_BASE_URL` is a Docker build arg inlined at build time.
-> If not set, the frontend auto-detects the API URL from the browser hostname
-> (e.g., `u2algo.com` → `https://api.u2algo.com`).
+> **IMPORTANT: Do NOT set `NEXT_PUBLIC_API_BASE_URL` in Vercel.**
+> When unset, the frontend uses same-origin requests (`/api/*`) which are proxied
+> to the backend via Next.js API routes. This keeps auth cookies on the same domain
+> and avoids cross-origin issues. Setting it to a Railway URL breaks cookie-based auth.
 
 ## Local Development
 
