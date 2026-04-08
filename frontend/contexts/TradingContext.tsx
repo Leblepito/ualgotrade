@@ -31,20 +31,22 @@ export function TradingProvider({ children }: { children: ReactNode }) {
   const [sealedOrders, setSealedOrders] = useState<SealedOrderData[] | null>(null);
   const [exchangePositions, setExchangePositions] = useState<WalletPosition[]>([]);
 
-  // Bot status polling (single source, 3s for near-real-time)
+  // Bot status polling (single source, 10s — balanced between freshness and rate limits)
   useEffect(() => {
+    let cancelled = false;
     const fetchBot = async () => {
+      if (cancelled) return;
       try {
         const data = await fetcher<BotStatus>("/api/bot?action=status");
-        setBotStatus(data);
+        if (!cancelled) setBotStatus(data);
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) return; // not authenticated, skip
         /* silent */
       }
     };
     fetchBot();
-    const iv = setInterval(fetchBot, 3_000);
-    return () => clearInterval(iv);
+    const iv = setInterval(fetchBot, 10_000);
+    return () => { cancelled = true; clearInterval(iv); };
   }, []);
 
   // When bot is stopped, fetch positions directly from exchange (10s interval)
@@ -70,7 +72,7 @@ export function TradingProvider({ children }: { children: ReactNode }) {
     };
 
     fetchExchangePositions();
-    const iv = setInterval(fetchExchangePositions, 10_000);
+    const iv = setInterval(fetchExchangePositions, 30_000); // 30s — exchange data for stopped bot, not urgent
     return () => clearInterval(iv);
   }, [botStatus?.is_running]);
 
@@ -87,7 +89,7 @@ export function TradingProvider({ children }: { children: ReactNode }) {
       }
     };
     fetchSealed();
-    const iv = setInterval(fetchSealed, 5_000);
+    const iv = setInterval(fetchSealed, 15_000); // 15s — sealed orders rarely change
     return () => clearInterval(iv);
   }, [selectedSymbol]);
 
