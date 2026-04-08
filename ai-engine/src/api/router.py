@@ -19,5 +19,5 @@ api_router.include_router(setups.hedge_router, prefix="/setups/hedge", tags=["he
 api_router.include_router(events.router, tags=["events"])
 api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
 
-from src.api.endpoints import execution
-api_router.include_router(execution.router, prefix="/execution", tags=["execution"])
+# execution.py removed — emergency_stop moved to setups.py /bot/emergency-stop
+# Deprecated endpoints (orders/recent, positions/open) no longer mounted.

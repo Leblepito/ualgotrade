@@ -585,6 +585,32 @@ async def close_all_positions():
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/bot/emergency-stop")
+async def emergency_stop(body: dict = {}):
+    """Emergency shutdown — stop ALL running bots, close all positions, activate kill switch.
+
+    Delegates to RiskManager.emergency_shutdown() which persists kill switch to DB.
+    """
+    from src.services.risk_manager import RiskManager
+
+    bot_id = body.get("bot_id") if body else None
+
+    try:
+        risk = RiskManager()
+        result = await risk.emergency_shutdown(bot_id=bot_id)
+    except Exception as exc:
+        logger.error("Emergency stop failed: %s", exc)
+        raise HTTPException(status_code=500, detail=f"Emergency stop failed: {exc}")
+
+    return {
+        "status": "emergency_stop_executed",
+        "bot_id": bot_id,
+        "stopped_bots": result.get("stopped_bots", []),
+        "closed_positions": result.get("closed_positions", []),
+        "kill_switch_activated": bot_id is None,
+    }
+
+
 class ManualOrderRequest(BaseModel):
     """Request to open a manual trade."""
     symbol: str

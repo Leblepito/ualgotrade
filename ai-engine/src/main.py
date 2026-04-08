@@ -335,6 +335,12 @@ app.include_router(_bt_router)
 from src.api.endpoints.bot_deploy import router as bot_deploy_router
 app.include_router(bot_deploy_router, prefix="/bot-deploy", tags=["bot-deploy"])
 
+# /trading/* namespace alias — forward-compatible route prefix for consolidated Trading Hub.
+# Mirrors /setups/* so frontend can gradually migrate from /setups to /trading.
+from src.api.endpoints.setups import router as _setups_alias, hedge_router as _hedge_alias
+app.include_router(_setups_alias, prefix="/trading", tags=["trading-hub"])
+app.include_router(_hedge_alias, prefix="/trading/hedge", tags=["trading-hub-hedge"])
+
 from src.api.endpoints.smc_scanner import router as smc_router
 app.include_router(smc_router, tags=["SMC Scanner"])
 
