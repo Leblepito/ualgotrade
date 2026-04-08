@@ -779,13 +779,164 @@ async def get_bot_balance():
         }
 
 
+async def _get_positions_from_exchange() -> dict:
+    """Fetch open positions directly from Binance API (fallback when bot not running)."""
+    from src.config import settings
+    from src.services.binance_trading import BinanceTradingClient
+
+    if not settings.binance_trade_api_key or not settings.binance_trade_api_secret:
+        return {"positions": [], "count": 0, "bot_running": False, "error": "API keys not configured"}
+
+    try:
+        market_type = "futures"
+        try:
+            cfg = bot_config()
+            market_type = cfg.get("market_type", "futures")
+        except Exception:
+            pass
+
+        client = BinanceTradingClient(
+            api_key=settings.binance_trade_api_key,
+            api_secret=settings.binance_trade_api_secret,
+            testnet=settings.binance_testnet,
+            market_type=market_type,
+        )
+        raw_positions = await client.get_positions()
+
+        positions = []
+        for p in raw_positions:
+            entry = p.get("entry_price", 0)
+            mark = p.get("mark_price", 0)
+            pnl = p.get("unrealized_pnl", 0)
+            notional = p.get("notional", 0)
+
+            if entry > 0 and notional > 0:
+                pnl_pct = round(pnl / (notional / max(1, p.get("leverage", 1))) * 100, 2)
+            else:
+                pnl_pct = 0
+
+            positions.append({
+                "symbol": p["symbol"],
+                "direction": p["side"],
+                "position_side": p.get("position_side", ""),
+                "entry_price": entry,
+                "current_price": mark,
+                "quantity": p.get("position_amt", 0),
+                "position_size_usdt": notional,
+                "pnl_pct": pnl_pct,
+                "pnl_usdt": round(pnl, 2),
+                "leverage": p.get("leverage", 1),
+                "margin_type": p.get("margin_type", ""),
+                "liquidation_price": p.get("liquidation_price", 0),
+                "source": "exchange",
+                "status": "open",
+            })
+
+        total_pnl = sum(p["pnl_usdt"] for p in positions)
+        return {
+            "positions": positions,
+            "count": len(positions),
+            "total_unrealized_pnl": round(total_pnl, 2),
+            "bot_running": False,
+            "source": "exchange_direct",
+        }
+    except Exception as e:
+        logger.error("Failed to fetch positions from exchange: %s", e)
+        return {"positions": [], "count": 0, "bot_running": False, "error": str(e)}
+
+
+async def _get_open_orders_from_exchange() -> dict:
+    """Fetch open orders directly from Binance API (fallback when bot not running).
+
+    Groups orders by (symbol, positionSide) to match the PositionOrders frontend type.
+    """
+    from src.config import settings
+    from src.services.binance_trading import BinanceTradingClient
+
+    if not settings.binance_trade_api_key or not settings.binance_trade_api_secret:
+        return {"orders": [], "count": 0, "error": "API keys not configured"}
+
+    try:
+        market_type = "futures"
+        try:
+            cfg = bot_config()
+            market_type = cfg.get("market_type", "futures")
+        except Exception:
+            pass
+
+        client = BinanceTradingClient(
+            api_key=settings.binance_trade_api_key,
+            api_secret=settings.binance_trade_api_secret,
+            testnet=settings.binance_testnet,
+            market_type=market_type,
+        )
+        raw_orders = await client.get_open_orders()
+
+        # Group orders by (symbol, positionSide) to match frontend PositionOrders type
+        grouped: dict[tuple[str, str], list[dict]] = {}
+        for o in raw_orders:
+            key = (o.get("symbol", ""), o.get("positionSide", "BOTH"))
+            grouped.setdefault(key, []).append(o)
+
+        orders = []
+        for (symbol, pos_side), group in grouped.items():
+            exchange_orders = []
+            for o in group:
+                order_type = o.get("type", "")
+                if "STOP" in order_type and "PROFIT" not in order_type:
+                    category = "SL"
+                elif "PROFIT" in order_type:
+                    category = "TP"
+                else:
+                    category = order_type
+
+                exchange_orders.append({
+                    "type": category,
+                    "order_id": o.get("orderId"),
+                    "trigger_price": float(o.get("stopPrice", 0)),
+                    "quantity": float(o.get("origQty", 0)),
+                    "status": o.get("status", "NEW"),
+                    "position_side": o.get("positionSide", ""),
+                })
+
+            direction = "LONG" if pos_side in ("LONG", "BOTH") else "SHORT"
+            orders.append({
+                "symbol": symbol,
+                "direction": direction,
+                "position_side": pos_side,
+                "entry_price": 0,
+                "quantity": 0,
+                "sl_level": 0,
+                "tp1_level": 0,
+                "tp2_level": 0,
+                "tp3_level": 0,
+                "bot_order_count": 0,
+                "exchange_orders": exchange_orders,
+                "exchange_order_count": len(exchange_orders),
+                "source": "exchange",
+            })
+
+        total_exchange = sum(o["exchange_order_count"] for o in orders)
+        return {
+            "orders": orders,
+            "exchange_order_count": total_exchange,
+            "bot_order_count": 0,
+            "position_count": len(orders),
+            "source": "exchange_direct",
+        }
+    except Exception as e:
+        logger.error("Failed to fetch open orders from exchange: %s", e)
+        return {"orders": [], "count": 0, "error": str(e)}
+
+
 @router.get("/bot/positions")
 async def get_bot_positions():
     """Get detailed active positions with live P&L."""
     from src.services.ew_smc_bot import _bot_instance
 
     if not _bot_instance or not _bot_instance.state.is_running:
-        return {"positions": [], "count": 0, "bot_running": False}
+        # Fallback: fetch positions directly from Binance API
+        return await _get_positions_from_exchange()
 
     positions = []
     for trade in _bot_instance.state.active_trades:
@@ -877,7 +1028,8 @@ async def get_bot_open_orders():
     from src.services.ew_smc_bot import _bot_instance
 
     if not _bot_instance or not _bot_instance.state.is_running:
-        return {"orders": [], "count": 0}
+        # Fallback: fetch open orders directly from Binance API
+        return await _get_open_orders_from_exchange()
 
     orders = []
     for trade in _bot_instance.state.active_trades:
