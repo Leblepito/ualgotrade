@@ -98,7 +98,7 @@ function normalizeSignals(data: Record<string, unknown>): MockSignal[] {
 export default function SignalsClient() {
   const [direction, setDirection] = useState<Direction>("all");
   const [timeframe, setTimeframe] = useState<Timeframe>("all");
-  const [confidenceMin, setConfidenceMin] = useState<ConfidenceMin>(0);
+  const [confidenceMin, setConfidenceMin] = useState<ConfidenceMin>(80);
 
   const [signals, setSignals] = useState<MockSignal[]>([]);
   const [loading, setLoading] = useState(true);

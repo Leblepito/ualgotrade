@@ -106,8 +106,8 @@ class ScanRequest(BaseModel):
 
     symbol: str = "BTCUSDT"
     timeframe: str = "1h"
-    min_confidence: float = Field(default=0.55, ge=0.0, le=1.0)
-    min_risk_reward: float = Field(default=1.5, ge=0.5)
+    min_confidence: float = Field(default=0.80, ge=0.0, le=1.0)
+    min_risk_reward: float = Field(default=2.0, ge=0.5)
 
 
 class SaveSetupRequest(BaseModel):
@@ -140,8 +140,8 @@ class BotActionRequest(BaseModel):
 async def scan_setups(
     symbol: str = "BTCUSDT",
     timeframe: str = "1h",
-    min_confidence: float = 0.55,
-    min_risk_reward: float = 1.5,
+    min_confidence: float = 0.80,
+    min_risk_reward: float = 2.0,
 ):
     """Scan for Elliott Wave + SMC confluence setups using live candle data.
 

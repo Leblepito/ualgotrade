@@ -76,8 +76,8 @@ class EWSMCBacktestRequest(BaseModel):
     )
     confluence_mode: str = Field("THRESHOLD", pattern=r"^(AND|OR|THRESHOLD)$")
     min_confluence: int = Field(2, ge=1, le=5)
-    min_confidence: float = Field(0.55, ge=0.0, le=1.0)
-    min_risk_reward: float = Field(1.5, ge=1.0, le=10.0)
+    min_confidence: float = Field(0.80, ge=0.0, le=1.0)
+    min_risk_reward: float = Field(2.0, ge=1.0, le=10.0)
     max_daily_trades: int = Field(10, ge=1, le=50)
     entry_mode: str = Field("long_short", pattern=r"^(long_short|long_only|short_only)$")
 

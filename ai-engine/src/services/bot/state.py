@@ -29,19 +29,15 @@ class BotConfig:
     mode: BotMode = BotMode.LIVE
     symbols: list[str] = field(default_factory=lambda: [
         "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT",
-        "ADAUSDT", "AVAXUSDT", "DOTUSDT", "MATICUSDT", "LINKUSDT", "UNIUSDT",
-        "ATOMUSDT", "LTCUSDT", "FILUSDT", "APTUSDT", "ARBUSDT", "OPUSDT",
-        "SUIUSDT", "NEARUSDT", "PEPEUSDT", "WIFUSDT", "FETUSDT", "RENDERUSDT",
-        "INJUSDT", "SEIUSDT", "TIAUSDT", "JUPUSDT", "STXUSDT", "IMXUSDT",
-        "AAVEUSDT", "MKRUSDT", "GRTUSDT", "SANDUSDT", "MANAUSDT", "AXSUSDT",
-        "GALAUSDT", "CRVUSDT", "DYDXUSDT", "1INCHUSDT", "COMPUSDT", "SNXUSDT",
-        "SUSHIUSDT", "YFIUSDT", "ALGOUSDT", "ENSUSDT", "FLOKIUSDT", "BONKUSDT",
+        "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "UNIUSDT", "ATOMUSDT",
+        "LTCUSDT", "APTUSDT", "ARBUSDT", "OPUSDT", "SUIUSDT", "NEARUSDT",
+        "PEPEUSDT", "WIFUSDT",
     ])
     timeframes: list[str] = field(default_factory=lambda: ["4h", "1h", "15m"])
     scan_interval_seconds: int = 60        # 1 minute
     # ── Signal Quality Filters (tuned from live demo results) ──
-    min_confidence: float = 0.65           # 0.50→0.65: filter C-grade setups
-    min_risk_reward: float = 1.5           # 0.50→1.5: every trade must have positive EV
+    min_confidence: float = 0.80           # ≥80% confidence required for trading
+    min_risk_reward: float = 2.0           # R:R ≥ 1:2 required for every trade
     # ── Position Sizing ──
     max_risk_per_trade_pct: float = 1.5    # 2.0→1.5: conservative per-trade risk
     max_position_pct: float = 8.0          # 10→8: smaller position sizes

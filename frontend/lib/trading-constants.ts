@@ -4,11 +4,8 @@
  */
 
 export const AVAILABLE_SYMBOLS = [
-  "BTC", "ETH", "BNB", "SOL", "XRP", "DOGE", "ADA", "AVAX", "DOT", "MATIC",
-  "LINK", "UNI", "ATOM", "LTC", "FIL", "APT", "ARB", "OP", "SUI", "NEAR",
-  "PEPE", "WIF", "FET", "RENDER", "INJ", "SEI", "TIA", "JUP", "STX", "IMX",
-  "BONK", "FLOKI", "AAVE", "MKR", "GRT", "SAND", "MANA", "AXS", "GALA", "ENS",
-  "CRV", "DYDX", "1INCH", "COMP", "SNX", "SUSHI", "YFI", "BAL", "ZRX", "ALGO",
+  "BTC", "ETH", "BNB", "SOL", "XRP", "DOGE", "ADA", "AVAX", "DOT", "LINK",
+  "UNI", "ATOM", "LTC", "APT", "ARB", "OP", "SUI", "NEAR", "PEPE", "WIF",
 ] as const;
 
 export type TradingSymbol = (typeof AVAILABLE_SYMBOLS)[number];
