@@ -28,17 +28,18 @@ export function toggleItem(arr: string[], item: string): string[] {
   return arr.includes(item) ? arr.filter((v) => v !== item) : [...arr, item];
 }
 
-export function fmtUsd(n: number, decimals = 2): string {
-  return n.toLocaleString(undefined, {
+export function fmtUsd(n: number | undefined | null, decimals = 2): string {
+  const v = typeof n === "number" && Number.isFinite(n) ? n : 0;
+  return v.toLocaleString(undefined, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });
 }
 
-export function pnlColor(n: number): string {
-  return n >= 0 ? "text-[#00ff88]" : "text-[#ff3366]";
+export function pnlColor(n: number | undefined | null): string {
+  return (n ?? 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]";
 }
 
-export function pnlBg(n: number): string {
-  return n >= 0 ? "bg-[#00ff88]/10" : "bg-[#ff3366]/10";
+export function pnlBg(n: number | undefined | null): string {
+  return (n ?? 0) >= 0 ? "bg-[#00ff88]/10" : "bg-[#ff3366]/10";
 }
