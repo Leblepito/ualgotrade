@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Bot, Play, Square, AlertTriangle, RefreshCw, Settings } from "lucide-react";
+import { Bot, Play, Square, AlertTriangle, Settings } from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
 import {
   startBot,
   stopBot,
   fetchConfig,
-  updateConfig,
 } from "@/app/(platform)/bot/bot-types";
 import { postApi } from "@/lib/fetcher";
 import { fmtUsd, pnlColor } from "@/lib/trading-constants";

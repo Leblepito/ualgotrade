@@ -7,8 +7,6 @@ import {
   Radio,
   Wallet,
   Bot,
-  Settings,
-  BarChart3,
 } from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
 import TradingOverviewTab from "./TradingOverviewTab";

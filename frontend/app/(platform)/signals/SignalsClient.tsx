@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { SignalCard } from "@/components/trading/SignalCard";
 import { Target, TrendingUp, Award, Zap } from "lucide-react";
 
@@ -180,6 +181,16 @@ export default function SignalsClient() {
   return (
     <div className="min-h-screen bg-black text-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+        {/* ── Migration Banner ── */}
+        <Link
+          href="/trading?tab=signals"
+          className="flex items-center gap-2 mb-4 px-4 py-2.5 rounded-xl border border-[#00f0ff]/20 bg-[#00f0ff]/5 hover:bg-[#00f0ff]/10 transition-colors group"
+        >
+          <span className="text-sm text-slate-300">
+            This page has moved under <span className="text-[#00f0ff] font-medium">/trading</span>. Try the new Trading Hub →
+          </span>
+          <span className="text-[#00f0ff] group-hover:translate-x-0.5 transition-transform">→</span>
+        </Link>
         {/* ── Header ── */}
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">

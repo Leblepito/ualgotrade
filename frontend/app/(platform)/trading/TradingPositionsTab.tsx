@@ -1,32 +1,29 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback } from "react";
+import useSWR from "swr";
 import { Wallet, RefreshCw } from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
 import { fmtUsd, pnlColor, pnlBg } from "@/lib/trading-constants";
 import { fetchWallet, fetchOpenOrders } from "@/app/(platform)/bot/bot-types";
 import type { WalletData, PositionOrders } from "@/lib/trading-types";
 
+async function loadPositionData(): Promise<{ wallet: WalletData | null; orders: PositionOrders[] }> {
+  const [w, o] = await Promise.all([fetchWallet(), fetchOpenOrders()]);
+  return { wallet: w, orders: o };
+}
+
 /* ── Positions Tab ── */
 export default function TradingPositionsTab() {
   const hub = useTradingHub();
-  const [wallet, setWallet] = useState<WalletData | null>(null);
-  const [openOrders, setOpenOrders] = useState<PositionOrders[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, isLoading: loading, mutate } = useSWR("trading-positions", loadPositionData, {
+    refreshInterval: 10_000,
+    revalidateOnFocus: false,
+  });
+  const wallet = data?.wallet ?? null;
+  const openOrders = data?.orders ?? [];
 
-  const refresh = async () => {
-    setLoading(true);
-    const [w, o] = await Promise.all([fetchWallet(), fetchOpenOrders()]);
-    setWallet(w);
-    setOpenOrders(o);
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    refresh();
-    const iv = setInterval(refresh, 10_000);
-    return () => clearInterval(iv);
-  }, []);
+  const refresh = useCallback(() => { mutate(); }, [mutate]);
 
   const positions = hub.activePositions;
   const totalPnl = positions.reduce((sum, p) => sum + p.unrealized_pnl, 0);

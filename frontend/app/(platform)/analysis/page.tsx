@@ -194,6 +194,18 @@ export default function AnalysisPage() {
       <Navbar />
 
       <main className="flex-grow">
+        {/* Migration Banner */}
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-3">
+          <Link
+            href="/trading"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#00f0ff]/20 bg-[#00f0ff]/5 hover:bg-[#00f0ff]/10 transition-colors group"
+          >
+            <span className="text-sm text-slate-300">
+              This page has moved under <span className="text-[#00f0ff] font-medium">/trading</span>. Try the new Trading Hub →
+            </span>
+            <span className="text-[#00f0ff] group-hover:translate-x-0.5 transition-transform">→</span>
+          </Link>
+        </div>
         <PortfolioSummaryBar />
         <LiveTickerBar tickers={tickers} status={binanceStatus} symbols={allSymbolIds} />
 
