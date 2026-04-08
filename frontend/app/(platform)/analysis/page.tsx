@@ -267,8 +267,8 @@ export default function AnalysisPage() {
                   >
                     <span>{sym}</span>
                     {t && (
-                      <span className={`text-[9px] mt-0.5 ${t.priceChangePct24h >= 0 ? "text-[#00ff88]/70" : "text-[#ff3366]/70"}`}>
-                        ${t.price < 1 ? t.price.toFixed(4) : t.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                      <span className={`text-[9px] mt-0.5 ${(t.priceChangePct24h ?? 0) >= 0 ? "text-[#00ff88]/70" : "text-[#ff3366]/70"}`}>
+                        ${(t.price ?? 0) < 1 ? (t.price ?? 0).toFixed(4) : (t.price ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}
                       </span>
                     )}
                     {pos && (
@@ -307,8 +307,8 @@ export default function AnalysisPage() {
                       Qty: {selectedPosition.position_amt}
                     </div>
                   </div>
-                  <div className={`text-sm font-bold font-mono-nums ${selectedPosition.unrealized_pnl >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                    {selectedPosition.unrealized_pnl >= 0 ? "+" : ""}{selectedPosition.unrealized_pnl.toFixed(2)} USDT
+                  <div className={`text-sm font-bold font-mono-nums ${(selectedPosition.unrealized_pnl ?? 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                    {(selectedPosition.unrealized_pnl ?? 0) >= 0 ? "+" : ""}{(selectedPosition.unrealized_pnl ?? 0).toFixed(2)} USDT
                   </div>
                 </div>
                 {/* Sealed SL/TP levels */}
@@ -384,8 +384,8 @@ export default function AnalysisPage() {
                 {ticker && (
                   <div className="text-[10px] text-[var(--u2-text-muted)] ml-auto font-mono-nums">
                     Live: <span className="text-[#00f0ff] font-bold">${ticker.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
-                    <span className={`ml-2 ${ticker.priceChangePct24h >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                      {ticker.priceChangePct24h >= 0 ? "+" : ""}{ticker.priceChangePct24h.toFixed(2)}%
+                    <span className={`ml-2 ${(ticker.priceChangePct24h ?? 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                      {(ticker.priceChangePct24h ?? 0) >= 0 ? "+" : ""}{(ticker.priceChangePct24h ?? 0).toFixed(2)}%
                     </span>
                   </div>
                 )}
@@ -449,7 +449,7 @@ export default function AnalysisPage() {
                         ) : topSetup ? (
                           <>
                             <p className="text-[10px] font-mono-nums" style={{ color: "var(--u2-text-muted)" }}>
-                              Conf: <span className="text-[#00f0ff] font-bold">{(topSetup.confidence * 100).toFixed(0)}%</span>
+                              Conf: <span className="text-[#00f0ff] font-bold">{((topSetup.confidence ?? 0) * 100).toFixed(0)}%</span>
                               <span className="mx-1.5 text-slate-500">·</span>
                               R:R: <span className="text-[#ffaa00] font-bold">{topSetup.risk_reward?.toFixed(1) ?? "—"}x</span>
                             </p>
@@ -484,8 +484,8 @@ export default function AnalysisPage() {
                 <div className="space-y-3">
                   {scanResults.map((setup, i) => {
                     const isLong = setup.direction === "LONG";
-                    const slPct = Math.abs(setup.stop_loss - setup.entry_price) / setup.entry_price * 100;
-                    const tp1Pct = Math.abs(setup.take_profit_1 - setup.entry_price) / setup.entry_price * 100;
+                    const slPct = setup.entry_price > 0 ? Math.abs((setup.stop_loss ?? 0) - setup.entry_price) / setup.entry_price * 100 : 0;
+                    const tp1Pct = setup.entry_price > 0 ? Math.abs((setup.take_profit_1 ?? 0) - setup.entry_price) / setup.entry_price * 100 : 0;
                     return (
                       <div
                         key={i}
@@ -505,7 +505,7 @@ export default function AnalysisPage() {
                           </div>
                           <div className="flex items-center gap-3 font-mono-nums">
                             <span className="text-[10px] text-[var(--u2-text-muted)]">
-                              Conf: <span className="text-[#00f0ff] font-bold">{(setup.confidence * 100).toFixed(0)}%</span>
+                              Conf: <span className="text-[#00f0ff] font-bold">{((setup.confidence ?? 0) * 100).toFixed(0)}%</span>
                             </span>
                             <span className="text-[10px] text-[var(--u2-text-muted)]">
                               R:R: <span className="text-[#ffaa00] font-bold">{setup.risk_reward?.toFixed(1) || "—"}x</span>
@@ -631,8 +631,8 @@ export default function AnalysisPage() {
                   <div className="ml-auto flex items-center gap-2 text-[10px] font-mono-nums">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#00ff88] animate-live-dot" />
                     <span className="text-[#00f0ff] font-bold">${ticker.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
-                    <span className={ticker.priceChangePct24h >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}>
-                      {ticker.priceChangePct24h >= 0 ? "+" : ""}{ticker.priceChangePct24h.toFixed(2)}%
+                    <span className={(ticker.priceChangePct24h ?? 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}>
+                      {(ticker.priceChangePct24h ?? 0) >= 0 ? "+" : ""}{(ticker.priceChangePct24h ?? 0).toFixed(2)}%
                     </span>
                   </div>
                 )}
@@ -682,8 +682,8 @@ export default function AnalysisPage() {
                 <div className="space-y-1.5">
                   {activePositions.map((pos) => {
                     const t = tickers[pos.symbol];
-                    const pnlPct = pos.entry_price > 0 ? (pos.unrealized_pnl / (pos.entry_price * pos.position_amt / pos.leverage)) * 100 : 0;
-                    const isProfit = pos.unrealized_pnl >= 0;
+                    const pnlPct = pos.entry_price > 0 ? ((pos.unrealized_pnl ?? 0) / (pos.entry_price * pos.position_amt / pos.leverage)) * 100 : 0;
+                    const isProfit = (pos.unrealized_pnl ?? 0) >= 0;
                     return (
                       <div
                         key={pos.symbol}
@@ -704,10 +704,10 @@ export default function AnalysisPage() {
                           </div>
                           <div className="text-right">
                             <div className={`text-xs font-bold font-mono-nums ${isProfit ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                              {isProfit ? "+" : ""}{pos.unrealized_pnl.toFixed(2)} USDT
+                              {isProfit ? "+" : ""}{(pos.unrealized_pnl ?? 0).toFixed(2)} USDT
                             </div>
                             <div className={`text-[9px] font-mono-nums ${isProfit ? "text-[#00ff88]/70" : "text-[#ff3366]/70"}`}>
-                              {isProfit ? "+" : ""}{pnlPct.toFixed(2)}%
+                              {isProfit ? "+" : ""}{(pnlPct ?? 0).toFixed(2)}%
                             </div>
                           </div>
                         </div>
@@ -725,19 +725,19 @@ export default function AnalysisPage() {
                       <div className="grid grid-cols-3 gap-4 text-center">
                         <div>
                           <div className="text-[9px] text-[var(--u2-text-muted)] uppercase tracking-widest font-display">Portfolio</div>
-                          <div className="text-sm font-bold text-[var(--u2-text-primary)] font-mono-nums">${botStatus.wallet.total_wallet_balance.toFixed(2)}</div>
+                          <div className="text-sm font-bold text-[var(--u2-text-primary)] font-mono-nums">${(botStatus.wallet.total_wallet_balance ?? 0).toFixed(2)}</div>
                         </div>
                         <div>
                           <div className="text-[9px] text-[var(--u2-text-muted)] uppercase tracking-widest font-display">Available</div>
-                          <div className="text-sm font-bold text-[var(--u2-text-primary)] font-mono-nums">${botStatus.wallet.available_balance.toFixed(2)}</div>
+                          <div className="text-sm font-bold text-[var(--u2-text-primary)] font-mono-nums">${(botStatus.wallet.available_balance ?? 0).toFixed(2)}</div>
                         </div>
                         <div>
                           <div className="text-[9px] text-[var(--u2-text-muted)] uppercase tracking-widest font-display">Total PnL</div>
                           <div className={`text-sm font-bold font-mono-nums ${
-                            activePositions.reduce((s, p) => s + p.unrealized_pnl, 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"
+                            activePositions.reduce((s, p) => s + (p.unrealized_pnl ?? 0), 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"
                           }`}>
-                            {activePositions.reduce((s, p) => s + p.unrealized_pnl, 0) >= 0 ? "+" : ""}
-                            {activePositions.reduce((s, p) => s + p.unrealized_pnl, 0).toFixed(2)}
+                            {activePositions.reduce((s, p) => s + (p.unrealized_pnl ?? 0), 0) >= 0 ? "+" : ""}
+                            {activePositions.reduce((s, p) => s + (p.unrealized_pnl ?? 0), 0).toFixed(2)}
                           </div>
                         </div>
                       </div>

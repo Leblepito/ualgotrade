@@ -85,8 +85,8 @@ export function SetupScannerPanel({ symbol: symbolProp, timeframe: timeframeProp
               {s.direction}
             </span>
             <span className="text-white font-medium">{s.setup_type}</span>
-            <span className="text-slate-400">{(s.confidence * 100).toFixed(0)}%</span>
-            <span className="text-slate-400">R:R {s.risk_reward.toFixed(1)}</span>
+            <span className="text-slate-400">{((s.confidence ?? 0) * 100).toFixed(0)}%</span>
+            <span className="text-slate-400">R:R {(s.risk_reward ?? 0).toFixed(1)}</span>
             <span className="text-slate-500 hidden sm:inline">Entry: ${s.entry_price.toLocaleString()}</span>
             <button
               type="button"

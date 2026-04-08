@@ -22,7 +22,7 @@ export function ActivityFeed() {
     const event: ActivityEvent = {
       id: `sig-${latest.id}`,
       type: latest.status === "approved" ? "signal.approved" : "signal.rejected",
-      message: `${latest.symbol} ${latest.direction} — ${latest.status} (${(latest.confidence * 100).toFixed(0)}%)`,
+      message: `${latest.symbol} ${latest.direction} — ${latest.status} (${((latest.confidence ?? 0) * 100).toFixed(0)}%)`,
       timestamp: new Date(latest.created_at || Date.now()),
       severity: latest.status === "approved" ? "success" : "info",
     };

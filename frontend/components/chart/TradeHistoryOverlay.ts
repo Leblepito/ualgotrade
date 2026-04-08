@@ -42,9 +42,9 @@ export function buildTradeMarkers(
     });
 
     // Exit marker
-    const pctStr = t.realizedPnlPct >= 0
-      ? `+${t.realizedPnlPct.toFixed(1)}%`
-      : `${t.realizedPnlPct.toFixed(1)}%`;
+    const pctStr = (t.realizedPnlPct ?? 0) >= 0
+      ? `+${(t.realizedPnlPct ?? 0).toFixed(1)}%`
+      : `${(t.realizedPnlPct ?? 0).toFixed(1)}%`;
 
     markers.push({
       time: t.exitTime as Time,

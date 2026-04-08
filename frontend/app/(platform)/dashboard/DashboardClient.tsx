@@ -285,9 +285,9 @@ export default function DashboardClient() {
                     </td>
                     <td
                       className="px-3 py-3 text-right font-bold tabular-nums"
-                      style={{ color: t.pnl >= 0 ? "#00ff88" : "#ff3366" }}
+                      style={{ color: (t.pnl ?? 0) >= 0 ? "#00ff88" : "#ff3366" }}
                     >
-                      {t.pnl >= 0 ? "+" : ""}${Math.abs(t.pnl).toFixed(2)}
+                      {(t.pnl ?? 0) >= 0 ? "+" : ""}${Math.abs(t.pnl ?? 0).toFixed(2)}
                     </td>
                     <td className="px-3 py-3 text-slate-400 text-xs">{t.bot}</td>
                     <td className="px-5 py-3 text-right text-slate-400 text-xs">{t.time}</td>

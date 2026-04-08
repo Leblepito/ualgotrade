@@ -90,20 +90,20 @@ function OverviewTab({ result }: { result: BacktestResult }) {
         />
         <MetricCard
           label="Win Rate"
-          value={`${result.winRate.toFixed(1)}%`}
+          value={`${(result.winRate ?? 0).toFixed(1)}%`}
           subValue={`${result.winningTrades}W / ${result.losingTrades}L`}
-          positive={result.winRate >= 50}
+          positive={(result.winRate ?? 0) >= 50}
         />
         <MetricCard
           label="Profit Factor"
-          value={result.profitFactor.toFixed(2)}
+          value={(result.profitFactor ?? 0).toFixed(2)}
           subValue="Gross Profit / Gross Loss"
-          positive={result.profitFactor >= 1}
+          positive={(result.profitFactor ?? 0) >= 1}
         />
         <MetricCard
           label="Max Drawdown"
           value={formatCurrency(result.maxDrawdown)}
-          subValue={`${result.maxDrawdownPercent.toFixed(2)}%`}
+          subValue={`${(result.maxDrawdownPercent ?? 0).toFixed(2)}%`}
           positive={false}
           isNegativeMetric
         />
@@ -128,7 +128,7 @@ function OverviewTab({ result }: { result: BacktestResult }) {
             <StatRow label="Average Loss" value={formatCurrency(result.averageLoss)} valueColor="text-[#ff3366]" />
             <StatRow label="Largest Win" value={formatCurrency(result.largestWin)} valueColor="text-[#00ff88]" />
             <StatRow label="Largest Loss" value={formatCurrency(result.largestLoss)} valueColor="text-[#ff3366]" />
-            <StatRow label="Sharpe Ratio" value={result.sharpeRatio.toFixed(2)} />
+            <StatRow label="Sharpe Ratio" value={(result.sharpeRatio ?? 0).toFixed(2)} />
           </div>
         </div>
       </div>
@@ -139,16 +139,16 @@ function OverviewTab({ result }: { result: BacktestResult }) {
           <div>
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-400 font-display">Win Rate</span>
-              <span className="text-slate-400 font-mono-nums">{result.winRate.toFixed(1)}%</span>
+              <span className="text-slate-400 font-mono-nums">{(result.winRate ?? 0).toFixed(1)}%</span>
             </div>
             <div className="h-3 bg-[#0d1117] rounded-full overflow-hidden flex">
               <div
                 className="h-full bg-[#00ff88]"
-                style={{ width: `${result.winRate}%` }}
+                style={{ width: `${result.winRate ?? 0}%` }}
               />
               <div
                 className="h-full bg-[#ff3366]"
-                style={{ width: `${100 - result.winRate}%` }}
+                style={{ width: `${100 - (result.winRate ?? 0)}%` }}
               />
             </div>
             <div className="flex justify-between text-xs mt-1">

@@ -61,7 +61,7 @@ export default function LiveTrades() {
 
       {/* Rows */}
       {data.map((trade) => {
-        const pnlPositive = trade.pnlPct >= 0;
+        const pnlPositive = (trade.pnlPct ?? 0) >= 0;
         return (
           <div
             key={trade.id}
@@ -78,10 +78,10 @@ export default function LiveTrades() {
               {trade.direction}
             </span>
             <span className="font-mono-nums text-[11px] text-slate-500">
-              {trade.entryPrice.toFixed(2)}
+              {(trade.entryPrice ?? 0).toFixed(2)}
             </span>
             <span className="font-mono-nums text-[11px] text-slate-300">
-              {trade.currentPrice.toFixed(2)}
+              {(trade.currentPrice ?? 0).toFixed(2)}
             </span>
             <span
               className={`font-mono-nums text-[11px] font-bold ${
@@ -89,7 +89,7 @@ export default function LiveTrades() {
               }`}
             >
               {pnlPositive ? "+" : ""}
-              {trade.pnlPct.toFixed(2)}%
+              {(trade.pnlPct ?? 0).toFixed(2)}%
             </span>
           </div>
         );

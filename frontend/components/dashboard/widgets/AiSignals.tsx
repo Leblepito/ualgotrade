@@ -83,7 +83,7 @@ export default function AiSignals() {
               />
             </div>
             <span className="font-mono-nums text-[9px] text-slate-500 shrink-0">
-              {signal.confidence.toFixed(0)}%
+              {(signal.confidence ?? 0).toFixed(0)}%
             </span>
           </div>
         </div>

@@ -50,7 +50,8 @@ export function SignalCard(props: SignalCardProps) {
   const { symbol, direction, confidence, entry, stopLoss, takeProfit, timeframe, timestamp, agents, totalAgents } = props;
   const isLong = direction === "long";
   const dirColor = isLong ? "#00ff88" : "#ff3366";
-  const rr = Math.abs(takeProfit - entry) / Math.abs(entry - stopLoss);
+  const rrRaw = Math.abs((takeProfit ?? 0) - (entry ?? 0)) / Math.abs((entry ?? 0) - (stopLoss ?? 0));
+  const rr = isFinite(rrRaw) ? rrRaw : 0;
   const Icon = isLong ? TrendingUp : TrendingDown;
 
   return (
@@ -97,15 +98,15 @@ export function SignalCard(props: SignalCardProps) {
         <div className="grid grid-cols-3 gap-2">
           <div className="bg-white/[0.02] border border-white/[0.04] rounded-lg p-2 text-center">
             <div className="text-[9px] text-slate-500 uppercase tracking-wider mb-0.5">Entry</div>
-            <div className="text-sm font-bold text-white tabular-nums">${entry.toLocaleString()}</div>
+            <div className="text-sm font-bold text-white tabular-nums">${(entry ?? 0).toLocaleString()}</div>
           </div>
           <div className="bg-white/[0.02] border border-white/[0.04] rounded-lg p-2 text-center">
             <div className="text-[9px] text-[#ff3366]/60 uppercase tracking-wider mb-0.5">Stop Loss</div>
-            <div className="text-sm font-bold text-[#ff3366] tabular-nums">${stopLoss.toLocaleString()}</div>
+            <div className="text-sm font-bold text-[#ff3366] tabular-nums">${(stopLoss ?? 0).toLocaleString()}</div>
           </div>
           <div className="bg-white/[0.02] border border-white/[0.04] rounded-lg p-2 text-center">
             <div className="text-[9px] text-[#00ff88]/60 uppercase tracking-wider mb-0.5">Take Profit</div>
-            <div className="text-sm font-bold text-[#00ff88] tabular-nums">${takeProfit.toLocaleString()}</div>
+            <div className="text-sm font-bold text-[#00ff88] tabular-nums">${(takeProfit ?? 0).toLocaleString()}</div>
           </div>
         </div>
 

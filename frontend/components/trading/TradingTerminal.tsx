@@ -17,14 +17,14 @@ import OrderBookWidget from "./OrderBookWidget";
 interface Position {
   symbol: string;
   side: "LONG" | "SHORT";
-  entry: number;
-  current: number;
-  pnl: number;
-  pnlPercent: number;
+  entry: number | null | undefined;
+  current: number | null | undefined;
+  pnl: number | null | undefined;
+  pnlPercent: number | null | undefined;
   size: number;
   leverage: number;
-  sl: number;
-  tp: number;
+  sl: number | null | undefined;
+  tp: number | null | undefined;
 }
 
 interface TradingTerminalProps {
@@ -155,7 +155,7 @@ function PositionRow({
   pos: Position;
   onClose: (sym: string) => void;
 }) {
-  const pnlPos = pos.pnl >= 0;
+  const pnlPos = (pos.pnl ?? 0) >= 0;
 
   return (
     <tr className="border-b border-white/[0.04] hover:bg-white/[0.02] transition-colors">
@@ -188,11 +188,11 @@ function PositionRow({
         <span className="text-[#ffaa00]">{pos.leverage}x</span>
       </td>
       <td className="px-3 py-2 text-xs font-mono text-slate-300 text-right tabular-nums">
-        {pos.entry.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+        {(pos.entry ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
       </td>
       <td className="px-3 py-2 text-xs font-mono text-right tabular-nums">
         <span className="text-white">
-          {pos.current.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+          {(pos.current ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
         </span>
       </td>
       <td className="px-3 py-2 text-right">
@@ -201,25 +201,25 @@ function PositionRow({
             className="text-xs font-mono tabular-nums font-semibold"
             style={{ color: pnlPos ? "#00ff88" : "#ff3366" }}
           >
-            {pnlPos ? "+" : ""}${pos.pnl.toFixed(2)}
+            {pnlPos ? "+" : ""}${(pos.pnl ?? 0).toFixed(2)}
           </span>
           <span
             className="text-[10px] font-mono tabular-nums"
             style={{ color: pnlPos ? "#00ff88" : "#ff3366" }}
           >
             {pnlPos ? "+" : ""}
-            {pos.pnlPercent.toFixed(2)}%
+            {(pos.pnlPercent ?? 0).toFixed(2)}%
           </span>
         </div>
       </td>
       <td className="px-3 py-2 text-xs font-mono text-right tabular-nums">
         <span style={{ color: "#ff3366" }}>
-          {pos.sl.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+          {(pos.sl ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
         </span>
       </td>
       <td className="px-3 py-2 text-xs font-mono text-right tabular-nums">
         <span style={{ color: "#00ff88" }}>
-          {pos.tp.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+          {(pos.tp ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
         </span>
       </td>
       <td className="px-3 py-2 text-right">
@@ -357,13 +357,13 @@ export default function TradingTerminal({
   const [orderSide, setOrderSide] = useState<"buy" | "sell">("buy");
   const [positionsExpanded, setPositionsExpanded] = useState(true);
 
-  const priceUp = priceChangePercent >= 0;
+  const priceUp = (priceChangePercent ?? 0) >= 0;
 
   const handleClosePosition = (sym: string) => {
     setPositions((prev) => prev.filter((p) => p.symbol !== sym));
   };
 
-  const totalPnl = positions.reduce((acc, p) => acc + p.pnl, 0);
+  const totalPnl = positions.reduce((acc, p) => acc + (p.pnl ?? 0), 0);
   const totalPnlPos = totalPnl >= 0;
 
   return (
@@ -387,8 +387,8 @@ export default function TradingTerminal({
             style={{ color: priceUp ? "#00ff88" : "#ff3366" }}
           >
             {priceUp ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            {priceUp ? "+" : ""}${Math.abs(priceChange).toFixed(2)} ({priceUp ? "+" : ""}
-            {priceChangePercent.toFixed(2)}%)
+            {priceUp ? "+" : ""}${Math.abs(priceChange ?? 0).toFixed(2)} ({priceUp ? "+" : ""}
+            {(priceChangePercent ?? 0).toFixed(2)}%)
           </span>
         </div>
 
@@ -460,7 +460,7 @@ export default function TradingTerminal({
               className="text-[11px] font-mono font-semibold ml-1 tabular-nums"
               style={{ color: totalPnlPos ? "#00ff88" : "#ff3366" }}
             >
-              {totalPnlPos ? "+" : ""}${totalPnl.toFixed(2)} unrealized
+              {totalPnlPos ? "+" : ""}${(totalPnl ?? 0).toFixed(2)} unrealized
             </span>
           </div>
           <div className="flex items-center gap-1 text-slate-500">

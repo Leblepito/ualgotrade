@@ -329,8 +329,8 @@ export function PageClient() {
                     <SideBadge side={pos.side} />
                   </div>
                   <span className={`text-sm font-bold ${pnlColor(pos.unrealized)}`}>
-                    {formatUsd(pos.unrealized, true)} ({pos.unrealizedPct >= 0 ? "+" : ""}
-                    {pos.unrealizedPct.toFixed(2)}%)
+                    {formatUsd(pos.unrealized, true)} ({(pos.unrealizedPct ?? 0) >= 0 ? "+" : ""}
+                    {(pos.unrealizedPct ?? 0).toFixed(2)}%)
                   </span>
                 </div>
 

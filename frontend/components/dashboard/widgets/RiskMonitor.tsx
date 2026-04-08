@@ -51,7 +51,7 @@ export default function RiskMonitor() {
         <span
           className={`text-lg font-mono-nums font-bold leading-tight ${DrawdownColor(data.drawdownPct)}`}
         >
-          {data.drawdownPct.toFixed(1)}%
+          {(data.drawdownPct ?? 0).toFixed(1)}%
         </span>
         {/* Mini gauge */}
         <div className="w-full h-1 rounded-full bg-white/[0.06] overflow-hidden">

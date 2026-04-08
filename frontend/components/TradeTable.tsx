@@ -161,10 +161,10 @@ export function TradeTable({ trades }: TradeTableProps) {
                     {formatDate(trade.entryDate)}
                   </td>
                   <td className="px-3 py-2.5 text-right text-slate-400 font-mono-nums">
-                    {trade.entryPrice.toFixed(2)}
+                    {(trade.entryPrice ?? 0).toFixed(2)}
                   </td>
                   <td className="px-3 py-2.5 text-right text-slate-400 font-mono-nums">
-                    {trade.exitPrice.toFixed(2)}
+                    {(trade.exitPrice ?? 0).toFixed(2)}
                   </td>
                   <td className="px-3 py-2.5 text-center">
                     <ExitReasonBadge reason={trade.exitReason} />

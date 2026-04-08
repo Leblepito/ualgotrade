@@ -317,8 +317,8 @@ export default function HedgeBotDetail({ isAdmin, cooperativeMode, onSelectBot }
         />
         <StatCard
           label="Total PnL"
-          value={`${s.total_pnl >= 0 ? "+" : ""}$${s.total_pnl?.toFixed(2) ?? "0.00"}`}
-          accent={s.total_pnl >= 0 ? "green" : "cyan"}
+          value={`${(s.total_pnl ?? 0) >= 0 ? "+" : ""}$${s.total_pnl?.toFixed(2) ?? "0.00"}`}
+          accent={(s.total_pnl ?? 0) >= 0 ? "green" : "cyan"}
           delay={50}
         />
         <StatCard

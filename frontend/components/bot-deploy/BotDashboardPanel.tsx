@@ -168,8 +168,8 @@ export default function BotDashboardPanel({ botId, isPaper, strategyName }: BotD
                   <span className="text-slate-500">TP:</span>{" "}
                   <span className="text-[#00ff88] font-mono">${pos.tp.toLocaleString()}</span>
                 </div>
-                <div className={`font-bold ${pos.unrealized_pnl >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                  ${pos.unrealized_pnl >= 0 ? "+" : ""}{pos.unrealized_pnl.toFixed(2)}
+                <div className={`font-bold ${(pos.unrealized_pnl ?? 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                  ${(pos.unrealized_pnl ?? 0) >= 0 ? "+" : ""}{(pos.unrealized_pnl ?? 0).toFixed(2)}
                 </div>
               </div>
             </div>

@@ -11,16 +11,16 @@ function seededRandom(seed: number): () => number {
 interface BotStatusCardProps {
   botName: string;
   status: "running" | "paused" | "stopped" | "error";
-  pnl: number;
-  pnlPercent: number;
-  todayPnl: number;
-  winRate: number;
+  pnl: number | null | undefined;
+  pnlPercent: number | null | undefined;
+  todayPnl: number | null | undefined;
+  winRate: number | null | undefined;
   totalTrades: number;
   sparklineData: number[];
   recentTrades: Array<{
     symbol: string;
     side: "BUY" | "SELL";
-    pnl: number;
+    pnl: number | null | undefined;
     time: string;
   }>;
   onKillSwitch?: () => void;
@@ -52,7 +52,7 @@ export function BotStatusCard(props: BotStatusCardProps) {
   const [killConfirm, setKillConfirm] = useState(false);
   const [paused, setPaused] = useState(status === "paused");
   const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.stopped;
-  const pnlColor = pnl >= 0 ? "#00ff88" : "#ff3366";
+  const pnlColor = (pnl ?? 0) >= 0 ? "#00ff88" : "#ff3366";
 
   function handleKill() {
     if (!killConfirm) { setKillConfirm(true); return; }
@@ -84,14 +84,14 @@ export function BotStatusCard(props: BotStatusCardProps) {
         <div>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-bold tabular-nums" style={{ color: pnlColor }}>
-              {pnl >= 0 ? "+" : ""}${Math.abs(pnl).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              {(pnl ?? 0) >= 0 ? "+" : ""}${Math.abs(pnl ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </span>
             <span className="text-xs tabular-nums" style={{ color: pnlColor }}>
-              ({pnlPercent >= 0 ? "+" : ""}{pnlPercent.toFixed(2)}%)
+              ({(pnlPercent ?? 0) >= 0 ? "+" : ""}{(pnlPercent ?? 0).toFixed(2)}%)
             </span>
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">
-            Today: <span style={{ color: todayPnl >= 0 ? "#00ff88" : "#ff3366" }}>{todayPnl >= 0 ? "+" : ""}${Math.abs(todayPnl).toFixed(2)}</span>
+            Today: <span style={{ color: (todayPnl ?? 0) >= 0 ? "#00ff88" : "#ff3366" }}>{(todayPnl ?? 0) >= 0 ? "+" : ""}${Math.abs(todayPnl ?? 0).toFixed(2)}</span>
           </div>
         </div>
 
@@ -100,7 +100,7 @@ export function BotStatusCard(props: BotStatusCardProps) {
 
         {/* Stats */}
         <div className="flex items-center gap-3 text-[11px]">
-          <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.06] text-[#00ff88]">{winRate.toFixed(1)}% WR</span>
+          <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.06] text-[#00ff88]">{(winRate ?? 0).toFixed(1)}% WR</span>
           <span className="text-slate-500">{totalTrades} trades</span>
         </div>
 
@@ -116,8 +116,8 @@ export function BotStatusCard(props: BotStatusCardProps) {
                 <span className="text-slate-300">{t.symbol.replace("USDT", "")}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="tabular-nums" style={{ color: t.pnl >= 0 ? "#00ff88" : "#ff3366" }}>
-                  {t.pnl >= 0 ? "+" : ""}${Math.abs(t.pnl).toFixed(1)}
+                <span className="tabular-nums" style={{ color: (t.pnl ?? 0) >= 0 ? "#00ff88" : "#ff3366" }}>
+                  {(t.pnl ?? 0) >= 0 ? "+" : ""}${Math.abs(t.pnl ?? 0).toFixed(1)}
                 </span>
                 <span className="text-slate-400 text-[10px]">{t.time}</span>
               </div>
