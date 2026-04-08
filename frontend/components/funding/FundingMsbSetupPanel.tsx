@@ -185,9 +185,9 @@ export default function FundingMsbSetupPanel({
             </span>
             <span className="text-slate-400">
               Funding: {" "}
-              <span className={result.lastFundingRate < 0 ? "text-[#ff3366]" : "text-[#00ff88]"}>
-                {result.lastFundingRate >= 0 ? "+" : ""}
-                {result.lastFundingRate.toFixed(4)}%
+              <span className={(result.lastFundingRate ?? 0) < 0 ? "text-[#ff3366]" : "text-[#00ff88]"}>
+                {(result.lastFundingRate ?? 0) >= 0 ? "+" : ""}
+                {(result.lastFundingRate ?? 0).toFixed(4)}%
               </span>
             </span>
           </div>
@@ -220,7 +220,7 @@ export default function FundingMsbSetupPanel({
                       </span>
                     </div>
                     <span className="text-[10px] text-slate-400">
-                      R:R 1:{setup.riskRewardRatio.toFixed(0)}
+                      R:R 1:{(setup.riskRewardRatio ?? 0).toFixed(0)}
                     </span>
                   </div>
 
@@ -246,7 +246,7 @@ export default function FundingMsbSetupPanel({
                   </div>
 
                   <div className="mt-1 text-[9px] text-slate-400">
-                    Risk: {setup.riskPercent.toFixed(2)}% | Funding: {setup.fundingRate.toFixed(4)}%
+                    Risk: {(setup.riskPercent ?? 0).toFixed(2)}% | Funding: {(setup.fundingRate ?? 0).toFixed(4)}%
                   </div>
                 </button>
               ))}

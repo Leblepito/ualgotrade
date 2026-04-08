@@ -65,7 +65,7 @@ export const ChartControls: React.FC<ChartControlsProps> = ({ symbol, interval, 
               {formatPrice(ohlcData.close)}
             </span>
             <span className={ohlcData.change >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}>
-              {ohlcData.change >= 0 ? "+" : ""}{formatPrice(ohlcData.change)} ({ohlcData.changePercent >= 0 ? "+" : ""}{ohlcData.changePercent.toFixed(2)}%)
+              {ohlcData.change >= 0 ? "+" : ""}{formatPrice(ohlcData.change)} ({(ohlcData.changePercent ?? 0) >= 0 ? "+" : ""}{(ohlcData.changePercent ?? 0).toFixed(2)}%)
             </span>
           </div>
         </div>

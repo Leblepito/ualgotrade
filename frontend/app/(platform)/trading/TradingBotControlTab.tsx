@@ -193,8 +193,8 @@ export default function TradingBotControlTab() {
           {config ? (
             <div className="px-4 py-2">
               <ConfigField label="Mode" value={config.mode} />
-              <ConfigField label="Min Confidence" value={`${(config.min_confidence * 100).toFixed(0)}%`} />
-              <ConfigField label="Min Risk:Reward" value={`1:${config.min_risk_reward.toFixed(1)}`} />
+              <ConfigField label="Min Confidence" value={`${((config.min_confidence ?? 0) * 100).toFixed(0)}%`} />
+              <ConfigField label="Min Risk:Reward" value={`1:${(config.min_risk_reward ?? 0).toFixed(1)}`} />
               <ConfigField label="Max Risk/Trade" value={`${config.max_risk_per_trade_pct}%`} />
               <ConfigField label="Max Daily Trades" value={config.max_daily_trades} />
               <ConfigField label="Max Open Positions" value={config.max_open_positions} />

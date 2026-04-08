@@ -117,29 +117,29 @@ export default function BacktestResultsPanel({ backtestResult }: BacktestResults
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <MetricCard
           label="Total Return"
-          value={`${r.total_return >= 0 ? "+" : ""}${r.total_return.toFixed(2)}%`}
-          color={r.total_return >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}
+          value={`${(r.total_return ?? 0) >= 0 ? "+" : ""}${(r.total_return ?? 0).toFixed(2)}%`}
+          color={(r.total_return ?? 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}
         />
         <MetricCard
           label="Sharpe Ratio"
-          value={r.sharpe_ratio.toFixed(2)}
-          color={r.sharpe_ratio >= 1 ? "text-[#00ff88]" : r.sharpe_ratio >= 0 ? "text-[#ffaa00]" : "text-[#ff3366]"}
+          value={(r.sharpe_ratio ?? 0).toFixed(2)}
+          color={(r.sharpe_ratio ?? 0) >= 1 ? "text-[#00ff88]" : (r.sharpe_ratio ?? 0) >= 0 ? "text-[#ffaa00]" : "text-[#ff3366]"}
         />
         <MetricCard
           label="Win Rate"
-          value={`${(r.win_rate * 100).toFixed(1)}%`}
-          color={r.win_rate >= 0.5 ? "text-[#00ff88]" : "text-[#ffaa00]"}
+          value={`${((r.win_rate ?? 0) * 100).toFixed(1)}%`}
+          color={(r.win_rate ?? 0) >= 0.5 ? "text-[#00ff88]" : "text-[#ffaa00]"}
         />
         <MetricCard
           label="Max Drawdown"
-          value={`${r.max_drawdown.toFixed(2)}%`}
+          value={`${(r.max_drawdown ?? 0).toFixed(2)}%`}
           color="text-[#ff3366]"
         />
         <MetricCard label="Total Trades" value={String(r.total_trades)} />
         <MetricCard
           label="Profit Factor"
-          value={r.profit_factor.toFixed(2)}
-          color={r.profit_factor >= 1.5 ? "text-[#00ff88]" : r.profit_factor >= 1 ? "text-[#ffaa00]" : "text-[#ff3366]"}
+          value={(r.profit_factor ?? 0).toFixed(2)}
+          color={(r.profit_factor ?? 0) >= 1.5 ? "text-[#00ff88]" : (r.profit_factor ?? 0) >= 1 ? "text-[#ffaa00]" : "text-[#ff3366]"}
         />
       </div>
 
@@ -173,8 +173,8 @@ export default function BacktestResultsPanel({ backtestResult }: BacktestResults
               <tbody>
                 {backtestResult.trade_log.map((trade, i) => (
                   <tr key={i} className="border-b border-white/[0.04] hover:bg-white/[0.02]">
-                    <td className="p-3 text-slate-400 font-mono">{trade.entry_price.toFixed(2)}</td>
-                    <td className="p-3 text-slate-400 font-mono">{trade.exit_price.toFixed(2)}</td>
+                    <td className="p-3 text-slate-400 font-mono">{(trade.entry_price ?? 0).toFixed(2)}</td>
+                    <td className="p-3 text-slate-400 font-mono">{(trade.exit_price ?? 0).toFixed(2)}</td>
                     <td className="p-3">
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
@@ -186,11 +186,11 @@ export default function BacktestResultsPanel({ backtestResult }: BacktestResults
                         {trade.side}
                       </span>
                     </td>
-                    <td className={`p-3 text-right font-mono font-bold ${trade.pnl >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                      {trade.pnl >= 0 ? "+" : ""}{trade.pnl.toFixed(2)}
+                    <td className={`p-3 text-right font-mono font-bold ${(trade.pnl ?? 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                      {(trade.pnl ?? 0) >= 0 ? "+" : ""}{(trade.pnl ?? 0).toFixed(2)}
                     </td>
-                    <td className={`p-3 text-right font-mono ${trade.pnl_pct >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                      {trade.pnl_pct >= 0 ? "+" : ""}{trade.pnl_pct.toFixed(2)}%
+                    <td className={`p-3 text-right font-mono ${(trade.pnl_pct ?? 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                      {(trade.pnl_pct ?? 0) >= 0 ? "+" : ""}{(trade.pnl_pct ?? 0).toFixed(2)}%
                     </td>
                   </tr>
                 ))}

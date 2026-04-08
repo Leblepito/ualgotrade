@@ -82,8 +82,8 @@ export default function PortfolioPage() {
           <StatBox label={t("portfolio_total_value")} value={latest ? `$${latest.total_value.toLocaleString()}` : "--"} />
           <StatBox
             label={t("portfolio_pnl")}
-            value={latest ? `${latest.total_pnl >= 0 ? "+" : ""}${latest.total_pnl_pct.toFixed(2)}%` : "--"}
-            color={latest && latest.total_pnl >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}
+            value={latest ? `${(latest.total_pnl ?? 0) >= 0 ? "+" : ""}${(latest.total_pnl_pct ?? 0).toFixed(2)}%` : "--"}
+            color={latest && (latest.total_pnl ?? 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}
           />
           <StatBox label={t("portfolio_win_rate")} value={latest?.win_rate != null ? `${(latest.win_rate * 100).toFixed(1)}%` : "--"} />
           <StatBox label={t("portfolio_sharpe_ratio")} value={latest?.sharpe_ratio != null ? latest.sharpe_ratio.toFixed(2) : "--"} />

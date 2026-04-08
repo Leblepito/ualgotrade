@@ -108,10 +108,10 @@ export function SignalFeed({ signals, livePrices, onSignalClick }: SignalFeedPro
                           ? "bg-[#00ff88]/10 text-[#00ff88]"
                           : "bg-[#ff3366]/10 text-[#ff3366]"
                       }`}
-                      title={`Sentiment momentum: ${signal.sentiment_momentum > 0 ? "+" : ""}${signal.sentiment_momentum.toFixed(2)}`}
+                      title={`Sentiment momentum: ${(signal.sentiment_momentum ?? 0) > 0 ? "+" : ""}${(signal.sentiment_momentum ?? 0).toFixed(2)}`}
                     >
-                      {signal.sentiment_momentum > 0 ? "▲" : "▼"}
-                      {" "}SENT {Math.abs(signal.sentiment_momentum).toFixed(2)}
+                      {(signal.sentiment_momentum ?? 0) > 0 ? "▲" : "▼"}
+                      {" "}SENT {Math.abs(signal.sentiment_momentum ?? 0).toFixed(2)}
                     </span>
                   )}
                 </div>
@@ -136,8 +136,8 @@ export function SignalFeed({ signals, livePrices, onSignalClick }: SignalFeedPro
               <div className="text-right shrink-0 min-w-[60px]">
                 {pnlData ? (
                   <>
-                    <div className={`text-xs font-bold font-mono-nums ${pnlData.pnlPct >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                      {pnlData.pnlPct >= 0 ? "+" : ""}{pnlData.pnlPct.toFixed(2)}%
+                    <div className={`text-xs font-bold font-mono-nums ${(pnlData.pnlPct ?? 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
+                      {(pnlData.pnlPct ?? 0) >= 0 ? "+" : ""}{(pnlData.pnlPct ?? 0).toFixed(2)}%
                     </div>
                     <div className="text-[9px] text-slate-400 font-mono-nums">
                       {pnlData.pnl >= 0 ? "+" : ""}${formatPrice(Math.abs(pnlData.pnl))}
@@ -151,7 +151,7 @@ export function SignalFeed({ signals, livePrices, onSignalClick }: SignalFeedPro
               {/* Confidence */}
               <div className="hidden sm:block text-right">
                 <span className="text-xs font-bold font-mono-nums text-[#00f0ff]">
-                  {(signal.confidence * 100).toFixed(0)}%
+                  {((signal.confidence ?? 0) * 100).toFixed(0)}%
                 </span>
               </div>
 

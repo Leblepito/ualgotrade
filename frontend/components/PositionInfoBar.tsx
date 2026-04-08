@@ -56,8 +56,8 @@ function SingleSealBar({ seal }: { seal: SealedOrderData }) {
         <span className="text-white font-semibold">{seal.symbol}</span>
         <span className="text-slate-400">Bot: {seal.bot_name}</span>
         <span className="text-slate-400">Algo: {seal.setup_type}</span>
-        {seal.confidence > 0 && (
-          <span className="text-cyan-400">{(seal.confidence * 100).toFixed(0)}%</span>
+        {(seal.confidence ?? 0) > 0 && (
+          <span className="text-cyan-400">{((seal.confidence ?? 0) * 100).toFixed(0)}%</span>
         )}
         <span className="ml-auto text-slate-500 flex items-center gap-1">
           SEALED <span className="text-amber-400">&#128274;</span>

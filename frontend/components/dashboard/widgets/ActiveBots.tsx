@@ -64,7 +64,7 @@ export default function ActiveBots() {
   return (
     <div className="flex flex-col gap-0.5 p-0.5" aria-live="polite">
       {data.map((bot) => {
-        const pnlPositive = bot.pnl >= 0;
+        const pnlPositive = (bot.pnl ?? 0) >= 0;
         return (
           <div
             key={bot.id}
@@ -81,7 +81,7 @@ export default function ActiveBots() {
               }`}
             >
               {pnlPositive ? "+" : ""}
-              {bot.pnl.toFixed(2)}
+              {(bot.pnl ?? 0).toFixed(2)}
             </span>
           </div>
         );

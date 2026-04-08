@@ -25,7 +25,7 @@ export function ConsensusViewer({ symbol, direction, votes, weightedConfidence, 
         }`}>
           {approved ? "APPROVED" : "REJECTED"}
         </span>
-        <span className="text-xs text-slate-400 ml-auto">{(weightedConfidence * 100).toFixed(0)}%</span>
+        <span className="text-xs text-slate-400 ml-auto">{((weightedConfidence ?? 0) * 100).toFixed(0)}%</span>
       </div>
       <div className="space-y-1">
         {votes.map(v => (
@@ -40,7 +40,7 @@ export function ConsensusViewer({ symbol, direction, votes, weightedConfidence, 
                 style={{ width: `${v.confidence * 100}%` }}
               />
             </div>
-            <span className="text-slate-500 w-10 text-right">{(v.confidence * 100).toFixed(0)}%</span>
+            <span className="text-slate-500 w-10 text-right">{((v.confidence ?? 0) * 100).toFixed(0)}%</span>
           </div>
         ))}
       </div>

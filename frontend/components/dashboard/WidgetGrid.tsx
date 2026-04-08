@@ -91,7 +91,7 @@ function AccountSummaryBar() {
           <div className="text-right">
             <p className="text-[10px] text-slate-500 uppercase tracking-widest font-medium">Drawdown</p>
             <p className={`font-mono-nums text-sm font-bold ${riskColor}`}>
-              {drawdown.toFixed(1)}%
+              {(drawdown ?? 0).toFixed(1)}%
             </p>
           </div>
           {/* Mini bar */}
