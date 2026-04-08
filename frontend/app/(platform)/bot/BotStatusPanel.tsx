@@ -74,15 +74,15 @@ function TradeRow({ trade }: { trade: Trade }) {
         </td>
         <td className="px-3 py-3">
           <div className="text-[10px] text-[#00f0ff] font-medium">{setupLabel}</div>
-          <div className="text-[9px] text-slate-400">{(trade.confidence * 100).toFixed(0)}% | {rr.toFixed(1)}R</div>
+          <div className="text-[9px] text-slate-400">{((trade.confidence ?? 0) * 100).toFixed(0)}% | {(rr ?? 0).toFixed(1)}R</div>
         </td>
         <td className="px-3 py-3 text-right">
           <div className="text-xs font-mono-nums">${fmtUsd(trade.entry_price)}</div>
           <div className="text-[9px] text-slate-400">{trade.quantity} | ${trade.position_size_usdt?.toFixed(0) || "—"}</div>
         </td>
         <td className="px-3 py-3 text-right">
-          <div className="text-[9px] text-[#ff3366]">SL ${fmtUsd(trade.stop_loss)} ({slPct.toFixed(1)}%)</div>
-          <div className="text-[9px] text-[#00ff88]">TP ${fmtUsd(trade.take_profit_1)} ({tpPct.toFixed(1)}%)</div>
+          <div className="text-[9px] text-[#ff3366]">SL ${fmtUsd(trade.stop_loss)} ({(slPct ?? 0).toFixed(1)}%)</div>
+          <div className="text-[9px] text-[#00ff88]">TP ${fmtUsd(trade.take_profit_1)} ({(tpPct ?? 0).toFixed(1)}%)</div>
         </td>
         <td className={`px-3 py-3 text-right text-sm font-bold font-mono-nums ${isWin ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
           {trade.pnl_usdt !== 0 ? `${isWin ? "+" : ""}$${fmtUsd(trade.pnl_usdt)}` : "—"}
@@ -124,7 +124,7 @@ function TradeRow({ trade }: { trade: Trade }) {
                   )}
                 </div>
                 <div className="mt-3 flex gap-2 flex-wrap">
-                  <span className="text-[9px] bg-purple-500/10 text-purple-400 px-2 py-0.5 rounded-sm font-mono-nums">Score: {trade.score.toFixed(0)}</span>
+                  <span className="text-[9px] bg-purple-500/10 text-purple-400 px-2 py-0.5 rounded-sm font-mono-nums">Score: {(trade.score ?? 0).toFixed(0)}</span>
                   <span className="text-[9px] bg-[#ffaa00]/10 text-[#ffaa00] px-2 py-0.5 rounded-sm font-mono-nums">SL #{trade.sl_order_id || "—"}</span>
                   <span className="text-[9px] bg-[#ffaa00]/10 text-[#ffaa00] px-2 py-0.5 rounded-sm font-mono-nums">TP #{trade.tp1_order_id || "—"}</span>
                 </div>
@@ -173,15 +173,15 @@ function SetupCard({ setup }: { setup: SetupResult }) {
           }`}>{setup.direction}</span>
           <span className="text-sm font-medium text-slate-300 font-display">{setup.setup_type.replace(/_/g, " ")}</span>
         </div>
-        <span className="text-lg font-bold text-[#00f0ff] font-mono-nums">{setup.score.toFixed(0)}</span>
+        <span className="text-lg font-bold text-[#00f0ff] font-mono-nums">{(setup.score ?? 0).toFixed(0)}</span>
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs font-mono-nums mb-3">
         <div><span className="text-slate-400">Entry </span><span className="text-slate-300">${fmtUsd(setup.entry_price)}</span></div>
         <div><span className="text-slate-400">SL </span><span className="text-[#ff3366]">${fmtUsd(setup.stop_loss)}</span></div>
         <div><span className="text-slate-400">TP1 </span><span className="text-[#00ff88]">${fmtUsd(setup.take_profit_1)}</span></div>
         <div><span className="text-slate-400">TP2 </span><span className="text-[#00ff88]">${fmtUsd(setup.take_profit_2)}</span></div>
-        <div><span className="text-slate-400">R:R </span><span className="text-[#ffaa00]">{setup.risk_reward.toFixed(1)}x</span></div>
-        <div><span className="text-slate-400">Conf </span><span className="text-[#00f0ff]">{(setup.confidence * 100).toFixed(0)}%</span></div>
+        <div><span className="text-slate-400">R:R </span><span className="text-[#ffaa00]">{(setup.risk_reward ?? 0).toFixed(1)}x</span></div>
+        <div><span className="text-slate-400">Conf </span><span className="text-[#00f0ff]">{((setup.confidence ?? 0) * 100).toFixed(0)}%</span></div>
       </div>
       {setup.reasoning.length > 0 && (
         <div className="space-y-1 border-t border-white/[0.04] pt-2">
@@ -400,7 +400,7 @@ export default function BotStatusPanel({
                       {p.unrealized_pnl >= 0 ? "+" : ""}${fmtUsd(p.unrealized_pnl)}
                     </td>
                     <td className={`px-4 py-2.5 text-right text-xs font-bold font-mono-nums ${pnlColor(p.roe_pct)}`}>
-                      {p.roe_pct >= 0 ? "+" : ""}{p.roe_pct.toFixed(2)}%
+                      {(p.roe_pct ?? 0) >= 0 ? "+" : ""}{(p.roe_pct ?? 0).toFixed(2)}%
                     </td>
                     <td className="px-4 py-2.5 text-center">
                       <span className="text-[10px] font-bold text-[#ffaa00] font-mono-nums">{p.leverage}x</span>
@@ -480,7 +480,7 @@ export default function BotStatusPanel({
                     <td className="px-4 py-2.5 text-right text-xs font-mono-nums text-[#ff3366]">${fmtUsd(p.stop_loss)}</td>
                     <td className="px-4 py-2.5 text-right text-xs font-mono-nums text-[#00ff88]">${fmtUsd(p.take_profit_1)}</td>
                     <td className="px-4 py-2.5 text-[10px] text-slate-500">{p.setup_type.replace(/_/g, " ")}</td>
-                    <td className="px-4 py-2.5 text-right text-sm font-bold text-[#00f0ff] font-mono-nums">{p.score.toFixed(0)}</td>
+                    <td className="px-4 py-2.5 text-right text-sm font-bold text-[#00f0ff] font-mono-nums">{(p.score ?? 0).toFixed(0)}</td>
                   </tr>
                 ))}
               </tbody>
