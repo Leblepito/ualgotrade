@@ -17,6 +17,11 @@ logger = logging.getLogger(__name__)
 
 DEMO_SPOT = "https://testnet.binance.vision"
 DEMO_FUTURES = "https://demo-fapi.binance.com"
+# Alternative testnet endpoints for geo-blocked regions
+DEMO_FUTURES_ALTERNATIVES = [
+    "https://demo-fapi.binance.com",
+    "https://testnet.binancefuture.com",
+]
 # Legacy aliases
 TESTNET_SPOT = DEMO_SPOT
 TESTNET_FUTURES = DEMO_FUTURES
@@ -70,65 +75,72 @@ class BinanceTradingClient:
             self._api_prefix = "/api/v3"
 
     async def _ensure_connectivity(self):
-        """Test connectivity, detect hedge mode, switch to working endpoint if needed."""
+        """Test connectivity, detect hedge mode, switch to working endpoint if needed.
+
+        Uses an authenticated call (not just ping) to detect 451 geo-blocks early.
+        Tries alternative testnet URLs when the primary is blocked.
+        """
         if self._base_tested:
             return
 
-        async with httpx.AsyncClient(timeout=5) as c:
-            # Try current base first
-            try:
-                r = await c.get(f"{self.base_url}{self._api_prefix}/ping")
-                if r.status_code == 200:
-                    self._base_tested = True
-                    logger.info("Binance connectivity OK: %s", self.base_url)
-                    # Auto-detect hedge mode from Binance account
-                    if self.market_type == "futures":
-                        try:
-                            params = self._sign({})
-                            r2 = await c.get(
-                                f"{self.base_url}/fapi/v1/positionSide/dual",
-                                params=params, headers=self._headers(),
-                            )
-                            if r2.is_success:
-                                dual = r2.json().get("dualSidePosition", False)
-                                if dual != self._hedge_mode:
-                                    logger.info("Auto-detected hedge mode: %s (was %s)", dual, self._hedge_mode)
-                                    self._hedge_mode = dual
-                        except Exception as e:
-                            logger.debug("Hedge mode detection failed: %s", e)
-                    return
-            except (ConnectionError, TimeoutError, httpx.ConnectError, httpx.TimeoutException) as e:
-                logger.warning("Binance connection failed: %s", e)
+        async with httpx.AsyncClient(timeout=8) as c:
+            # Build list of candidate URLs to try
+            if self.testnet and self.market_type == "futures":
+                candidates = []
+                # Start with configured/current base URL
+                if self.base_url not in DEMO_FUTURES_ALTERNATIVES:
+                    candidates.append(self.base_url)
+                candidates.extend(DEMO_FUTURES_ALTERNATIVES)
+                # Deduplicate while preserving order
+                seen = set()
+                candidates = [u for u in candidates if not (u in seen or seen.add(u))]
+            elif self.testnet:
+                candidates = [DEMO_SPOT]
+            elif self.market_type == "futures":
+                candidates = LIVE_BASES
+            else:
+                candidates = LIVE_BASES
 
-            # If demo spot is blocked, try futures demo
-            if self.testnet and self.market_type == "spot":
+            for base in candidates:
+                api_prefix = "/fapi/v1" if self.market_type == "futures" else "/api/v3"
                 try:
-                    r = await c.get(f"{DEMO_FUTURES}/fapi/v1/ping")
-                    if r.status_code == 200:
-                        logger.info("Spot demo blocked, switching to Futures demo")
-                        self.base_url = DEMO_FUTURES
-                        self._api_prefix = "/fapi/v1"
-                        self.market_type = "futures"
-                        self._base_tested = True
-                        return
-                except (ConnectionError, TimeoutError, httpx.ConnectError, httpx.TimeoutException) as e:
-                    logger.warning("Futures testnet connection failed: %s", e)
-
-            # If testnet is fully blocked, try live endpoints
-            if not self.testnet:
-                for base in LIVE_BASES:
-                    try:
-                        r = await c.get(f"{base}/api/v3/ping")
-                        if r.status_code == 200:
-                            self.base_url = base
-                            self._base_tested = True
-                            logger.info("Using live endpoint: %s", base)
-                            return
-                    except Exception as e:
-                        logger.debug("Live endpoint %s unreachable: %s", base, e)
+                    # Step 1: Ping test
+                    r = await c.get(f"{base}{api_prefix}/ping")
+                    if r.status_code != 200:
+                        logger.debug("Ping failed for %s: HTTP %d", base, r.status_code)
                         continue
 
-            logger.warning("No working Binance endpoint found from this region")
+                    # Step 2: Authenticated test to detect 451 geo-blocks
+                    if self.market_type == "futures":
+                        params = self._sign({})
+                        r2 = await c.get(
+                            f"{base}/fapi/v1/positionSide/dual",
+                            params=params, headers=self._headers(),
+                        )
+                        if r2.status_code == 451:
+                            logger.warning(
+                                "Binance %s returned 451 (geo-blocked), trying next URL",
+                                base,
+                            )
+                            continue
+                        if r2.is_success:
+                            dual = r2.json().get("dualSidePosition", False)
+                            if dual != self._hedge_mode:
+                                logger.info("Auto-detected hedge mode: %s (was %s)", dual, self._hedge_mode)
+                                self._hedge_mode = dual
+
+                    # Success — use this endpoint
+                    self.base_url = base
+                    self._api_prefix = api_prefix
+                    self._base_tested = True
+                    logger.info("Binance connectivity OK: %s", base)
+                    return
+
+                except (ConnectionError, TimeoutError, httpx.ConnectError, httpx.TimeoutException, OSError) as e:
+                    logger.warning("Binance %s connection failed: %s", base, e)
+                    continue
+
+            logger.warning("No working Binance endpoint found from this region (tried %d URLs)", len(candidates))
 
     def _sign(self, params: dict) -> dict:
         """Add timestamp and HMAC-SHA256 signature to params."""
@@ -174,6 +186,13 @@ class BinanceTradingClient:
                     else:
                         raise ValueError(f"Unsupported HTTP method: {method}")
 
+                    # Geo-block: reset base so next call retries alternatives
+                    if r.status_code == 451:
+                        self._base_tested = False
+                        logger.warning(
+                            "HTTP 451 geo-block on %s — will retry endpoint discovery",
+                            url,
+                        )
                     # Retryable HTTP statuses
                     if r.status_code in (429, 503):
                         raise ConnectionError(
