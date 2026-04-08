@@ -795,6 +795,11 @@ async def _on_signal_approved(event) -> None:
     rr = sig.get("risk_reward", 0)
     timeframe = sig.get("timeframe", "1h")
 
+    # Filter: only send high-quality signals to Telegram
+    from src.services.telegram_notifier import should_send_to_telegram
+    if not await should_send_to_telegram(symbol, confidence, rr):
+        return
+
     # Extract reasoning
     reasoning = sig.get("reasoning", {})
     tech_reasons = []

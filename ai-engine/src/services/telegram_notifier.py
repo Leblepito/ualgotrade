@@ -1,6 +1,7 @@
 """Telegram notification service for trade alerts."""
 
 import logging
+import time
 from datetime import datetime, timezone
 
 import httpx
@@ -8,6 +9,67 @@ import httpx
 from src.config import settings
 
 logger = logging.getLogger(__name__)
+
+# ── Telegram Notification Filters ──────────────────────────────────────────
+# Only send signals/trades to Telegram when:
+#   1. Confidence >= 80%
+#   2. Risk:Reward >= 2.0
+#   3. Symbol is in the top 10 volume coins
+TELEGRAM_MIN_CONFIDENCE = 0.80
+TELEGRAM_MIN_RR = 2.0
+
+# Module-level volume coin cache (shared across all notification functions)
+_tg_top_volume_coins: list[str] = []
+_tg_top_volume_last_fetch: float = 0
+_TG_TOP_VOLUME_COUNT = 10
+
+
+async def _refresh_tg_top_volume_coins() -> list[str]:
+    """Fetch top 10 USDT coins by 24h volume for Telegram filtering."""
+    global _tg_top_volume_coins, _tg_top_volume_last_fetch
+    now = time.time()
+    if now - _tg_top_volume_last_fetch < 300 and _tg_top_volume_coins:
+        return _tg_top_volume_coins
+    try:
+        mirrors = [
+            "https://data-api.binance.vision",
+            "https://api1.binance.com",
+            "https://api.binance.com",
+        ]
+        for mirror in mirrors:
+            try:
+                async with httpx.AsyncClient(timeout=10) as client:
+                    r = await client.get(f"{mirror}/api/v3/ticker/24hr")
+                    if r.status_code != 200:
+                        continue
+                    tickers = r.json()
+                    usdt = [t for t in tickers if t["symbol"].endswith("USDT")]
+                    usdt.sort(key=lambda t: float(t.get("quoteVolume", 0)), reverse=True)
+                    _tg_top_volume_coins = [t["symbol"] for t in usdt[:_TG_TOP_VOLUME_COUNT]]
+                    _tg_top_volume_last_fetch = now
+                    return _tg_top_volume_coins
+            except (httpx.HTTPError, httpx.ConnectError, httpx.TimeoutException, OSError):
+                continue
+    except Exception as e:
+        logger.warning("Failed to fetch volume data for TG filter: %s", e)
+    return _tg_top_volume_coins
+
+
+async def should_send_to_telegram(
+    symbol: str, confidence: float, risk_reward: float,
+) -> bool:
+    """Check if a signal/trade meets Telegram notification thresholds."""
+    if confidence < TELEGRAM_MIN_CONFIDENCE:
+        logger.debug("TG skip %s: confidence %.0f%% < %.0f%%", symbol, confidence * 100, TELEGRAM_MIN_CONFIDENCE * 100)
+        return False
+    if risk_reward > 0 and risk_reward < TELEGRAM_MIN_RR:
+        logger.debug("TG skip %s: R:R %.1f < %.1f", symbol, risk_reward, TELEGRAM_MIN_RR)
+        return False
+    top_coins = await _refresh_tg_top_volume_coins()
+    if top_coins and symbol not in top_coins:
+        logger.debug("TG skip %s: not in top %d volume coins", symbol, _TG_TOP_VOLUME_COUNT)
+        return False
+    return True
 
 
 async def send_alert(message: str):
@@ -33,17 +95,24 @@ async def send_alert(message: str):
 
 
 async def send_signal_alert(signal: dict):
-    """Format and send a trading signal alert."""
+    """Format and send a trading signal alert (filtered by confidence, R:R, and volume)."""
+    symbol = signal.get("symbol", "")
+    confidence = signal.get("confidence", 0)
+    rr = signal.get("risk_reward", 0)
+
+    if not await should_send_to_telegram(symbol, confidence, rr if isinstance(rr, (int, float)) else 0):
+        return
+
     direction_emoji = "🟢" if signal.get("direction") == "LONG" else "🔴"
 
     message = (
-        f"{direction_emoji} <b>New Signal: {signal.get('symbol', 'N/A')}</b>\n"
+        f"{direction_emoji} <b>New Signal: {symbol}</b>\n"
         f"Direction: {signal.get('direction', 'N/A')}\n"
-        f"Confidence: {signal.get('confidence', 0):.1%}\n"
+        f"Confidence: {confidence:.1%}\n"
         f"Entry: {signal.get('entry_price', 'N/A')}\n"
         f"Stop Loss: {signal.get('stop_loss', 'N/A')}\n"
         f"Take Profit: {signal.get('take_profit', 'N/A')}\n"
-        f"R:R: {signal.get('risk_reward', 'N/A')}\n"
+        f"R:R: {rr}\n"
         f"Source: {signal.get('source_agent', 'orchestrator')}"
     )
 
@@ -51,7 +120,7 @@ async def send_signal_alert(signal: dict):
 
 
 async def send_trade_opened(trade: dict):
-    """Send a detailed notification when a new trade is opened.
+    """Send a detailed notification when a new trade is opened (filtered).
 
     Expected keys in trade dict:
         symbol, direction, entry_price, quantity, position_size_usdt,
@@ -61,6 +130,12 @@ async def send_trade_opened(trade: dict):
     """
     direction = trade.get("direction", "LONG")
     symbol = trade.get("symbol", "UNKNOWN")
+
+    # Filter: only send high-quality trade alerts
+    _conf = trade.get("confidence", 0)
+    _rr = trade.get("risk_reward", 0)
+    if not await should_send_to_telegram(symbol, _conf, _rr if isinstance(_rr, (int, float)) else 0):
+        return
     entry = trade.get("entry_price", 0.0)
     qty = trade.get("quantity", 0.0)
     size_usdt = trade.get("position_size_usdt", entry * qty)

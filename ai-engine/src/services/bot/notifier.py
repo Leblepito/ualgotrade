@@ -20,6 +20,19 @@ async def notify_new_trade(
     try:
         from datetime import datetime, timezone
         from src.config import settings
+
+        # Filter: only send high-quality trade alerts to Telegram
+        _confidence = setup.get("confidence", 0)
+        _ep_check = trade.entry_price
+        _sl_check = actual_sl or 0
+        _tp1_check = actual_tp1 or 0
+        _sl_dist = abs(_sl_check - _ep_check) / max(0.0001, _ep_check) * 100 if _sl_check else 0
+        _tp1_dist = abs(_tp1_check - _ep_check) / max(0.0001, _ep_check) * 100 if _tp1_check else 0
+        _rr_check = _tp1_dist / max(0.01, _sl_dist) if _sl_dist > 0 else 0
+        from src.services.telegram_notifier import should_send_to_telegram
+        if not await should_send_to_telegram(trade.symbol, _confidence, _rr_check):
+            return
+
         _dir = setup["direction"]
         _is_long = _dir == "LONG"
         de = "\U0001f4c8" if _is_long else "\U0001f4c9"
@@ -199,6 +212,10 @@ async def notify_manual_trade(
 async def notify_close(trade, fill_price: float):
     """Alert for full position close."""
     try:
+        from src.services.telegram_notifier import _refresh_tg_top_volume_coins
+        top_coins = await _refresh_tg_top_volume_coins()
+        if top_coins and trade.symbol not in top_coins:
+            return
         pnl_icon = "🟢" if trade.pnl_usdt >= 0 else "🔴"
         await send_alert(
             f"{pnl_icon} <b>CLOSED {trade.direction} {trade.symbol}</b>\n"

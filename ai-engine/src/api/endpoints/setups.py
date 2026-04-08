@@ -1182,6 +1182,12 @@ async def get_bot_wallet():
             market_type=market_type,
         )
         wallet = await client.get_wallet_summary()
+        logger.info(
+            "Wallet fetched: %d positions, balance=%.2f, pnl=%.4f",
+            wallet.get("position_count", 0),
+            wallet.get("total_wallet_balance", 0),
+            wallet.get("total_unrealized_pnl", 0),
+        )
         return {
             "configured": True,
             "testnet": settings.binance_testnet,
