@@ -214,7 +214,7 @@ export async function POST(request: NextRequest) {
   const action = request.nextUrl.searchParams.get("action") || "start";
 
   // Guard: only admin can perform modifying actions
-  const modifyingActions = ["start", "stop", "config", "close-all", "manual-order", "close-position", "close-partial", "kill_switch_deactivate"];
+  const modifyingActions = ["start", "stop", "config", "close-all", "emergency-stop", "manual-order", "close-position", "close-partial", "kill_switch_deactivate"];
   if (modifyingActions.includes(action)) {
     if (!(await isAdmin(request))) {
       return NextResponse.json({ error: "Only admin can control bots" }, { status: 403 });
@@ -232,6 +232,9 @@ export async function POST(request: NextRequest) {
       break;
     case "close-all":
       path = `${postBotPrefix}/close-all`;
+      break;
+    case "emergency-stop":
+      path = `${postBotPrefix}/emergency-stop`;
       break;
     case "scan":
       path = "/setups/scan";

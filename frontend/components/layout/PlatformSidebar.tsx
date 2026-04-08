@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  Zap,
   Bot,
   Radio,
   BarChart3,
@@ -20,6 +21,7 @@ import {
 
 const NAV_ITEMS = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
+  { href: "/trading", icon: Zap, label: "Trading Hub" },
   { href: "/bot", icon: Bot, label: "Bot" },
   { href: "/signals", icon: Radio, label: "Signals" },
   { href: "/backtest", icon: BarChart3, label: "Backtest" },

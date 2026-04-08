@@ -1,0 +1,152 @@
+"use client";
+
+import { useState, useCallback } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import {
+  LayoutDashboard,
+  Radio,
+  Wallet,
+  Bot,
+} from "lucide-react";
+import { useTradingHub } from "@/contexts/TradingHubContext";
+import TradingOverviewTab from "./TradingOverviewTab";
+import TradingSignalsTab from "./TradingSignalsTab";
+import TradingPositionsTab from "./TradingPositionsTab";
+import TradingBotControlTab from "./TradingBotControlTab";
+
+/* ── Tab definitions ───────────────────────────────────────────────── */
+
+type TabKey = "overview" | "signals" | "positions" | "bot" | "settings";
+
+const TABS: { key: TabKey; label: string; icon: typeof LayoutDashboard }[] = [
+  { key: "overview", label: "Overview", icon: LayoutDashboard },
+  { key: "signals", label: "Signals", icon: Radio },
+  { key: "positions", label: "Positions", icon: Wallet },
+  { key: "bot", label: "Bot Control", icon: Bot },
+];
+
+/* ── Main Component ────────────────────────────────────────────────── */
+
+export default function TradingHubClient() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const initialTab = (searchParams.get("tab") as TabKey) || "overview";
+  const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
+
+  const hub = useTradingHub();
+
+  const switchTab = useCallback(
+    (tab: TabKey) => {
+      setActiveTab(tab);
+      const url = tab === "overview" ? "/trading" : `/trading?tab=${tab}`;
+      router.replace(url, { scroll: false });
+    },
+    [router],
+  );
+
+  return (
+    <div className="min-h-screen bg-black text-white">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
+        {/* ── Header ── */}
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-2xl font-bold text-white font-display">
+              Trading Hub
+            </h1>
+            <p className="text-sm text-slate-400 mt-0.5">
+              Unified command center for signals, positions, and bot management
+            </p>
+          </div>
+
+          {/* Status indicators */}
+          <div className="hidden sm:flex items-center gap-3">
+            {/* Bot status pill */}
+            <div
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
+                hub.isBotRunning
+                  ? "bg-[#00ff88]/10 text-[#00ff88] border-[#00ff88]/20"
+                  : "bg-white/[0.03] text-slate-400 border-white/[0.06]"
+              }`}
+            >
+              <div
+                className={`w-1.5 h-1.5 rounded-full ${
+                  hub.isBotRunning ? "bg-[#00ff88] animate-pulse" : "bg-slate-500"
+                }`}
+              />
+              Bot {hub.isBotRunning ? "Running" : "Stopped"}
+            </div>
+
+            {/* WS status pill */}
+            <div
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
+                hub.wsStatus === "connected"
+                  ? "bg-[#00f0ff]/10 text-[#00f0ff] border-[#00f0ff]/20"
+                  : "bg-white/[0.03] text-slate-400 border-white/[0.06]"
+              }`}
+            >
+              <div
+                className={`w-1.5 h-1.5 rounded-full ${
+                  hub.wsStatus === "connected" ? "bg-[#00f0ff]" : "bg-slate-500"
+                }`}
+              />
+              {hub.wsStatus === "connected" ? "Live" : "Offline"}
+            </div>
+
+            {/* Signal count */}
+            {hub.signalCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-[#00f0ff]/10 border border-[#00f0ff]/20 text-[10px] font-bold text-[#00f0ff] tabular-nums">
+                {hub.signalCount} signals
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* ── Tab Navigation ── */}
+        <div className="flex items-center gap-1 mb-6 p-1 rounded-xl bg-white/[0.02] border border-white/[0.06] overflow-x-auto">
+          {TABS.map(({ key, label, icon: Icon }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => switchTab(key)}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+                activeTab === key
+                  ? "bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20"
+                  : "text-slate-400 hover:text-white hover:bg-white/[0.04] border border-transparent"
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              {label}
+              {/* Badge for positions tab */}
+              {key === "positions" && hub.openPositionCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-[#00ff88]/15 text-[#00ff88] text-[10px] font-bold tabular-nums">
+                  {hub.openPositionCount}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {/* ── Kill Switch Banner ── */}
+        {hub.killSwitch && (
+          <div className="rounded-xl border border-[#ff3366]/30 bg-[#ff3366]/10 p-4 mb-6 flex items-center gap-3">
+            <div className="w-3 h-3 rounded-full bg-[#ff3366] animate-pulse" />
+            <div>
+              <p className="text-sm font-bold text-[#ff3366]">Kill Switch Active</p>
+              <p className="text-xs text-slate-400">
+                {hub.botStatus?.kill_switch_reason || "Trading halted by risk management system"}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* ── Tab Content ── */}
+        <div className="min-h-[60vh]">
+          {activeTab === "overview" && <TradingOverviewTab />}
+          {activeTab === "signals" && <TradingSignalsTab />}
+          {activeTab === "positions" && <TradingPositionsTab />}
+          {activeTab === "bot" && <TradingBotControlTab />}
+        </div>
+      </div>
+    </div>
+  );
+}
