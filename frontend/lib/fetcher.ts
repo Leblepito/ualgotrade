@@ -18,20 +18,43 @@ function getCsrfToken(): string {
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+/**
+ * Debounced token refresh — prevents multiple concurrent refresh attempts
+ * from polling intervals all hitting 401 at the same time.
+ */
+let _refreshPromise: Promise<boolean> | null = null;
+let _refreshCooldownUntil = 0;
+
 async function tryRefresh(): Promise<boolean> {
-  try {
-    const base = apiBaseUrl();
-    const res = await fetch(`${base}/api/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
-      body: JSON.stringify({}),
-      credentials: "include",
-      signal: AbortSignal.timeout(10_000),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  const now = Date.now();
+  // If refresh recently failed, don't retry for 30s to avoid rate limit storms
+  if (now < _refreshCooldownUntil) return false;
+  // Deduplicate concurrent refresh calls
+  if (_refreshPromise) return _refreshPromise;
+  _refreshPromise = (async () => {
+    try {
+      const base = apiBaseUrl();
+      const res = await fetch(`${base}/api/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
+        body: JSON.stringify({}),
+        credentials: "include",
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) {
+        // Back off 30s on failure to prevent rate limit storm
+        _refreshCooldownUntil = Date.now() + 30_000;
+        return false;
+      }
+      return true;
+    } catch {
+      _refreshCooldownUntil = Date.now() + 30_000;
+      return false;
+    } finally {
+      _refreshPromise = null;
+    }
+  })();
+  return _refreshPromise;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

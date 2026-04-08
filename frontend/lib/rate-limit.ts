@@ -7,7 +7,7 @@
  */
 
 const DEFAULT_WINDOW_MS = 60_000; // 1 minute
-const DEFAULT_MAX_REQUESTS = 60;
+const DEFAULT_MAX_REQUESTS = 300; // Allow enough headroom for polling + auth refresh
 
 interface RateLimitRecord {
   count: number;

@@ -402,9 +402,9 @@ builder.Services.AddRateLimiter(options =>
             var planClaim = context.User?.FindFirst("plan")?.Value ?? "free";
             var (limit, tier) = planClaim switch
             {
-                "premium" => (120, "premium"),
-                "pro" => (60, "pro"),
-                _ => (10, "free")
+                "premium" => (200, "premium"),
+                "pro" => (120, "pro"),
+                _ => (60, "free")  // was 10 — too low, polling contexts need headroom
             };
 
             return RateLimitPartition.GetSlidingWindowLimiter(
@@ -417,13 +417,13 @@ builder.Services.AddRateLimiter(options =>
                 });
         }
 
-        // Anonymous users: 10 req/min keyed by IP
+        // Anonymous users: 30 req/min keyed by IP (was 10 — must allow auth refresh + login)
         var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         return RateLimitPartition.GetSlidingWindowLimiter(
             partitionKey: $"ip:{ip}",
             factory: _ => new SlidingWindowRateLimiterOptions
             {
-                PermitLimit = 10,
+                PermitLimit = 30,
                 Window = TimeSpan.FromMinutes(1),
                 SegmentsPerWindow = 6
             });
