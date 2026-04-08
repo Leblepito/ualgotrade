@@ -229,31 +229,31 @@ export default function TradingOverviewTab() {
             <div>
               <span className="text-slate-500">Portfolio</span>
               <span className="ml-2 font-bold text-white tabular-nums">
-                ${fmtUsd(status.portfolio_usdt)}
+                ${fmtUsd(status.portfolio_usdt ?? 0)}
               </span>
             </div>
             <div>
               <span className="text-slate-500">Profit Factor</span>
               <span className="ml-2 font-bold text-white tabular-nums">
-                {status.profit_factor.toFixed(2)}
+                {(status.profit_factor ?? 0).toFixed(2)}
               </span>
             </div>
             <div>
               <span className="text-slate-500">Avg Win</span>
               <span className="ml-2 font-bold text-[#00ff88] tabular-nums">
-                ${fmtUsd(status.avg_win)}
+                ${fmtUsd(status.avg_win ?? 0)}
               </span>
             </div>
             <div>
               <span className="text-slate-500">Avg Loss</span>
               <span className="ml-2 font-bold text-[#ff3366] tabular-nums">
-                ${fmtUsd(Math.abs(status.avg_loss))}
+                ${fmtUsd(Math.abs(status.avg_loss ?? 0))}
               </span>
             </div>
             <div>
               <span className="text-slate-500">Signals</span>
               <span className="ml-2 font-bold text-white tabular-nums">
-                {status.signals_generated}
+                {status.signals_generated ?? 0}
               </span>
             </div>
             {hub.isDemo && (

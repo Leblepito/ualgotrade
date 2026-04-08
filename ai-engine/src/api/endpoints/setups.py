@@ -495,6 +495,25 @@ async def get_bot_status():
                 "active_locks": len(gw_status.get("active_locks", [])),
             }
 
+    # When bot is stopped and wallet cache is empty, fetch positions from exchange
+    if not status.get("is_running"):
+        existing_wallet = status.get("wallet") or {}
+        existing_positions = existing_wallet.get("positions") or []
+        if not existing_positions:
+            try:
+                exchange_data = await _get_positions_from_exchange()
+                positions = exchange_data.get("positions", [])
+                if positions:
+                    status["wallet"] = {
+                        "positions": positions,
+                        "total_unrealized_pnl": exchange_data.get("total_unrealized_pnl", 0),
+                        "position_count": exchange_data.get("count", len(positions)),
+                    }
+                    status["active_trades"] = len(positions)
+                    logger.info("Enriched bot status with %d exchange positions", len(positions))
+            except Exception as e:
+                logger.debug("Failed to fetch exchange positions for status: %s", e)
+
     if _cooperative_mode_active:
         try:
             hedge_status = await hedge_bot_status()
@@ -843,14 +862,20 @@ async def _get_positions_from_exchange() -> dict:
 
             positions.append({
                 "symbol": p["symbol"],
-                "direction": p["side"],
+                "side": p["side"],  # WalletPosition field
+                "direction": p["side"],  # legacy field
                 "position_side": p.get("position_side", ""),
                 "entry_price": entry,
-                "current_price": mark,
-                "quantity": p.get("position_amt", 0),
-                "position_size_usdt": notional,
-                "pnl_pct": pnl_pct,
-                "pnl_usdt": round(pnl, 2),
+                "mark_price": mark,  # WalletPosition field
+                "current_price": mark,  # legacy field
+                "position_amt": p.get("position_amt", 0),  # WalletPosition field
+                "quantity": p.get("position_amt", 0),  # legacy field
+                "notional": notional,  # WalletPosition field
+                "position_size_usdt": notional,  # legacy field
+                "roe_pct": pnl_pct,  # WalletPosition field
+                "pnl_pct": pnl_pct,  # legacy field
+                "unrealized_pnl": round(pnl, 2),  # WalletPosition field
+                "pnl_usdt": round(pnl, 2),  # legacy field
                 "leverage": p.get("leverage", 1),
                 "margin_type": p.get("margin_type", ""),
                 "liquidation_price": p.get("liquidation_price", 0),

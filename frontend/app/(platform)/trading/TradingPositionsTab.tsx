@@ -2,11 +2,11 @@
 
 import { useCallback } from "react";
 import useSWR from "swr";
-import { Wallet, RefreshCw } from "lucide-react";
+import { Wallet, RefreshCw, AlertCircle } from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
 import { fmtUsd, pnlColor, pnlBg } from "@/lib/trading-constants";
 import { fetchWallet, fetchOpenOrders } from "@/app/(platform)/bot/bot-types";
-import type { WalletData, PositionOrders } from "@/lib/trading-types";
+import type { WalletData, PositionOrders, WalletPosition } from "@/lib/trading-types";
 
 async function loadPositionData(): Promise<{ wallet: WalletData | null; orders: PositionOrders[] }> {
   const [w, o] = await Promise.all([fetchWallet(), fetchOpenOrders()]);
@@ -25,18 +25,64 @@ export default function TradingPositionsTab() {
 
   const refresh = useCallback(() => { mutate(); }, [mutate]);
 
-  const positions = hub.activePositions;
-  const totalPnl = positions.reduce((sum, p) => sum + p.unrealized_pnl, 0);
+  // Use wallet positions from fresh SWR fetch, fall back to context positions
+  const walletPositions: WalletPosition[] = wallet?.positions?.filter(
+    (p: WalletPosition) => Math.abs(p.position_amt) > 0
+  ) ?? [];
+  const positions = walletPositions.length > 0 ? walletPositions : hub.activePositions;
+  const totalPnl = positions.reduce((sum, p) => sum + (p.unrealized_pnl ?? 0), 0);
+
+  // Detect error state: wallet responded but has error field (e.g. API keys not configured)
+  const walletAny = wallet as unknown as Record<string, unknown> | null;
+  const walletError = walletAny?.error as string | undefined;
+  const walletConfigured = walletAny?.configured !== false;
+  const hasWalletData = wallet != null && wallet.total_wallet_balance !== undefined;
 
   return (
     <div className="space-y-6">
+      {/* ── API Keys Not Configured Warning ── */}
+      {wallet && !walletConfigured && (
+        <div className="rounded-xl border border-[#ffaa00]/30 bg-[#ffaa00]/10 p-4 flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-[#ffaa00] shrink-0" />
+          <div>
+            <p className="text-sm font-bold text-[#ffaa00]">Binance API Keys Not Configured</p>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Configure your trading API keys in Settings to view wallet balances and positions.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* ── Wallet Error ── */}
+      {walletError && walletConfigured && (
+        <div className="rounded-xl border border-[#ff3366]/20 bg-[#ff3366]/10 p-4 flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-[#ff3366] shrink-0" />
+          <div>
+            <p className="text-sm font-bold text-[#ff3366]">Wallet Fetch Error</p>
+            <p className="text-xs text-slate-400 mt-0.5">{walletError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={refresh}
+            className="ml-auto px-3 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.1] text-xs text-white hover:bg-white/[0.1] transition-colors"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* ── Wallet Summary ── */}
-      {wallet && (
+      {hasWalletData && (
         <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <Wallet className="w-4 h-4 text-[#00f0ff]" />
               <span className="text-sm font-semibold text-white">Wallet</span>
+              {wallet?.testnet && (
+                <span className="px-1.5 py-0.5 rounded bg-[#ffaa00]/10 text-[#ffaa00] text-[9px] font-bold border border-[#ffaa00]/20">
+                  TESTNET
+                </span>
+              )}
             </div>
             <button
               type="button"
@@ -51,13 +97,13 @@ export default function TradingPositionsTab() {
             <div>
               <p className="text-[10px] text-slate-500 uppercase">Balance</p>
               <p className="text-sm font-bold text-white tabular-nums">
-                ${fmtUsd(wallet.total_wallet_balance)}
+                ${fmtUsd(wallet?.total_wallet_balance)}
               </p>
             </div>
             <div>
               <p className="text-[10px] text-slate-500 uppercase">Available</p>
               <p className="text-sm font-bold text-white tabular-nums">
-                ${fmtUsd(wallet.available_balance)}
+                ${fmtUsd(wallet?.available_balance)}
               </p>
             </div>
             <div>
@@ -78,11 +124,19 @@ export default function TradingPositionsTab() {
 
       {/* ── Positions Table ── */}
       <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
-        <div className="px-4 py-3 border-b border-white/[0.06]">
+        <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
           <span className="text-sm font-semibold text-white">Open Positions</span>
+          {positions.length > 0 && (
+            <span className="text-[10px] text-slate-400 tabular-nums">{positions.length} open</span>
+          )}
         </div>
 
-        {positions.length === 0 ? (
+        {loading && positions.length === 0 ? (
+          <div className="p-8 text-center">
+            <RefreshCw className="w-5 h-5 text-slate-500 animate-spin mx-auto mb-2" />
+            <p className="text-sm text-slate-500">Loading positions...</p>
+          </div>
+        ) : positions.length === 0 ? (
           <div className="p-8 text-center">
             <p className="text-sm text-slate-500">No open positions</p>
           </div>
@@ -114,14 +168,14 @@ export default function TradingPositionsTab() {
                     <td className="text-right px-4 py-2.5 tabular-nums text-slate-300">${fmtUsd(p.entry_price)}</td>
                     <td className="text-right px-4 py-2.5 tabular-nums text-slate-300">${fmtUsd(p.mark_price)}</td>
                     <td className={`text-right px-4 py-2.5 tabular-nums font-bold ${pnlColor(p.unrealized_pnl)}`}>
-                      {p.unrealized_pnl >= 0 ? "+" : ""}${fmtUsd(Math.abs(p.unrealized_pnl))}
+                      {(p.unrealized_pnl ?? 0) >= 0 ? "+" : ""}${fmtUsd(Math.abs(p.unrealized_pnl ?? 0))}
                     </td>
                     <td className="text-right px-4 py-2.5">
                       <span className={`text-xs px-1.5 py-0.5 rounded ${pnlBg(p.roe_pct)} ${pnlColor(p.roe_pct)} font-bold tabular-nums`}>
-                        {p.roe_pct >= 0 ? "+" : ""}{p.roe_pct.toFixed(2)}%
+                        {(p.roe_pct ?? 0) >= 0 ? "+" : ""}{(p.roe_pct ?? 0).toFixed(2)}%
                       </span>
                     </td>
-                    <td className="text-right px-4 py-2.5 tabular-nums text-slate-400">{p.leverage}x</td>
+                    <td className="text-right px-4 py-2.5 tabular-nums text-slate-400">{p.leverage ?? 1}x</td>
                   </tr>
                 ))}
               </tbody>
@@ -154,7 +208,7 @@ export default function TradingPositionsTab() {
                 <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
                   <span className="text-slate-400">SL: <span className="text-[#ff3366] font-mono">${fmtUsd(po.stop_loss)}</span></span>
                   <span className="text-slate-400">TP1: <span className="text-[#00ff88] font-mono">${fmtUsd(po.take_profit_1)}</span></span>
-                  {po.take_profit_2 > 0 && (
+                  {(po.take_profit_2 ?? 0) > 0 && (
                     <span className="text-slate-400">TP2: <span className="text-[#00ff88] font-mono">${fmtUsd(po.take_profit_2)}</span></span>
                   )}
                 </div>

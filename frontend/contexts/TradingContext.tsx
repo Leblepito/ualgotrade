@@ -29,6 +29,7 @@ export function TradingProvider({ children }: { children: ReactNode }) {
   const [scanTimeframe, setScanTimeframe] = useState("1h");
   const [botStatus, setBotStatus] = useState<BotStatus | null>(null);
   const [sealedOrders, setSealedOrders] = useState<SealedOrderData[] | null>(null);
+  const [exchangePositions, setExchangePositions] = useState<WalletPosition[]>([]);
 
   // Bot status polling (single source, 3s for near-real-time)
   useEffect(() => {
@@ -45,6 +46,33 @@ export function TradingProvider({ children }: { children: ReactNode }) {
     const iv = setInterval(fetchBot, 3_000);
     return () => clearInterval(iv);
   }, []);
+
+  // When bot is stopped, fetch positions directly from exchange (10s interval)
+  useEffect(() => {
+    const botRunning = botStatus?.is_running ?? false;
+    if (botRunning) {
+      // Bot is running — clear exchange positions, bot status wallet has fresh data
+      setExchangePositions([]);
+      return;
+    }
+
+    const fetchExchangePositions = async () => {
+      try {
+        const data = await fetcher<{ positions?: WalletPosition[]; count?: number }>("/api/bot?action=positions");
+        if (data.positions && Array.isArray(data.positions)) {
+          setExchangePositions(data.positions.filter(
+            (p: WalletPosition) => Math.abs(p.position_amt ?? (p as unknown as Record<string, number>).quantity ?? 0) > 0
+          ));
+        }
+      } catch {
+        /* silent — positions endpoint may not be available */
+      }
+    };
+
+    fetchExchangePositions();
+    const iv = setInterval(fetchExchangePositions, 10_000);
+    return () => clearInterval(iv);
+  }, [botStatus?.is_running]);
 
   // Sealed orders (per symbol, 5s)
   useEffect(() => {
@@ -64,10 +92,13 @@ export function TradingProvider({ children }: { children: ReactNode }) {
   }, [selectedSymbol]);
 
   const activePositions = useMemo(() => {
-    return botStatus?.wallet?.positions?.filter(
+    // Prefer bot wallet cache positions when bot is running
+    const fromBotWallet = botStatus?.wallet?.positions?.filter(
       (p: WalletPosition) => Math.abs(p.position_amt) > 0
     ) ?? [];
-  }, [botStatus]);
+    // Fall back to exchange positions when bot is stopped
+    return fromBotWallet.length > 0 ? fromBotWallet : exchangePositions;
+  }, [botStatus, exchangePositions]);
 
   const isTimeframeSynced = scanTimeframe === selectedTimeframe;
   const isDemo = botStatus?.config?.binance_testnet;

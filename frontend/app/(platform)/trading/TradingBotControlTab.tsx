@@ -124,14 +124,14 @@ export default function TradingBotControlTab() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-lg bg-white/[0.02] border border-white/[0.04] p-3">
                   <p className="text-[10px] text-slate-500 uppercase">Total PnL</p>
-                  <p className={`text-lg font-bold tabular-nums ${pnlColor(status.total_pnl)}`}>
-                    ${fmtUsd(Math.abs(status.total_pnl))}
+                  <p className={`text-lg font-bold tabular-nums ${pnlColor(status.total_pnl ?? 0)}`}>
+                    ${fmtUsd(Math.abs(status.total_pnl ?? 0))}
                   </p>
                 </div>
                 <div className="rounded-lg bg-white/[0.02] border border-white/[0.04] p-3">
                   <p className="text-[10px] text-slate-500 uppercase">Win Rate</p>
                   <p className="text-lg font-bold text-white tabular-nums">
-                    {status.win_rate.toFixed(1)}%
+                    {(status.win_rate ?? 0).toFixed(1)}%
                   </p>
                 </div>
               </div>
