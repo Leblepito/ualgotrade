@@ -41,6 +41,8 @@ export default function TradingSignalsTab() {
 
   const filtered = useMemo(() => {
     return signals.filter((s) => {
+      // Exclude NEUTRAL signals — only LONG/SHORT are actionable
+      if (s.direction !== "LONG" && s.direction !== "SHORT") return false;
       if (direction !== "all" && s.direction !== direction) return false;
       if (s.confidence < confidenceMin) return false;
       return true;

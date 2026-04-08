@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { TradingHubProvider } from "@/contexts/TradingHubContext";
 import TradingHubClient from "./TradingHubClient";
 
@@ -9,7 +10,9 @@ export const metadata = {
 export default function TradingPage() {
   return (
     <TradingHubProvider>
-      <TradingHubClient />
+      <Suspense>
+        <TradingHubClient />
+      </Suspense>
     </TradingHubProvider>
   );
 }
