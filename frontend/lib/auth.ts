@@ -211,7 +211,10 @@ export async function signIn(email: string, password: string): Promise<SignInRes
 
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    const message = data?.error || `Request failed: ${res.status}`;
+    // Show backend detail for 502 (proxy couldn't reach backend)
+    const message = res.status === 502
+      ? `Backend unavailable: ${data?.detail || data?.error || res.status}`
+      : data?.error || `Request failed: ${res.status}`;
     throw new Error(message);
   }
 

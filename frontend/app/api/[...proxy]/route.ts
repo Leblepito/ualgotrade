@@ -12,8 +12,8 @@ export const maxDuration = 10;
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
 const PROXY_TIMEOUT_GET_MS = 8_000;
-const PROXY_TIMEOUT_WRITE_MS = 9_000;
-const MAX_RETRIES = 1;
+const PROXY_TIMEOUT_WRITE_MS = 8_000;
+const MAX_RETRIES = 0;
 
 // Headers that should not be forwarded between client ↔ proxy ↔ backend
 const HOP_BY_HOP = new Set([
@@ -28,7 +28,9 @@ const HOP_BY_HOP = new Set([
 
 // Don't forward Origin/Referer so backend CORS middleware doesn't interfere
 const STRIP_REQUEST = new Set([...HOP_BY_HOP, "origin", "referer"]);
-const STRIP_RESPONSE = new Set([...HOP_BY_HOP]);
+// Strip content-encoding/content-length: Node.js fetch() auto-decompresses gzip
+// but keeps the header, so forwarding it causes double-decompression in the browser
+const STRIP_RESPONSE = new Set([...HOP_BY_HOP, "content-encoding", "content-length"]);
 
 // Whitelist of allowed backend API path prefixes.
 // Requests to paths outside this list are rejected with 403.
@@ -53,6 +55,7 @@ const ALLOWED_PREFIXES = [
   "/api/swarm",
   "/api/TradeSetup",
   "/api/admin",
+  "/api/health",
 ];
 
 async function proxy(
@@ -154,7 +157,10 @@ async function proxy(
   return NextResponse.json(
     {
       error: "Backend service unavailable",
-      hint: "Ensure BACKEND_URL env var points to the correct backend endpoint",
+      detail: errMsg,
+      target: target.replace(/\/\/[^@]*@/, "//***@"),
+      backendUrl: BACKEND_URL ? BACKEND_URL.substring(0, 40) + "..." : "NOT_SET",
+      attempts: MAX_RETRIES + 1,
     },
     { status: 502 },
   );
