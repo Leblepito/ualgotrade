@@ -103,7 +103,7 @@ function AIBotsTab() {
               <span>{bot.symbol}</span>
               <span>{bot.timeframe}</span>
               <span className={`font-bold ${pnlColor}`}>
-                {bot.total_pnl >= 0 ? "+" : ""}${bot.total_pnl.toFixed(2)}
+                {(bot.total_pnl ?? 0) >= 0 ? "+" : ""}${(bot.total_pnl ?? 0).toFixed(2)}
               </span>
               <span>{bot.total_trades} trades</span>
             </div>

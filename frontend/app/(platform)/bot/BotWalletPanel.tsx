@@ -246,10 +246,10 @@ export default function BotWalletPanel({
                     <td className="px-4 py-2.5 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         <div className="w-12 h-1 bg-white/[0.04] rounded-full overflow-hidden">
-                          <div className={`h-full rounded-full ${p.roe_pct >= 0 ? "bg-[#00ff88]" : "bg-[#ff3366]"}`} style={{ width: `${Math.min(100, Math.abs(p.roe_pct))}%` }} />
+                          <div className={`h-full rounded-full ${(p.roe_pct ?? 0) >= 0 ? "bg-[#00ff88]" : "bg-[#ff3366]"}`} style={{ width: `${Math.min(100, Math.abs(p.roe_pct ?? 0))}%` }} />
                         </div>
                         <span className={`text-[10px] font-bold font-mono-nums ${pnlColor(p.roe_pct)}`}>
-                          {p.roe_pct >= 0 ? "+" : ""}{p.roe_pct.toFixed(1)}%
+                          {(p.roe_pct ?? 0) >= 0 ? "+" : ""}{(p.roe_pct ?? 0).toFixed(1)}%
                         </span>
                       </div>
                     </td>
