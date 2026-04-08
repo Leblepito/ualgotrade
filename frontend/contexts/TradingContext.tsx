@@ -96,7 +96,7 @@ export function TradingProvider({ children }: { children: ReactNode }) {
   const activePositions = useMemo(() => {
     // Prefer bot wallet cache positions when bot is running
     const fromBotWallet = botStatus?.wallet?.positions?.filter(
-      (p: WalletPosition) => Math.abs(p.position_amt) > 0
+      (p: WalletPosition) => Math.abs(p.position_amt ?? 0) > 0
     ) ?? [];
     // Fall back to exchange positions when bot is stopped
     return fromBotWallet.length > 0 ? fromBotWallet : exchangePositions;

@@ -79,8 +79,8 @@ function SignalRow({
 function PositionRow({
   symbol,
   side,
-  unrealizedPnl,
-  roe,
+  unrealizedPnl = 0,
+  roe = 0,
 }: {
   symbol: string;
   side: string;
@@ -212,9 +212,9 @@ export default function TradingOverviewTab() {
                 <PositionRow
                   key={`${p.symbol}-${p.side}`}
                   symbol={p.symbol}
-                  side={p.side}
-                  unrealizedPnl={p.unrealized_pnl}
-                  roe={p.roe_pct}
+                  side={p.side || ((p.position_amt ?? 0) >= 0 ? "LONG" : "SHORT")}
+                  unrealizedPnl={p.unrealized_pnl ?? 0}
+                  roe={p.roe_pct ?? 0}
                 />
               ))
             )}

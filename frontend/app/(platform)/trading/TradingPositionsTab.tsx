@@ -27,7 +27,7 @@ export default function TradingPositionsTab() {
 
   // Use wallet positions from fresh SWR fetch, fall back to context positions
   const walletPositions: WalletPosition[] = wallet?.positions?.filter(
-    (p: WalletPosition) => Math.abs(p.position_amt) > 0
+    (p: WalletPosition) => Math.abs(p.position_amt ?? 0) > 0
   ) ?? [];
   const positions = walletPositions.length > 0 ? walletPositions : hub.activePositions;
   const totalPnl = positions.reduce((sum, p) => sum + (p.unrealized_pnl ?? 0), 0);
@@ -161,10 +161,10 @@ export default function TradingPositionsTab() {
                     <td className="px-4 py-2.5 font-semibold text-white">{p.symbol}</td>
                     <td className="px-4 py-2.5">
                       <span className={`text-xs font-bold ${p.side === "LONG" || p.side === "BUY" ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                        {p.side}
+                        {p.side || ((p.position_amt ?? 0) >= 0 ? "LONG" : "SHORT")}
                       </span>
                     </td>
-                    <td className="text-right px-4 py-2.5 tabular-nums text-slate-300">{Math.abs(p.position_amt).toFixed(4)}</td>
+                    <td className="text-right px-4 py-2.5 tabular-nums text-slate-300">{Math.abs(p.position_amt ?? 0).toFixed(4)}</td>
                     <td className="text-right px-4 py-2.5 tabular-nums text-slate-300">${fmtUsd(p.entry_price)}</td>
                     <td className="text-right px-4 py-2.5 tabular-nums text-slate-300">${fmtUsd(p.mark_price)}</td>
                     <td className={`text-right px-4 py-2.5 tabular-nums font-bold ${pnlColor(p.unrealized_pnl)}`}>
