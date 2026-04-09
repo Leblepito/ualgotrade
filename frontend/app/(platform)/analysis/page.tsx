@@ -41,6 +41,7 @@ import { PortfolioSummaryBar } from "@/components/PortfolioSummaryBar";
 import { TimeframeSyncBanner } from "@/components/TimeframeSyncBanner";
 
 import { AVAILABLE_SYMBOLS, ANALYSIS_TIMEFRAMES } from "@/lib/trading-constants";
+import { ConfluencePanel } from "@/components/analysis/ConfluencePanel";
 
 const TIMEFRAMES = [...ANALYSIS_TIMEFRAMES];
 const CHART_TIMEFRAMES = ANALYSIS_TIMEFRAMES;
@@ -407,6 +408,15 @@ export default function AnalysisPage() {
                   <span className="text-xs font-medium" style={{ color: showBreakerBlocks ? 'var(--u2-text-primary)' : 'var(--u2-text-muted)' }}>Breaker Blocks</span>
                 </label>
               </div>
+
+              {/* Confluence Panel */}
+              {multiTfMode && Object.keys(multiTfResults).length > 0 && (
+                <ConfluencePanel
+                  timeframes={TIMEFRAMES}
+                  results={multiTfResults}
+                  symbol={selectedSymbol}
+                />
+              )}
 
               {/* Multi-TF Results Grid */}
               {multiTfMode && Object.keys(multiTfResults).length > 0 && (
