@@ -16,7 +16,7 @@ function ErrorBoundaryFallback() {
         <AlertDescription>
           {t("error_boundary_message")}
         </AlertDescription>
-        <Button variant="outline" size="sm" className="mt-3" onClick={() => window.location.reload()}>
+        <Button variant="outline" size="sm" className="mt-3" onClick={() => typeof window !== "undefined" && window.location.reload()}>
           {t("error_boundary_reload")}
         </Button>
       </Alert>

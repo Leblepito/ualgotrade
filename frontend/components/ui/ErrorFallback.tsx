@@ -31,7 +31,7 @@ export function ErrorFallback({ message, onRetry, className }: ErrorFallbackProp
           className={cn(tw.ghostBtn, "px-4 py-2 text-xs font-bold flex items-center gap-2 transition-transform hover:scale-105 active:scale-95")}
         >
           <RefreshCw className="w-3.5 h-3.5" />
-          {t("retry").toUpperCase()}
+          {t("retry")}
         </button>
       )}
     </div>
