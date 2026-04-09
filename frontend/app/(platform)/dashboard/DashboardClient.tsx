@@ -74,11 +74,18 @@ export default function DashboardClient() {
     <PlatformShell>
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold text-white font-display">
-            {greeting}, <span className="text-[#00f0ff]">{displayName}</span>
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">{dateStr}</p>
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-white font-display">
+              {greeting}, <span className={tw.accent}>{displayName}</span>
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">{dateStr}</p>
+          </div>
+          {/* Real-time indicator */}
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.06]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--u2-trade-bullish)] animate-live-dot" />
+            <span className="text-[10px] text-[var(--u2-trade-bullish)] font-bold">Real-time</span>
+          </div>
         </div>
 
         {/* Account value card with sparkline */}
@@ -110,14 +117,14 @@ export default function DashboardClient() {
               <span className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
                 {t("dashboard_account_value")}
               </span>
-              <span className="flex items-center gap-0.5 text-[10px] text-[#00ff88] font-bold">
+              <span className="flex items-center gap-0.5 text-[10px] text-[var(--u2-trade-bullish)] font-bold">
                 <ArrowUpRight className="w-3 h-3" />
                 24h
               </span>
             </div>
             <div className="flex items-baseline gap-3">
               <span className="text-4xl font-bold text-white tabular-nums font-display">$47,832.15</span>
-              <span className="text-sm font-bold text-[#00ff88] tabular-nums">
+              <span className="text-sm font-bold text-[var(--u2-trade-bullish)] tabular-nums">
                 +$2,341.20 (+5.14%)
               </span>
             </div>
@@ -271,7 +278,7 @@ export default function DashboardClient() {
                         style={{
                           backgroundColor:
                             t.side === "BUY" ? "rgba(0,255,136,0.15)" : "rgba(255,51,102,0.15)",
-                          color: t.side === "BUY" ? "#00ff88" : "#ff3366",
+                          color: t.side === "BUY" ? "var(--u2-trade-bullish)" : "var(--u2-trade-bearish)",
                         }}
                       >
                         {t.side}
@@ -285,7 +292,7 @@ export default function DashboardClient() {
                     </td>
                     <td
                       className="px-3 py-3 text-right font-bold tabular-nums"
-                      style={{ color: (t.pnl ?? 0) >= 0 ? "#00ff88" : "#ff3366" }}
+                      style={{ color: (t.pnl ?? 0) >= 0 ? "var(--u2-trade-bullish)" : "var(--u2-trade-bearish)" }}
                     >
                       {(t.pnl ?? 0) >= 0 ? "+" : ""}${Math.abs(t.pnl ?? 0).toFixed(2)}
                     </td>

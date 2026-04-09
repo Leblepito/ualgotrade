@@ -4,6 +4,8 @@ import { useState, useMemo, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { SignalCard } from "@/components/trading/SignalCard";
 import { Target, TrendingUp, Award, Zap } from "lucide-react";
+import { tw } from "@/lib/design-tokens";
+import { cn } from "@/lib/cn";
 
 /* ── Types ── */
 type Direction = "all" | "long" | "short";
@@ -23,8 +25,6 @@ interface MockSignal {
   totalAgents: number;
 }
 
-/* ── (mock data removed — real API signals loaded via useEffect) ── */
-
 /* ── Filter Button ── */
 function FilterBtn({
   label,
@@ -41,7 +41,7 @@ function FilterBtn({
       onClick={onClick}
       className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${
         active
-          ? "bg-[#00f0ff]/15 text-[#00f0ff] border border-[#00f0ff]/30"
+          ? "bg-[var(--u2-hero-accent)]/15 text-[var(--u2-hero-accent)] border border-[var(--u2-hero-accent)]/30"
           : "bg-white/[0.03] text-slate-400 border border-white/[0.06] hover:bg-white/[0.06] hover:text-slate-300"
       }`}
     >
@@ -106,10 +106,9 @@ export default function SignalsClient() {
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
 
-  // Fetch real signals from AI engine via proxy — with exponential backoff on 429
   useEffect(() => {
     let cancelled = false;
-    let backoffMs = 30_000; // base interval
+    let backoffMs = 30_000;
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     async function fetchSignals() {
@@ -117,7 +116,6 @@ export default function SignalsClient() {
       try {
         const res = await fetch("/api/swarm?action=signals&limit=50");
         if (res.status === 429) {
-          // Rate limited — exponential backoff, keep showing cached data
           backoffMs = Math.min(backoffMs * 2, 120_000);
           setError(`Rate limited — retrying in ${Math.round(backoffMs / 1000)}s`);
           timeoutId = setTimeout(fetchSignals, backoffMs);
@@ -130,10 +128,9 @@ export default function SignalsClient() {
         const normalized = normalizeSignals(data);
         setSignals(normalized);
         setError(null);
-        backoffMs = 30_000; // reset on success
+        backoffMs = 30_000;
       } catch (e) {
         if (!cancelled) {
-          // Keep existing signals visible, only show error
           setError(String(e));
         }
       } finally {
@@ -153,7 +150,7 @@ export default function SignalsClient() {
 
   const handleRetry = useCallback(() => {
     setError(null);
-    setRetryKey((k) => k + 1); // restart the polling loop with fresh backoff
+    setRetryKey((k) => k + 1);
   }, []);
 
   const filtered = useMemo(() => {
@@ -165,7 +162,6 @@ export default function SignalsClient() {
     });
   }, [signals, direction, timeframe, confidenceMin]);
 
-  // Computed performance stats from real data — memoized
   const { hitRate, avgConfidence, longCount, shortCount } = useMemo(() => {
     if (signals.length === 0) return { hitRate: "\u2014", avgConfidence: "\u2014", longCount: 0, shortCount: 0 };
     const highConf = signals.filter((s) => s.confidence >= 80).length;
@@ -184,24 +180,24 @@ export default function SignalsClient() {
         {/* ── Migration Banner ── */}
         <Link
           href="/trading?tab=signals"
-          className="flex items-center gap-2 mb-4 px-4 py-2.5 rounded-xl border border-[#00f0ff]/20 bg-[#00f0ff]/5 hover:bg-[#00f0ff]/10 transition-colors group"
+          className="flex items-center gap-2 mb-4 px-4 py-2.5 rounded-xl border border-[var(--u2-hero-accent)]/20 bg-[var(--u2-hero-accent)]/5 hover:bg-[var(--u2-hero-accent)]/10 transition-colors group"
         >
           <span className="text-sm text-slate-300">
-            This page has moved under <span className="text-[#00f0ff] font-medium">/trading</span>. Try the new Trading Hub →
+            This page has moved under <span className={cn(tw.accent, "font-medium")}>/trading</span>. Try the new Trading Hub →
           </span>
-          <span className="text-[#00f0ff] group-hover:translate-x-0.5 transition-transform">→</span>
+          <span className={cn(tw.accent, "group-hover:translate-x-0.5 transition-transform")}>→</span>
         </Link>
         {/* ── Header ── */}
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-[#00f0ff]/10 border border-[#00f0ff]/20 flex items-center justify-center">
-              <Zap className="w-5 h-5 text-[#00f0ff]" />
+            <div className="w-10 h-10 rounded-xl bg-[var(--u2-hero-accent)]/10 border border-[var(--u2-hero-accent)]/20 flex items-center justify-center">
+              <Zap className="w-5 h-5 text-[var(--u2-hero-accent)]" />
             </div>
             <div>
               <div className="flex items-center gap-3">
                 <h1 className="text-2xl font-bold text-white font-display">AI Signals</h1>
                 {signals.length > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-[#00f0ff]/10 border border-[#00f0ff]/20 text-[10px] font-bold text-[#00f0ff] tabular-nums">
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--u2-hero-accent)]/10 border border-[var(--u2-hero-accent)]/20 text-[10px] font-bold text-[var(--u2-hero-accent)] tabular-nums">
                     {signals.length} active
                   </span>
                 )}
@@ -214,7 +210,7 @@ export default function SignalsClient() {
         </div>
 
         {/* ── Filter Row ── */}
-        <div className="flex flex-wrap items-center gap-6 mb-6 p-4 rounded-xl bg-white/[0.02] backdrop-blur-sm border border-white/[0.06]">
+        <div className={cn(tw.card, "flex flex-wrap items-center gap-6 mb-6 p-4 backdrop-blur-sm")}>
           {/* Direction */}
           <div className="flex flex-col gap-1.5">
             <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
@@ -246,7 +242,7 @@ export default function SignalsClient() {
               <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
                 Min Confidence
               </span>
-              <span className="text-xs font-bold text-[#00f0ff] tabular-nums">
+              <span className={cn(tw.accent, "text-xs font-bold tabular-nums")}>
                 {confidenceMin > 0 ? `>${confidenceMin}%` : "All"}
               </span>
             </div>
@@ -257,9 +253,9 @@ export default function SignalsClient() {
               step={5}
               value={confidenceMin}
               onChange={(e) => setConfidenceMin(Number(e.target.value))}
-              className="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-white/[0.06] accent-[#00f0ff]"
+              className="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-white/[0.06] accent-[var(--u2-hero-accent)]"
               style={{
-                background: `linear-gradient(to right, #00f0ff ${confidenceMin}%, rgba(255,255,255,0.06) ${confidenceMin}%)`,
+                background: `linear-gradient(to right, var(--u2-hero-accent) ${confidenceMin}%, rgba(255,255,255,0.06) ${confidenceMin}%)`,
               }}
             />
           </div>
@@ -271,9 +267,9 @@ export default function SignalsClient() {
           <div className="flex-1 min-w-0">
             {/* Error state */}
             {error && (
-              <div className="rounded-xl border border-[#ff3366]/20 bg-[#ff3366]/5 p-4 mb-4 flex items-center justify-between">
+              <div className="rounded-xl border border-[var(--u2-trade-bearish)]/20 bg-[var(--u2-trade-bearish)]/5 p-4 mb-4 flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-[#ff3366] font-medium">
+                  <p className="text-xs text-[var(--u2-trade-bearish)] font-medium">
                     {error.includes("429") ? "Rate limited by API" : "Failed to load signals"}
                   </p>
                   <p className="text-[10px] text-slate-500 mt-0.5">
@@ -283,14 +279,14 @@ export default function SignalsClient() {
                 <button
                   onClick={handleRetry}
                   disabled={loading}
-                  className="shrink-0 px-3 py-1.5 text-[10px] font-bold rounded border border-[#ff3366]/30 text-[#ff3366] hover:bg-[#ff3366]/10 transition-colors disabled:opacity-50"
+                  className="shrink-0 px-3 py-1.5 text-[10px] font-bold rounded border border-[var(--u2-trade-bearish)]/30 text-[var(--u2-trade-bearish)] hover:bg-[var(--u2-trade-bearish)]/10 transition-colors disabled:opacity-50"
                 >
                   {loading ? "Retrying..." : "Retry Now"}
                 </button>
               </div>
             )}
 
-            {/* Loading state — skeleton pulse */}
+            {/* Loading state */}
             {loading && signals.length === 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[...Array(4)].map((_, i) => (
@@ -320,7 +316,7 @@ export default function SignalsClient() {
 
             {/* Empty state — filters match nothing */}
             {!loading && signals.length > 0 && filtered.length === 0 && (
-              <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-12 text-center">
+              <div className={cn(tw.card, "p-12 text-center")}>
                 <Target className="w-10 h-10 text-slate-400 mx-auto mb-3" />
                 <p className="text-slate-400 text-sm">
                   No signals match your current filters.
@@ -331,7 +327,7 @@ export default function SignalsClient() {
               </div>
             )}
 
-            {/* Signal grid — staggered fade-in */}
+            {/* Signal grid */}
             {filtered.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filtered.map((signal, idx) => (
@@ -354,12 +350,12 @@ export default function SignalsClient() {
             )}
           </div>
 
-          {/* Right Sidebar — Desktop only */}
+          {/* Right Sidebar */}
           <div className="hidden lg:block w-72 shrink-0">
-            <div className="sticky top-24 rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
+            <div className={cn(tw.card, "sticky top-24 overflow-hidden")}>
               {/* Sidebar Header */}
               <div className="px-4 py-3 border-b border-white/[0.06] flex items-center gap-2">
-                <Award className="w-4 h-4 text-[#00f0ff]" />
+                <Award className={cn(tw.accent, "w-4 h-4")} />
                 <span className="text-sm font-semibold text-white">
                   Today&apos;s Performance
                 </span>
@@ -367,8 +363,8 @@ export default function SignalsClient() {
 
               {/* Stats */}
               <div className="px-4 py-3">
-                <StatRow label="High Confidence" value={hitRate} color="text-[#00ff88]" />
-                <StatRow label="Avg Confidence" value={avgConfidence} color="text-[#00f0ff]" />
+                <StatRow label="High Confidence" value={hitRate} color="text-[var(--u2-trade-bullish)]" />
+                <StatRow label="Avg Confidence" value={avgConfidence} color={tw.accent} />
                 <StatRow label="Total Signals" value={signals.length > 0 ? String(signals.length) : "\u2014"} />
                 <StatRow
                   label="Long / Short"
@@ -383,7 +379,7 @@ export default function SignalsClient() {
               {/* Mini chart placeholder */}
               <div className="px-4 pb-4">
                 <div className="h-16 rounded-lg bg-white/[0.02] border border-white/[0.04] flex items-center justify-center">
-                  <TrendingUp className="w-5 h-5 text-[#00ff88]/40" />
+                  <TrendingUp className="w-5 h-5 text-[var(--u2-trade-bullish)]/40" />
                 </div>
                 <p className="text-[10px] text-slate-500 text-center mt-1.5">
                   Cumulative P&L curve
