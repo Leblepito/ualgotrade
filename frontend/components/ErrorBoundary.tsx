@@ -4,6 +4,25 @@ import { Component, ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/lib/i18n/useI18n";
+
+function ErrorBoundaryFallback() {
+  const { t } = useI18n();
+  return (
+    <div className="flex items-center justify-center min-h-[200px] p-6">
+      <Alert variant="destructive" className="max-w-md">
+        <AlertTriangle className="h-4 w-4" />
+        <AlertTitle>{t("error_boundary_title")}</AlertTitle>
+        <AlertDescription>
+          {t("error_boundary_message")}
+        </AlertDescription>
+        <Button variant="outline" size="sm" className="mt-3" onClick={() => window.location.reload()}>
+          {t("error_boundary_reload")}
+        </Button>
+      </Alert>
+    </div>
+  );
+}
 
 interface Props {
   children: ReactNode;
@@ -32,20 +51,7 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback;
-      return (
-        <div className="flex items-center justify-center min-h-[200px] p-6">
-          <Alert variant="destructive" className="max-w-md">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Bir hata oluştu</AlertTitle>
-            <AlertDescription>
-              Sayfa yüklenirken bir sorun yaşandı. Lütfen sayfayı yenileyin.
-            </AlertDescription>
-            <Button variant="outline" size="sm" className="mt-3" onClick={() => window.location.reload()}>
-              Sayfayı Yenile
-            </Button>
-          </Alert>
-        </div>
-      );
+      return <ErrorBoundaryFallback />;
     }
     return this.props.children;
   }

@@ -3,6 +3,7 @@
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { tw } from "@/lib/design-tokens";
+import { useI18n } from "@/lib/i18n/useI18n";
 
 interface ErrorFallbackProps {
   message: string;
@@ -11,6 +12,7 @@ interface ErrorFallbackProps {
 }
 
 export function ErrorFallback({ message, onRetry, className }: ErrorFallbackProps) {
+  const { t } = useI18n();
   return (
     <div className={cn(
       "bg-white/[0.03] border border-red-500/20 rounded-xl p-8 text-center flex flex-col items-center justify-center space-y-4",
@@ -20,7 +22,7 @@ export function ErrorFallback({ message, onRetry, className }: ErrorFallbackProp
         <AlertCircle className="w-6 h-6 text-red-400" />
       </div>
       <div className="space-y-1">
-        <h3 className="text-sm font-bold text-white uppercase tracking-wider">Hata Oluştu</h3>
+        <h3 className="text-sm font-bold text-white uppercase tracking-wider">{t("error_occurred")}</h3>
         <p className="text-sm text-slate-400 max-w-sm mx-auto">{message}</p>
       </div>
       {onRetry && (
@@ -29,7 +31,7 @@ export function ErrorFallback({ message, onRetry, className }: ErrorFallbackProp
           className={cn(tw.ghostBtn, "px-4 py-2 text-xs font-bold flex items-center gap-2 transition-transform hover:scale-105 active:scale-95")}
         >
           <RefreshCw className="w-3.5 h-3.5" />
-          TEKRAR DENE
+          {t("retry").toUpperCase()}
         </button>
       )}
     </div>
