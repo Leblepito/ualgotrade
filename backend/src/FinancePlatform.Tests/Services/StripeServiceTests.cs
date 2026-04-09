@@ -22,8 +22,9 @@ public class StripeServiceTests
         });
 
         var repoMock = new Mock<API.Auth.PostgresAuthRepository>();
+        var discountService = new FirstPurchaseDiscountService(null!, null!);
 
-        _sut = new StripeService(opts, repoMock.Object);
+        _sut = new StripeService(opts, repoMock.Object, discountService);
     }
 
     [Fact]
