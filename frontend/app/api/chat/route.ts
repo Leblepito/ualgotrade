@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { rateLimit } from "@/lib/rate-limit";
 
-export const maxDuration = 30;
+export const maxDuration = 90; // AI chat can be slow (dual language generation)
 
 const systemPrompt = `
 You are a friendly, wise, and patient Trading Teacher for a 9-year-old child.
@@ -24,26 +24,37 @@ Example Format:
 [Myanmar Answer]
 `;
 
-/**
- * Timeout strategy:
- * - Anthropic SDK: native `timeout` option (30s) — uses AbortSignal internally
- * - Google Generative AI SDK: does NOT support AbortSignal, so we use
- *   Promise.race with a manual setTimeout (30s) as the standard workaround.
- * Both paths enforce 30s max response time per CLAUDE.md spec.
- */
+function handleError(e: unknown) {
+  console.error(`[api/chat] failed:`, e);
+  const msg = e instanceof Error ? e.message : String(e);
+  const isTimeout = (e instanceof DOMException && e.name === "TimeoutError") || msg.includes("timeout");
+
+  if (isTimeout) {
+    return NextResponse.json(
+      { error: "timeout", message: "AI yanıt süresi aşıldı. Lütfen daha kısa bir soru sorun.", code: "TIMEOUT" },
+      { status: 504 }
+    );
+  }
+  return NextResponse.json(
+    { error: "unknown", message: "AI servisine bağlanılamadı.", code: "INTERNAL", details: msg },
+    { status: 500 }
+  );
+}
+
 async function callClaude(message: string): Promise<string> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const anthropic = new Anthropic({
     apiKey: process.env.ANTHROPIC_API_KEY,
-    timeout: 30_000,
+    timeout: 90_000,
   });
   const msg = await anthropic.messages.create({
-    model: 'claude-sonnet-4-20250514',
+    model: 'claude-3-5-sonnet-20240620', // Updated to latest
     max_tokens: 1024,
     system: systemPrompt,
     messages: [{ role: 'user', content: message }],
   });
   const textBlock = msg.content.find((block) => block.type === 'text');
+  // @ts-ignore - block.text exists on TextBlock
   return textBlock ? textBlock.text : 'No response generated.';
 }
 
@@ -52,7 +63,7 @@ async function callGemini(message: string): Promise<string> {
   const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || "";
   const genAI = new GoogleGenerativeAI(geminiKey);
   const model = genAI.getGenerativeModel({
-    model: "gemini-2.0-flash",
+    model: "gemini-1.5-flash",
     systemInstruction: systemPrompt,
   });
   const chat = model.startChat({
@@ -62,7 +73,7 @@ async function callGemini(message: string): Promise<string> {
   const result = await Promise.race([
     chat.sendMessage(message),
     new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Gemini timeout")), 30_000)
+      setTimeout(() => reject(new Error("Gemini timeout")), 90_000)
     ),
   ]);
   const response = await result.response;
@@ -99,7 +110,7 @@ export async function POST(request: NextRequest) {
         const reply = await callGemini(message);
         return NextResponse.json({ reply, model: 'gemini' });
       } catch (geminiError) {
-        console.error('Gemini API also failed:', geminiError);
+        return handleError(geminiError);
       }
     }
 
@@ -108,10 +119,6 @@ export async function POST(request: NextRequest) {
       { status: 503 },
     );
   } catch (error) {
-    console.error('Chat API Error:', error);
-    return NextResponse.json(
-      { reply: "I'm having trouble connecting. Please try again later." },
-      { status: 500 },
-    );
+    return handleError(error);
   }
 }

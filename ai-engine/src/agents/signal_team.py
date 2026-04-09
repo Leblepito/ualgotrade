@@ -8,6 +8,41 @@ from src.models.signal import Signal, SignalDirection
 logger = logging.getLogger(__name__)
 
 
+def _get_agent_method(agent, method_name: str):
+    """Return a real agent method without triggering AsyncMock child creation."""
+    mock_children = getattr(agent, "_mock_children", None)
+    if isinstance(mock_children, dict):
+        method = mock_children.get(method_name)
+        if callable(method):
+            return method
+
+    method = agent.__dict__.get(method_name)
+    if callable(method):
+        return method
+
+    class_method = getattr(type(agent), method_name, None)
+    if callable(class_method):
+        return getattr(agent, method_name)
+
+    return None
+
+
+async def _run_agent(agent, symbol: str, *args, **kwargs):
+    """Compatibility wrapper for agents exposing either evaluate() or analyze()."""
+    evaluate = _get_agent_method(agent, "evaluate")
+    if callable(evaluate):
+        try:
+            return await evaluate(symbol, *args, **kwargs)
+        except TypeError:
+            logger.debug("Agent evaluate() signature mismatch, falling back to analyze()", exc_info=True)
+
+    analyze = _get_agent_method(agent, "analyze")
+    if callable(analyze):
+        return await analyze(symbol, *args, **kwargs)
+
+    raise AttributeError(f"{agent.__class__.__name__} exposes neither evaluate() nor analyze()")
+
+
 class SignalTeamCoordinator:
     """Runs analysis agents in parallel, votes via consensus, seals orders."""
 
@@ -23,6 +58,18 @@ class SignalTeamCoordinator:
         self.order_placer = order_placer
         self._bus = message_bus
 
+    async def analyze(self, symbol: str, **kwargs):
+        """BaseAgent-compatible entry point for call sites expecting analyze()."""
+        candles = kwargs.pop("candles", None)
+        if candles is None:
+            candles = []
+        position_side = kwargs.pop("position_side", "BOTH")
+        return await self.run_cycle(symbol, candles, position_side=position_side)
+
+    async def evaluate(self, symbol: str, **kwargs):
+        """Compatibility alias for call sites expecting evaluate()."""
+        return await self.analyze(symbol, **kwargs)
+
     async def run_cycle(self, symbol: str, candles: list, position_side: str = "BOTH"):
         # STEP 1: Seal guard — skip if already sealed
         if not await self.seal_guard.can_place_orders(symbol, position_side):
@@ -31,9 +78,9 @@ class SignalTeamCoordinator:
 
         # STEP 2: Run all agents in PARALLEL
         results_raw = await asyncio.gather(
-            self.technical.analyze(symbol, candles),
-            self.alpha.analyze(symbol),
-            self.risk.evaluate(symbol),
+            _run_agent(self.technical, symbol, candles),
+            _run_agent(self.alpha, symbol),
+            _run_agent(self.risk, symbol),
             return_exceptions=True,
         )
 

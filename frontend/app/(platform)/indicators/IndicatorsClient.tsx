@@ -20,9 +20,10 @@ import { type Drawing, type DrawingState, createDrawingState } from "@/lib/drawi
 import { Watchlist } from "@/components/Watchlist";
 import FundingMsbSetupPanel, { type TradeSetupData } from "@/components/funding/FundingMsbSetupPanel";
 import type { IChartApi } from "lightweight-charts";
-import { SkeletonPulse } from "@/components/SkeletonPatterns";
 import { SetupScannerPanel } from "@/components/SetupScannerPanel";
 import { useSMCScanner } from "@/hooks/useSMCScanner";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/CardSkeleton";
 
 const FinancialChart = dynamic(
   () => import("@/components/FinancialChart").then((mod) => mod.FinancialChart),
@@ -30,7 +31,7 @@ const FinancialChart = dynamic(
     ssr: false,
     loading: () => (
       <div className="w-full h-full flex items-center justify-center bg-black/50 rounded-lg">
-        <SkeletonPulse className="w-full h-full" />
+        <Skeleton className="w-full h-full opacity-20" />
       </div>
     ),
   },
@@ -112,7 +113,6 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
 
   useEffect(() => {
     if (isPaid) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setEnabledIndicators((prev) => ({
       ...prev,
       "market-structure": false,
@@ -133,11 +133,8 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
 
       const isLocked = !isPaid && id !== "support-resistance" && id !== "funding-rate";
       if (isLocked && tryingToEnable) {
-         
         setLockedName(id === "market-structure" ? "Order Block / Breaker Block" : "Elliott Wave");
-         
         setPopupOpen(false);
-         
         setUpgradeOpen(true);
         return prev;
       }
@@ -218,7 +215,6 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
                 />
               </div>
 
-              {/* Watchlist toggle */}
               <button
                 type="button"
                 onClick={() => setWatchlistOpen(!watchlistOpen)}
@@ -238,7 +234,6 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
           </div>
 
           <div className="flex gap-3">
-            {/* Watchlist sidebar */}
             {watchlistOpen && (
               <div className="hidden sm:block w-56 flex-shrink-0 animate-fade-in">
                 <Watchlist
@@ -251,7 +246,6 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
             )}
 
             <div className="flex-1 min-w-0">
-              {/* Mobile watchlist (horizontal) */}
               {watchlistOpen && (
                 <div className="sm:hidden mb-2 animate-fade-in">
                   <Watchlist
@@ -297,8 +291,10 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
 
               <SetupScannerPanel symbol={symbol} timeframe={interval} />
 
-              {/* SMC Efloud v2.1 Analysis */}
-              {smcScan && (
+              {/* SMC Analysis Loading/Result */}
+              {smcLoading && !smcScan ? (
+                <CardSkeleton className="mt-3 h-[180px]" />
+              ) : smcScan ? (
                 <div className="mt-3 rounded-xl border border-white/[0.06] bg-white/[0.03] p-3">
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-[10px] font-bold text-slate-300 uppercase tracking-widest">SMC Analysis</h3>
@@ -351,7 +347,7 @@ export default function IndicatorsClient({ children }: { children?: React.ReactN
                     )}
                   </div>
                 </div>
-              )}
+              ) : null}
             </div>
           </div>
         </div>

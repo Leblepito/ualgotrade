@@ -57,6 +57,13 @@ FORBIDDEN_PATTERNS: list[tuple[str, str]] = [
     (r"\bsocket\b", "socket module is forbidden"),
     (r"\bpickle\b", "pickle module is forbidden"),
     (r"\bctypes\b", "ctypes module is forbidden"),
+    (r"\bshutil\b", "shutil module is forbidden"),
+    (r"\btempfile\b", "tempfile module is forbidden"),
+    (r"\bimport\s+signal\b|\bfrom\s+signal\s+import\b", "signal module is forbidden"),
+    (r"\bmultiprocessing\b", "multiprocessing module is forbidden"),
+    (r"\bthreading\b", "threading module is forbidden"),
+    (r"\bwebbrowser\b", "webbrowser module is forbidden"),
+    (r"\bhttp\b", "http module is forbidden"),
     # attribute manipulation
     (r"\bgetattr\s*\(", "getattr() is forbidden"),
     (r"\bsetattr\s*\(", "setattr() is forbidden"),
@@ -66,12 +73,21 @@ FORBIDDEN_PATTERNS: list[tuple[str, str]] = [
     (r"\blocals\s*\(", "locals() is forbidden"),
     (r"__builtins__", "__builtins__ access is forbidden"),
     (r"__subclasses__\s*\(", "__subclasses__() is forbidden"),
+    (r"__class__", "__class__ introspection is forbidden"),
+    (r"__bases__", "__bases__ introspection is forbidden"),
+    (r"__mro__", "__mro__ introspection is forbidden"),
+    (r"__code__", "__code__ access is forbidden"),
     # sys module
     (r"\bsys\.", "sys module access is forbidden"),
     # import shortcuts for explicitly banned modules
     (r"import\s+os\b", "os module is forbidden"),
     (r"import\s+requests\b", "requests module is forbidden"),
     (r"import\s+urllib\b", "urllib module is forbidden"),
+    # exec/eval obfuscation attempts
+    (r"builtins\s*\.\s*exec", "builtins.exec() is forbidden"),
+    (r"builtins\s*\.\s*eval", "builtins.eval() is forbidden"),
+    (r"builtins\s*\[", "builtins[] access is forbidden"),
+    (r"__dict__\s*\[", "__dict__[] access is forbidden"),
     # infinite loop signal
     (r"while\s+True\s*:", "while True loop detected — must contain explicit break"),
     # f-string dunder exfiltration

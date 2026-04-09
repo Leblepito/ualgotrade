@@ -27,6 +27,7 @@ from src.services.db import db_pool
 from src.tasks.scheduler import start_scheduler, stop_scheduler
 
 logger = logging.getLogger(__name__)
+_AUTH_EXEMPT_PATHS = {"/", "/health", "/ping", "/readiness"}
 
 
 async def _auto_restart_bot():
@@ -302,8 +303,7 @@ async def verify_internal_secret(request: Request, call_next):
     """Reject requests without valid X-Internal-Secret header."""
     # OpenAPI docs are only reachable in debug/development mode
     docs_paths = {"/docs", "/openapi.json", "/redoc"}
-    always_exempt = {"/health", "/"}
-    exempt_paths = always_exempt | (docs_paths if settings.debug else set())
+    exempt_paths = _AUTH_EXEMPT_PATHS | (docs_paths if settings.debug else set())
 
     if request.url.path in exempt_paths:
         # In production, docs_paths are NOT in exempt_paths,
@@ -353,48 +353,8 @@ app.include_router(signal_v2_router, prefix="/signals", tags=["signals-v2"])
 from src.api.endpoints.warmup import router as warmup_router, record_startup_time
 app.include_router(warmup_router, tags=["warmup"])
 
-@app.get("/health")
-async def health():
-    pool_ok = db_pool.pool is not None and not db_pool.is_in_memory
-
-    # Agent heartbeats
-    agents_info = {}
-    try:
-        rows = await db_pool.fetch(
-            "SELECT COUNT(*) as cnt FROM ualgo_agent_heartbeat WHERE last_heartbeat > NOW() - INTERVAL '5 minutes'"
-        )
-        alive = rows[0]["cnt"] if rows else 0
-        total_rows = await db_pool.fetch("SELECT COUNT(*) as cnt FROM ualgo_agent_heartbeat")
-        total = total_rows[0]["cnt"] if total_rows else 0
-        agents_info = {"alive": alive, "total": total}
-    except Exception as e:
-        logger.debug("Failed to fetch agent heartbeat: %s", e)
-
-    # Feedback loop status
-    feedback_info = {}
-    try:
-        from src.core.message_bus import message_bus
-        feedback_info = {
-            "registered": len(message_bus._subscribers.get("trade.closed", [])) > 0,
-            "dead_letters": len(message_bus._dead_letters) if hasattr(message_bus, '_dead_letters') else 0,
-        }
-    except Exception as e:
-        logger.debug("Failed to check message bus feedback: %s", e)
-
-    status_code = 200 if pool_ok else 503
-    return JSONResponse(
-        content={
-            "status": "healthy" if pool_ok else "degraded",
-            "service": "ai-engine",
-            "version": "0.2.0",
-            "database": "connected" if pool_ok else ("in-memory" if db_pool.is_in_memory else "disconnected"),
-            "agents": agents_info,
-            "feedback_loop": feedback_info,
-        },
-        status_code=status_code,
-    )
-
-
+# Health, ping, and readiness routes are defined by src.api.endpoints.health.
+# Keep only the legacy /health/ready alias here to avoid duplicate /health registration.
 @app.get("/health/ready")
 async def health_ready():
     from src.services.db import db_pool

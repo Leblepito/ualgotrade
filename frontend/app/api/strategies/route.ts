@@ -2,17 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 120; // Strategy generation / backtest can be slow
 
 /**
  * Proxy /api/strategies requests to the AI Engine's /strategies/* endpoints.
- *
- * GET  /api/strategies                → GET  /strategies
- * GET  /api/strategies?id=xyz         → GET  /strategies/xyz
- * POST /api/strategies?action=generate → POST /strategies/generate
- * POST /api/strategies?action=backtest → POST /strategies/backtest
- * PUT  /api/strategies?id=xyz         → PUT  /strategies/xyz
- * DELETE /api/strategies?id=xyz       → DELETE /strategies/xyz
  */
 
 const AI_ENGINE_URL = process.env.AI_ENGINE_URL || "http://localhost:8000";
@@ -22,6 +15,30 @@ function engineHeaders(): Record<string, string> {
   const h: Record<string, string> = { "Content-Type": "application/json" };
   if (AI_ENGINE_SECRET) h["X-Internal-Secret"] = AI_ENGINE_SECRET;
   return h;
+}
+
+function handleError(e: unknown, target: string) {
+  console.error(`[api/strategies] failed:`, e);
+  const msg = e instanceof Error ? e.message : String(e);
+  const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
+  const isNetwork = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
+
+  if (isTimeout) {
+    return NextResponse.json(
+      { error: "timeout", message: "İşlem zaman aşımına uğradı. Tekrar deneyin.", code: "TIMEOUT" },
+      { status: 504 }
+    );
+  }
+  if (isNetwork) {
+    return NextResponse.json(
+      { error: "unreachable", message: "AI Engine servisine erişilemiyor.", code: "SERVICE_DOWN", target },
+      { status: 503 }
+    );
+  }
+  return NextResponse.json(
+    { error: "unknown", message: "Beklenmeyen hata.", code: "INTERNAL", details: msg },
+    { status: 500 }
+  );
 }
 
 export async function GET(request: NextRequest) {
@@ -43,11 +60,11 @@ export async function GET(request: NextRequest) {
     path = "/strategies";
   }
 
+  const target = `${AI_ENGINE_URL}${path}`;
   try {
-    console.log(`[api/strategies] GET → ${AI_ENGINE_URL}${path}`);
-    const res = await fetch(`${AI_ENGINE_URL}${path}`, {
+    const res = await fetch(target, {
       headers: engineHeaders(),
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(10_000), // Quick lookups: 10s
     });
 
     if (!res.ok) {
@@ -57,14 +74,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const data = await res.json();
-    return NextResponse.json(data);
+    return NextResponse.json(await res.json());
   } catch (e) {
-    console.error(`[api/strategies] GET ${AI_ENGINE_URL}${path} failed:`, e);
-    return NextResponse.json(
-      { error: "AI Engine unreachable", target: `${AI_ENGINE_URL}${path}`, details: String(e) },
-      { status: 503 },
-    );
+    return handleError(e, target);
   }
 }
 
@@ -78,17 +90,17 @@ export async function POST(request: NextRequest) {
   const action = request.nextUrl.searchParams.get("action") || "generate";
 
   let path: string;
-  let timeout = 10_000;
+  let timeout = 120_000; // Default for strategy/backtest: 120s
   switch (action) {
     case "backtest":
       path = "/strategies/backtest";
       break;
     case "indicator-backtest":
       path = "/strategies/indicator-backtest";
-      timeout = 60_000; // Binance data fetch can be slow
       break;
     case "save":
       path = "/strategies";
+      timeout = 10_000;
       break;
     case "generate":
     default:
@@ -96,10 +108,10 @@ export async function POST(request: NextRequest) {
       break;
   }
 
+  const target = `${AI_ENGINE_URL}${path}`;
   try {
     const body = await request.json().catch(() => ({}));
-    console.log(`[api/strategies] POST → ${AI_ENGINE_URL}${path}`);
-    const res = await fetch(`${AI_ENGINE_URL}${path}`, {
+    const res = await fetch(target, {
       method: "POST",
       headers: engineHeaders(),
       body: JSON.stringify(body),
@@ -113,14 +125,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const data = await res.json();
-    return NextResponse.json(data);
+    return NextResponse.json(await res.json());
   } catch (e) {
-    console.error(`[api/strategies] POST ${AI_ENGINE_URL}${path} failed:`, e);
-    return NextResponse.json(
-      { error: "AI Engine unreachable", target: `${AI_ENGINE_URL}${path}`, details: String(e) },
-      { status: 503 },
-    );
+    return handleError(e, target);
   }
 }
 
@@ -137,11 +144,11 @@ export async function PUT(request: NextRequest) {
   }
 
   const path = `/strategies/${id}`;
+  const target = `${AI_ENGINE_URL}${path}`;
 
   try {
     const body = await request.json().catch(() => ({}));
-    console.log(`[api/strategies] PUT → ${AI_ENGINE_URL}${path}`);
-    const res = await fetch(`${AI_ENGINE_URL}${path}`, {
+    const res = await fetch(target, {
       method: "PUT",
       headers: engineHeaders(),
       body: JSON.stringify(body),
@@ -155,14 +162,9 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const data = await res.json();
-    return NextResponse.json(data);
+    return NextResponse.json(await res.json());
   } catch (e) {
-    console.error(`[api/strategies] PUT ${AI_ENGINE_URL}${path} failed:`, e);
-    return NextResponse.json(
-      { error: "AI Engine unreachable", target: `${AI_ENGINE_URL}${path}`, details: String(e) },
-      { status: 503 },
-    );
+    return handleError(e, target);
   }
 }
 
@@ -179,10 +181,10 @@ export async function DELETE(request: NextRequest) {
   }
 
   const path = `/strategies/${id}`;
+  const target = `${AI_ENGINE_URL}${path}`;
 
   try {
-    console.log(`[api/strategies] DELETE → ${AI_ENGINE_URL}${path}`);
-    const res = await fetch(`${AI_ENGINE_URL}${path}`, {
+    const res = await fetch(target, {
       method: "DELETE",
       headers: engineHeaders(),
       signal: AbortSignal.timeout(10_000),
@@ -195,13 +197,8 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    const data = await res.json();
-    return NextResponse.json(data);
+    return NextResponse.json(await res.json());
   } catch (e) {
-    console.error(`[api/strategies] DELETE ${AI_ENGINE_URL}${path} failed:`, e);
-    return NextResponse.json(
-      { error: "AI Engine unreachable", target: `${AI_ENGINE_URL}${path}`, details: String(e) },
-      { status: 503 },
-    );
+    return handleError(e, target);
   }
 }

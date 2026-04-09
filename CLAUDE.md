@@ -7,7 +7,7 @@ u2Algo is an AI-powered crypto trading platform where users write prompts to gen
 - **Frontend**: Next.js 16 + React 19 + TypeScript + Tailwind 4 (`frontend/`)
 - **Backend**: .NET 9 + C# + PostgreSQL 15 (`backend/`)
 - **AI Engine**: Python 3.12 + FastAPI (`ai-engine/`) — trading bots, signals, AI strategy generation
-- **Database**: PostgreSQL with 59 migrations (`database/postgres/`)
+- **Database**: PostgreSQL 15 with 64 migrations (`database/postgres/`)
 
 ## Deploy
 - Platform: **Hibrit — Frontend → Vercel (fra1), Backend + AI Engine → Railway**
@@ -46,17 +46,22 @@ u2Algo is an AI-powered crypto trading platform where users write prompts to gen
 | `/signals` | SignalsClient | AI consensus signals with filters |
 | `/strategies` | StrategiesClient | Strategy builder (prompt → AI code → deploy) |
 | `/swarm` | SwarmClient | AI agent swarm dashboard |
+| `/trading` | TradingHub | Unified trading command center (NEW — PR #42) |
 
-### API Routes — `app/api/` (7 BFF proxy endpoints)
+### API Routes — `app/api/`
 | Route | Purpose |
 |-------|---------|
 | `/api/[...proxy]` | Catch-all → .NET backend |
 | `/api/binance` | Multi-mirror Binance REST proxy (price, klines, exchangeInfo, tickers) |
 | `/api/bot` | AI Engine → bot status, start/stop, scan |
 | `/api/chat` | Claude + Gemini AI chat |
+| `/api/cockpit` | Trading command center (NEW) |
+| `/api/copy-trade` | Copy trading features (NEW) |
+| `/api/signals-v2` | Enhanced signal endpoints (NEW) |
 | `/api/smc-scanner` | AI Engine → SMC scanner |
 | `/api/strategies` | AI Engine → strategy CRUD + generate + backtest |
 | `/api/swarm` | AI Engine → swarm signals, status |
+| `/api/trading` | Trading Hub unified endpoints (NEW) |
 
 ### Components
 | Directory | Key Components |
@@ -118,7 +123,7 @@ u2Algo is an AI-powered crypto trading platform where users write prompts to gen
 ### Middleware Pipeline
 `ExceptionHandlerMiddleware` → `SecurityHeadersMiddleware` → `CsrfMiddleware` → `AuditMiddleware`
 
-### Database: 59 Migrations (001-059)
+### Database: 64 Migrations (001-064)
 auth, payments, backtests, alerts, agent swarm, portfolio, strategies, order tracking, 2FA, audit log, kill switch, marketplace, notification preferences
 
 ---

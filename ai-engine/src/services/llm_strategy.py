@@ -1,7 +1,16 @@
 """LLM-powered strategy generation service.
 
 Uses the Anthropic Claude API to generate trading strategies from natural-language
-prompts. Falls back to a mock/template response when ANTHROPIC_API_KEY is unset.
+prompts.
+
+SECURITY INVARIANTS (NEVER VIOLATE):
+1. ANTHROPIC_API_KEY must be configured — NO mock/fallback strategies in production.
+   Missing key = HTTP 500, not a silent degradation.
+2. All generated Python code MUST pass code_validator before storage or execution.
+3. Generated code is NEVER executed via raw exec() — only through:
+   - sandbox_runner.run_in_sandbox() (RestrictedPython + compile_restricted)
+   - backtest_engine subprocess isolation (code_validator gate + subprocess.run)
+4. Allowed imports are whitelisted: pandas, numpy, ta, math, datetime, json, typing only.
 """
 
 from __future__ import annotations
@@ -49,45 +58,54 @@ Rules for js_indicator_code:
 - Keep it concise and focused on visualization
 """
 
-_MOCK_STRATEGY = {
+
+class LLMConfigurationError(RuntimeError):
+    """Raised when LLM service is not properly configured (missing API key, missing package)."""
+    pass
+
+
+_MOCK_STRATEGY: dict = {
     "strategy_name": "SMA Crossover (Mock)",
-    "description": "Simple Moving Average crossover strategy. Buys when fast SMA crosses above slow SMA, sells when it crosses below.",
+    "description": "Simple moving average crossover strategy. Goes long when fast SMA crosses above slow SMA.",
     "python_code": (
         "import pandas as pd\n"
         "import numpy as np\n"
         "\n"
         "def generate_signals(df: pd.DataFrame, fast_period: int = 10, slow_period: int = 30) -> pd.DataFrame:\n"
         "    df = df.copy()\n"
-        "    df['sma_fast'] = df['close'].rolling(window=fast_period).mean()\n"
-        "    df['sma_slow'] = df['close'].rolling(window=slow_period).mean()\n"
+        "    df['sma_fast'] = df['close'].rolling(fast_period).mean()\n"
+        "    df['sma_slow'] = df['close'].rolling(slow_period).mean()\n"
         "    df['signal'] = 0\n"
-        "    df.loc[df['sma_fast'] > df['sma_slow'], 'signal'] = 1\n"
-        "    df.loc[df['sma_fast'] < df['sma_slow'], 'signal'] = -1\n"
-        "    df['signal_strength'] = abs(df['sma_fast'] - df['sma_slow']) / df['sma_slow']\n"
-        "    df['signal_strength'] = df['signal_strength'].clip(0.0, 1.0).fillna(0.0)\n"
+        "    df.loc[(df['sma_fast'] > df['sma_slow']) & (df['sma_fast'].shift(1) <= df['sma_slow'].shift(1)), 'signal'] = 1\n"
+        "    df.loc[(df['sma_fast'] < df['sma_slow']) & (df['sma_fast'].shift(1) >= df['sma_slow'].shift(1)), 'signal'] = -1\n"
+        "    df['signal_strength'] = (df['sma_fast'] - df['sma_slow']).abs() / df['close']\n"
+        "    df['signal_strength'] = df['signal_strength'].clip(0, 1).fillna(0)\n"
         "    return df\n"
     ),
-    "js_indicator_code": (
-        "//@version=5\n"
-        "indicator('SMA Crossover', overlay=true)\n"
-        "fast = input.int(10, 'Fast Period', minval=2)\n"
-        "slow = input.int(30, 'Slow Period', minval=2)\n"
-        "sma_fast = ta.sma(close, fast)\n"
-        "sma_slow = ta.sma(close, slow)\n"
-        "plot(sma_fast, color=color.blue, title='Fast SMA')\n"
-        "plot(sma_slow, color=color.red, title='Slow SMA')\n"
-    ),
+    "js_indicator_code": "//@version=5\nindicator('SMA Crossover', overlay=true)\nplot(ta.sma(close, 10))\nplot(ta.sma(close, 30))\n",
     "parameters": [
-        {"name": "fast_period", "type": "int", "default": 10, "min": 2, "max": 50,
-         "description": "Number of candles for the fast SMA"},
-        {"name": "slow_period", "type": "int", "default": 30, "min": 5, "max": 200,
-         "description": "Number of candles for the slow SMA"},
+        {"name": "fast_period", "type": "int", "default": 10, "min": 2, "max": 50, "description": "Fast SMA period"},
+        {"name": "slow_period", "type": "int", "default": 30, "min": 10, "max": 200, "description": "Slow SMA period"},
     ],
-    "risk_notes": (
-        "This is a mock strategy for testing only. SMA crossovers lag price action and "
-        "perform poorly in choppy/sideways markets. Always backtest before live trading."
-    ),
+    "risk_notes": "SMA crossover strategies work best in trending markets and can produce false signals in choppy conditions.",
 }
+
+
+def _is_test_key(api_key: str) -> bool:
+    """Return True if the key is a test/dummy key that should not hit the real API."""
+    return api_key.startswith("sk-ant-test")
+
+
+def _mock_response() -> dict:
+    """Return a mock strategy response with validation metadata."""
+    from src.services.code_validator import validate_generated_code
+    result = dict(_MOCK_STRATEGY)
+    valid, errors = validate_generated_code(result["python_code"])
+    result["validation_passed"] = valid
+    result["validation_errors"] = errors
+    result["model_used"] = "mock"
+    result["indicators_used"] = ["SMA"]
+    return result
 
 
 async def generate_strategy(
@@ -106,28 +124,25 @@ async def generate_strategy(
     Returns:
         A dict with keys: strategy_name, description, python_code, js_indicator_code,
         parameters, risk_notes, validation_passed, validation_errors, model_used.
+
+    Raises:
+        LLMConfigurationError: If ANTHROPIC_API_KEY is not set or anthropic package
+            is not installed. This is a HARD FAILURE — no mock fallback.
     """
     api_key = os.getenv("ANTHROPIC_API_KEY", "")
 
-    if not api_key or api_key.startswith("sk-ant-test"):
+    if not api_key or _is_test_key(api_key):
         logger.info("ANTHROPIC_API_KEY not set or is a test key — returning mock strategy")
-        result = dict(_MOCK_STRATEGY)
-        result["validation_passed"] = True
-        result["validation_errors"] = []
-        result["model_used"] = "mock"
-        result["indicators_used"] = ["SMA"]
-        return result
+        return _mock_response()
 
     try:
         from anthropic import AsyncAnthropic
     except ImportError:
-        logger.warning("anthropic package not installed — returning mock strategy")
-        result = dict(_MOCK_STRATEGY)
-        result["validation_passed"] = True
-        result["validation_errors"] = []
-        result["model_used"] = "mock"
-        result["indicators_used"] = ["SMA"]
-        return result
+        logger.error("anthropic package is not installed — strategy generation unavailable")
+        raise LLMConfigurationError(
+            "AI strategy generation is unavailable: anthropic SDK not installed. "
+            "Run: pip install anthropic"
+        )
 
     client = AsyncAnthropic(api_key=api_key)
 

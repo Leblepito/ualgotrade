@@ -79,9 +79,17 @@ class Settings(BaseSettings):
 
 import os as _os
 
+
+def _get_ai_engine_secret() -> str:
+    """Support both legacy and current env var names for internal auth."""
+    return _os.getenv("U2ALGO_AI_ENGINE_SECRET") or _os.getenv("AI_ENGINE_SECRET") or ""
+
 # Railway: prefer private endpoint (no egress fees) over public DATABASE_URL
 _raw_db = _os.getenv("DATABASE_PRIVATE_URL") or _os.getenv("DATABASE_URL") or _os.getenv("U2ALGO_DATABASE_URL", "")
 settings = Settings()
+_raw_secret = _get_ai_engine_secret()
+if _raw_secret:
+    settings.ai_engine_secret = _raw_secret
 if _raw_db and not settings.database_url.startswith("postgresql"):
     settings.database_url = _raw_db
 elif _raw_db and settings.database_url == "postgresql://postgres:postgres@localhost:5432/ukeytr":

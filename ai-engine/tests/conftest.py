@@ -17,6 +17,10 @@ def _bypass_auth(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-dummy")
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
 
+    # Patch settings directly to ensure middleware sees the empty secret
+    from src.config import settings
+    monkeypatch.setattr(settings, "ai_engine_secret", "")
+
 
 @pytest.fixture
 def mock_db():
