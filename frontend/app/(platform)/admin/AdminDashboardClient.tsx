@@ -47,8 +47,8 @@ const RECENT_SIGNUPS: RecentSignup[] = [
 function PlanBadge({ plan }: { plan: "Free" | "Pro" | "Premium" }) {
   const styles: Record<string, string> = {
     Free: "border-slate-500/30 text-slate-400 bg-slate-500/10",
-    Pro: "border-[#00f0ff]/30 text-[#00f0ff] bg-[#00f0ff]/10",
-    Premium: "border-[#ffaa00]/30 text-[#ffaa00] bg-[#ffaa00]/10",
+    Pro: "border-[var(--u2-hero-accent)]/30 text-[var(--u2-hero-accent)] bg-[var(--u2-hero-accent)]/10",
+    Premium: "border-[var(--u2-trade-neutral)]/30 text-[var(--u2-trade-neutral)] bg-[var(--u2-trade-neutral)]/10",
   };
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${styles[plan]}`}>
@@ -66,8 +66,7 @@ export default function AdminDashboardClient() {
     new Date().toLocaleDateString("en-US", {
       weekday: "long",
       year: "numeric",
-      month: "long",
-      day: "numeric",
+      month: "long", day: "numeric",
     })
   );
 
@@ -75,8 +74,8 @@ export default function AdminDashboardClient() {
     <div className="p-6 lg:p-8 max-w-7xl mx-auto space-y-8">
       {/* Header */}
       <div>
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] px-3 py-1 text-[11px] font-semibold text-[#00f0ff] mb-3">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
+        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--u2-hero-accent)]/20 bg-[var(--u2-hero-accent)]/[0.03] px-3 py-1 text-[11px] font-semibold text-[var(--u2-hero-accent)] mb-3">
+          <span className="h-1.5 w-1.5 rounded-full bg-[var(--u2-hero-accent)] animate-pulse" />
           {t("admin_panel")}
         </div>
         <h1 className="text-2xl font-bold font-display text-white mb-1">
@@ -96,7 +95,7 @@ export default function AdminDashboardClient() {
           changePercent={7.7}
           sparklineData={sparkUsers}
           icon={Users}
-          accentColor="#00f0ff"
+          accentColor="var(--u2-hero-accent)"
         />
         <AdminKPICard
           title={t("admin_monthly_revenue")}
@@ -105,7 +104,7 @@ export default function AdminDashboardClient() {
           changePercent={12.3}
           sparklineData={sparkRevenue}
           icon={DollarSign}
-          accentColor="#00ff88"
+          accentColor="var(--u2-trade-bullish)"
         />
         <AdminKPICard
           title={t("admin_active_bots_count")}
@@ -114,7 +113,7 @@ export default function AdminDashboardClient() {
           changePercent={10.7}
           sparklineData={sparkBots}
           icon={Bot}
-          accentColor="#ffaa00"
+          accentColor="var(--u2-trade-neutral)"
         />
         <AdminKPICard
           title={t("admin_signals_today")}
@@ -137,7 +136,7 @@ export default function AdminDashboardClient() {
       <div className={cn(tw.card, "overflow-hidden")}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
           <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#00f0ff]/60" />
+            <Users className={cn("w-4 h-4", tw.accent, "opacity-60")} />
             <h3 className="text-sm font-bold text-white">{t("admin_recent_signups")}</h3>
           </div>
           <span className="text-[11px] text-slate-500">{t("admin_last_registrations")}</span>
