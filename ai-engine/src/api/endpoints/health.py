@@ -6,8 +6,10 @@ from typing import Any
 
 import structlog
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 
 from src.services.db import db_pool
+from src.tasks.scheduler import get_scheduler
 
 logger = structlog.get_logger()
 router = APIRouter()
@@ -50,38 +52,35 @@ async def check_binance() -> bool:
 
 
 def check_signal_engine_status() -> bool:
-    """Return True when the signal engine heartbeat is recent (<= 5 min old)."""
+    """Return True when the signal engine singleton and its scheduled jobs exist."""
     try:
-        from src.services.bot.orchestrator import get_last_scan_time  # type: ignore
+        from src.services.signal_engine import TIMEFRAMES, signal_engine
 
-        last = get_last_scan_time()
-        if last is None:
+        if signal_engine is None:
             return False
-        age = (datetime.now(timezone.utc) - last).total_seconds()
-        return age <= 300
+        scheduler = get_scheduler()
+        if scheduler is None or not scheduler.running:
+            return False
+        job_ids = {job.id for job in scheduler.get_jobs()}
+        expected_job_ids = {f"signal_{timeframe}" for timeframe in TIMEFRAMES}
+        return expected_job_ids.issubset(job_ids)
     except Exception as exc:
-        # Not imported / not started — treat as degraded but don't crash
         logger.debug("signal_engine check skipped: %s", exc)
         return False
 
 
 def check_prediction_resolver_status() -> bool:
-    """Prediction resolver removed -- always returns False."""
-    return False
+    """Prediction resolver health follows the real scheduler/signal-engine state."""
+    return check_signal_engine_status()
 
 
 def check_scheduler_status() -> bool:
     """Return True when APScheduler (if used) reports at least one running job."""
     try:
-        from apscheduler.schedulers.asyncio import AsyncIOScheduler  # type: ignore
-
-        # The scheduler instance is typically held in main.py as a module global
-        import src.main as app_main  # type: ignore
-
-        sched: AsyncIOScheduler | None = getattr(app_main, "scheduler", None)
-        if sched is None:
+        scheduler = get_scheduler()
+        if scheduler is None:
             return False
-        return sched.running
+        return scheduler.running
     except Exception as exc:
         logger.debug("scheduler check skipped: %s", exc)
         return False
@@ -124,7 +123,10 @@ async def readiness() -> dict[str, Any]:
     if db_ok:
         return {"ready": True, "database": "ok"}
     logger.warning("readiness_check_failed", database="unavailable")
-    return {"ready": False, "database": "unavailable"}
+    return JSONResponse(
+        status_code=503,
+        content={"ready": False, "database": "unavailable"},
+    )
 
 
 @router.get("/health")

@@ -12,46 +12,53 @@ logger = logging.getLogger(__name__)
 _scheduler: AsyncIOScheduler | None = None
 
 
-def start_scheduler():
-    """Initialize and start the APScheduler."""
-    global _scheduler
-    _scheduler = AsyncIOScheduler()
+def get_scheduler() -> AsyncIOScheduler | None:
+    """Return the module-level APScheduler instance, if initialized."""
+    return _scheduler
+
+
+def _register_jobs(scheduler: AsyncIOScheduler) -> None:
+    """Populate the scheduler with the standard recurring jobs."""
 
     # Alpha Scout + Technical Analyst: scan every 60s
-    _scheduler.add_job(
+    scheduler.add_job(
         _run_scan_cycle,
         "interval",
         seconds=settings.scan_interval_seconds,
         id="scan_cycle",
         name="Agent Scan Cycle",
+        replace_existing=True,
     )
 
     # Risk Sentinel: check every 5s
-    _scheduler.add_job(
+    scheduler.add_job(
         _run_risk_check,
         "interval",
         seconds=settings.risk_check_interval_seconds,
         id="risk_check",
         name="Risk Check",
+        replace_existing=True,
     )
 
     # Quant Lab: nightly optimization at 00:00 UTC
-    _scheduler.add_job(
+    scheduler.add_job(
         _run_optimization,
         "cron",
         hour=0,
         minute=0,
         id="nightly_optimization",
         name="Nightly Optimization",
+        replace_existing=True,
     )
 
     # Agent heartbeat: every 30s
-    _scheduler.add_job(
+    scheduler.add_job(
         _run_heartbeats,
         "interval",
         seconds=30,
         id="heartbeats",
         name="Agent Heartbeats",
+        replace_existing=True,
     )
 
     # ------------------------------------------------------------------
@@ -62,75 +69,109 @@ def start_scheduler():
     # ------------------------------------------------------------------
 
     # 1-minute bars: fire 2 s after every minute boundary
-    _scheduler.add_job(
+    scheduler.add_job(
         _check_1m_signals,
         CronTrigger(minute="*", second=2),
         id="signal_1m",
         name="Signal Check 1m",
         max_instances=1,
         coalesce=True,
+        replace_existing=True,
     )
 
     # 5-minute bars: fire 3 s after every 5-minute mark
-    _scheduler.add_job(
+    scheduler.add_job(
         _check_5m_signals,
         CronTrigger(minute="0,5,10,15,20,25,30,35,40,45,50,55", second=3),
         id="signal_5m",
         name="Signal Check 5m",
         max_instances=1,
         coalesce=True,
+        replace_existing=True,
     )
 
     # 15-minute bars: fire 4 s after every 15-minute mark
-    _scheduler.add_job(
+    scheduler.add_job(
         _check_15m_signals,
         CronTrigger(minute="0,15,30,45", second=4),
         id="signal_15m",
         name="Signal Check 15m",
         max_instances=1,
         coalesce=True,
+        replace_existing=True,
     )
 
     # 1-hour bars: fire at minute=1 of every hour
-    _scheduler.add_job(
+    scheduler.add_job(
         _check_1h_signals,
         CronTrigger(minute=1),
         id="signal_1h",
         name="Signal Check 1h",
         max_instances=1,
         coalesce=True,
+        replace_existing=True,
     )
 
     # 4-hour bars: fire at minute=2 of every 4-hour mark
-    _scheduler.add_job(
+    scheduler.add_job(
         _check_4h_signals,
         CronTrigger(hour="0,4,8,12,16,20", minute=2),
         id="signal_4h",
         name="Signal Check 4h",
         max_instances=1,
         coalesce=True,
+        replace_existing=True,
     )
 
     # Daily bars: fire at 00:03 UTC
-    _scheduler.add_job(
+    scheduler.add_job(
         _check_1d_signals,
         CronTrigger(hour=0, minute=3),
         id="signal_1d",
         name="Signal Check 1d",
         max_instances=1,
         coalesce=True,
+        replace_existing=True,
     )
+
+
+def _build_scheduler() -> AsyncIOScheduler:
+    """Create a fresh scheduler instance with the standard job set."""
+    scheduler = AsyncIOScheduler()
+    _register_jobs(scheduler)
+    return scheduler
+
+
+def start_scheduler() -> AsyncIOScheduler:
+    """Initialize and start the APScheduler exactly once per process."""
+    global _scheduler
+    if _scheduler is not None:
+        if _scheduler.running:
+            logger.info("Scheduler already running; skipping start")
+            return _scheduler
+        try:
+            _scheduler.start()
+            logger.info("Scheduler resumed")
+            return _scheduler
+        except Exception as exc:
+            logger.warning("Scheduler restart failed; recreating instance: %s", exc)
+
+    _scheduler = _build_scheduler()
 
     _scheduler.start()
     logger.info("Scheduler started with all jobs (including signal engine)")
+    return _scheduler
 
 
 def stop_scheduler():
     """Shut down the scheduler."""
     global _scheduler
     if _scheduler:
-        _scheduler.shutdown()
-        _scheduler = None
+        try:
+            if _scheduler.running:
+                _scheduler.shutdown()
+        finally:
+            _scheduler = None
         logger.info("Scheduler stopped")
 
 

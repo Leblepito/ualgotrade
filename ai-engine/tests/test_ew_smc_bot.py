@@ -78,6 +78,8 @@ def bot(mock_trading_client):
     # Wire up order_placer (normally done in __init__ but we set client after)
     from src.services.bot.order_placer import OrderPlacer
     bot._order_placer = OrderPlacer(mock_trading_client)
+    # Disable order gateway so all order calls go through _trading_client (mock)
+    bot._order_gateway = None
     # Disable DB + Telegram
     bot._save_trade_to_db = AsyncMock()
     return bot
