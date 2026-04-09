@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 120; // Backtests can be slow
 
 const AI_ENGINE_URL = process.env.AI_ENGINE_URL || "http://localhost:8000";
 const AI_ENGINE_SECRET = process.env.AI_ENGINE_SECRET || "";
@@ -11,6 +11,30 @@ function engineHeaders(): Record<string, string> {
   const h: Record<string, string> = { "Content-Type": "application/json" };
   if (AI_ENGINE_SECRET) h["X-Internal-Secret"] = AI_ENGINE_SECRET;
   return h;
+}
+
+function handleError(e: unknown, target: string) {
+  console.error(`[api/smc-scanner] failed:`, e);
+  const msg = e instanceof Error ? e.message : String(e);
+  const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
+  const isNetwork = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
+
+  if (isTimeout) {
+    return NextResponse.json(
+      { error: "timeout", message: "İşlem zaman aşımına uğradı. Tekrar deneyin.", code: "TIMEOUT" },
+      { status: 504 }
+    );
+  }
+  if (isNetwork) {
+    return NextResponse.json(
+      { error: "unreachable", message: "AI Engine servisine erişilemiyor.", code: "SERVICE_DOWN", target },
+      { status: 503 }
+    );
+  }
+  return NextResponse.json(
+    { error: "unknown", message: "Beklenmeyen hata.", code: "INTERNAL", details: msg },
+    { status: 500 }
+  );
 }
 
 export async function GET(request: NextRequest) {
@@ -63,28 +87,18 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  const target = `${AI_ENGINE_URL}${path}`;
   try {
-    const res = await fetch(`${AI_ENGINE_URL}${path}`, {
+    const res = await fetch(target, {
       headers: engineHeaders(),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(60_000), // SMC scanner: 60s
     });
     if (!res.ok) {
-      return NextResponse.json({ error: `AI Engine ${res.status}` }, { status: res.status });
+      return NextResponse.json({ error: `AI Engine returned ${res.status}` }, { status: res.status });
     }
     return NextResponse.json(await res.json());
-  } catch (e: unknown) {
-    console.error(`[api/smc-scanner] Failed:`, e);
-    const msg = e instanceof Error ? e.message : String(e);
-    const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
-    const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
-    return NextResponse.json(
-      {
-        error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
-        message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
-        code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
-      },
-      { status: isTimeout ? 504 : 503 },
-    );
+  } catch (e) {
+    return handleError(e, target);
   }
 }
 
@@ -95,29 +109,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
+  const path = "/smc/backtest";
   try {
     const body = await request.json().catch(() => ({}));
     const p = new URLSearchParams(body as Record<string, string>);
-    const res = await fetch(`${AI_ENGINE_URL}/smc/backtest?${p}`, {
+    const target = `${AI_ENGINE_URL}${path}?${p}`;
+    const res = await fetch(target, {
       method: "POST",
       headers: engineHeaders(),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(120_000), // Backtest: 120s
     });
     if (!res.ok) {
-      return NextResponse.json({ error: `AI Engine ${res.status}` }, { status: res.status });
+      return NextResponse.json({ error: `AI Engine returned ${res.status}` }, { status: res.status });
     }
     return NextResponse.json(await res.json());
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e);
-    const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
-    const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
-    return NextResponse.json(
-      {
-        error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
-        message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
-        code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
-      },
-      { status: isTimeout ? 504 : 503 },
-    );
+    return handleError(e, `${AI_ENGINE_URL}${path}`);
   }
 }

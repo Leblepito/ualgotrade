@@ -7,14 +7,14 @@ import { fetcher, postApi } from "@/lib/fetcher";
 import { BotGrid } from "@/components/BotGrid";
 import BotDashboard from "./BotDashboard";
 import HedgeBotDetail from "@/components/HedgeBotDetail";
-// Card components available for future use
-// import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { DrawdownGauge } from "@/components/trading/RiskGauge";
 import Link from "next/link";
 import { useI18n } from "@/lib/i18n/context";
 import { tw } from "@/lib/design-tokens";
 import { cn } from "@/lib/cn";
+import { CardSkeleton } from "@/components/ui/CardSkeleton";
+import { ErrorFallback } from "@/components/ui/ErrorFallback";
 
 interface AIBot {
   id: string;
@@ -33,28 +33,33 @@ function AIBotsTab() {
   const [bots, setBots] = useState<AIBot[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setError(null);
     fetcher<{ bots?: AIBot[] }>("/api/bot-deploy/bots")
       .then((d) => setBots(d.bots || []))
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load bots"))
       .finally(() => setLoading(false));
-  }, []);
+  }, [retryCount]);
 
   if (loading) {
     return (
-      <div className="py-12 text-center">
-        <div className="h-5 w-5 mx-auto border-2 border-[#00f0ff]/40 border-t-[#00f0ff] rounded-full animate-spin mb-3" />
-        <span className="text-[10px] text-slate-400">{t("bot_loading")}</span>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <CardSkeleton className="h-[100px]" />
+        <CardSkeleton className="h-[100px]" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="py-12 text-center">
-        <p className="text-xs text-[#ff3366] mb-2">{error}</p>
-      </div>
+      <ErrorFallback
+        message={error}
+        onRetry={() => setRetryCount(prev => prev + 1)}
+        className="py-12"
+      />
     );
   }
 
@@ -78,8 +83,8 @@ function AIBotsTab() {
   return (
     <div className="grid sm:grid-cols-2 gap-3">
       {bots.map((bot) => {
-        const pnlColor = bot.total_pnl >= 0 ? "text-[#00ff88]" : "text-[#ff3366]";
-        const statusDot = bot.status === "running" ? "bg-[#00ff88]" : bot.status === "paused" ? "bg-[#ffaa00]" : "bg-[#ff3366]";
+        const pnlColor = bot.total_pnl >= 0 ? "text-[var(--u2-trade-bullish)]" : "text-[var(--u2-trade-bearish)]";
+        const statusDot = bot.status === "running" ? "bg-[var(--u2-trade-bullish)]" : bot.status === "paused" ? "bg-[var(--u2-trade-neutral)]" : "bg-[var(--u2-trade-bearish)]";
         const statusPulse = bot.status === "running";
         return (
           <Link
@@ -91,7 +96,7 @@ function AIBotsTab() {
               <span className="text-xs font-bold text-white">{bot.name || "AI Bot"}</span>
               <div className="flex items-center gap-1.5">
                 {bot.is_paper && (
-                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#ffaa00]/10 text-[#ffaa00] border border-[#ffaa00]/20 font-bold">PAPER</span>
+                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--u2-trade-neutral)]/10 text-[var(--u2-trade-neutral)] border border-[var(--u2-trade-neutral)]/20 font-bold">PAPER</span>
                 )}
                 <span className="relative flex h-2 w-2">
                   {statusPulse && <span className={`absolute inset-0 rounded-full ${statusDot} animate-ping opacity-40`} />}
@@ -122,11 +127,9 @@ function EmergencyStopButton() {
   const handleClick = useCallback(async () => {
     if (confirmStep === 0) {
       setConfirmStep(1);
-      // Auto-reset after 3 seconds
       setTimeout(() => setConfirmStep(0), 3000);
       return;
     }
-    // Second click: execute emergency stop
     setStopping(true);
     try {
       await postApi("/api/bot?action=emergency-stop", {});
@@ -145,14 +148,14 @@ function EmergencyStopButton() {
       disabled={stopping}
       className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-150 ${
         confirmStep === 1
-          ? "bg-[#ff3366]/20 border-2 border-[#ff3366]/60 text-[#ff3366] animate-pulse"
-          : "bg-[#ff3366]/10 border border-[#ff3366]/30 text-[#ff3366] hover:bg-[#ff3366]/20"
+          ? "bg-[var(--u2-trade-bearish)]/20 border-2 border-[var(--u2-trade-bearish)]/60 text-[var(--u2-trade-bearish)] animate-pulse"
+          : "bg-[var(--u2-trade-bearish)]/10 border border-[var(--u2-trade-bearish)]/30 text-[var(--u2-trade-bearish)] hover:bg-[var(--u2-trade-bearish)]/20"
       } disabled:opacity-50`}
       aria-live="assertive"
     >
       {stopping ? (
         <span className="flex items-center gap-2">
-          <span className="h-3 w-3 border-2 border-[#ff3366]/40 border-t-[#ff3366] rounded-full animate-spin" />
+          <span className="h-3 w-3 border-2 border-[var(--u2-trade-bearish)]/40 border-t-[var(--u2-trade-bearish)] rounded-full animate-spin" />
           {t("bot_stopping")}
         </span>
       ) : confirmStep === 1 ? (
@@ -192,7 +195,7 @@ export default function BotPageClient() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-4">
             <h1 className="text-xl font-bold text-white tracking-tight font-display">
-              Bot <span className="text-[#00f0ff]">{t("bot_command_center")}</span>
+              Bot <span className={tw.accent}>{t("bot_command_center")}</span>
             </h1>
             <Badge
               variant="outline"
@@ -214,7 +217,7 @@ export default function BotPageClient() {
             onClick={() => setActiveTab("system")}
             className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all duration-150 ${
               activeTab === "system"
-                ? "bg-[#00f0ff]/15 text-[#00f0ff]"
+                ? "bg-[var(--u2-hero-accent)]/15 text-[var(--u2-hero-accent)]"
                 : "text-slate-500 hover:text-slate-300"
             }`}
           >
@@ -225,7 +228,7 @@ export default function BotPageClient() {
             onClick={() => setActiveTab("ai")}
             className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all duration-150 ${
               activeTab === "ai"
-                ? "bg-[#00f0ff]/15 text-[#00f0ff]"
+                ? "bg-[var(--u2-hero-accent)]/15 text-[var(--u2-hero-accent)]"
                 : "text-slate-500 hover:text-slate-300"
             }`}
           >
@@ -271,7 +274,7 @@ export default function BotPageClient() {
                 </h2>
                 <span className={`text-[9px] font-bold px-2 py-0.5 rounded ${
                   botStatus === "active"
-                    ? "bg-[#00ff88]/10 text-[#00ff88] border border-[#00ff88]/20"
+                    ? "bg-[var(--u2-trade-bullish)]/10 text-[var(--u2-trade-bullish)] border border-[var(--u2-trade-bullish)]/20"
                     : "bg-white/[0.03] text-slate-500 border border-white/[0.06]"
                 }`}>
                   {botStatus === "active" ? "Aktif" : "Pasif"}
