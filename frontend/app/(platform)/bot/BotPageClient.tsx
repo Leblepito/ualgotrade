@@ -13,6 +13,8 @@ import Link from "next/link";
 import { useI18n } from "@/lib/i18n/context";
 import { tw } from "@/lib/design-tokens";
 import { cn } from "@/lib/cn";
+import { CardSkeleton } from "@/components/ui/CardSkeleton";
+import { ErrorFallback } from "@/components/ui/ErrorFallback";
 
 interface AIBot {
   id: string;
@@ -31,28 +33,33 @@ function AIBotsTab() {
   const [bots, setBots] = useState<AIBot[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setError(null);
     fetcher<{ bots?: AIBot[] }>("/api/bot-deploy/bots")
       .then((d) => setBots(d.bots || []))
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load bots"))
       .finally(() => setLoading(false));
-  }, []);
+  }, [retryCount]);
 
   if (loading) {
     return (
-      <div className="py-12 text-center">
-        <div className="h-5 w-5 mx-auto border-2 border-[var(--u2-hero-accent)]/40 border-t-[var(--u2-hero-accent)] rounded-full animate-spin mb-3" />
-        <span className="text-[10px] text-slate-400">{t("bot_loading")}</span>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <CardSkeleton className="h-[100px]" />
+        <CardSkeleton className="h-[100px]" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="py-12 text-center">
-        <p className="text-xs text-[var(--u2-trade-bearish)] mb-2">{error}</p>
-      </div>
+      <ErrorFallback
+        message={error}
+        onRetry={() => setRetryCount(prev => prev + 1)}
+        className="py-12"
+      />
     );
   }
 
