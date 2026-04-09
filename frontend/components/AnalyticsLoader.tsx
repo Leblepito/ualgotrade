@@ -2,6 +2,7 @@
 import Script from "next/script";
 import { useState, useEffect } from "react";
 import { hasConsent } from "@/lib/analytics";
+import { Analytics } from "@vercel/analytics/react";
 
 export function AnalyticsLoader() {
   const [consentGiven, setConsentGiven] = useState(false);
@@ -48,6 +49,7 @@ export function AnalyticsLoader() {
           `}
         </Script>
       )}
+      <Analytics />
     </>
   );
 }
