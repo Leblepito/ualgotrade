@@ -14,13 +14,13 @@ export function AnalyticsLoader() {
     return () => window.removeEventListener("storage", handler);
   }, []);
 
-  if (!consentGiven) return null;
-
   const ga4Id = process.env.NEXT_PUBLIC_GA4_ID;
   const clarityId = process.env.NEXT_PUBLIC_CLARITY_ID;
 
   return (
     <>
+      {!consentGiven ? null : (
+        <>
       {ga4Id && (
         <>
           <Script
@@ -47,6 +47,8 @@ export function AnalyticsLoader() {
             })(window,document,"clarity","script","${clarityId}");
           `}
         </Script>
+      )}
+        </>
       )}
     </>
   );

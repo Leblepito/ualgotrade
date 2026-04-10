@@ -1,3 +1,5 @@
+> **ARCHIVED** — Bu belge artık geçersizdir. Vercel hesabı kapatılmış, tüm servisler Railway'e taşınmıştır (2026-04-10).
+
 # U2Algo Vercel Migration — Implementation Plan
 
 > **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
