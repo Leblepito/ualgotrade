@@ -181,20 +181,32 @@ export async function fetchAlgoOrders(): Promise<AlgoOrder[]> {
   }
 }
 
-export async function startBot(config: StartBotConfig): Promise<boolean> {
+export async function startBot(config: StartBotConfig): Promise<{ ok: boolean; error?: string }> {
   try {
     await postApi("/api/bot?action=start", config);
-    return true;
-  } catch {
-    return false;
+    return { ok: true };
+  } catch (e) {
+    const err = e as { status?: number; message?: string };
+    if (err.status === 403) {
+      return { ok: false, error: "Admin permission required to start bot. Contact admin." };
+    }
+    if (err.status === 503) {
+      return { ok: false, error: "AI Engine is offline. Check Railway deployment." };
+    }
+    return { ok: false, error: err.message || "Failed to start bot" };
   }
 }
 
-export async function stopBot(): Promise<Record<string, unknown> | null> {
+export async function stopBot(): Promise<{ ok: boolean; data?: Record<string, unknown>; error?: string }> {
   try {
-    return await postApi<Record<string, unknown>>("/api/bot?action=stop", {});
-  } catch {
-    return null;
+    const data = await postApi<Record<string, unknown>>("/api/bot?action=stop", {});
+    return { ok: true, data };
+  } catch (e) {
+    const err = e as { status?: number; message?: string };
+    if (err.status === 403) {
+      return { ok: false, error: "Admin permission required to stop bot." };
+    }
+    return { ok: false, error: err.message || "Failed to stop bot" };
   }
 }
 
