@@ -66,11 +66,17 @@ class MessageBus:
 
     async def publish(
         self,
-        message: AgentMessage,
+        message: AgentMessage | str,
+        payload: dict[str, Any] | None = None,
         throttle_key: str | None = None,
         throttle_seconds: float = 0,
     ):
-        """Publish a message to all subscribers of its topic."""
+        """Publish a message to all subscribers of its topic.
+
+        Accepts either an AgentMessage or a (topic_str, payload_dict) shorthand.
+        """
+        if isinstance(message, str):
+            message = AgentMessage(sender="system", topic=message, payload=payload or {})
         if throttle_key and throttle_seconds > 0:
             now = time.monotonic()
             last = self._throttle.get(throttle_key)
