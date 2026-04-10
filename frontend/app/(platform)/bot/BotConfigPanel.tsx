@@ -46,6 +46,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
 
   const [starting, setStarting] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
   const [killSwitchDialogOpen, setKillSwitchDialogOpen] = useState(false);
 
   /* ── Running Config (Live Settings) state ───── */
@@ -127,10 +128,11 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
   /* ── Handlers ───────────────────────────────── */
   const handleStart = async () => {
     setStarting(true);
+    setStartError(null);
     const walletBalance = wallet?.total_wallet_balance || parseFloat(portfolio) || 5000;
     const startSymbols = cfgSymbols.length > 0 ? cfgSymbols : symbols;
     const startTimeframes = cfgTimeframes.length > 0 ? cfgTimeframes : timeframes;
-    const ok = await startBot({
+    const result = await startBot({
       portfolio_usdt: walletBalance,
       mode,
       symbols: startSymbols,
@@ -158,14 +160,23 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
         hedge_tp_pct: parseFloat(hedgeTpPct) || 2.0,
       }),
     });
-    if (ok) await onRefresh();
+    if (result.ok) {
+      await onRefresh();
+    } else {
+      setStartError(result.error || "Failed to start bot");
+    }
     setStarting(false);
   };
 
   const handleStop = async () => {
     setStopping(true);
-    await stopBot();
-    await onRefresh();
+    setStartError(null);
+    const result = await stopBot();
+    if (result.ok) {
+      await onRefresh();
+    } else {
+      setStartError(result.error || "Failed to stop bot");
+    }
     setStopping(false);
   };
 
@@ -241,7 +252,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                   {wallet && <span className="text-[#00ff88] ml-1 normal-case">Binance {wallet.testnet ? "Demo" : "Live"}</span>}
                 </label>
                 <div className="relative">
-                  <input type="number" value={portfolio} readOnly aria-label="Portfolio USDT" className="w-full bg-[#080c14] border border-[#00ff88]/20 rounded-lg px-3 py-2 text-sm text-[#00ff88] cursor-not-allowed font-mono-nums" />
+                  <input type="number" value={portfolio} readOnly aria-label="Portfolio USDT" className="w-full bg-[#080c14] border border-[#00ff88]/20 rounded-lg px-3 py-2 text-base sm:text-sm min-h-[44px] text-[#00ff88] cursor-not-allowed font-mono-nums" />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[9px] text-slate-400 font-mono-nums">auto</span>
                 </div>
               </div>
@@ -345,7 +356,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                         value={hedgeMaxPositions}
                         onChange={(e) => setHedgeMaxPositions(e.target.value)}
                         min={1} max={20}
-                        className="w-16 bg-[#080c14] border border-white/[0.06] text-white text-xs rounded px-2 py-1 font-mono-nums focus:border-cyan-500/30 focus:outline-none"
+                        className="w-16 bg-[#080c14] border border-white/[0.06] text-white text-base sm:text-xs min-h-[44px] rounded px-2 py-1 font-mono-nums focus:border-cyan-500/30 focus:outline-none"
                       />
                     </div>
                     <div className="flex items-center justify-between">
@@ -356,7 +367,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                         value={hedgeScanInterval}
                         onChange={(e) => setHedgeScanInterval(e.target.value)}
                         min={60} max={3600}
-                        className="w-16 bg-[#080c14] border border-white/[0.06] text-white text-xs rounded px-2 py-1 font-mono-nums focus:border-cyan-500/30 focus:outline-none"
+                        className="w-16 bg-[#080c14] border border-white/[0.06] text-white text-base sm:text-xs min-h-[44px] rounded px-2 py-1 font-mono-nums focus:border-cyan-500/30 focus:outline-none"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
@@ -368,7 +379,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                           value={hedgeSlPct}
                           onChange={(e) => setHedgeSlPct(e.target.value)}
                           step={0.5} min={0.5} max={10}
-                          className="w-16 bg-[#080c14] border border-white/[0.06] text-white text-xs rounded px-2 py-1 font-mono-nums focus:border-cyan-500/30 focus:outline-none"
+                          className="w-16 bg-[#080c14] border border-white/[0.06] text-white text-base sm:text-xs min-h-[44px] rounded px-2 py-1 font-mono-nums focus:border-cyan-500/30 focus:outline-none"
                         />
                       </div>
                       <div className="flex items-center justify-between">
@@ -379,7 +390,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                           value={hedgeTpPct}
                           onChange={(e) => setHedgeTpPct(e.target.value)}
                           step={0.5} min={0.5} max={10}
-                          className="w-16 bg-[#080c14] border border-white/[0.06] text-white text-xs rounded px-2 py-1 font-mono-nums focus:border-cyan-500/30 focus:outline-none"
+                          className="w-16 bg-[#080c14] border border-white/[0.06] text-white text-base sm:text-xs min-h-[44px] rounded px-2 py-1 font-mono-nums focus:border-cyan-500/30 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -456,6 +467,11 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
               className="w-full sm:w-auto px-6 py-2.5 bg-[#00ff88] hover:bg-[#00e07a] disabled:bg-slate-800 disabled:text-slate-400 text-black font-bold rounded-lg transition-colors font-display">
               {starting ? "Starting..." : "Start Bot"}
             </button>
+            {startError && (
+              <div className="w-full rounded-lg border border-[#ff3366]/30 bg-[#ff3366]/[0.06] px-4 py-2.5 text-xs text-[#ff3366]">
+                {startError}
+              </div>
+            )}
           </div>
         ) : (
           /* ── Running Config ─────────────────────── */
@@ -495,7 +511,7 @@ export default function BotConfigPanel({ status, isRunning, balance, wallet, onR
                   <div key={field.label}>
                     <label className="block text-[9px] text-slate-400 uppercase tracking-wider mb-1">{field.label}</label>
                     <input type="number" aria-label={field.label} step={field.step} min={field.min} max={field.max} value={field.value} onChange={(e) => field.set(e.target.value)}
-                      className="w-full bg-[#0d1117] border border-white/[0.06] rounded px-2.5 py-1.5 text-xs font-mono-nums focus:border-[#00f0ff]/30 focus:outline-none" />
+                      className="w-full bg-[#0d1117] border border-white/[0.06] rounded px-2.5 py-1.5 text-base sm:text-xs min-h-[44px] font-mono-nums focus:border-[#00f0ff]/30 focus:outline-none" />
                   </div>
                 ))}
               </div>
