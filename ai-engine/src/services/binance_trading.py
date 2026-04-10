@@ -464,23 +464,36 @@ class BinanceTradingClient:
         stop_price: float, limit_price: float | None = None,
         position_side: str | None = None,
     ) -> dict:
-        """Place a stop-loss via regular STOP_MARKET order (/fapi/v1/order).
+        """Place a stop-loss order.
 
-        Migrated from algo endpoint — regular orders are reliably visible
-        in /fapi/v1/openOrders, preventing SL/TP verify-loop issues.
+        On live: uses STOP_MARKET (conditional order visible in /fapi/v1/openOrders).
+        On demo (demo-fapi.binance.com): falls back to LIMIT order because
+        the demo API does not support conditional order types (-4120).
         """
         await self._ensure_connectivity()
         exchange_info = await self.get_exchange_info(symbol)
 
         if self.market_type == "futures":
-            order_params: dict = {
-                "symbol": symbol,
-                "side": side.upper(),
-                "type": "STOP_MARKET",
-                "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
-                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
-                "newOrderRespType": "RESULT",
-            }
+            if self.testnet:
+                # Demo API: conditional orders not supported — use LIMIT as workaround
+                order_params: dict = {
+                    "symbol": symbol,
+                    "side": side.upper(),
+                    "type": "LIMIT",
+                    "timeInForce": "GTC",
+                    "price": f"{stop_price:.{exchange_info['price_precision']}f}",
+                    "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                    "newOrderRespType": "RESULT",
+                }
+            else:
+                order_params = {
+                    "symbol": symbol,
+                    "side": side.upper(),
+                    "type": "STOP_MARKET",
+                    "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
+                    "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                    "newOrderRespType": "RESULT",
+                }
             if self._hedge_mode:
                 ps = position_side.upper() if position_side else ("LONG" if side.upper() == "BUY" else "SHORT")
                 order_params["positionSide"] = ps
@@ -532,23 +545,35 @@ class BinanceTradingClient:
         stop_price: float,
         position_side: str | None = None,
     ) -> dict:
-        """Place a take-profit via regular TAKE_PROFIT_MARKET order (/fapi/v1/order).
+        """Place a take-profit order.
 
-        Migrated from algo endpoint — regular orders are reliably visible
-        in /fapi/v1/openOrders, preventing SL/TP verify-loop issues.
+        On live: uses TAKE_PROFIT_MARKET (conditional, visible in openOrders).
+        On demo: falls back to LIMIT order (demo API -4120 restriction).
         """
         await self._ensure_connectivity()
         exchange_info = await self.get_exchange_info(symbol)
 
         if self.market_type == "futures":
-            order_params: dict = {
-                "symbol": symbol,
-                "side": side.upper(),
-                "type": "TAKE_PROFIT_MARKET",
-                "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
-                "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
-                "newOrderRespType": "RESULT",
-            }
+            if self.testnet:
+                # Demo API: conditional orders not supported — use LIMIT
+                order_params: dict = {
+                    "symbol": symbol,
+                    "side": side.upper(),
+                    "type": "LIMIT",
+                    "timeInForce": "GTC",
+                    "price": f"{stop_price:.{exchange_info['price_precision']}f}",
+                    "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                    "newOrderRespType": "RESULT",
+                }
+            else:
+                order_params = {
+                    "symbol": symbol,
+                    "side": side.upper(),
+                    "type": "TAKE_PROFIT_MARKET",
+                    "stopPrice": f"{stop_price:.{exchange_info['price_precision']}f}",
+                    "quantity": f"{quantity:.{exchange_info['quantity_precision']}f}",
+                    "newOrderRespType": "RESULT",
+                }
             if self._hedge_mode:
                 ps = position_side.upper() if position_side else ("LONG" if side.upper() == "BUY" else "SHORT")
                 order_params["positionSide"] = ps
