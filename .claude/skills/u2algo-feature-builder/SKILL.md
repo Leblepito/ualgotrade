@@ -136,7 +136,7 @@ class NewExchangeAdapter(ExchangeAdapter):
 
 | Layer | Tech | Location |
 |-------|------|----------|
-| Frontend | Next.js 16 App Router, React 19, Tailwind CSS | `frontend/app/` |
+| Frontend | Next.js 16 App Router, React 19, Tailwind CSS | Port 3000 (Railway: `frontend.railway.internal:3000`) |
 | AI Engine | Python FastAPI | Port 8000 (Railway: `ai-engine.railway.internal:8000`) |
 | Backend | C# .NET 9 | Port 8080 (Railway: `backend.railway.internal:8080`) |
 | Data | Binance WebSocket + REST | Direct + proxy |

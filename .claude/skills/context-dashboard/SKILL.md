@@ -52,7 +52,7 @@ Tool cagrilerini say: bu session'da kac kez Read, Write, Edit, Bash, Grep, Glob,
 
 ```
 MCP Servers: superagent (23 tool), context7, playwright, sequential-thinking
-Plugins: superpowers 5.0.5, codex, stripe, frontend-design, claude-code-setup
+Plugins: superpowers 5.0.5, codex, stripe, frontend-design, u2algo-helper
 Skills: 12 active (8 u2algo + 4 claurst)
 Memory: 50 files indexed
 ```
