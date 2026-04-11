@@ -20,6 +20,8 @@ interface MarketplaceItem {
   ratingCount: number;
   downloadCount: number;
   creatorDisplayName?: string;
+  winRate?: number | null;
+  riskScore?: number | null;
 }
 
 async function fetchItem(slug: string): Promise<MarketplaceItem | null> {
@@ -106,13 +108,15 @@ export default async function MarketplaceDetailPage({
   const jsonLd = item
     ? {
         "@context": "https://schema.org",
-        "@type": "Product",
+        "@type": "SoftwareApplication",
         name: item.name,
         description:
           item.description?.slice(0, 300) ||
           `${item.name} ${categoryLabel(item.category).toLowerCase()} for algorithmic trading.`,
         url: `https://u2algo.com/marketplace/${slug}`,
-        brand: {
+        applicationCategory: "FinanceApplication",
+        operatingSystem: "Web, Windows, macOS, Linux",
+        author: {
           "@type": "Organization",
           name: "u2Algo",
           url: "https://u2algo.com",
@@ -136,7 +140,26 @@ export default async function MarketplaceDetailPage({
             worstRating: "1",
           },
         }),
-        category: categoryLabel(item.category),
+        additionalProperty: [
+          ...(item.winRate !== undefined && item.winRate !== null
+            ? [
+                {
+                  "@type": "PropertyValue",
+                  name: "Win Rate",
+                  value: `${item.winRate.toFixed(1)}%`,
+                },
+              ]
+            : []),
+          ...(item.riskScore !== undefined && item.riskScore !== null
+            ? [
+                {
+                  "@type": "PropertyValue",
+                  name: "Risk Score",
+                  value: item.riskScore.toFixed(1),
+                },
+              ]
+            : []),
+        ],
       }
     : null;
 

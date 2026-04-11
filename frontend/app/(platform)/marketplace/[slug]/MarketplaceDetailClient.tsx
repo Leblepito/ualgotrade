@@ -341,7 +341,7 @@ export default function MarketplaceDetailClient({ params }: { params: Promise<{ 
               {/* Preview image */}
               {item.previewImage && (
                 <div className="rounded-xl overflow-hidden border" style={{ borderColor: "var(--u2-border-subtle)" }}>
-                  <Image src={item.previewImage} alt={`${item.name} preview`} width={960} height={540} className="w-full object-cover" unoptimized />
+                  <Image src={item.previewImage} alt={`${item.name} preview`} width={960} height={540} className="w-full object-cover" priority />
                 </div>
               )}
 
