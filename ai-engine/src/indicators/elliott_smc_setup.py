@@ -25,6 +25,7 @@ from enum import Enum
 
 import numpy as np
 
+from src.observability import track_execution_time
 from src.indicators.bollinger import compute_bollinger
 from src.indicators.elliott_wave import detect_elliott_wave
 from src.indicators.rsi import compute_rsi
