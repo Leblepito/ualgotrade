@@ -1,7 +1,8 @@
 "use client";
 
 import { useId } from "react";
-import { TrendingUp, BarChart3, ShieldAlert, Activity } from "lucide-react";
+import { TrendingUp, BarChart3, ShieldAlert, Activity, Shield } from "lucide-react";
+import { calculateRiskScore, getRiskLevel, getRiskColor } from "@/lib/marketplace-metrics";
 
 interface StrategyMetrics {
   name: string;
@@ -163,6 +164,35 @@ export function StrategyCompareTable({ strategies }: StrategyCompareTableProps) 
           <MetricRow label="Sharpe Ratio" values={strats.map(s => s.sharpeRatio)} mode="max" format={v => v.toFixed(2)} icon={Activity} />
           <MetricRow label="Profit Factor" values={strats.map(s => s.profitFactor)} mode="max" format={v => v.toFixed(2)} icon={TrendingUp} />
           <MetricRow label="Max Drawdown" values={strats.map(s => s.maxDrawdown)} mode="min" format={v => `${v.toFixed(1)}%`} icon={ShieldAlert} />
+          {/* Risk Score Row */}
+          <div className="grid gap-3" style={{ gridTemplateColumns: `140px repeat(${cols}, 1fr)` }}>
+            <div className="flex items-center gap-2 text-[11px] text-slate-500">
+              <Shield className="w-3.5 h-3.5 text-slate-400" />
+              Risk Score
+            </div>
+            {strats.map((s, i) => {
+              const score = calculateRiskScore({
+                worstDrawdown: s.maxDrawdown,
+                sharpeRatio: s.sharpeRatio,
+                winRate: s.winRate,
+              });
+              if (score == null) return <div key={i} className="text-sm text-center text-slate-600">—</div>;
+              const level = getRiskLevel(score);
+              const color = getRiskColor(level);
+              const isBest = strats.every((other, j) => {
+                if (j === i) return true;
+                const otherScore = calculateRiskScore({ worstDrawdown: other.maxDrawdown, sharpeRatio: other.sharpeRatio, winRate: other.winRate });
+                return otherScore == null || score <= otherScore;
+              });
+              return (
+                <div key={i} className="flex items-center justify-center gap-1.5 text-sm font-bold tabular-nums">
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
+                  <span style={{ color }}>{score}/10</span>
+                  {isBest && <span className="ml-1 text-[9px] text-[#00ff88]/60">BEST</span>}
+                </div>
+              );
+            })}
+          </div>
           <MetricRow label="Total Trades" values={strats.map(s => s.totalTrades)} mode="max" format={v => v.toLocaleString()} icon={BarChart3} />
         </div>
       </div>

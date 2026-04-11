@@ -95,6 +95,7 @@ export function TradingProvider({ children }: { children: ReactNode }) {
         break;
       case "exchange:connected":
         if (data && typeof (data as { exchange?: string }).exchange === "string") {
+          // eslint-disable-next-line react-hooks/set-state-in-effect
           setConnectedExchanges((prev) => {
             const ex = (data as { exchange: string }).exchange;
             return prev.includes(ex) ? prev : [...prev, ex];

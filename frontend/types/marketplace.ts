@@ -1,4 +1,5 @@
 export type MarketplaceCategory = "bot" | "strategy" | "indicator" | "education";
+export type RiskLevel = "low" | "medium" | "high";
 
 export interface MarketplaceItem {
   id: string;
@@ -17,6 +18,8 @@ export interface MarketplaceItem {
   ratingAvg: number;
   ratingCount: number;
   downloadCount: number;
+  winRate: number | null;
+  riskScore: number | null;
   isOwned: boolean;
 }
 
