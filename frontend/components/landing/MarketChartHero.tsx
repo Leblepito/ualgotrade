@@ -396,7 +396,9 @@ export function MarketChartHero() {
   const startRef = useRef<number>(0);
   const rafRef = useRef<number>(0);
 
-  const animate = useCallback(() => {
+  const animateRef = useRef<() => void>(() => {});
+
+  animateRef.current = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -435,13 +437,13 @@ export function MarketChartHero() {
 
     drawChart(ctx, w, h, entranceProgress, scanPhase, priceFlash, dataRef.current);
 
-    rafRef.current = requestAnimationFrame(animate);
-  }, []);
+    rafRef.current = requestAnimationFrame(() => animateRef.current());
+  };
 
   useEffect(() => {
-    rafRef.current = requestAnimationFrame(animate);
+    rafRef.current = requestAnimationFrame(() => animateRef.current());
     return () => cancelAnimationFrame(rafRef.current);
-  }, [animate]);
+  }, []);
 
   // Handle resize
   useEffect(() => {
