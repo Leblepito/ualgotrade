@@ -268,7 +268,8 @@ export default function AdminBotsPage() {
             Refresh
           </button>
         </div>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[600px]">
           <thead>
             <tr style={{ borderBottom: "1px solid var(--u2-border-subtle)" }}>
               <th className="text-left px-4 py-3 font-semibold text-xs uppercase tracking-wider" style={{ color: "var(--u2-text-muted)" }}>User</th>
@@ -337,6 +338,7 @@ export default function AdminBotsPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Pagination */}

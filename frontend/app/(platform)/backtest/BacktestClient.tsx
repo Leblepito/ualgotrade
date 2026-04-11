@@ -14,6 +14,7 @@ import { DEFAULT_FORM_STATE, formStateToRequest } from "@/types/backtest";
 import { postAuthed } from "@/lib/auth";
 import { useUser } from "@/hooks/useUser";
 import { UpgradeModal } from "@/components/UpgradeModal";
+import { useI18n } from "@/lib/i18n/useI18n";
 
 interface CompareEntry {
   label: string;
@@ -24,6 +25,7 @@ interface CompareEntry {
 }
 
 export default function BacktestClient() {
+  const { t } = useI18n();
   const [formState, setFormState] = useState<BacktestFormState>(DEFAULT_FORM_STATE);
   const [result, setResult] = useState<BacktestResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -107,7 +109,7 @@ export default function BacktestClient() {
         setResult(data);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred");
+      setError(err instanceof Error ? err.message : t("backtest.failed"));
       setResult(null);
     } finally {
       setIsLoading(false);
@@ -155,13 +157,13 @@ export default function BacktestClient() {
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] px-3 py-1 text-[11px] font-semibold text-[#00f0ff] mb-3">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
-                Scientific Testing
+                {t("backtest.badge")}
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2 font-display">
-                Backtest Engine
+                {t("backtest.title")}
               </h1>
               <p className="text-slate-400 text-sm sm:text-base">
-                Test your trading strategies with historical data. Configure parameters and analyze performance.
+                {t("backtest.subtitle")}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -175,7 +177,7 @@ export default function BacktestClient() {
                 }`}
                 style={!compareMode ? { borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)", color: "var(--u2-text-muted)" } : undefined}
               >
-                {compareMode ? "Exit Compare" : "Compare Mode"}
+                {compareMode ? t("backtest.exitCompare") : t("backtest.compareMode")}
               </button>
             </div>
           </div>
@@ -186,7 +188,7 @@ export default function BacktestClient() {
               <div className="flex flex-col sm:flex-row sm:items-start gap-4">
                 <div className="flex-1">
                   <p className="text-xs font-bold text-[#00f0ff] font-display mb-1">
-                    Compare Mode — Queue up to 3 strategies
+                    {t("backtest.compareTitle")}
                   </p>
                   <p className="text-[10px] text-slate-500 mb-3">
                     Configure a strategy, click &quot;Add to Queue&quot;, then change settings and add another. When ready, click &quot;Run All&quot;.
@@ -234,13 +236,13 @@ export default function BacktestClient() {
                       </div>
                     ))}
                     {compareQueue.length === 0 && (
-                      <span className="text-[10px] text-slate-400 italic">Queue is empty — add strategies below</span>
+                      <span className="text-[10px] text-slate-400 italic">{t("backtest.queueEmpty")}</span>
                     )}
                   </div>
                   {compareRunning && (
                     <div className="mt-3">
                       <div className="flex items-center justify-between text-[10px] mb-1.5" style={{ color: "var(--u2-text-muted)" }}>
-                        <span>Running strategies...</span>
+                        <span>{t("backtest.runningStrategies")}</span>
                         <span className="font-mono-nums">{compareQueue.filter((e) => e.result || e.error).length}/{compareQueue.length}</span>
                       </div>
                       <div className="h-1 rounded-full bg-white/[0.06] overflow-hidden">
@@ -269,7 +271,7 @@ export default function BacktestClient() {
                       className="px-3 py-1.5 rounded text-xs font-bold font-display bg-[#00f0ff] text-black hover:bg-[#00d4e0] disabled:opacity-50 transition-all flex items-center gap-1.5"
                     >
                       {compareRunning && <span className="h-3 w-3 border-2 border-black/30 border-t-transparent rounded-full animate-spin" />}
-                      {compareRunning ? "Running..." : "Run All"}
+                      {compareRunning ? t("backtest.running") : t("backtest.runAll")}
                     </button>
                   )}
                 </div>
@@ -310,16 +312,16 @@ export default function BacktestClient() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 11V7a4 4 0 00-8 0v4m0 0h8m-8 0v8a2 2 0 002 2h4a2 2 0 002-2v-8" />
                     </svg>
                   </div>
-                  <h3 className="mt-4 text-lg font-semibold text-[var(--u2-text-secondary)] font-display">Backtest is locked</h3>
+                  <h3 className="mt-4 text-lg font-semibold text-[var(--u2-text-secondary)] font-display">{t("backtest.locked")}</h3>
                   <p className="mt-2 text-sm text-[var(--u2-text-muted)] max-w-md">
-                    Backtests are available on Pro/Premium plans. Upgrade to unlock runs and higher daily limits.
+                    {t("backtest.lockedDesc")}
                   </p>
                   <button
                     type="button"
                     onClick={() => setUpgradeOpen(true)}
                     className="mt-5 rounded-lg bg-[#00f0ff] px-4 py-2.5 text-sm font-bold text-black font-display hover:bg-[#00f0ff]/80 transition-colors"
                   >
-                    See plans
+                    {t("backtest.seePlans")}
                   </button>
                 </div>
               ) : isLoading ? (
@@ -328,8 +330,8 @@ export default function BacktestClient() {
                     <div className="w-16 h-16 border-4 border-[#00f0ff]/20 rounded-full"></div>
                     <div className="absolute top-0 left-0 w-16 h-16 border-4 border-[#00f0ff] rounded-full border-t-transparent animate-spin"></div>
                   </div>
-                  <p className="mt-4 text-[var(--u2-text-secondary)] font-display">Running backtest...</p>
-                  <p className="mt-1 text-[var(--u2-text-muted)] text-sm">This may take a few moments</p>
+                  <p className="mt-4 text-[var(--u2-text-secondary)] font-display">{t("backtest.runningBacktest")}</p>
+                  <p className="mt-1 text-[var(--u2-text-muted)] text-sm">{t("backtest.runningDesc")}</p>
                 </div>
               ) : compareMode && compareQueue.some((e) => e.result) ? (
                 <CompareTable entries={compareQueue} />
@@ -340,9 +342,9 @@ export default function BacktestClient() {
                   <svg className="w-16 h-16 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                   </svg>
-                  <h3 className="mt-4 text-lg font-medium text-[var(--u2-text-secondary)] font-display">No Backtest Results</h3>
+                  <h3 className="mt-4 text-lg font-medium text-[var(--u2-text-secondary)] font-display">{t("backtest.noResults")}</h3>
                   <p className="mt-2 text-[var(--u2-text-muted)] text-sm text-center max-w-sm">
-                    Configure your backtest parameters on the left and click &quot;Run Backtest&quot; to see results.
+                    {t("backtest.noResultsDesc")}
                   </p>
                 </div>
               )}
@@ -355,8 +357,8 @@ export default function BacktestClient() {
 
       <UpgradeModal
         open={upgradeOpen}
-        title="Unlock Backtests"
-        description="Backtests are a Pro/Premium feature. Upgrade to access daily backtest runs and keep your research workflow fast."
+        title={t("backtest.upgradeTitle")}
+        description={t("backtest.upgradeDesc")}
         onClose={() => setUpgradeOpen(false)}
       />
     </div>
@@ -366,6 +368,7 @@ export default function BacktestClient() {
 /* ── Compare Table ─────────────────────────────────────────────────── */
 
 function CompareTable({ entries }: { entries: CompareEntry[] }) {
+  const { t } = useI18n();
   const withResults = entries.filter((e) => e.result);
   if (!withResults.length) return null;
 
@@ -381,8 +384,8 @@ function CompareTable({ entries }: { entries: CompareEntry[] }) {
   return (
     <div className="rounded-lg border border-[var(--u2-border-subtle)] bg-[var(--u2-surface-raised)] overflow-hidden">
       <div className="px-4 py-3 border-b border-[var(--u2-border-subtle)]">
-        <h3 className="text-sm font-bold font-display text-[var(--u2-text-primary)]">Strategy Comparison</h3>
-        <p className="text-[10px] text-[var(--u2-text-muted)] mt-0.5">{withResults.length} strategies compared</p>
+        <h3 className="text-sm font-bold font-display text-[var(--u2-text-primary)]">{t("backtest.comparison")}</h3>
+        <p className="text-[10px] text-[var(--u2-text-muted)] mt-0.5">{t("backtest.comparedCount", { count: withResults.length })}</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm" role="table" aria-label="Backtest comparison results">

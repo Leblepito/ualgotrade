@@ -75,7 +75,7 @@ export function DrawdownGauge({
 
   return (
     <div
-      className={`inline-flex flex-col items-center gap-1 ${className}`}
+      className={`inline-flex flex-col items-center gap-1 max-w-[200px] mx-auto sm:max-w-none ${className}`}
       role="meter"
       aria-valuenow={Math.round(clamped)}
       aria-valuemin={0}

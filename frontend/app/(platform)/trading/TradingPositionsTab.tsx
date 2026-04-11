@@ -5,6 +5,7 @@ import useSWR from "swr";
 import { Wallet, RefreshCw, AlertCircle } from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
 import { fmtUsd, pnlColor, pnlBg } from "@/lib/trading-constants";
+import { useI18n } from "@/lib/i18n/useI18n";
 import { fetchWallet, fetchOpenOrders } from "@/app/(platform)/bot/bot-types";
 import type { WalletData, PositionOrders, WalletPosition } from "@/lib/trading-types";
 
@@ -16,6 +17,7 @@ async function loadPositionData(): Promise<{ wallet: WalletData | null; orders: 
 /* ── Positions Tab ── */
 export default function TradingPositionsTab() {
   const hub = useTradingHub();
+  const { t } = useI18n();
   const { data, isLoading: loading, mutate } = useSWR("trading-positions", loadPositionData, {
     refreshInterval: 10_000,
     revalidateOnFocus: false,
@@ -45,9 +47,9 @@ export default function TradingPositionsTab() {
         <div className="rounded-xl border border-[#ffaa00]/30 bg-[#ffaa00]/10 p-4 flex items-center gap-3">
           <AlertCircle className="w-5 h-5 text-[#ffaa00] shrink-0" />
           <div>
-            <p className="text-sm font-bold text-[#ffaa00]">Binance API Keys Not Configured</p>
+            <p className="text-sm font-bold text-[#ffaa00]">{t("trading.positions.apiNotConfigured")}</p>
             <p className="text-xs text-slate-400 mt-0.5">
-              Configure your trading API keys in Settings to view wallet balances and positions.
+              {t("trading.positions.apiNotConfiguredDesc")}
             </p>
           </div>
         </div>
@@ -58,7 +60,7 @@ export default function TradingPositionsTab() {
         <div className="rounded-xl border border-[#ff3366]/20 bg-[#ff3366]/10 p-4 flex items-center gap-3">
           <AlertCircle className="w-5 h-5 text-[#ff3366] shrink-0" />
           <div>
-            <p className="text-sm font-bold text-[#ff3366]">Wallet Fetch Error</p>
+            <p className="text-sm font-bold text-[#ff3366]">{t("trading.positions.walletError")}</p>
             <p className="text-xs text-slate-400 mt-0.5">{walletError}</p>
           </div>
           <button
@@ -66,7 +68,7 @@ export default function TradingPositionsTab() {
             onClick={refresh}
             className="ml-auto px-3 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.1] text-xs text-white hover:bg-white/[0.1] transition-colors"
           >
-            Retry
+            {t("trading.positions.retry")}
           </button>
         </div>
       )}
@@ -77,10 +79,10 @@ export default function TradingPositionsTab() {
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <Wallet className="w-4 h-4 text-[#00f0ff]" />
-              <span className="text-sm font-semibold text-white">Wallet</span>
+              <span className="text-sm font-semibold text-white">{t("trading.positions.wallet")}</span>
               {wallet?.testnet && (
                 <span className="px-1.5 py-0.5 rounded bg-[#ffaa00]/10 text-[#ffaa00] text-[9px] font-bold border border-[#ffaa00]/20">
-                  TESTNET
+                  {t("trading.positions.testnet")}
                 </span>
               )}
             </div>
@@ -95,25 +97,25 @@ export default function TradingPositionsTab() {
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div>
-              <p className="text-[10px] text-slate-500 uppercase">Balance</p>
+              <p className="text-[10px] text-slate-500 uppercase">{t("trading.positions.balance")}</p>
               <p className="text-sm font-bold text-white tabular-nums">
                 ${fmtUsd(wallet?.total_wallet_balance)}
               </p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-500 uppercase">Available</p>
+              <p className="text-[10px] text-slate-500 uppercase">{t("trading.positions.available")}</p>
               <p className="text-sm font-bold text-white tabular-nums">
                 ${fmtUsd(wallet?.available_balance)}
               </p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-500 uppercase">Unrealized PnL</p>
+              <p className="text-[10px] text-slate-500 uppercase">{t("trading.positions.unrealizedPnl")}</p>
               <p className={`text-sm font-bold tabular-nums ${pnlColor(totalPnl)}`}>
                 {totalPnl >= 0 ? "+" : ""}${fmtUsd(Math.abs(totalPnl))}
               </p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-500 uppercase">Positions</p>
+              <p className="text-[10px] text-slate-500 uppercase">{t("trading.positions.positionsCount")}</p>
               <p className="text-sm font-bold text-white tabular-nums">
                 {positions.length}
               </p>
@@ -125,34 +127,34 @@ export default function TradingPositionsTab() {
       {/* ── Positions Table ── */}
       <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
         <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
-          <span className="text-sm font-semibold text-white">Open Positions</span>
+          <span className="text-sm font-semibold text-white">{t("trading.positions.openPositions")}</span>
           {positions.length > 0 && (
-            <span className="text-[10px] text-slate-400 tabular-nums">{positions.length} open</span>
+            <span className="text-[10px] text-slate-400 tabular-nums">{t("trading.overview.open", { count: positions.length })}</span>
           )}
         </div>
 
         {loading && positions.length === 0 ? (
           <div className="p-8 text-center">
             <RefreshCw className="w-5 h-5 text-slate-500 animate-spin mx-auto mb-2" />
-            <p className="text-sm text-slate-500">Loading positions...</p>
+            <p className="text-sm text-slate-500">{t("trading.positions.loading")}</p>
           </div>
         ) : positions.length === 0 ? (
           <div className="p-8 text-center">
-            <p className="text-sm text-slate-500">No open positions</p>
+            <p className="text-sm text-slate-500">{t("trading.positions.noPositions")}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-white/[0.06]">
-                  <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">Symbol</th>
-                  <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">Side</th>
-                  <th className="text-right px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">Size</th>
-                  <th className="text-right px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">Entry</th>
-                  <th className="text-right px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">Mark</th>
-                  <th className="text-right px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">PnL</th>
-                  <th className="text-right px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">ROE%</th>
-                  <th className="text-right px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">Lev</th>
+                  <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">{t("trading.positions.symbol")}</th>
+                  <th className="text-left px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">{t("trading.positions.side")}</th>
+                  <th className="text-right px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">{t("trading.positions.size")}</th>
+                  <th className="text-right px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">{t("trading.positions.entry")}</th>
+                  <th className="text-right px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">{t("trading.positions.mark")}</th>
+                  <th className="text-right px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">{t("trading.positions.pnl")}</th>
+                  <th className="text-right px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">{t("trading.positions.roe")}</th>
+                  <th className="text-right px-4 py-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-medium">{t("trading.positions.leverage")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -188,9 +190,9 @@ export default function TradingPositionsTab() {
       {openOrders.length > 0 && (
         <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
           <div className="px-4 py-3 border-b border-white/[0.06]">
-            <span className="text-sm font-semibold text-white">Open Orders</span>
+            <span className="text-sm font-semibold text-white">{t("trading.positions.openOrders")}</span>
             <span className="ml-2 text-xs text-slate-400">
-              {openOrders.reduce((sum, po) => sum + po.exchange_order_count, 0)} orders
+              {t("trading.positions.ordersCount", { count: openOrders.reduce((sum, po) => sum + po.exchange_order_count, 0) })}
             </span>
           </div>
           <div className="divide-y divide-white/[0.04]">
@@ -203,7 +205,7 @@ export default function TradingPositionsTab() {
                       {po.direction}
                     </span>
                   </div>
-                  <span className="text-[10px] text-slate-500">{po.exchange_order_count} orders</span>
+                  <span className="text-[10px] text-slate-500">{t("trading.positions.ordersCount", { count: po.exchange_order_count })}</span>
                 </div>
                 <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
                   <span className="text-slate-400">SL: <span className="text-[#ff3366] font-mono">${fmtUsd(po.stop_loss)}</span></span>

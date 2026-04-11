@@ -26,7 +26,7 @@ export function RiskGauge({ killSwitchActive, activePositions, maxPositions = 5 
   }
 
   return (
-    <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg p-4" aria-label="Risk level">
+    <div className="bg-[#0d1117] border border-white/[0.06] rounded-lg p-4 max-w-[200px] mx-auto sm:max-w-none" aria-label="Risk level">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold text-white font-display">Risk Level</h3>
         <span className={`text-sm font-bold font-mono-nums ${riskColor}`} aria-live="polite">{riskLevel}</span>

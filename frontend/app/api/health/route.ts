@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 /**
- * Diagnostic endpoint — tests if Vercel can reach Railway backend.
+ * Diagnostic endpoint — tests frontend connectivity to backend services.
  * GET /api/health → { ok, backendUrl, backendStatus, latencyMs, error? }
  */
 export async function GET() {

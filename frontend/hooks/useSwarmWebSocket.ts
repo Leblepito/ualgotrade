@@ -9,6 +9,8 @@ interface SwarmWSState {
   signals: TradingSignal[];
   riskAlert: { message: string; level: string } | null;
   killSwitch: boolean;
+  botStatus: any | null; // Real-time portfolio/bot status
+  lastTrade: any | null;  // Last trade event
 }
 
 /**
@@ -17,7 +19,7 @@ interface SwarmWSState {
  * Wraps useWebSocket and parses incoming event types into typed state.
  *
  * ```tsx
- * const { swarmStatus, signals, killSwitch, wsStatus } = useSwarmWebSocket();
+ * const { swarmStatus, signals, killSwitch, wsStatus, botStatus, lastTrade } = useSwarmWebSocket();
  * ```
  */
 export function useSwarmWebSocket() {
@@ -26,6 +28,8 @@ export function useSwarmWebSocket() {
     signals: [],
     riskAlert: null,
     killSwitch: false,
+    botStatus: null,
+    lastTrade: null,
   });
 
   const handleMessage = useCallback((msg: WSMessage) => {
@@ -57,7 +61,26 @@ export function useSwarmWebSocket() {
         break;
       }
 
+      case "swarm:portfolio.snapshot":
+        // Real-time update from Bot Orchestrator via AI Engine
+        setState((prev) => ({
+          ...prev,
+          botStatus: msg.data,
+        }));
+        break;
+
+      case "swarm:trade.closed":
+      case "swarm:position.opened":
+      case "swarm:position.updated":
+      case "swarm:position.closed":
+        setState((prev) => ({
+          ...prev,
+          lastTrade: { type: msg.type, ... (msg.data as object) },
+        }));
+        break;
+
       case "agent:risk_alert":
+      case "swarm:risk_alert":
         setState((prev) => ({
           ...prev,
           riskAlert: msg.data as { message: string; level: string },
@@ -65,6 +88,7 @@ export function useSwarmWebSocket() {
         break;
 
       case "agent:kill_switch":
+      case "swarm:kill_switch":
         setState((prev) => ({
           ...prev,
           killSwitch: (msg.data as { active: boolean }).active,

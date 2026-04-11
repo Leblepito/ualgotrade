@@ -1,48 +1,45 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { tw } from "@/lib/design-tokens";
 import { cn } from "@/lib/cn";
+import { useUser } from "@/hooks/useUser";
+import { useI18n } from "@/lib/i18n/useI18n";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
-type CategoryFilter = "All" | "DCA" | "Grid" | "Signal" | "AI";
+type CategoryFilter = "All" | "indicator" | "bot" | "strategy";
 type SortOption = "Popular" | "Newest" | "Top Rated" | "Price Low";
 type PriceFilter = "All" | "Free" | "Paid";
 
-interface Strategy {
-  id: number;
+interface MarketplaceItem {
+  id: string;
+  slug: string;
   name: string;
-  emoji: string;
-  category: CategoryFilter;
-  description: string;
-  winRate: number;
-  sharpe: number;
-  price: string;
-  priceValue: number;
+  description: string | null;
+  category: string;
+  provider: string;
+  priceUsd: number;
   isFree: boolean;
-  rating: number;
-  reviewCount: number;
+  isSubscription: boolean;
+  minPlan: string;
+  iconEmoji: string;
+  features: string[];
+  ratingAvg: number;
+  ratingCount: number;
+  downloadCount: number;
+  isOwned: boolean;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Mock data: 9 strategy cards                                        */
-/* ------------------------------------------------------------------ */
-const STRATEGIES: Strategy[] = [
-  { id: 1, name: "EW-SMC Alpha", emoji: "\uD83C\uDF0A", category: "Signal", description: "Combines Elliott Wave impulse detection with SMC order blocks for high-probability entries.", winRate: 73.2, sharpe: 2.1, price: "$29/mo", priceValue: 29, isFree: false, rating: 4.8, reviewCount: 342 },
-  { id: 2, name: "Grid Master Pro", emoji: "\uD83D\uDCCA", category: "Grid", description: "Adaptive grid bot that adjusts spacing based on volatility and support/resistance zones.", winRate: 68.5, sharpe: 1.7, price: "$19/mo", priceValue: 19, isFree: false, rating: 4.5, reviewCount: 218 },
-  { id: 3, name: "DCA Accumulator", emoji: "\uD83D\uDCB0", category: "DCA", description: "Smart dollar-cost averaging strategy with dynamic buy zone detection using RSI oversold.", winRate: 71.0, sharpe: 1.9, price: "Free", priceValue: 0, isFree: true, rating: 4.7, reviewCount: 567 },
-  { id: 4, name: "Momentum Scalper", emoji: "\u26A1", category: "Signal", description: "High-frequency scalper targeting momentum breakouts with tight risk management.", winRate: 65.8, sharpe: 1.5, price: "$39/mo", priceValue: 39, isFree: false, rating: 4.2, reviewCount: 89 },
-  { id: 5, name: "BB Squeeze Hunter", emoji: "\uD83C\uDFAF", category: "Signal", description: "Detects Bollinger Band squeezes and trades the breakout with trailing stop protection.", winRate: 67.3, sharpe: 1.8, price: "$24/mo", priceValue: 24, isFree: false, rating: 4.6, reviewCount: 156 },
-  { id: 6, name: "Fibonacci Sniper", emoji: "\uD83E\uDDE0", category: "AI", description: "AI-powered Fibonacci retracement and extension level prediction with confluence scoring.", winRate: 62.1, sharpe: 1.4, price: "Free", priceValue: 0, isFree: true, rating: 4.1, reviewCount: 203 },
-  { id: 7, name: "Trend Rider V3", emoji: "\uD83D\uDE80", category: "DCA", description: "Trend-following DCA that increases position size during confirmed uptrends.", winRate: 70.5, sharpe: 1.8, price: "$14/mo", priceValue: 14, isFree: false, rating: 4.4, reviewCount: 312 },
-  { id: 8, name: "Smart Money Flow", emoji: "\uD83D\uDC8E", category: "Signal", description: "Tracks institutional order flow and smart money divergence for swing trade entries.", winRate: 76.1, sharpe: 2.4, price: "$49/mo", priceValue: 49, isFree: false, rating: 4.9, reviewCount: 78 },
-  { id: 9, name: "Range Trader AI", emoji: "\uD83D\uDD04", category: "Grid", description: "AI identifies ranging markets and deploys optimized grid parameters automatically.", winRate: 64.7, sharpe: 1.6, price: "Free", priceValue: 0, isFree: true, rating: 4.3, reviewCount: 445 },
-];
-
-const CATEGORIES: CategoryFilter[] = ["All", "DCA", "Grid", "Signal", "AI"];
+const CATEGORIES: CategoryFilter[] = ["All", "indicator", "bot", "strategy"];
+const CATEGORY_LABELS: Record<string, string> = {
+  All: "All",
+  indicator: "Indicators",
+  bot: "Bots",
+  strategy: "Strategies",
+};
 const SORTS: SortOption[] = ["Popular", "Newest", "Top Rated", "Price Low"];
 const PRICES: PriceFilter[] = ["All", "Free", "Paid"];
 
@@ -79,10 +76,13 @@ function StarDisplay({ rating, count }: { rating: number; count: number }) {
 /* ------------------------------------------------------------------ */
 function CategoryBadge({ category }: { category: string }) {
   const styles: Record<string, string> = {
-    DCA: "border-[#00ff88]/30 text-[#00ff88] bg-[#00ff88]/10",
-    Grid: "border-[#a855f7]/30 text-[#a855f7] bg-[#a855f7]/10",
-    Signal: "border-[#00f0ff]/30 text-[#00f0ff] bg-[#00f0ff]/10",
-    AI: "border-[#ffaa00]/30 text-[#ffaa00] bg-[#ffaa00]/10",
+    indicator: "border-[#00ff88]/30 text-[#00ff88] bg-[#00ff88]/10",
+    bot: "border-[#a855f7]/30 text-[#a855f7] bg-[#a855f7]/10",
+    strategy: "border-[#00f0ff]/30 text-[#00f0ff] bg-[#00f0ff]/10",
+    overlay: "border-[#00ff88]/30 text-[#00ff88] bg-[#00ff88]/10",
+    pattern: "border-[#ffaa00]/30 text-[#ffaa00] bg-[#ffaa00]/10",
+    structure: "border-[#a855f7]/30 text-[#a855f7] bg-[#a855f7]/10",
+    oscillator: "border-[#00f0ff]/30 text-[#00f0ff] bg-[#00f0ff]/10",
   };
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${styles[category] || "border-slate-500/30 text-slate-400 bg-slate-500/10"}`}>
@@ -92,36 +92,103 @@ function CategoryBadge({ category }: { category: string }) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Skeleton Card (loading state)                                      */
+/* ------------------------------------------------------------------ */
+function SkeletonCard() {
+  return (
+    <div className={cn(tw.card, "p-5 animate-pulse")}>
+      <div className="flex items-start gap-3 mb-3">
+        <div className="w-8 h-8 rounded-lg bg-white/[0.06]" />
+        <div className="flex-1">
+          <div className="h-4 w-24 rounded bg-white/[0.06] mb-2" />
+          <div className="h-3 w-16 rounded bg-white/[0.04]" />
+        </div>
+      </div>
+      <div className="h-3 w-full rounded bg-white/[0.04] mb-2" />
+      <div className="h-3 w-3/4 rounded bg-white/[0.04] mb-4" />
+      <div className="flex gap-4 mb-4">
+        <div className="h-4 w-16 rounded bg-white/[0.04]" />
+        <div className="h-4 w-16 rounded bg-white/[0.04]" />
+      </div>
+      <div className="h-8 w-full rounded-xl bg-white/[0.04]" />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /*  Marketplace Client                                                 */
 /* ------------------------------------------------------------------ */
 export default function MarketplaceClient() {
+  const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<CategoryFilter>("All");
   const [sort, setSort] = useState<SortOption>("Popular");
   const [price, setPrice] = useState<PriceFilter>("All");
 
+  const [items, setItems] = useState<MarketplaceItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const { isPro, isPremium, canBuyOnMarketplace } = useUser();
+
+  // Fetch marketplace data from API (indicators + bots)
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchItems() {
+      setLoading(true);
+      setError(null);
+      try {
+        const [indicatorsRes, botsRes] = await Promise.allSettled([
+          fetch("/api/marketplace/indicators", { signal: AbortSignal.timeout(10_000) }),
+          fetch("/api/marketplace/indicators?category=bot", { signal: AbortSignal.timeout(10_000) }),
+        ]);
+
+        const allItems: MarketplaceItem[] = [];
+
+        if (indicatorsRes.status === "fulfilled" && indicatorsRes.value.ok) {
+          const indicators: MarketplaceItem[] = await indicatorsRes.value.json();
+          if (Array.isArray(indicators)) {
+            allItems.push(...indicators);
+          }
+        }
+
+        if (!cancelled) {
+          setItems(allItems);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError("Failed to load marketplace items");
+          console.error("Marketplace fetch error:", err);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    fetchItems();
+    return () => { cancelled = true; };
+  }, []);
+
   const filtered = useMemo(() => {
-    let items = [...STRATEGIES];
+    let result = [...items];
 
     // Category filter
     if (category !== "All") {
-      items = items.filter((s) => s.category === category);
+      result = result.filter((s) => s.category === category);
     }
 
     // Price filter
     if (price === "Free") {
-      items = items.filter((s) => s.isFree);
+      result = result.filter((s) => s.isFree);
     } else if (price === "Paid") {
-      items = items.filter((s) => !s.isFree);
+      result = result.filter((s) => !s.isFree);
     }
 
     // Search
     if (search.trim()) {
       const q = search.toLowerCase();
-      items = items.filter(
+      result = result.filter(
         (s) =>
           s.name.toLowerCase().includes(q) ||
-          s.description.toLowerCase().includes(q) ||
+          (s.description || "").toLowerCase().includes(q) ||
           s.category.toLowerCase().includes(q)
       );
     }
@@ -129,21 +196,21 @@ export default function MarketplaceClient() {
     // Sort
     switch (sort) {
       case "Popular":
-        items.sort((a, b) => b.reviewCount - a.reviewCount);
+        result.sort((a, b) => b.downloadCount - a.downloadCount);
         break;
       case "Newest":
-        items.sort((a, b) => b.id - a.id);
+        result.sort((a, b) => a.name.localeCompare(b.name));
         break;
       case "Top Rated":
-        items.sort((a, b) => b.rating - a.rating);
+        result.sort((a, b) => b.ratingAvg - a.ratingAvg);
         break;
       case "Price Low":
-        items.sort((a, b) => a.priceValue - b.priceValue);
+        result.sort((a, b) => a.priceUsd - b.priceUsd);
         break;
     }
 
-    return items;
-  }, [category, price, search, sort]);
+    return result;
+  }, [items, category, price, search, sort]);
 
   return (
     <div className="p-6 lg:p-8 max-w-7xl mx-auto space-y-8">
@@ -152,14 +219,16 @@ export default function MarketplaceClient() {
         <div>
           <div className="inline-flex items-center gap-2 rounded-full border border-[#a855f7]/20 bg-[#a855f7]/[0.03] px-3 py-1 text-[11px] font-semibold text-[#a855f7] mb-3">
             <span className="h-1.5 w-1.5 rounded-full bg-[#a855f7] animate-pulse" />
-            Marketplace
+            {t("marketplace.badge")}
           </div>
           <h1 className="text-2xl font-bold font-display text-white mb-1">
-            Strategy Marketplace
+            {t("marketplace.title")}
           </h1>
           <p className="text-sm text-slate-400">
-            Discover, compare, and deploy community-built trading strategies.
-            <span className="ml-2 text-[10px] text-slate-500 tabular-nums">{STRATEGIES.length} strategies available</span>
+            {t("marketplace.subtitle")}
+            {!loading && (
+              <span className="ml-2 text-[10px] text-slate-500 tabular-nums">{items.length} items available</span>
+            )}
           </p>
         </div>
 
@@ -179,18 +248,20 @@ export default function MarketplaceClient() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search strategies..."
-              className="pl-10 pr-4 py-2.5 w-56 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-sm placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
+              placeholder={t("marketplace.searchPlaceholder")}
+              className="pl-10 pr-4 py-2.5 w-56 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-base sm:text-sm min-h-[44px] placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
             />
           </div>
 
-          {/* Publish button (ghost) */}
-          <Link
-            href="/marketplace/publish"
-            className="px-4 py-2.5 text-sm font-medium border border-white/[0.1] bg-white/[0.05] text-slate-200 hover:bg-white/[0.1] rounded-xl transition-colors whitespace-nowrap"
-          >
-            Publish Your Strategy
-          </Link>
+          {/* Publish button (ghost) — Pro+ only */}
+          {(isPro || isPremium) && (
+            <Link
+              href="/marketplace/publish"
+              className="px-4 py-2.5 text-sm font-medium border border-white/[0.1] bg-white/[0.05] text-slate-200 hover:bg-white/[0.1] rounded-xl transition-colors whitespace-nowrap"
+            >
+              {t("marketplace.publishStrategy")}
+            </Link>
+          )}
         </div>
       </div>
 
@@ -198,7 +269,7 @@ export default function MarketplaceClient() {
       <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-white/[0.02] backdrop-blur-sm border border-white/[0.04]">
         {/* Category */}
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold mr-1">Category</span>
+          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold mr-1">{t("marketplace.category")}</span>
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
@@ -209,7 +280,7 @@ export default function MarketplaceClient() {
                   : "bg-white/[0.02] border-white/[0.06] text-slate-500 hover:text-white hover:border-white/[0.12]"
               }`}
             >
-              {cat}
+              {CATEGORY_LABELS[cat]}
             </button>
           ))}
         </div>
@@ -218,7 +289,7 @@ export default function MarketplaceClient() {
 
         {/* Sort */}
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold mr-1">Sort</span>
+          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold mr-1">{t("marketplace.sort")}</span>
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as SortOption)}
@@ -234,7 +305,7 @@ export default function MarketplaceClient() {
 
         {/* Price */}
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold mr-1">Price</span>
+          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold mr-1">{t("marketplace.price")}</span>
           {PRICES.map((p) => (
             <button
               key={p}
@@ -251,73 +322,107 @@ export default function MarketplaceClient() {
         </div>
       </div>
 
-      {/* Strategy Cards Grid */}
-      {filtered.length === 0 ? (
+      {/* Error state */}
+      {error && (
+        <div className="p-4 rounded-xl bg-[#ff3366]/10 border border-[#ff3366]/20 text-sm text-[#ff3366]">
+          {error}
+        </div>
+      )}
+
+      {/* Loading skeleton */}
+      {loading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <SkeletonCard key={i} />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="text-center py-20">
-          <p className="text-slate-500 text-sm">No strategies found matching your filters.</p>
+          <p className="text-slate-500 text-sm">{t("marketplace.noResults")}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((strategy, i) => (
+          {filtered.map((item, i) => (
             <div
-              key={strategy.id}
+              key={item.id || item.slug}
               className={cn(tw.card, tw.cardHover, "backdrop-blur-sm p-5 flex flex-col hover:border-[#00f0ff]/20 group animate-fade-in")}
               style={{ animationDelay: `${Math.min(i * 60, 360)}ms`, animationFillMode: "backwards" }}
             >
               {/* Top: icon + name + badge */}
               <div className="flex items-start gap-3 mb-3">
-                <span className="text-2xl">{strategy.emoji}</span>
+                <span className="text-2xl">{item.iconEmoji || "📊"}</span>
                 <div className="flex-1 min-w-0">
                   <h3 className="text-sm font-bold text-white group-hover:text-[#00f0ff] transition-colors truncate">
-                    {strategy.name}
+                    {item.name}
                   </h3>
                   <div className="mt-1">
-                    <CategoryBadge category={strategy.category} />
+                    <CategoryBadge category={item.category} />
                   </div>
                 </div>
+                {item.isOwned && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00ff88]/10 border border-[#00ff88]/30 text-[#00ff88]">
+                    {t("marketplace.owned")}
+                  </span>
+                )}
               </div>
 
               {/* Description */}
               <p className="text-xs text-slate-500 mb-4 line-clamp-2 flex-1">
-                {strategy.description}
+                {item.description}
               </p>
 
               {/* Metrics row */}
               <div className="flex items-center gap-4 mb-4 text-xs">
                 <div>
-                  <span className="text-slate-400">WR</span>{" "}
-                  <span className="font-bold text-white tabular-nums">{strategy.winRate}%</span>
+                  <span className="text-slate-400">Users</span>{" "}
+                  <span className="font-bold text-white tabular-nums">{item.downloadCount}</span>
                 </div>
-                <div>
-                  <span className="text-slate-400">Sharpe</span>{" "}
-                  <span className="font-bold text-white tabular-nums">{strategy.sharpe.toFixed(1)}</span>
-                </div>
+                {item.features.length > 0 && (
+                  <div>
+                    <span className="text-slate-400">Features</span>{" "}
+                    <span className="font-bold text-white tabular-nums">{item.features.length}</span>
+                  </div>
+                )}
               </div>
 
               {/* Price + Rating */}
               <div className="flex items-center justify-between mb-4">
-                <span className={`text-sm font-bold font-mono ${strategy.isFree ? "text-[#00ff88]" : "text-white"}`}>
-                  {strategy.price}
+                <span className={`text-sm font-bold font-mono ${item.isFree ? "text-[#00ff88]" : "text-white"}`}>
+                  {item.isFree ? t("marketplace.free") : `$${item.priceUsd}/mo`}
                 </span>
-                <StarDisplay rating={strategy.rating} count={strategy.reviewCount} />
+                <StarDisplay rating={item.ratingAvg} count={item.ratingCount} />
               </div>
 
               {/* CTA */}
-              <Link
-                href={`/marketplace/${strategy.id}`}
-                className="block w-full text-center py-2 rounded-xl text-xs font-semibold border border-white/[0.08] text-slate-300 hover:bg-white/[0.06] hover:text-white transition-all"
-              >
-                View Details
-              </Link>
+              <div className="flex gap-2">
+                <Link
+                  href={`/marketplace/${item.slug}`}
+                  className="flex-1 text-center py-2 rounded-xl text-xs font-semibold border border-white/[0.08] text-slate-300 hover:bg-white/[0.06] hover:text-white transition-all"
+                >
+                  {t("marketplace.viewDetails")}
+                </Link>
+                {!item.isOwned && !item.isFree && canBuyOnMarketplace && (
+                  <Link
+                    href={`/marketplace/${item.slug}?action=buy`}
+                    className="px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-white hover:opacity-90 transition-opacity"
+                  >
+                    {t("marketplace.buy")}
+                  </Link>
+                )}
+                {!item.isOwned && !item.isFree && !canBuyOnMarketplace && (
+                  <Link
+                    href="/pricing"
+                    className="px-4 py-2 rounded-xl text-xs font-semibold border border-[#ffaa00]/30 text-[#ffaa00] hover:bg-[#ffaa00]/10 transition-colors"
+                    title="Upgrade to Pro or Premium to buy"
+                  >
+                    {t("marketplace.upgrade")}
+                  </Link>
+                )}
+              </div>
             </div>
           ))}
         </div>
       )}
-
-      {/* Compare Placeholder */}
-      <div className={cn(tw.card, "px-6 py-8 text-center")}>
-        <p className="text-sm text-slate-400">Select strategies to compare</p>
-      </div>
     </div>
   );
 }

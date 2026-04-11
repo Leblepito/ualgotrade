@@ -119,7 +119,7 @@ ADIM 15 → Conventional commit
 
 ## MIMARI KURALLAR (IHLAL EDILEMEZ)
 - Proxy zorunlu: frontend → /api/ route → backend/ai-engine. ASLA direkt HTTP cagrisi
-- Railway env detection: her API route'da isRailway + fallback URL
+- Env var pattern: AI_ENGINE_URL, BACKEND_URL env var'lari kullan (Railway'de internal networking)
 - Timeout: GET 10s, POST 30s — AbortSignal.timeout()
 - Auth: useUser() hook + isPro/planCode gate
 - i18n: 6 dil (en, tr, th, ar, ru, zh) — useI18n() hook
@@ -128,10 +128,9 @@ ADIM 15 → Conventional commit
 ## API ROUTE SABLONU
 Her yeni endpoint icin:
 1. frontend/app/api/[feature]/route.ts olustur
-2. isRailway detection ekle
-3. AI_ENGINE_URL veya BACKEND_URL env var kullan
-4. AbortSignal.timeout() ekle
-5. Hata durumunda 503 don
+2. AI_ENGINE_URL veya BACKEND_URL env var kullan (fallback: localhost)
+3. AbortSignal.timeout() ekle
+4. Hata durumunda 503 don
 
 ## DIGER TERMINALLERLE ILETISIM
 - AI-ENGINE'den yeni endpoint gelirse → /api/ proxy route yaz

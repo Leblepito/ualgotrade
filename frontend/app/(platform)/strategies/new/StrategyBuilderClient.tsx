@@ -1,101 +1,171 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import StrategyChat, { type ChatMessage } from "@/components/strategy/StrategyChat";
 import StrategyCodePreview from "@/components/strategy/StrategyCodePreview";
 import StrategyParamEditor, { type ParameterDef } from "@/components/strategy/StrategyParamEditor";
 import BacktestResultsPanel, { type BacktestResult } from "@/components/strategy/BacktestResultsPanel";
 import { useUser } from "@/hooks/useUser";
-import { postApi } from "@/lib/fetcher";
+import { postApi, ApiError } from "@/lib/fetcher";
 
-const FREE_DAILY_LIMIT = 3;
+/* ------------------------------------------------------------------ */
+/*  Step indicator for the "Prompt → Code → Backtest → Deploy" flow    */
+/* ------------------------------------------------------------------ */
+const PIPELINE_STEPS = [
+  { key: "prompt", label: "Describe", icon: "💬" },
+  { key: "generate", label: "AI Codes", icon: "🧠" },
+  { key: "backtest", label: "Backtest", icon: "📊" },
+  { key: "deploy", label: "Deploy", icon: "🚀" },
+] as const;
 
+type PipelineStep = (typeof PIPELINE_STEPS)[number]["key"];
+
+/* ------------------------------------------------------------------ */
+/*  Templates                                                          */
+/* ------------------------------------------------------------------ */
 const STRATEGY_TEMPLATES = [
   {
     name: "RSI Mean Reversion",
     level: "Beginner",
-    prompt: "RSI 30 altina dusunce al, 70 ustune cikinca sat. 4h timeframe, BTCUSDT.",
+    prompt: "Buy when RSI drops below 30, sell when it goes above 70. Use 4h timeframe on BTCUSDT with ATR-based stop loss.",
     color: "text-[#00ff88]",
-    icon: (
-      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75z" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625z" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-      </svg>
-    ),
     badge: "bg-violet-500/10 text-violet-400 border-violet-500/20",
   },
   {
-    name: "EMA Cross",
+    name: "EMA Crossover",
     level: "Intermediate",
-    prompt: "EMA 21 ve EMA 55 cross oldugunda al/sat. Stop-loss ATR 1.5x. 1h timeframe, ETHUSDT.",
+    prompt: "EMA 21 and EMA 55 crossover strategy with ATR 1.5x stop loss. 1h timeframe, ETHUSDT.",
     color: "text-[#00f0ff]",
-    icon: (
-      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
-      </svg>
-    ),
     badge: "bg-blue-500/10 text-blue-400 border-blue-500/20",
   },
   {
     name: "Bollinger Squeeze",
     level: "Advanced",
-    prompt: "BB sikisma sonrasi breakout'ta al. Volume onceki 10 bar ortalamasinin 2 kati olmali. 4h BTCUSDT.",
+    prompt: "Enter on Bollinger Band squeeze breakout when volume exceeds 2x of the 10-bar average. 4h BTCUSDT.",
     color: "text-[#ffaa00]",
-    icon: (
-      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5" />
-      </svg>
-    ),
     badge: "bg-[#ffaa00]/10 text-[#ffaa00] border-[#ffaa00]/20",
   },
   {
-    name: "SMC + Efloud v2.1",
+    name: "SMC + Elliott Wave",
     level: "Pro",
-    prompt: "Smart Money Concepts + Efloud Price Action stratejisi: HTF bias (4H) ile trend belirle. MTF (15m) CHoCH onayi al. Entry TF (5m) Order Block + FVG + OTE (0.618-0.786) confluence zone'da gir. SL swing low/high, TP1 onceki swing, TP2 fib 1.618 extension. Minimum confluence skoru 50. SFP (Swing Failure Pattern) ve Breaker Block onayi bonus. BTCUSDT Futures.",
+    prompt: "Smart Money Concepts + Elliott Wave strategy: 4H trend bias, 15m CHoCH confirmation, 5m entry at Order Block + FVG + OTE confluence. SL at swing, TP1 at previous swing, TP2 at Fib 1.618. BTCUSDT Futures.",
     color: "text-[#ff3366]",
-    icon: (
-      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-      </svg>
-    ),
-    badge: "bg-[#ff3366]/10 text-[#ff3366] border-[#ff3366]/20",
-  },
-  {
-    name: "SMC Scalp 5M",
-    level: "Pro",
-    prompt: "5 dakikalik SMC scalping: 1H HTF bias, 15m MTF onay, 5m entry. Order Block near swing + FVG mitigation zone'da giris. Tight SL (onceki swing), TP1 1:2 R:R, TP2 fib 1.618. Min confluence 50. Body mode aktif (kripto). BTCUSDT Perpetual.",
-    color: "text-[#ff3366]",
-    icon: (
-      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
-      </svg>
-    ),
     badge: "bg-[#ff3366]/10 text-[#ff3366] border-[#ff3366]/20",
   },
 ];
 
+/* ------------------------------------------------------------------ */
+/*  Code generation shimmer loader                                     */
+/* ------------------------------------------------------------------ */
+function GenerationLoader({ step }: { step: string }) {
+  return (
+    <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-6 space-y-4">
+      {/* Animated header */}
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00f0ff] to-[#0080ff] flex items-center justify-center animate-pulse">
+          <svg className="w-5 h-5 text-black animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+          </svg>
+        </div>
+        <div>
+          <p className="text-sm font-bold text-white font-display">
+            {step === "generating" ? "AI is writing your strategy..." : "Running backtest..."}
+          </p>
+          <p className="text-xs text-slate-400">
+            {step === "generating" ? "Analyzing your prompt and generating Python code" : "Testing against historical market data"}
+          </p>
+        </div>
+      </div>
+
+      {/* Shimmer code lines */}
+      <div className="space-y-2 overflow-hidden">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div
+            key={i}
+            className="h-3 rounded animate-shimmer"
+            style={{
+              width: `${40 + Math.random() * 55}%`,
+              animationDelay: `${i * 120}ms`,
+              background: "linear-gradient(90deg, rgba(0,240,255,0.03) 0%, rgba(0,240,255,0.08) 50%, rgba(0,240,255,0.03) 100%)",
+              backgroundSize: "200% 100%",
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Glow border effect */}
+      <div className="h-px w-full animate-glow-border" style={{
+        background: "linear-gradient(90deg, transparent, #00f0ff, transparent)",
+        backgroundSize: "200% 100%",
+      }} />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Error Banner                                                       */
+/* ------------------------------------------------------------------ */
+function ErrorBanner({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  return (
+    <div className="rounded-xl bg-[#ff3366]/10 border border-[#ff3366]/20 p-4 flex items-start gap-3 animate-fade-in">
+      <div className="w-8 h-8 rounded-lg bg-[#ff3366]/20 flex items-center justify-center flex-shrink-0">
+        <svg className="w-4 h-4 text-[#ff3366]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+        </svg>
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-[#ff3366]">Strategy generation failed</p>
+        <p className="text-xs text-[#ff3366]/70 mt-1">{message}</p>
+      </div>
+      <button onClick={onDismiss} className="text-[#ff3366]/50 hover:text-[#ff3366] transition-colors">
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Main Component                                                     */
+/* ------------------------------------------------------------------ */
 export default function StrategyBuilderClient() {
-  const { planCode } = useUser();
-  const isFree = planCode === "free";
+  const { isFree, hasPlan, isPro, isPremium } = useUser();
+  const FREE_DAILY_LIMIT = 3;
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [dailyCount, setDailyCount] = useState(0);
   const [pythonCode, setPythonCode] = useState("");
   const [jsCode, setJsCode] = useState("");
   const [parameters, setParameters] = useState<Record<string, ParameterDef>>({});
   const [paramValues, setParamValues] = useState<Record<string, number>>({});
   const [backtestResult, setBacktestResult] = useState<BacktestResult | null>(null);
   const [isBacktesting, setIsBacktesting] = useState(false);
-  const [dailyCount, setDailyCount] = useState(0);
   const [strategyId, setStrategyId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const hasCode = !!(pythonCode || jsCode);
   const limitReached = isFree && dailyCount >= FREE_DAILY_LIMIT;
 
+  // Determine current pipeline step
+  const currentStep: PipelineStep = backtestResult
+    ? "deploy"
+    : hasCode
+    ? "backtest"
+    : messages.length > 0
+    ? "generate"
+    : "prompt";
+
   const handleSendMessage = useCallback(async (content: string) => {
-    if (limitReached) return;
+    if (limitReached) {
+      setErrorMsg("Daily limit reached. Upgrade to Pro for unlimited AI strategy prompts.");
+      return;
+    }
+    setErrorMsg(null);
 
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -139,19 +209,29 @@ export default function StrategyBuilderClient() {
         setParamValues(defaults);
       }
       if (data.strategy_id) setStrategyId(data.strategy_id);
-      setDailyCount((c) => c + 1);
+      if (isFree) setDailyCount((c) => c + 1);
     } catch (e) {
+      // Handle specific error types
+      if (e instanceof ApiError && e.status === 500) {
+        setErrorMsg("AI engine is currently unavailable or not configured. Please try again later or contact support.");
+      } else {
+        const msg = e instanceof Error ? e.message : "Something went wrong. Please try again.";
+        setErrorMsg(msg);
+      }
+
       const errMsg: ChatMessage = {
         id: `err-${Date.now()}`,
         role: "assistant",
-        content: `Error: ${e instanceof Error ? e.message : "Something went wrong. Please try again."}`,
+        content: e instanceof ApiError && e.status === 500
+          ? "I'm temporarily unavailable. The AI engine may be restarting. Please try again in a moment."
+          : `Error: ${e instanceof Error ? e.message : "Something went wrong."}`,
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, errMsg]);
     } finally {
       setIsLoading(false);
     }
-  }, [messages, strategyId, limitReached]);
+  }, [messages, strategyId]);
 
   const handleParamChange = useCallback((key: string, value: number) => {
     setParamValues((prev) => ({ ...prev, [key]: value }));
@@ -161,6 +241,7 @@ export default function StrategyBuilderClient() {
     if (!strategyId && !pythonCode) return;
     setIsBacktesting(true);
     setBacktestResult(null);
+    setErrorMsg(null);
 
     try {
       const data = await postApi<BacktestResult>("/api/strategies?action=backtest", {
@@ -170,13 +251,7 @@ export default function StrategyBuilderClient() {
       });
       setBacktestResult(data);
     } catch (e) {
-      const errMsg: ChatMessage = {
-        id: `bt-err-${Date.now()}`,
-        role: "assistant",
-        content: `Backtest error: ${e instanceof Error ? e.message : "Failed to run backtest."}`,
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, errMsg]);
+      setErrorMsg(e instanceof Error ? e.message : "Backtest failed. Please try again.");
     } finally {
       setIsBacktesting(false);
     }
@@ -186,170 +261,250 @@ export default function StrategyBuilderClient() {
     <>
       <Navbar />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Header */}
-        <div className="mb-6">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00f0ff] to-[#0080ff] flex items-center justify-center">
-              <svg className="w-4 h-4 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" />
-              </svg>
+
+        {/* ─── Hero: "Write your idea, let it become a bot" ─── */}
+        {messages.length === 0 && (
+          <div className="text-center mb-10 pt-4">
+            {/* Pipeline steps indicator */}
+            <div className="flex items-center justify-center gap-1 mb-6">
+              {PIPELINE_STEPS.map((step, i) => (
+                <div key={step.key} className="flex items-center">
+                  <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                    currentStep === step.key
+                      ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
+                      : "bg-white/[0.02] border-white/[0.06] text-slate-500"
+                  }`}>
+                    <span>{step.icon}</span>
+                    <span className="hidden sm:inline">{step.label}</span>
+                  </div>
+                  {i < PIPELINE_STEPS.length - 1 && (
+                    <div className="w-6 h-px bg-white/[0.08] mx-1" />
+                  )}
+                </div>
+              ))}
             </div>
-            <div>
-              <h1 className="text-white font-display text-2xl font-bold">Strategy Builder</h1>
-              <p className="text-slate-400 text-sm">
-                Describe your trading strategy and let AI generate the code
-              </p>
-            </div>
-          </div>
-          {isFree && (
-            <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06] text-xs">
-              <span className="text-slate-500">
-                {dailyCount}/{FREE_DAILY_LIMIT} generations today
-              </span>
-              {limitReached && (
-                <span className="text-[#ffaa00] font-bold">
-                  Limit reached — upgrade for unlimited
+
+            {/* Hero text */}
+            <h1 className="text-3xl sm:text-4xl font-bold font-display text-white mb-3">
+              Write your idea, <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#00f0ff] to-[#0080ff]">AI builds your bot</span>
+            </h1>
+            <p className="text-slate-400 text-sm sm:text-base max-w-xl mx-auto mb-8">
+              Describe any trading strategy in plain English. Our AI will write the code, validate it in a secure sandbox, backtest it against real market data, and deploy it as a live trading bot.
+            </p>
+
+            {/* Free tier limit indicator */}
+            {isFree && (
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.03] border border-white/[0.06] text-xs mb-6">
+                <span className="text-slate-500">
+                  {dailyCount}/{FREE_DAILY_LIMIT} prompts today
                 </span>
-              )}
-              {!limitReached && (
                 <div className="flex gap-0.5">
-                  {[...Array(FREE_DAILY_LIMIT)].map((_, i) => (
+                  {Array.from({ length: FREE_DAILY_LIMIT }).map((_, i) => (
                     <span
                       key={i}
                       className={`w-1.5 h-1.5 rounded-full ${i < dailyCount ? "bg-[#00f0ff]" : "bg-white/[0.08]"}`}
                     />
                   ))}
                 </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Strategy Templates */}
-        {messages.length === 0 && (
-          <div className="mb-6">
-            <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Quick Start Templates</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {STRATEGY_TEMPLATES.map((tpl) => (
-                <button
-                  key={tpl.name}
-                  type="button"
-                  onClick={() => handleSendMessage(tpl.prompt)}
-                  className="text-left rounded-xl bg-white/[0.03] border border-white/[0.06] p-4 hover:bg-white/[0.06] hover:border-white/[0.12] transition-all group"
-                >
-                  <div className="flex items-center gap-2.5 mb-2">
-                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center border ${tpl.badge}`}>
-                      {tpl.icon}
-                    </div>
-                    <span className={`text-sm font-bold ${tpl.color}`}>{tpl.name}</span>
-                  </div>
-                  <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full border ${tpl.badge} mb-2`}>
-                    {tpl.level}
-                  </span>
-                  <p className="text-xs text-slate-500 line-clamp-2 group-hover:text-slate-300 transition-colors">
-                    {tpl.prompt}
-                  </p>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Pine Script Download Banner */}
-        {messages.length === 0 && (
-          <div className="mb-6 rounded-xl border border-cyan-500/20 bg-cyan-500/[0.03] p-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-[#00f0ff]/10 border border-[#00f0ff]/20 flex items-center justify-center">
-                  <svg className="w-4 h-4 text-[#00f0ff]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                  </svg>
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-[#00f0ff] font-display">TradingView Pine Script</h3>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    SMC + Efloud v2.1 indicator — CHoCH, BOS, Order Blocks, FVG, OTE, SFP
-                  </p>
-                </div>
-              </div>
-              <a
-                href="/indicators/U2Algo_SMC_v2.1.pine"
-                download
-                className="shrink-0 px-4 py-2 rounded-lg border border-[#00f0ff]/30 bg-[#00f0ff]/10 text-[#00f0ff] text-xs font-bold hover:bg-[#00f0ff]/20 transition-colors"
-              >
-                Download .pine
-              </a>
-            </div>
-          </div>
-        )}
-
-        {/* Split workspace layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Left: Chat */}
-          <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl overflow-hidden flex flex-col min-h-[500px] lg:min-h-[600px]">
-            <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#00f0ff] animate-pulse" />
-                <h2 className="text-white font-display text-sm font-bold">AI Chat</h2>
-              </div>
-              {messages.length > 0 && (
-                <span className="text-[10px] text-slate-500 font-mono">
-                  {messages.filter((m) => m.role === "user").length} messages
-                </span>
-              )}
-            </div>
-            <StrategyChat
-              messages={messages}
-              onSendMessage={handleSendMessage}
-              isLoading={isLoading}
-            />
-          </div>
-
-          {/* Right: Code + Params + Backtest */}
-          <div className="space-y-4">
-            <StrategyCodePreview pythonCode={pythonCode} jsCode={jsCode} />
-
-            {Object.keys(parameters).length > 0 && (
-              <StrategyParamEditor
-                parameters={parameters}
-                values={paramValues}
-                onChange={handleParamChange}
-              />
-            )}
-
-            {hasCode && (
-              <button
-                onClick={handleRunBacktest}
-                disabled={isBacktesting}
-                className="w-full px-5 py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-black hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                {isBacktesting ? (
-                  <>
-                    <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    Running Backtest...
-                  </>
-                ) : (
-                  <>
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z" />
-                    </svg>
-                    Run Backtest
-                  </>
+                {limitReached && (
+                  <Link href="/pricing" className="text-[#ffaa00] font-bold hover:underline">
+                    Upgrade for unlimited
+                  </Link>
                 )}
-              </button>
+              </div>
             )}
 
-            {backtestResult && <BacktestResultsPanel backtestResult={backtestResult} />}
+            {/* Centered prompt input — the hero element */}
+            <div className="max-w-2xl mx-auto mb-8">
+              <div className="relative group">
+                {/* Glow border effect */}
+                <div className="absolute -inset-0.5 bg-gradient-to-r from-[#00f0ff]/20 via-[#0080ff]/20 to-[#a855f7]/20 rounded-2xl blur-sm opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-500" />
+                <div className="relative bg-white/[0.03] border border-white/[0.08] rounded-2xl p-4 group-focus-within:border-[#00f0ff]/30 transition-colors">
+                  <textarea
+                    placeholder="Example: Buy when RSI drops below 30 on BTCUSDT 4h chart, with ATR-based stop loss and 2:1 take profit..."
+                    rows={3}
+                    className="w-full resize-none bg-transparent text-white text-sm placeholder-slate-500 focus:outline-none leading-relaxed"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        const val = (e.target as HTMLTextAreaElement).value.trim();
+                        if (val) {
+                          handleSendMessage(val);
+                          (e.target as HTMLTextAreaElement).value = "";
+                        }
+                      }
+                    }}
+                  />
+                  <div className="flex items-center justify-between mt-2">
+                    <p className="text-[10px] text-slate-600">Press Enter to generate</p>
+                    <button
+                      onClick={() => {
+                        const el = document.querySelector("textarea") as HTMLTextAreaElement;
+                        const val = el?.value.trim();
+                        if (val) {
+                          handleSendMessage(val);
+                          el.value = "";
+                        }
+                      }}
+                      className="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-black hover:opacity-90 transition-all"
+                    >
+                      Generate Strategy
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick start templates */}
+            <div className="max-w-3xl mx-auto">
+              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-3">Or try a template</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {STRATEGY_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.name}
+                    type="button"
+                    onClick={() => handleSendMessage(tpl.prompt)}
+                    className="text-left rounded-xl bg-white/[0.03] border border-white/[0.06] p-4 hover:bg-white/[0.06] hover:border-white/[0.12] transition-all group"
+                  >
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className={`text-sm font-bold ${tpl.color}`}>{tpl.name}</span>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full border ${tpl.badge}`}>
+                        {tpl.level}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 line-clamp-2 group-hover:text-slate-300 transition-colors">
+                      {tpl.prompt}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* ─── Pipeline Steps (shown after first message) ─── */}
+        {messages.length > 0 && (
+          <div className="mb-6">
+            <div className="flex items-center gap-1 mb-4">
+              {PIPELINE_STEPS.map((step, i) => {
+                const stepIndex = PIPELINE_STEPS.findIndex((s) => s.key === currentStep);
+                const thisIndex = i;
+                const isActive = thisIndex === stepIndex;
+                const isDone = thisIndex < stepIndex;
+                return (
+                  <div key={step.key} className="flex items-center">
+                    <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                      isActive
+                        ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff] animate-pulse"
+                        : isDone
+                        ? "bg-[#00ff88]/10 border-[#00ff88]/30 text-[#00ff88]"
+                        : "bg-white/[0.02] border-white/[0.06] text-slate-500"
+                    }`}>
+                      <span>{isDone ? "✓" : step.icon}</span>
+                      <span className="hidden sm:inline">{step.label}</span>
+                    </div>
+                    {i < PIPELINE_STEPS.length - 1 && (
+                      <div className={`w-6 h-px mx-1 ${isDone ? "bg-[#00ff88]/30" : "bg-white/[0.08]"}`} />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Error Banner */}
+        {errorMsg && (
+          <div className="mb-6">
+            <ErrorBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />
+          </div>
+        )}
+
+        {/* ─── Split Workspace ─── */}
+        {messages.length > 0 && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Left: Chat */}
+            <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl overflow-hidden flex flex-col min-h-[500px] lg:min-h-[600px]">
+              <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-[#00f0ff] animate-pulse" />
+                  <h2 className="text-white font-display text-sm font-bold">AI Strategy Chat</h2>
+                </div>
+                {messages.length > 0 && (
+                  <span className="text-[10px] text-slate-500 font-mono">
+                    {messages.filter((m) => m.role === "user").length} prompts
+                  </span>
+                )}
+              </div>
+              <StrategyChat
+                messages={messages}
+                onSendMessage={handleSendMessage}
+                isLoading={isLoading}
+              />
+            </div>
+
+            {/* Right: Code + Params + Backtest */}
+            <div className="space-y-4">
+              {/* Loading shimmer while generating */}
+              {isLoading && !hasCode && (
+                <GenerationLoader step="generating" />
+              )}
+
+              {/* Code preview */}
+              <StrategyCodePreview pythonCode={pythonCode} jsCode={jsCode} />
+
+              {/* Parameter editor */}
+              {Object.keys(parameters).length > 0 && (
+                <StrategyParamEditor
+                  parameters={parameters}
+                  values={paramValues}
+                  onChange={handleParamChange}
+                />
+              )}
+
+              {/* Backtest button */}
+              {hasCode && (
+                <>
+                  {isBacktesting ? (
+                    <GenerationLoader step="backtesting" />
+                  ) : (
+                    <button
+                      onClick={handleRunBacktest}
+                      disabled={isBacktesting}
+                      className="w-full px-5 py-3.5 rounded-xl text-sm font-bold bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-black hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 group"
+                    >
+                      <svg className="w-4 h-4 group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z" />
+                      </svg>
+                      Run Backtest on Real Market Data
+                    </button>
+                  )}
+                </>
+              )}
+
+              {/* Backtest results */}
+              {backtestResult && <BacktestResultsPanel backtestResult={backtestResult} />}
+
+              {/* Deploy CTA — shown after successful backtest */}
+              {backtestResult && strategyId && (
+                <Link
+                  href={`/strategies/${strategyId}/deploy`}
+                  className="block w-full px-5 py-3.5 rounded-xl text-sm font-bold text-center bg-gradient-to-r from-[#00ff88] to-[#00cc6a] text-black hover:opacity-90 transition-all group"
+                >
+                  <span className="flex items-center justify-center gap-2">
+                    <span className="group-hover:scale-110 transition-transform">🚀</span>
+                    Deploy as Live Trading Bot
+                  </span>
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Legal Disclaimer */}
         <div className="mt-8 rounded-xl bg-[#ffaa00]/5 border border-[#ffaa00]/10 p-4 text-center">
           <p className="text-xs text-[#ffaa00]/70">
-            AI-generated strategies are not investment advice. Past performance does not guarantee future results. Always do your own research.
+            AI-generated strategies are not investment advice. Past performance does not guarantee future results. Always do your own research and backtest thoroughly.
           </p>
         </div>
       </main>

@@ -37,6 +37,10 @@
 *.userosscache
 *.sln.docstates
 
+# Claude Code session data
+.claude-snapshots/
+.claude-branches/
+
 # OS
 .DS_Store
 Thumbs.db

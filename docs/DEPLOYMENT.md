@@ -65,15 +65,16 @@ U2ALGO_TELEGRAM_BOT_TOKEN=<optional>
 U2ALGO_TELEGRAM_CHAT_ID=<optional>
 ```
 
-**Frontend (Vercel environment variables):**
+**Frontend (Railway environment variables):**
 ```
-BACKEND_URL=https://u2algo-backend-production.up.railway.app   # Server-side only — used by API proxy routes
+BACKEND_URL=http://backend.railway.internal:8080   # Server-side only — used by API proxy routes (Railway internal networking)
+AI_ENGINE_URL=http://ai-engine.railway.internal:8000
 ```
 
-> **IMPORTANT: Do NOT set `NEXT_PUBLIC_API_BASE_URL` in Vercel.**
+> **IMPORTANT: Do NOT set `NEXT_PUBLIC_API_BASE_URL` in Railway.**
 > When unset, the frontend uses same-origin requests (`/api/*`) which are proxied
 > to the backend via Next.js API routes. This keeps auth cookies on the same domain
-> and avoids cross-origin issues. Setting it to a Railway URL breaks cookie-based auth.
+> and avoids cross-origin issues.
 
 ## Local Development
 

@@ -1,3 +1,5 @@
+> **ARCHIVED** — Bu belge artık geçersizdir. Vercel hesabı kapatılmış, tüm servisler Railway'e taşınmıştır (2026-04-10).
+
 # U2Algo Vercel Migration — Claude Code Terminal Prompt
 
 **Tarih:** 2026-04-04

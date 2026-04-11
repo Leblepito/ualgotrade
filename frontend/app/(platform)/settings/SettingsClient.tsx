@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/lib/i18n/useI18n";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -24,12 +25,12 @@ interface PaymentRow {
 /* ------------------------------------------------------------------ */
 /*  Constants                                                          */
 /* ------------------------------------------------------------------ */
-const TABS: { id: TabId; label: string }[] = [
-  { id: "profile", label: "Profile" },
-  { id: "api-keys", label: "API Keys" },
-  { id: "notifications", label: "Notifications" },
-  { id: "security", label: "Security" },
-  { id: "billing", label: "Billing" },
+const TAB_I18N: { id: TabId; i18nKey: string }[] = [
+  { id: "profile", i18nKey: "settings.tab.profile" },
+  { id: "api-keys", i18nKey: "settings.tab.apiKeys" },
+  { id: "notifications", i18nKey: "settings.tab.notifications" },
+  { id: "security", i18nKey: "settings.tab.security" },
+  { id: "billing", i18nKey: "settings.tab.billing" },
 ];
 
 const TIMEZONES = Array.from({ length: 13 }, (_, i) => `UTC+${i}`);
@@ -67,6 +68,7 @@ function PillToggle({ enabled, onChange }: { enabled: boolean; onChange: () => v
 /*  Settings Client                                                    */
 /* ------------------------------------------------------------------ */
 export default function SettingsClient() {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<TabId>("profile");
 
   // Profile state
@@ -122,15 +124,15 @@ export default function SettingsClient() {
       <div>
         <div className="inline-flex items-center gap-2 rounded-full border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] px-3 py-1 text-[11px] font-semibold text-[#00f0ff] mb-3">
           <span className="h-1.5 w-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
-          Account
+          {t("settings.badge")}
         </div>
-        <h1 className="text-2xl font-bold font-display text-white mb-1">Settings</h1>
-        <p className="text-sm text-slate-400">Manage your account, security, and preferences.</p>
+        <h1 className="text-2xl font-bold font-display text-white mb-1">{t("settings.title")}</h1>
+        <p className="text-sm text-slate-400">{t("settings.subtitle")}</p>
       </div>
 
       {/* Tab Bar */}
       <div className="flex items-center gap-1 border-b border-white/[0.06] overflow-x-auto">
-        {TABS.map((tab) => (
+        {TAB_I18N.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
@@ -140,7 +142,7 @@ export default function SettingsClient() {
                 : "text-slate-500 hover:text-slate-300"
             }`}
           >
-            {tab.label}
+            {t(tab.i18nKey)}
             {activeTab === tab.id && (
               <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#00f0ff] rounded-t-full" />
             )}
@@ -159,7 +161,7 @@ export default function SettingsClient() {
                 <span role="img" aria-label="avatar">&#128100;</span>
               </div>
               <button className="px-4 py-2 text-sm font-medium border border-white/[0.1] bg-white/[0.05] text-slate-200 hover:bg-white/[0.1] rounded-xl transition-colors">
-                Change Avatar
+                {t("settings.changeAvatar")}
               </button>
             </div>
 
@@ -167,31 +169,31 @@ export default function SettingsClient() {
             <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-6 space-y-5">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                  Display Name
+                  {t("settings.displayName")}
                 </label>
                 <input
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-sm placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
+                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-base sm:text-sm min-h-[44px] placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                  Email
+                  {t("settings.email")}
                 </label>
                 <input
                   type="text"
                   value="tr***@u2algo.com"
                   readOnly
-                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.02] border border-white/[0.06] text-slate-500 text-sm cursor-not-allowed"
+                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.02] border border-white/[0.06] text-slate-500 text-base sm:text-sm min-h-[44px] cursor-not-allowed"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                  Timezone
+                  {t("settings.timezone")}
                 </label>
                 <select
                   value={timezone}
@@ -207,7 +209,7 @@ export default function SettingsClient() {
               </div>
 
               <button className="px-6 py-2.5 text-sm font-bold text-black bg-gradient-to-r from-[#00f0ff] to-[#0080ff] hover:from-[#00f0ff]/90 hover:to-[#0080ff]/90 rounded-xl transition-all">
-                Save Changes
+                {t("settings.saveChanges")}
               </button>
             </div>
           </div>
@@ -218,7 +220,7 @@ export default function SettingsClient() {
           <div className="space-y-6">
             {/* Connected exchanges */}
             <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-6 space-y-4">
-              <h3 className="text-sm font-bold text-white mb-3">Connected Exchanges</h3>
+              <h3 className="text-sm font-bold text-white mb-3">{t("settings.connectedExchanges")}</h3>
               {connectedExchanges.map((ex) => (
                 <div key={ex.name} className="flex items-center justify-between py-3 border-b border-white/[0.04] last:border-0">
                   <div className="flex items-center gap-3">
@@ -226,7 +228,7 @@ export default function SettingsClient() {
                     <span className="text-sm font-medium text-white">{ex.name}</span>
                   </div>
                   <span className={`text-xs font-semibold ${ex.connected ? "text-[#00ff88]" : "text-slate-500"}`}>
-                    {ex.connected ? "Connected" : "Not connected"}
+                    {ex.connected ? t("settings.connected") : t("settings.notConnected")}
                   </span>
                 </div>
               ))}
@@ -238,14 +240,14 @@ export default function SettingsClient() {
                 onClick={() => setShowConnectForm(true)}
                 className="w-full px-4 py-3 text-sm font-medium border border-white/[0.1] bg-white/[0.05] text-slate-200 hover:bg-white/[0.1] rounded-xl transition-colors"
               >
-                + Connect Exchange
+                {t("settings.connectExchange")}
               </button>
             ) : (
               <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-6 space-y-4">
-                <h3 className="text-sm font-bold text-white">Connect New Exchange</h3>
+                <h3 className="text-sm font-bold text-white">{t("settings.connectNew")}</h3>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Exchange</label>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">{t("settings.exchange")}</label>
                   <select
                     value={connectExchange}
                     onChange={(e) => setConnectExchange(e.target.value)}
@@ -259,24 +261,24 @@ export default function SettingsClient() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">API Key</label>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">{t("settings.apiKey")}</label>
                   <input
                     type="text"
                     value={apiKeyInput}
                     onChange={(e) => setApiKeyInput(e.target.value)}
-                    placeholder="Enter your API key"
-                    className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-sm placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
+                    placeholder={t("settings.apiKeyPlaceholder")}
+                    className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-base sm:text-sm min-h-[44px] placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">API Secret</label>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">{t("settings.apiSecret")}</label>
                   <input
                     type="password"
                     value={apiSecretInput}
                     onChange={(e) => setApiSecretInput(e.target.value)}
-                    placeholder="Enter your API secret"
-                    className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-sm placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
+                    placeholder={t("settings.apiSecretPlaceholder")}
+                    className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-base sm:text-sm min-h-[44px] placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
                   />
                 </div>
 
@@ -286,13 +288,13 @@ export default function SettingsClient() {
                     disabled={testingConnection || !apiKeyInput || !apiSecretInput}
                     className="px-5 py-2.5 text-sm font-bold text-black bg-gradient-to-r from-[#00f0ff] to-[#0080ff] hover:from-[#00f0ff]/90 hover:to-[#0080ff]/90 rounded-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    {testingConnection ? "Testing..." : "Test Connection"}
+                    {testingConnection ? t("settings.testing") : t("settings.testConnection")}
                   </button>
                   <button
                     onClick={() => { setShowConnectForm(false); setConnectionResult(null); setApiKeyInput(""); setApiSecretInput(""); }}
                     className="px-4 py-2.5 text-sm font-medium text-slate-400 hover:text-white transition-colors"
                   >
-                    Cancel
+                    {t("settings.cancel")}
                   </button>
                   {connectionResult && (
                     <span className="text-sm font-bold text-[#00ff88]">{connectionResult}</span>
@@ -304,7 +306,7 @@ export default function SettingsClient() {
             {/* Security note */}
             <div className="rounded-xl border border-[#ffaa00]/20 bg-[#ffaa00]/[0.04] px-5 py-4">
               <p className="text-xs text-[#ffaa00] font-medium">
-                Keys encrypted with AES-256. Read-only supported.
+                {t("settings.keysEncrypted")}
               </p>
             </div>
           </div>
@@ -335,43 +337,43 @@ export default function SettingsClient() {
           <div className="space-y-6">
             {/* Change Password */}
             <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-6 space-y-4">
-              <h3 className="text-sm font-bold text-white">Change Password</h3>
+              <h3 className="text-sm font-bold text-white">{t("settings.changePassword")}</h3>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Current Password</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">{t("settings.currentPassword")}</label>
                 <input
                   type="password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Enter current password"
-                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-sm placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
+                  placeholder={t("settings.currentPasswordPlaceholder")}
+                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-base sm:text-sm min-h-[44px] placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">New Password</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">{t("settings.newPassword")}</label>
                 <input
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Enter new password"
-                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-sm placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
+                  placeholder={t("settings.newPasswordPlaceholder")}
+                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-base sm:text-sm min-h-[44px] placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Confirm Password</label>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">{t("settings.confirmPassword")}</label>
                 <input
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm new password"
-                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-sm placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
+                  placeholder={t("settings.confirmPasswordPlaceholder")}
+                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white text-base sm:text-sm min-h-[44px] placeholder-slate-600 focus:outline-none focus:border-[#00f0ff]/40 transition-colors"
                 />
               </div>
 
               <button className="px-6 py-2.5 text-sm font-bold text-black bg-gradient-to-r from-[#00f0ff] to-[#0080ff] hover:from-[#00f0ff]/90 hover:to-[#0080ff]/90 rounded-xl transition-all">
-                Update Password
+                {t("settings.updatePassword")}
               </button>
             </div>
 
@@ -379,8 +381,8 @@ export default function SettingsClient() {
             <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-bold text-white">Two-Factor Authentication</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Add an extra layer of security to your account</p>
+                  <h3 className="text-sm font-bold text-white">{t("settings.twoFA")}</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">{t("settings.twoFADesc")}</p>
                 </div>
                 <PillToggle enabled={twoFAEnabled} onChange={() => setTwoFAEnabled(!twoFAEnabled)} />
               </div>
@@ -403,7 +405,7 @@ export default function SettingsClient() {
             <div className="rounded-xl border-2 border-[#00f0ff]/30 bg-white/[0.03] p-6">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-lg font-bold text-white">Pro Plan</h3>
+                  <h3 className="text-lg font-bold text-white">{t("settings.proPlan")}</h3>
                   <p className="text-sm text-[#00f0ff] font-mono font-bold">$29/mo</p>
                 </div>
                 <span className="px-3 py-1 text-[10px] font-bold rounded-full border border-[#00f0ff]/30 text-[#00f0ff] bg-[#00f0ff]/10">
@@ -431,7 +433,7 @@ export default function SettingsClient() {
 
             {/* Usage Today */}
             <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-6 space-y-3">
-              <h3 className="text-sm font-bold text-white mb-3">Usage Today</h3>
+              <h3 className="text-sm font-bold text-white mb-3">{t("settings.usageToday")}</h3>
               {[
                 { label: "Backtests", usage: "3/unlimited" },
                 { label: "Predictions", usage: "12/20" },
@@ -446,13 +448,13 @@ export default function SettingsClient() {
 
             {/* Upgrade */}
             <button className="w-full px-6 py-3 text-sm font-bold text-black bg-gradient-to-r from-[#00f0ff] to-[#0080ff] hover:from-[#00f0ff]/90 hover:to-[#0080ff]/90 rounded-xl transition-all">
-              Upgrade to Premium
+              {t("settings.upgradePremium")}
             </button>
 
             {/* Payment History */}
             <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] overflow-hidden">
               <div className="px-5 py-4 border-b border-white/[0.06]">
-                <h3 className="text-sm font-bold text-white">Payment History</h3>
+                <h3 className="text-sm font-bold text-white">{t("settings.paymentHistory")}</h3>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left">

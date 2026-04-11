@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Check, X, Sparkles, Zap, Crown } from "lucide-react";
+import { Check, X, Sparkles, Zap, Crown, Rocket } from "lucide-react";
 import { ScrollReveal } from "@/components/shared/ScrollReveal";
 
 /* ─── Plan definitions ──────────────────────────────── */
 interface Plan {
   name: string;
   icon: typeof Zap;
-  price: number;
+  price: string;
   period: string;
   description: string;
   features: string[];
@@ -22,57 +22,74 @@ const PLANS: Plan[] = [
   {
     name: "Free",
     icon: Zap,
-    price: 0,
-    period: "/mo",
+    price: "$0",
+    period: "",
     description: "Get started with the essentials. No credit card required.",
     features: [
-      "3 strategies/day",
-      "3 backtests/day",
-      "3 predictions/day",
+      "1 paper trading bot",
+      "10 backtests/month",
+      "3 AI prompts/month",
       "Basic indicators",
       "Education hub access",
       "Community support",
     ],
     highlighted: false,
-    cta: "Get Started",
+    cta: "Get Started Free",
+    ctaStyle: "ghost",
+  },
+  {
+    name: "Starter",
+    icon: Rocket,
+    price: "$25",
+    period: "/wk",
+    description: "For active traders ready to go live with their first bot.",
+    features: [
+      "1 live trading bot",
+      "100 backtests/month",
+      "20 AI prompts/month",
+      "Elliott Wave + SMC",
+      "15min signal delay",
+      "Email support",
+    ],
+    highlighted: false,
+    cta: "Start Trading",
     ctaStyle: "ghost",
   },
   {
     name: "Pro",
     icon: Sparkles,
-    price: 29,
+    price: "$100",
     period: "/mo",
-    description: "For serious traders who want an edge. Unlock the full power.",
+    description: "Full power trading with unlimited everything.",
     features: [
-      "Unlimited backtests",
-      "Paper trading",
-      "20 predictions/day",
-      "AI signals",
-      "Advanced indicators",
-      "All education content",
+      "5 live trading bots",
+      "Unlimited backtests & alerts",
+      "Unlimited AI prompts",
+      "5min signal delay",
+      "Marketplace buy & sell",
       "Priority support",
     ],
     highlighted: true,
     badge: "Most Popular",
-    cta: "Start Pro Trial",
+    cta: "Go Pro",
     ctaStyle: "gradient",
   },
   {
     name: "Premium",
     icon: Crown,
-    price: 99,
+    price: "$200",
     period: "/mo",
-    description: "Maximum power. Live bots, unlimited access, dedicated support.",
+    description: "Institutional grade. Copy trading, API access, dedicated support.",
     features: [
       "Everything in Pro",
-      "Live trading bot deployment",
-      "Unlimited predictions",
+      "10 live trading bots",
+      "Real-time signals",
+      "Copy trading",
       "API access",
-      "Custom indicators",
       "Dedicated support",
-      "Early access features",
     ],
     highlighted: false,
+    badge: "Best Value",
     cta: "Go Premium",
     ctaStyle: "gradient-outline",
   },
@@ -82,24 +99,23 @@ const PLANS: Plan[] = [
 interface ComparisonRow {
   feature: string;
   free: boolean | string;
+  starter: boolean | string;
   pro: boolean | string;
   premium: boolean | string;
 }
 
 const COMPARISON: ComparisonRow[] = [
-  { feature: "Strategies per day", free: "3", pro: "Unlimited", premium: "Unlimited" },
-  { feature: "Backtests per day", free: "3", pro: "Unlimited", premium: "Unlimited" },
-  { feature: "Predictions per day", free: "3", pro: "20", premium: "Unlimited" },
-  { feature: "Paper trading", free: false, pro: true, premium: true },
-  { feature: "Live trading bots", free: false, pro: false, premium: true },
-  { feature: "AI signals", free: false, pro: true, premium: true },
-  { feature: "Advanced indicators", free: false, pro: true, premium: true },
-  { feature: "Custom indicators", free: false, pro: false, premium: true },
-  { feature: "API access", free: false, pro: false, premium: true },
-  { feature: "Education hub", free: true, pro: true, premium: true },
-  { feature: "Priority support", free: false, pro: true, premium: true },
-  { feature: "Dedicated support", free: false, pro: false, premium: true },
-  { feature: "Early access", free: false, pro: false, premium: true },
+  { feature: "Live trading bots", free: false, starter: "1", pro: "5", premium: "10" },
+  { feature: "Backtests / month", free: "10", starter: "100", pro: "Unlimited", premium: "Unlimited" },
+  { feature: "AI prompts / month", free: "3", starter: "20", pro: "Unlimited", premium: "Unlimited" },
+  { feature: "Alerts", free: "5", starter: "25", pro: "Unlimited", premium: "Unlimited" },
+  { feature: "Signal delay", free: "1 hour", starter: "15 min", pro: "5 min", premium: "Real-time" },
+  { feature: "Elliott Wave + SMC", free: false, starter: true, pro: true, premium: true },
+  { feature: "AI Strategy Builder", free: false, starter: true, pro: true, premium: true },
+  { feature: "Marketplace", free: false, starter: false, pro: true, premium: true },
+  { feature: "Copy trading", free: false, starter: false, pro: false, premium: true },
+  { feature: "API access", free: false, starter: false, pro: false, premium: true },
+  { feature: "Education hub", free: true, starter: true, pro: true, premium: true },
 ];
 
 /* ─── CTA button renderer ───────────────────────────── */
@@ -232,7 +248,7 @@ function PlanCard({ plan, delay }: { plan: Plan; delay: number }) {
           {/* Price */}
           <div className="flex items-baseline gap-1 mb-2">
             <span className="text-white font-display font-bold text-4xl sm:text-5xl tracking-tight">
-              ${plan.price}
+              {plan.price}
             </span>
             <span className="text-slate-500 text-sm font-medium">
               {plan.period}
@@ -285,21 +301,24 @@ function ComparisonGrid() {
         </h3>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px]">
+          <table className="w-full min-w-[700px]">
             {/* Table header */}
             <thead>
               <tr className="border-b border-white/[0.08]">
-                <th className="text-left py-3 px-4 text-slate-400 text-sm font-medium w-2/5">
+                <th className="text-left py-3 px-4 text-slate-400 text-sm font-medium w-1/3">
                   Feature
                 </th>
-                <th className="text-center py-3 px-4 text-slate-400 text-sm font-medium w-1/5">
+                <th className="text-center py-3 px-4 text-slate-400 text-sm font-medium">
                   Free
                 </th>
-                <th className="text-center py-3 px-4 text-sm font-medium w-1/5">
+                <th className="text-center py-3 px-4 text-slate-400 text-sm font-medium">
+                  Starter
+                </th>
+                <th className="text-center py-3 px-4 text-sm font-medium">
                   <span className="text-[#00f0ff]">Pro</span>
                 </th>
-                <th className="text-center py-3 px-4 text-slate-400 text-sm font-medium w-1/5">
-                  Premium
+                <th className="text-center py-3 px-4 text-sm font-medium">
+                  <span className="text-[#ffaa00]">Premium</span>
                 </th>
               </tr>
             </thead>
@@ -318,6 +337,9 @@ function ComparisonGrid() {
                   </td>
                   <td className="py-3 px-4 text-center">
                     <ComparisonCell value={row.free} />
+                  </td>
+                  <td className="py-3 px-4 text-center">
+                    <ComparisonCell value={row.starter} />
                   </td>
                   <td className="py-3 px-4 text-center">
                     <ComparisonCell value={row.pro} />
@@ -383,7 +405,7 @@ export function PricingTable() {
         </ScrollReveal>
 
         {/* Plan cards: 1 col mobile, 3 col desktop */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-5 items-stretch lg:items-center">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-5 items-stretch lg:items-center">
           {PLANS.map((plan, i) => (
             <PlanCard key={plan.name} plan={plan} delay={i * 120} />
           ))}

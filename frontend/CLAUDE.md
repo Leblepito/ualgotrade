@@ -21,7 +21,7 @@ npm run analyze      # Bundle analysis (ANALYZE=true)
 - **Fonts**: Inter (body), JetBrains Mono (code), Outfit (display)
 - **i18n**: 6 languages (en, tr, th, ar-RTL, ru, zh)
 - **Monitoring**: Sentry (PII-safe)
-- **Deploy**: Vercel (fra1 region) — Backend + AI Engine Railway'de kalıyor
+- **Deploy**: Railway — tüm servisler Railway'de
 
 ## Project Structure
 ```

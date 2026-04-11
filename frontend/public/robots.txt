@@ -1,0 +1,16 @@
+# u2algo.com robots.txt
+User-agent: *
+Allow: /
+
+# Authenticated platform pages (no public value)
+Disallow: /admin
+Disallow: /api/
+Disallow: /auth
+Disallow: /onboarding
+Disallow: /settings
+Disallow: /status
+
+# Static assets
+Disallow: /static/charting_library/
+
+Sitemap: https://u2algo.com/sitemap.xml

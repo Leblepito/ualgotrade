@@ -10,10 +10,10 @@ u2Algo is an AI-powered crypto trading platform where users write prompts to gen
 - **Database**: PostgreSQL 15 with 64 migrations (`database/postgres/`)
 
 ## Deploy
-- Platform: **Hibrit — Frontend → Vercel (fra1), Backend + AI Engine → Railway**
-- Frontend deploy: push to main → Vercel auto-deploy
+- Platform: **Railway** — Frontend, Backend, AI Engine, Database hepsi Railway'de
+- Frontend deploy: push to main → Railway auto-deploy
 - Backend/AI Engine: push to main → Railway auto-deploy
-- Services: frontend (Vercel), backend (Railway), ai-engine (Railway), postgres (Railway)
+- Services: frontend (Railway), backend (Railway), ai-engine (Railway), postgres (Railway)
 
 ## Key Rules
 - NEVER break the running backend/ai-engine — protect production systems
@@ -253,3 +253,43 @@ cd backend && dotnet test src/FinancePlatform.Tests      # Backend xUnit
 - **u2algo-trading-expert**: Trading domain bilgisi.
 - **u2algo-bot-safety**: Bot deploy oncesi guvenlik kontrolu.
 - **u2algo-blueprint-executor**: Superpowers spec/plan eslestirme ve TDD ile yurutme.
+
+## SuperAgent MCP (23 tools)
+
+SuperAgent MCP server: workflow orchestration, multi-provider AI delegation, prompt patterns, persistent memory, Codex bridge + u2Algo custom tools.
+
+### MCP Servers (4)
+| Server | Purpose |
+|--------|---------|
+| context7 | Library documentation lookup |
+| playwright | Browser automation, E2E testing |
+| sequential-thinking | Complex multi-step reasoning |
+| superagent | 23-tool workflow + delegation + memory + codex |
+
+### Core Tools (19)
+| Tool | Purpose |
+|------|---------|
+| `workflow_brainstorm` | Structured brainstorming before coding |
+| `workflow_plan` | Spec -> TDD implementation plan |
+| `workflow_code_review` | Code review against spec |
+| `delegate_to_ai` | Delegate tasks to any AI provider (7 providers) |
+| `delegate_code_review` | Independent 2nd opinion from different AI |
+| `provider_list` | List configured AI providers |
+| `skill_create/read/list/update` | Runtime skill management |
+| `prompt_pattern_list/get` | 20 distilled prompt patterns |
+| `memory_save/get/list/delete` | Cross-session persistent memory |
+| `codex_task/review/adversarial_review` | Codex CLI bridge |
+
+### u2Algo Custom Tools (4)
+| Tool | Purpose |
+|------|---------|
+| `u2algo_trading_workflow` | Trading-aware brainstorm with domain context |
+| `u2algo_bot_safety_check` | 17-invariant safety audit for bot code |
+| `u2algo_strategy_review` | Strategy review with quant metrics |
+| `u2algo_save_blueprint` | Save brainstorm/plan as superpowers spec/plan |
+
+### Memory Keys (permanent)
+- `u2algo_tech_stack` — Architecture reference
+- `u2algo_bot_invariants_count` — 17 safety invariant summary
+- `u2algo_mcp_servers` — MCP server inventory
+- `u2algo_design_system` — Design tokens reference

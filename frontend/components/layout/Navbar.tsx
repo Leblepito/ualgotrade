@@ -246,6 +246,8 @@ export const Navbar = () => {
                             { href: "/backtest", label: t("nav_backtest") },
                             { href: "/strategies", label: t("nav_strategies") },
                             { href: "/signals", label: t("nav_signals") },
+                            { href: "/showcase", label: "Showcase" },
+                            { href: "/gallery", label: "Gallery" },
                             { href: "/pricing", label: t("nav_pricing") },
                         ].map(({ href, label }) => (
                             <Link
@@ -447,6 +449,12 @@ export const Navbar = () => {
                                         Trading Bot
                                     </Link>
                                 )}
+                                <Link href="/showcase" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-[#00f0ff] hover:text-white hover:bg-[#00f0ff]/10 rounded-lg transition-all font-display">
+                                    Showcase
+                                </Link>
+                                <Link href="/gallery" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-[#00ff88] hover:text-white hover:bg-[#00ff88]/10 rounded-lg transition-all font-display">
+                                    Gallery
+                                </Link>
                                 <Link href="/pricing" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
                                     {t("nav_pricing")}
                                 </Link>

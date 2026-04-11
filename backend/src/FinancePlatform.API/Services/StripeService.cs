@@ -11,7 +11,7 @@ namespace FinancePlatform.API.Services;
 /// <summary>Subscription info returned to the client.</summary>
 public sealed class SubscriptionInfo
 {
-    public string PlanCode { get; set; } = "free";
+    public string? PlanCode { get; set; }
     public string Status { get; set; } = "none";
     public string? StripeSubscriptionId { get; set; }
     public DateTime? CurrentPeriodEnd { get; set; }
@@ -24,15 +24,18 @@ public class StripeService
     private readonly StripeOptions _opts;
     private readonly Auth.PostgresAuthRepository _repo;
 
-    public StripeService(IOptions<StripeOptions> opts, Auth.PostgresAuthRepository repo)
+    public StripeService(IOptions<StripeOptions> opts, Auth.PostgresAuthRepository repo, FirstPurchaseDiscountService discount)
     {
         _opts = opts.Value;
         _repo = repo;
+        _discount = discount;
         StripeConfiguration.ApiKey = _opts.SecretKey;
     }
 
     /// <summary>For Moq proxy generation only.</summary>
-    protected StripeService() { _opts = null!; _repo = null!; }
+    protected StripeService() { _opts = null!; _repo = null!; _discount = null!; }
+
+    private readonly FirstPurchaseDiscountService _discount;
 
     public string GetPriceId(string planCode) => planCode switch
     {
@@ -51,6 +54,9 @@ public class StripeService
 
         // Find or create Stripe customer
         var customerId = await FindOrCreateCustomerAsync(userId, email, ct);
+
+        // Check first-purchase discount eligibility
+        var (_, discountAmount, isFirstPurchase) = await _discount.CalculatePriceAsync(userId, planCode, ct);
 
         var options = new SessionCreateOptions
         {
@@ -72,6 +78,8 @@ public class StripeService
             {
                 { "user_id", userId.ToString() },
                 { "plan_code", planCode },
+                { "is_first_purchase", isFirstPurchase.ToString() },
+                { "discount_applied", discountAmount.ToString("F2") },
             },
             SubscriptionData = new SessionSubscriptionDataOptions
             {
@@ -82,6 +90,24 @@ public class StripeService
                 }
             }
         };
+
+        // Apply first-purchase discount as a one-time Stripe coupon on the first invoice
+        if (isFirstPurchase && discountAmount > 0)
+        {
+            var couponService = new CouponService();
+            var coupon = await couponService.CreateAsync(new CouponCreateOptions
+            {
+                PercentOff = (decimal)FirstPurchaseDiscountService.DiscountPct,
+                Duration = "once",
+                Name = $"First Purchase {FirstPurchaseDiscountService.DiscountPct}% Off",
+                MaxRedemptions = 1,
+            }, cancellationToken: ct);
+
+            options.Discounts = new List<SessionDiscountOptions>
+            {
+                new() { Coupon = coupon.Id }
+            };
+        }
 
         var service = new SessionService();
         return await service.CreateAsync(options, cancellationToken: ct);
@@ -97,14 +123,15 @@ public class StripeService
         string planCode,
         CancellationToken ct)
     {
-        var amount = planCode switch
-        {
-            "pro" => 3999L,     // $39.99 in cents
-            "premium" => 5999L, // $59.99 in cents
-            _ => throw new ArgumentException($"Unknown plan: {planCode}")
-        };
+        // Calculate price with first-purchase discount
+        var (finalPrice, discountAmount, isFirstPurchase) = await _discount.CalculatePriceAsync(userId, planCode, ct);
+        var amountCents = (long)(finalPrice * 100);
 
         var customerId = await FindOrCreateCustomerAsync(userId, email, ct);
+
+        var productName = isFirstPurchase
+            ? $"uAlgoTrade {planCode.ToUpperInvariant()} — 30 day access (first purchase {FirstPurchaseDiscountService.DiscountPct}% off!)"
+            : $"uAlgoTrade {planCode.ToUpperInvariant()} — 30 day access";
 
         var options = new SessionCreateOptions
         {
@@ -121,10 +148,10 @@ public class StripeService
                     PriceData = new SessionLineItemPriceDataOptions
                     {
                         Currency = "usd",
-                        UnitAmount = amount,
+                        UnitAmount = amountCents,
                         ProductData = new SessionLineItemPriceDataProductDataOptions
                         {
-                            Name = $"uAlgoTrade {planCode.ToUpperInvariant()} — 30 day access",
+                            Name = productName,
                         },
                     },
                     Quantity = 1,
@@ -137,6 +164,9 @@ public class StripeService
                     { "user_id", userId.ToString() },
                     { "plan_code", planCode },
                     { "payment_type", "onetime" },
+                    { "is_first_purchase", isFirstPurchase.ToString() },
+                    { "discount_applied", discountAmount.ToString("F2") },
+                    { "original_amount", FirstPurchaseDiscountService.GetBasePrice(planCode).ToString("F2") },
                 }
             },
             SuccessUrl = _opts.SuccessUrl + "?session_id={CHECKOUT_SESSION_ID}",
@@ -146,6 +176,8 @@ public class StripeService
                 { "user_id", userId.ToString() },
                 { "plan_code", planCode },
                 { "payment_type", "onetime" },
+                { "is_first_purchase", isFirstPurchase.ToString() },
+                { "discount_applied", discountAmount.ToString("F2") },
             },
         };
 
@@ -162,6 +194,9 @@ public class StripeService
             return;
 
         var planCode = session.Metadata.GetValueOrDefault("plan_code") ?? "pro";
+        var isFirstPurchase = session.Metadata.GetValueOrDefault("is_first_purchase") == "True";
+        _ = decimal.TryParse(session.Metadata.GetValueOrDefault("discount_applied"), out var discountApplied);
+        _ = decimal.TryParse(session.Metadata.GetValueOrDefault("original_amount"), out var originalAmount);
 
         await _repo.UpsertSubscriptionAsync(
             userId,
@@ -173,6 +208,13 @@ public class StripeService
             ct,
             periodStart: DateTime.UtcNow,
             periodEnd: DateTime.UtcNow.AddDays(30));
+
+        // Record payment transaction with discount metadata
+        var finalAmount = originalAmount > 0 ? originalAmount - discountApplied : FirstPurchaseDiscountService.GetBasePrice(planCode);
+        await _discount.RecordPaymentTransactionAsync(
+            userId, null, finalAmount, "usd", "stripe_onetime",
+            session.PaymentIntentId, isFirstPurchase, discountApplied,
+            originalAmount > 0 ? originalAmount : null, ct);
     }
 
     /// <summary>
@@ -248,6 +290,8 @@ public class StripeService
         }
 
         var planCode = session.Metadata.GetValueOrDefault("plan_code") ?? "pro";
+        var isFirstPurchase = session.Metadata.GetValueOrDefault("is_first_purchase") == "True";
+        _ = decimal.TryParse(session.Metadata.GetValueOrDefault("discount_applied"), out var discountApplied);
 
         await _repo.UpsertSubscriptionAsync(
             userId,
@@ -257,6 +301,13 @@ public class StripeService
             providerCustomerId: session.CustomerId,
             providerSubscriptionId: session.SubscriptionId,
             ct);
+
+        // Record payment transaction with discount metadata
+        var basePrice = FirstPurchaseDiscountService.GetBasePrice(planCode);
+        await _discount.RecordPaymentTransactionAsync(
+            userId, null, basePrice - discountApplied, "usd", "stripe",
+            session.SubscriptionId, isFirstPurchase, discountApplied,
+            isFirstPurchase ? basePrice : null, ct);
     }
 
     public async Task HandleSubscriptionUpdated(Subscription subscription, CancellationToken ct)

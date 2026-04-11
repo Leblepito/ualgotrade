@@ -15,6 +15,42 @@ import { ReviewForm } from "@/components/marketplace/ReviewForm";
 import { PurchaseModal } from "@/components/marketplace/PurchaseModal";
 
 /* ------------------------------------------------------------------ */
+/*  Performance Data Types                                              */
+/* ------------------------------------------------------------------ */
+interface PerformanceData {
+  listingType: string;
+  slug: string;
+  name: string;
+  ratingAvg?: number;
+  ratingCount?: number;
+  subscriberCount?: number;
+  downloadCount?: number;
+  backtestResults?: Record<string, number>;
+  livePerformance?: {
+    activeUsers: number;
+    totalTrades: number;
+    totalWins: number;
+    winRate: number;
+    totalPnlUsd: number;
+    avgPnlPct: number;
+    worstDrawdown: number;
+    period: string;
+  };
+  backtests?: Array<{
+    totalReturn: number;
+    sharpeRatio: number | null;
+    maxDrawdown: number | null;
+    winRate: number | null;
+    totalTrades: number | null;
+    profitFactor: number | null;
+    symbol: string | null;
+    timeframe: string | null;
+    backtestDate: string | null;
+  }>;
+  backtestCount?: number;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Types                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -78,13 +114,15 @@ function categoryStyle(cat: string): string {
 
 export default function MarketplaceDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
-  const { user: _user, isLoggedIn } = useUser();
+  const { user: _user, isLoggedIn, canBuyOnMarketplace, isPro, isPremium } = useUser();
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [purchasing, setPurchasing] = useState(false);
+  const [renting, setRenting] = useState(false);
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
+  const [perfData, setPerfData] = useState<PerformanceData | null>(null);
 
   useEffect(() => {
     if (toast) {
@@ -99,6 +137,12 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
       try {
         const data = await fetcher<ItemDetail>(`/api/marketplace/indicators/${slug}`);
         setItem(data);
+        // Fetch performance data in parallel
+        try {
+          const listingType = data.category === "bot" ? "bot" : data.category === "strategy" ? "strategy" : "indicator";
+          const perf = await fetcher<PerformanceData>(`/api/marketplace/${listingType}/${slug}/performance`);
+          setPerfData(perf);
+        } catch { /* performance data is optional */ }
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
           setNotFound(true);
@@ -111,6 +155,49 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
     };
     fetchItem();
   }, [slug]);
+
+  const handleBuy = async () => {
+    if (!isLoggedIn) { setToast("Please sign in to purchase."); return; }
+    if (!canBuyOnMarketplace) { setToast("Upgrade to Pro or Premium to buy items."); return; }
+    if (!item) return;
+    setPurchasing(true);
+    try {
+      await postApi("/api/marketplace/buy", {
+        listingType: item.category === "bot" ? "bot" : "indicator",
+        listingSlug: item.slug,
+      });
+      setToast("Purchase complete!");
+      const refreshed = await fetcher<ItemDetail>(`/api/marketplace/indicators/${slug}`);
+      setItem(refreshed);
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Purchase failed";
+      setToast(msg);
+    } finally {
+      setPurchasing(false);
+    }
+  };
+
+  const handleRent = async () => {
+    if (!isLoggedIn) { setToast("Please sign in to rent."); return; }
+    if (!canBuyOnMarketplace) { setToast("Upgrade to Pro or Premium to rent items."); return; }
+    if (!item) return;
+    setRenting(true);
+    try {
+      await postApi("/api/marketplace/rent", {
+        listingType: item.category === "bot" ? "bot" : "indicator",
+        listingSlug: item.slug,
+        rentDays: 30,
+      });
+      setToast("Rental activated for 30 days!");
+      const refreshed = await fetcher<ItemDetail>(`/api/marketplace/indicators/${slug}`);
+      setItem(refreshed);
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Rental failed";
+      setToast(msg);
+    } finally {
+      setRenting(false);
+    }
+  };
 
   const handlePurchase = async () => {
     if (!isLoggedIn) { setToast("Please sign in to purchase."); return; }
@@ -277,6 +364,101 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
                 </CardContent>
               </Card>
 
+              {/* Performance Metrics */}
+              {perfData && (
+                <Card style={{ borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <span className="text-[#00f0ff]">📊</span>
+                      Real Performance Data
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {/* Bot live performance */}
+                    {perfData.livePerformance && (
+                      <div className="space-y-3 mb-4">
+                        <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+                          Live Performance (Last {perfData.livePerformance.period})
+                        </p>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                          {[
+                            { label: "Win Rate", value: `${perfData.livePerformance.winRate}%`, color: perfData.livePerformance.winRate >= 50 ? "#00ff88" : "#ff3366" },
+                            { label: "Total PnL", value: `$${perfData.livePerformance.totalPnlUsd.toLocaleString()}`, color: perfData.livePerformance.totalPnlUsd >= 0 ? "#00ff88" : "#ff3366" },
+                            { label: "Total Trades", value: perfData.livePerformance.totalTrades.toString(), color: "#00f0ff" },
+                            { label: "Max Drawdown", value: `${(perfData.livePerformance.worstDrawdown * 100).toFixed(1)}%`, color: "#ffaa00" },
+                          ].map((m) => (
+                            <div key={m.label} className="p-3 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                              <p className="text-[10px] text-slate-400 mb-1">{m.label}</p>
+                              <p className="text-sm font-bold tabular-nums" style={{ color: m.color }}>{m.value}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Bot backtest results */}
+                    {perfData.backtestResults && (
+                      <div className="space-y-3 mb-4">
+                        <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Backtest Results</p>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                          {Object.entries(perfData.backtestResults).map(([key, val]) => (
+                            <div key={key} className="p-3 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                              <p className="text-[10px] text-slate-400 mb-1 capitalize">{key.replace(/([A-Z])/g, " $1").trim()}</p>
+                              <p className="text-sm font-bold tabular-nums text-white">
+                                {typeof val === "number" ? (val < 1 && val > -1 ? `${(val * 100).toFixed(1)}%` : val.toFixed(2)) : String(val)}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Strategy backtests */}
+                    {perfData.backtests && perfData.backtests.length > 0 && (
+                      <div className="space-y-3">
+                        <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+                          Recent Backtests ({perfData.backtestCount})
+                        </p>
+                        <div className="space-y-2">
+                          {perfData.backtests.map((bt, i) => (
+                            <div key={i} className="p-3 rounded-lg bg-white/[0.03] border border-white/[0.06] flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                <span className="text-xs text-slate-400">{bt.symbol} · {bt.timeframe}</span>
+                              </div>
+                              <div className="flex items-center gap-4 text-xs tabular-nums">
+                                <span className={bt.totalReturn >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}>
+                                  {bt.totalReturn >= 0 ? "+" : ""}{(bt.totalReturn * 100).toFixed(1)}%
+                                </span>
+                                {bt.sharpeRatio != null && (
+                                  <span className="text-slate-400">SR {bt.sharpeRatio.toFixed(2)}</span>
+                                )}
+                                {bt.winRate != null && (
+                                  <span className="text-slate-400">WR {(bt.winRate * 100).toFixed(0)}%</span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Indicator stats */}
+                    {perfData.downloadCount != null && !perfData.livePerformance && !perfData.backtests && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="p-3 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                          <p className="text-[10px] text-slate-400 mb-1">Downloads</p>
+                          <p className="text-sm font-bold text-white tabular-nums">{perfData.downloadCount?.toLocaleString()}</p>
+                        </div>
+                        <div className="p-3 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                          <p className="text-[10px] text-slate-400 mb-1">Rating</p>
+                          <p className="text-sm font-bold text-[#ffaa00] tabular-nums">{perfData.ratingAvg?.toFixed(1)} / 5</p>
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
               {/* Reviews */}
               <Card style={{ borderColor: "var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}>
                 <CardHeader>
@@ -339,7 +521,7 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
                 </div>
 
                 <div className="p-5 space-y-4">
-                  {/* CTA button */}
+                  {/* CTA buttons */}
                   {item.isOwned ? (
                     <Button className="w-full bg-[#00ff88] text-black font-bold hover:bg-[#00ff88]/80 py-3" render={<Link href="/indicators" />}>
                       <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -348,26 +530,58 @@ export default function MarketplaceDetailPage({ params }: { params: Promise<{ sl
                       </svg>
                       Use Now
                     </Button>
-                  ) : (
+                  ) : item.isFree ? (
                     <Button
-                      className={`w-full font-bold py-3 transition-all hover:scale-[1.02] active:scale-[0.98] ${
-                        item.isFree ? "bg-[#00ff88] text-black hover:bg-[#00ff88]/90" : "bg-[#00f0ff] text-black hover:bg-[#00f0ff]/90"
-                      }`}
+                      className="w-full font-bold py-3 transition-all hover:scale-[1.02] active:scale-[0.98] bg-[#00ff88] text-black hover:bg-[#00ff88]/90"
                       disabled={purchasing}
                       onClick={handlePurchase}
                     >
                       {purchasing ? (
                         <span className="flex items-center gap-2 justify-center">
                           <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                          Processing…
+                          Activating…
                         </span>
-                      ) : item.isFree ? "Activate Free" : "Buy Now"}
+                      ) : "Activate Free"}
+                    </Button>
+                  ) : canBuyOnMarketplace ? (
+                    <div className="space-y-2">
+                      <Button
+                        className="w-full font-bold py-3 transition-all hover:scale-[1.02] active:scale-[0.98] bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-black"
+                        disabled={purchasing}
+                        onClick={handleBuy}
+                      >
+                        {purchasing ? (
+                          <span className="flex items-center gap-2 justify-center">
+                            <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                            Processing…
+                          </span>
+                        ) : `Buy — $${item.priceUsd}`}
+                      </Button>
+                      <Button
+                        className="w-full font-medium py-2.5 border border-white/[0.1] bg-white/[0.05] text-slate-200 hover:bg-white/[0.1] rounded-xl"
+                        disabled={renting}
+                        onClick={handleRent}
+                      >
+                        {renting ? (
+                          <span className="flex items-center gap-2 justify-center">
+                            <div className="w-4 h-4 border-2 border-slate-400 border-t-transparent rounded-full animate-spin" />
+                            Processing…
+                          </span>
+                        ) : `Rent 30 days — $${Math.max(1, Math.round(item.priceUsd * 0.4))}`}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      className="w-full font-bold py-3 border border-[#ffaa00]/30 bg-[#ffaa00]/10 text-[#ffaa00] hover:bg-[#ffaa00]/20"
+                      render={<Link href="/pricing" />}
+                    >
+                      Upgrade to Buy — Pro or Premium Required
                     </Button>
                   )}
 
-                  {!item.isOwned && !item.isFree && (
+                  {!item.isOwned && !item.isFree && canBuyOnMarketplace && (
                     <p className="text-[10px] text-center" style={{ color: "var(--u2-text-muted)" }}>
-                      Secure payment via Stripe
+                      Secure payment · 20% platform fee · Seller receives 80%
                     </p>
                   )}
 

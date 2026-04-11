@@ -89,7 +89,7 @@ export function ROICalculator() {
                     onChange={(e) => setCapital(Math.max(100, Number(e.target.value) || 0))}
                     min={100}
                     max={1000000}
-                    className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] pl-7 pr-4 py-3 text-white text-sm tabular-nums focus:outline-none focus:border-[#00f0ff]/30 focus:ring-1 focus:ring-[#00f0ff]/20"
+                    className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] pl-7 pr-4 py-3 text-white text-base sm:text-sm min-h-[44px] tabular-nums focus:outline-none focus:border-[#00f0ff]/30 focus:ring-1 focus:ring-[#00f0ff]/20"
                   />
                 </div>
               </div>

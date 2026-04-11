@@ -9,8 +9,19 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, status
 
 from src.config import settings
-from src.core.message_bus import message_bus, AgentMessage
-from src.services.event_streamer import event_streamer
+from src.core.message_bus import (
+    message_bus,
+    AgentMessage,
+    TOPIC_SIGNAL_APPROVED,
+    TOPIC_TRADE_CLOSED,
+    TOPIC_ORDER_FILLED,
+    TOPIC_POSITION_OPENED,
+    TOPIC_POSITION_UPDATED,
+    TOPIC_POSITION_CLOSED,
+    TOPIC_HEDGE_OPENED,
+    TOPIC_HEDGE_CLOSED,
+    TOPIC_PORTFOLIO_SNAPSHOT,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["websocket"])
@@ -52,6 +63,8 @@ def _ensure_subscribed():
     global _subscribed
     if _subscribed:
         return
+    
+    # Analysis & Risk topics
     for topic in (
         "analysis.alpha_scout",
         "analysis.technical_analyst",
@@ -61,7 +74,24 @@ def _ensure_subscribed():
         "risk.kill_switch",
     ):
         message_bus.subscribe(topic, _on_agent_event)
+        
+    # Trading & Execution topics (Real-time bot updates)
+    trading_topics = (
+        TOPIC_SIGNAL_APPROVED,
+        TOPIC_TRADE_CLOSED,
+        TOPIC_ORDER_FILLED,
+        TOPIC_POSITION_OPENED,
+        TOPIC_POSITION_UPDATED,
+        TOPIC_POSITION_CLOSED,
+        TOPIC_HEDGE_OPENED,
+        TOPIC_HEDGE_CLOSED,
+        TOPIC_PORTFOLIO_SNAPSHOT,
+    )
+    for topic in trading_topics:
+        message_bus.subscribe(topic, _on_agent_event)
+        
     _subscribed = True
+    logger.info("WebSocket bridge subscribed to %d topics", 6 + len(trading_topics))
 
 
 @router.websocket("/ws/events")

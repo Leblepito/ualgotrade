@@ -39,6 +39,12 @@ export function useUser() {
     return () => window.removeEventListener("storage", onStorage);
   }, [mutate]);
 
+  // Plan hierarchy: free (0) → pro (1) → premium (2)
+  // Free tier: limited trial (1 paper bot, 3 prompts, 10 backtests)
+  const pc = data?.planCode || "free";
+  const tierMap: Record<string, number> = { free: 0, pro: 1, premium: 2 };
+  const tier = tierMap[pc] ?? 0;
+
   return {
     user: data,
     isLoading,
@@ -46,9 +52,16 @@ export function useUser() {
     error: error as ApiError | undefined,
     mutate,
     isLoggedIn: !!data,
-    planCode: data?.planCode || "free",
-    isPro: data?.planCode === "pro" || data?.planCode === "premium",
-    isPremium: data?.planCode === "premium",
+    planCode: pc,
+    planTier: tier,
+    isFree: tier === 0,
+    hasPlan: tier >= 1,
+    isPro: tier >= 1,
+    isPremium: tier >= 2,
+    canUseLiveBot: tier >= 1,
+    canUseCopyTrading: tier >= 2,
+    canSellOnMarketplace: tier >= 1,
+    canBuyOnMarketplace: tier >= 1,
     isAdmin: data?.roles?.includes("admin") ?? false,
   };
 }

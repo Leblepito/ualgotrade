@@ -661,7 +661,9 @@ export default function SwarmDashboard() {
             <p className="text-sm text-[var(--u2-text-secondary)] mb-3">
               {planCode === "pro"
                 ? "You're on Pro — signals are delayed 5 minutes. Upgrade to Premium for real-time AI signals."
-                : "Free plan signals are delayed 1 hour. Unlock live AI trading signals with Pro or Premium."}
+                : planCode === "starter"
+                  ? "You're on Starter — signals are delayed 15 minutes. Upgrade to Pro or Premium for faster signals."
+                  : "Free plan signals are delayed 1 hour. Upgrade to Starter or higher for faster AI signals."}
             </p>
             <a
               href="/pricing"

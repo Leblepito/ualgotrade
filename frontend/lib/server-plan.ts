@@ -5,7 +5,7 @@ const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 /**
  * Server-side plan check — reads auth cookies from the incoming request,
  * forwards them to the .NET backend /api/account endpoint, and returns the planCode.
- * Returns "free" on any failure (safe default).
+ * Returns "free" on any failure (safe default — limited access).
  */
 export async function getUserPlan(request: NextRequest): Promise<string> {
   const cookie = request.headers.get("cookie");

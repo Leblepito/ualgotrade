@@ -139,7 +139,7 @@ async def _log_usage(user_id: str, action: str) -> None:
 @limiter.limit("5/minute")
 async def generate_strategy(request: Request, body: GenerateStrategyRequest):
     """Generate a new trading strategy from a natural-language prompt."""
-    from src.services.llm_strategy import generate_strategy as llm_generate
+    from src.services.llm_strategy import generate_strategy as llm_generate, LLMConfigurationError
 
     try:
         result = await llm_generate(
@@ -147,6 +147,9 @@ async def generate_strategy(request: Request, body: GenerateStrategyRequest):
             conversation_history=body.conversation_history,
             model=body.model,
         )
+    except LLMConfigurationError as exc:
+        logger.error("LLM not configured: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except Exception as exc:
@@ -232,7 +235,7 @@ async def get_strategy(strategy_id: str):
 @limiter.limit("5/minute")
 async def update_strategy(request: Request, strategy_id: str, body: UpdateStrategyRequest):
     """Re-generate or iterate on an existing strategy with a new prompt."""
-    from src.services.llm_strategy import generate_strategy as llm_generate
+    from src.services.llm_strategy import generate_strategy as llm_generate, LLMConfigurationError
 
     # Verify strategy exists
     existing = await db_pool.fetchrow(
@@ -250,6 +253,9 @@ async def update_strategy(request: Request, strategy_id: str, body: UpdateStrate
             conversation_history=body.conversation_history,
             model=body.model,
         )
+    except LLMConfigurationError as exc:
+        logger.error("LLM not configured: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except Exception as exc:

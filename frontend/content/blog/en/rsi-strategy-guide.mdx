@@ -1,0 +1,64 @@
+---
+title: "RSI Trading Strategy: Complete Guide with AI Backtesting"
+description: "Master the RSI (Relative Strength Index) trading strategy. Learn overbought/oversold signals, divergence patterns, and how to backtest RSI strategies with AI."
+date: "2026-04-08"
+author: "u2Algo Team"
+tags: ["RSI", "technical analysis", "strategy guide", "backtesting"]
+---
+
+## What is RSI (Relative Strength Index)?
+
+RSI is a momentum oscillator that measures the speed and magnitude of price changes. It ranges from 0 to 100:
+
+- **Above 70** — Overbought (potential sell signal)
+- **Below 30** — Oversold (potential buy signal)
+- **Around 50** — Neutral momentum
+
+Developed by J. Welles Wilder in 1978, RSI remains one of the most widely used indicators in crypto trading.
+
+## Classic RSI Mean Reversion Strategy
+
+The simplest RSI strategy buys when the market is oversold and sells when overbought:
+
+```
+Buy when: RSI(14) < 30
+Sell when: RSI(14) > 70
+Stop Loss: 1.5x ATR below entry
+Take Profit: 2:1 risk-reward ratio
+```
+
+This works best in **ranging markets** where price oscillates between support and resistance levels.
+
+## RSI Divergence: The Advanced Signal
+
+RSI divergence occurs when price and RSI move in opposite directions:
+
+- **Bullish divergence**: Price makes lower lows, but RSI makes higher lows → potential reversal up
+- **Bearish divergence**: Price makes higher highs, but RSI makes lower highs → potential reversal down
+
+Divergence signals are stronger on higher timeframes (4h, daily).
+
+## Backtest Your RSI Strategy with AI
+
+Instead of manually coding your RSI strategy, you can use u2Algo's AI Strategy Builder:
+
+1. Go to [Strategy Builder](/strategies/new)
+2. Type: *"RSI mean reversion strategy for BTCUSDT on 4h timeframe. Buy below 30, sell above 70. ATR-based stop loss."*
+3. Click "Generate Strategy"
+4. Review the AI-generated Python code
+5. Run backtest against real Binance data
+
+The AI handles all the complexity — Wilder smoothing, NaN handling, position sizing, and exit logic.
+
+## Common RSI Mistakes
+
+1. **Using RSI alone** — Always combine with trend analysis or support/resistance
+2. **Trading against the trend** — RSI oversold in a downtrend can stay oversold for weeks
+3. **Fixed periods** — RSI(14) is default, but RSI(7) for scalping or RSI(21) for swing trading may work better
+4. **Ignoring volume** — High-volume RSI signals are more reliable
+
+## Try It Yourself
+
+[Create an RSI bot for free →](/strategies/new?prompt=Buy%20BTCUSDT%20when%20RSI%20drops%20below%2030%20on%204h%20chart%20with%20ATR%20stop%20loss)
+
+No coding required. No credit card needed.

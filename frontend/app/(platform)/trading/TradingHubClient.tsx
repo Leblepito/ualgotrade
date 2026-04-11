@@ -9,6 +9,7 @@ import {
   Bot,
 } from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
+import { useI18n } from "@/lib/i18n/useI18n";
 import TradingOverviewTab from "./TradingOverviewTab";
 import TradingSignalsTab from "./TradingSignalsTab";
 import TradingPositionsTab from "./TradingPositionsTab";
@@ -18,11 +19,11 @@ import TradingBotControlTab from "./TradingBotControlTab";
 
 type TabKey = "overview" | "signals" | "positions" | "bot" | "settings";
 
-const TABS: { key: TabKey; label: string; icon: typeof LayoutDashboard }[] = [
-  { key: "overview", label: "Overview", icon: LayoutDashboard },
-  { key: "signals", label: "Signals", icon: Radio },
-  { key: "positions", label: "Positions", icon: Wallet },
-  { key: "bot", label: "Bot Control", icon: Bot },
+const TAB_KEYS: { key: TabKey; i18nKey: string; icon: typeof LayoutDashboard }[] = [
+  { key: "overview", i18nKey: "trading.hub.tab.overview", icon: LayoutDashboard },
+  { key: "signals", i18nKey: "trading.hub.tab.signals", icon: Radio },
+  { key: "positions", i18nKey: "trading.hub.tab.positions", icon: Wallet },
+  { key: "bot", i18nKey: "trading.hub.tab.botControl", icon: Bot },
 ];
 
 /* ── Main Component ────────────────────────────────────────────────── */
@@ -34,6 +35,7 @@ export default function TradingHubClient() {
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
 
   const hub = useTradingHub();
+  const { t } = useI18n();
 
   const switchTab = useCallback(
     (tab: TabKey) => {
@@ -51,10 +53,10 @@ export default function TradingHubClient() {
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl font-bold text-white font-display">
-              Trading Hub
+              {t("trading.hub.title")}
             </h1>
             <p className="text-sm text-slate-400 mt-0.5">
-              Unified command center for signals, positions, and bot management
+              {t("trading.hub.subtitle")}
             </p>
           </div>
 
@@ -73,7 +75,7 @@ export default function TradingHubClient() {
                   hub.isBotRunning ? "bg-[#00ff88] animate-pulse" : "bg-slate-500"
                 }`}
               />
-              Bot {hub.isBotRunning ? "Running" : "Stopped"}
+              {hub.isBotRunning ? t("trading.hub.botRunning") : t("trading.hub.botStopped")}
             </div>
 
             {/* WS status pill */}
@@ -89,13 +91,13 @@ export default function TradingHubClient() {
                   hub.wsStatus === "connected" ? "bg-[#00f0ff]" : "bg-slate-500"
                 }`}
               />
-              {hub.wsStatus === "connected" ? "Live" : "Offline"}
+              {hub.wsStatus === "connected" ? t("trading.hub.live") : t("trading.hub.offline")}
             </div>
 
             {/* Signal count */}
             {hub.signalCount > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-[#00f0ff]/10 border border-[#00f0ff]/20 text-[10px] font-bold text-[#00f0ff] tabular-nums">
-                {hub.signalCount} signals
+                {t("trading.hub.signals_count", { count: hub.signalCount })}
               </span>
             )}
           </div>
@@ -103,7 +105,7 @@ export default function TradingHubClient() {
 
         {/* ── Tab Navigation ── */}
         <div className="flex items-center gap-1 mb-6 p-1 rounded-xl bg-white/[0.02] border border-white/[0.06] overflow-x-auto">
-          {TABS.map(({ key, label, icon: Icon }) => (
+          {TAB_KEYS.map(({ key, i18nKey, icon: Icon }) => (
             <button
               key={key}
               type="button"
@@ -115,7 +117,7 @@ export default function TradingHubClient() {
               }`}
             >
               <Icon className="w-4 h-4" />
-              {label}
+              {t(i18nKey)}
               {/* Badge for positions tab */}
               {key === "positions" && hub.openPositionCount > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-[#00ff88]/15 text-[#00ff88] text-[10px] font-bold tabular-nums">
@@ -131,9 +133,9 @@ export default function TradingHubClient() {
           <div className="rounded-xl border border-[#ff3366]/30 bg-[#ff3366]/10 p-4 mb-6 flex items-center gap-3">
             <div className="w-3 h-3 rounded-full bg-[#ff3366] animate-pulse" />
             <div>
-              <p className="text-sm font-bold text-[#ff3366]">Kill Switch Active</p>
+              <p className="text-sm font-bold text-[#ff3366]">{t("trading.hub.killSwitch")}</p>
               <p className="text-xs text-slate-400">
-                {hub.botStatus?.kill_switch_reason || "Trading halted by risk management system"}
+                {hub.botStatus?.kill_switch_reason || t("trading.hub.killSwitchDefault")}
               </p>
             </div>
           </div>
