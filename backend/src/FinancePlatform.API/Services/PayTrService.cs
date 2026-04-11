@@ -18,32 +18,21 @@ public sealed class PayTrService
     private readonly PostgresAuthRepository _repo;
     private readonly HttpClient _http;
     private readonly ILogger<PayTrService> _logger;
+    private readonly FirstPurchaseDiscountService _discount;
 
     public PayTrService(
         IOptions<PayTrOptions> opts,
         PostgresAuthRepository repo,
         HttpClient http,
-        ILogger<PayTrService> logger)
+        ILogger<PayTrService> logger,
+        FirstPurchaseDiscountService discount)
     {
         _opts = opts.Value;
         _repo = repo;
         _http = http;
         _logger = logger;
+        _discount = discount;
     }
-
-    public int GetPlanAmountCents(string planCode) => planCode switch
-    {
-        "pro" => 3999,      // $39.99 in cents
-        "premium" => 5999,  // $59.99 in cents
-        _ => throw new ArgumentException($"Unknown plan: {planCode}")
-    };
-
-    public string GetPlanPriceStr(string planCode) => planCode switch
-    {
-        "pro" => "39.99",
-        "premium" => "59.99",
-        _ => throw new ArgumentException($"Unknown plan: {planCode}")
-    };
 
     /// <summary>
     /// Creates a PayTR payment token and returns the checkout URL.
@@ -57,13 +46,19 @@ public sealed class PayTrService
         CancellationToken ct)
     {
         var merchantOid = $"{userId}|{planCode}|{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
-        var paymentAmount = GetPlanAmountCents(planCode).ToString();
-        var priceStr = GetPlanPriceStr(planCode);
+
+        // Calculate price with first-purchase discount
+        var (finalPrice, discountAmount, isFirstPurchase) = await _discount.CalculatePriceAsync(userId, planCode, ct);
+        var paymentAmount = ((int)(finalPrice * 100)).ToString(); // cents
+        var priceStr = finalPrice.ToString("F2");
 
         // user_basket: Base64 encoded JSON array [[name, price, quantity]]
+        var itemName = isFirstPurchase
+            ? $"uAlgoTrade {planCode.ToUpperInvariant()} Plan - 30 day access ({FirstPurchaseDiscountService.DiscountPct}% off!)"
+            : $"uAlgoTrade {planCode.ToUpperInvariant()} Plan - 30 day access";
         var basketJson = JsonSerializer.Serialize(new object[]
         {
-            new object[] { $"uAlgoTrade {planCode.ToUpperInvariant()} Plan - 30 day access", priceStr, 1 }
+            new object[] { itemName, priceStr, 1 }
         });
         var userBasket = Convert.ToBase64String(Encoding.UTF8.GetBytes(basketJson));
 
@@ -177,6 +172,14 @@ public sealed class PayTrService
             ct,
             periodStart: DateTime.UtcNow,
             periodEnd: DateTime.UtcNow.AddDays(30));
+
+        // Record payment transaction with first-purchase discount
+        var (finalPrice, discountAmount, isFirstPurchase) = await _discount.CalculatePriceAsync(userId, planCode, ct);
+        var basePrice = FirstPurchaseDiscountService.GetBasePrice(planCode);
+        await _discount.RecordPaymentTransactionAsync(
+            userId, null, finalPrice, "usd", "paytr",
+            merchantOid, isFirstPurchase, discountAmount,
+            isFirstPurchase ? basePrice : null, ct);
 
         _logger.LogInformation("PayTR subscription activated: user {UserId}, plan {Plan}, oid {Oid}",
             userId, planCode, merchantOid);

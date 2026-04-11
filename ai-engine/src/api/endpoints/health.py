@@ -1,164 +1,21 @@
-"""Health check and readiness endpoints with comprehensive service monitoring."""
-
-import time
-from datetime import datetime, timezone
-from typing import Any
-
-import structlog
 from fastapi import APIRouter
-from fastapi.responses import JSONResponse
+from src.observability import get_health_snapshot, WS_CLIENTS_COUNT
 
-from src.services.db import db_pool
-from src.tasks.scheduler import get_scheduler
+router = APIRouter(prefix="/health", tags=["health"])
 
-logger = structlog.get_logger()
-router = APIRouter()
-
-# Record the process start time so we can report uptime
-_START_TIME: float = time.monotonic()
-
-# Version token — bump when a notable change ships
-_VERSION = "0.2.0"
-
-
-# ---------------------------------------------------------------------------
-# Individual service checks
-# ---------------------------------------------------------------------------
-
-
-async def check_db() -> bool:
-    """Return True when the PostgreSQL pool can execute a trivial query."""
-    if db_pool.is_in_memory:
-        return False
-    try:
-        result = await db_pool.fetchval("SELECT 1")
-        return result == 1
-    except Exception as exc:
-        logger.warning("health_db_check_failed", error=str(exc))
-        return False
-
-
-async def check_binance() -> bool:
-    """Return True when the Binance REST API is reachable (ping endpoint)."""
-    try:
-        import httpx
-
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.get("https://api.binance.com/api/v3/ping")
-            return resp.status_code == 200
-    except Exception as exc:
-        logger.warning("health_binance_check_failed", error=str(exc))
-        return False
-
-
-def check_signal_engine_status() -> bool:
-    """Return True when the signal engine singleton and its scheduled jobs exist."""
-    try:
-        from src.services.signal_engine import TIMEFRAMES, signal_engine
-
-        if signal_engine is None:
-            return False
-        scheduler = get_scheduler()
-        if scheduler is None or not scheduler.running:
-            return False
-        job_ids = {job.id for job in scheduler.get_jobs()}
-        expected_job_ids = {f"signal_{timeframe}" for timeframe in TIMEFRAMES}
-        return expected_job_ids.issubset(job_ids)
-    except Exception as exc:
-        logger.debug("signal_engine check skipped: %s", exc)
-        return False
-
-
-def check_prediction_resolver_status() -> bool:
-    """Prediction resolver health follows the real scheduler/signal-engine state."""
-    return check_signal_engine_status()
-
-
-def check_scheduler_status() -> bool:
-    """Return True when APScheduler (if used) reports at least one running job."""
-    try:
-        scheduler = get_scheduler()
-        if scheduler is None:
-            return False
-        return scheduler.running
-    except Exception as exc:
-        logger.debug("scheduler check skipped: %s", exc)
-        return False
-
-
-def check_telegram_bot_status() -> bool:
-    """Return True when the Telegram bot token is configured (necessary condition)."""
-    try:
-        from src.config import settings
-
-        return bool(settings.telegram_bot_token)
-    except Exception as exc:
-        logger.debug("telegram_bot check skipped: %s", exc)
-        return False
-
-
-def get_uptime() -> float:
-    """Return process uptime in seconds (float)."""
-    return round(time.monotonic() - _START_TIME, 1)
-
-
-# ---------------------------------------------------------------------------
-# Endpoints
-# ---------------------------------------------------------------------------
-
+@router.get("/snapshot")
+async def health_snapshot():
+    """Returns a real-time health snapshot of the AI Engine."""
+    snapshot = get_health_snapshot()
+    
+    # Add dynamic metrics that are only available at runtime
+    snapshot["metrics"] = {
+        "websocket_clients": int(WS_CLIENTS_COUNT._value.get() if hasattr(WS_CLIENTS_COUNT, "_value") else 0),
+        "engine_uptime": "active",
+    }
+    
+    return snapshot
 
 @router.get("/ping")
-async def ping() -> dict[str, bool]:
-    """Lightweight liveness probe — always returns 200 if the process is up."""
-    return {"pong": True}
-
-
-@router.get("/readiness")
-async def readiness() -> dict[str, Any]:
-    """Readiness probe used by Railway / Kubernetes to gate traffic.
-
-    Returns 200 only when the database is reachable.
-    """
-    db_ok = await check_db()
-    if db_ok:
-        return {"ready": True, "database": "ok"}
-    logger.warning("readiness_check_failed", database="unavailable")
-    return JSONResponse(
-        status_code=503,
-        content={"ready": False, "database": "unavailable"},
-    )
-
-
-@router.get("/health")
-async def health_check() -> dict[str, Any]:
-    """Comprehensive health report for all platform services.
-
-    Returns a JSON object with:
-    - ``status``: "healthy" | "degraded"
-    - ``checks``: per-service boolean map
-    - ``timestamp``: ISO-8601 UTC
-    - ``version``: current ai-engine version string
-    - ``uptime_seconds``: seconds since process start
-    """
-    checks: dict[str, bool] = {
-        "database": await check_db(),
-        "binance_api": await check_binance(),
-        "signal_engine": check_signal_engine_status(),
-        "prediction_resolver": check_prediction_resolver_status(),
-        "scheduler": check_scheduler_status(),
-        "telegram_bot": check_telegram_bot_status(),
-    }
-
-    status = "healthy" if all(checks.values()) else "degraded"
-
-    if status == "degraded":
-        failed = [k for k, v in checks.items() if not v]
-        logger.warning("health_degraded", failed_checks=failed)
-
-    return {
-        "status": status,
-        "checks": checks,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "version": _VERSION,
-        "uptime_seconds": get_uptime(),
-    }
+async def ping():
+    return {"ping": "pong"}

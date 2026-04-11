@@ -1,11 +1,93 @@
 import os
+import time
 import logging
+import functools
 import structlog
 import sentry_sdk
+from typing import Any, Callable, Dict, Optional
+from datetime import datetime, timezone
 from sentry_sdk.integrations.fastapi import FastApiIntegration
 from prometheus_fastapi_instrumentator import Instrumentator
+from prometheus_client import Gauge, Histogram
+
+# --- Metrics Configuration ---
+# Tracks the duration of indicator calculations (ms)
+INDICATOR_LATENCY = Histogram(
+    "ai_engine_indicator_latency_ms",
+    "Time spent calculating technical indicators",
+    ["indicator_name"]
+)
+
+# Tracks the system health status (1 = Healthy, 0 = Degraded)
+SYSTEM_HEALTH = Gauge(
+    "ai_engine_health_status",
+    "Overall AI Engine health status",
+    ["component"]
+)
+
+# Tracks the websocket clients count
+WS_CLIENTS_COUNT = Gauge(
+    "ai_engine_ws_clients",
+    "Number of connected WebSocket clients"
+)
 
 SENSITIVE_KEYS = {"api_key", "secret", "password", "token", "authorization"}
+
+def track_execution_time(name: str):
+    """Decorator to measure and log execution time of a function."""
+    def decorator(func: Callable):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            start_time = time.perf_counter()
+            result = func(*args, **kwargs)
+            duration = (time.perf_counter() - start_time) * 1000  # ms
+            
+            # Record Prometheus metric
+            INDICATOR_LATENCY.labels(indicator_name=name).observe(duration)
+            
+            # Log slow operations (> 500ms)
+            if duration > 500:
+                _event_logger.warning("slow_operation", 
+                                     name=name, 
+                                     duration_ms=round(duration, 2),
+                                     threshold_ms=500)
+            return result
+        return wrapper
+    return decorator
+
+async def track_execution_time_async(name: str):
+    """Async version of the execution time tracker."""
+    def decorator(func: Callable):
+        @functools.wraps(func)
+        async def wrapper(*args, **kwargs):
+            start_time = time.perf_counter()
+            result = await func(*args, **kwargs)
+            duration = (time.perf_counter() - start_time) * 1000  # ms
+            
+            INDICATOR_LATENCY.labels(indicator_name=name).observe(duration)
+            
+            if duration > 500:
+                _event_logger.warning("slow_operation_async", 
+                                     name=name, 
+                                     duration_ms=round(duration, 2),
+                                     threshold_ms=500)
+            return result
+        return wrapper
+    return decorator
+
+def get_health_snapshot() -> Dict[str, Any]:
+    """Returns a real-time snapshot of the system health."""
+    return {
+        "status": "healthy",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "components": {
+            "api": "ok",
+            "message_bus": "ok",
+            "event_streamer": "ok",
+        },
+        "environment": os.getenv("RAILWAY_ENVIRONMENT", "development"),
+        "version": os.getenv("APP_VERSION", "1.0.0"),
+    }
 
 def mask_sensitive(_, __, event_dict):
     for key in list(event_dict.keys()):

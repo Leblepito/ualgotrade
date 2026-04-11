@@ -120,6 +120,7 @@ SCORE_WEIGHTS = {
 }
 
 
+@track_execution_time("scan_elliott_smc_setups")
 def scan_elliott_smc_setups(
     candles: list[dict],
     min_confidence: float = MIN_CONFIDENCE,
@@ -340,7 +341,17 @@ def scan_elliott_smc_setups(
     # Sort by score descending
     filtered.sort(key=lambda s: s.score, reverse=True)
 
-    return [s.to_dict() for s in filtered]
+    # ── Timeframe Weighting (KingGemini Protocol) ──
+    # High timeframe signals are more reliable. Add a small score bonus.
+    for s in filtered:
+        tf = s.get("wave_context", {}).get("timeframe", "15m")
+        if tf == "4h":
+            s["score"] = min(100, s["score"] + 5.0)  # +5 point bonus for 4h
+            s["reasoning"].append("High-TF Bonus: 4H trend confirmation (+5.0)")
+        elif tf == "1h":
+            s["score"] = min(100, s["score"] + 2.5)  # +2.5 point bonus for 1h
+
+    return [s for s in filtered]
 
 
 def estimate_monthly_return(

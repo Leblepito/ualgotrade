@@ -17,15 +17,18 @@ public sealed class IyzicoService
     private readonly PostgresAuthRepository _repo;
     private readonly ILogger<IyzicoService> _logger;
     private readonly Iyzipay.Options _iyziOptions;
+    private readonly FirstPurchaseDiscountService _discount;
 
     public IyzicoService(
         IOptions<IyzicoOptions> opts,
         PostgresAuthRepository repo,
-        ILogger<IyzicoService> logger)
+        ILogger<IyzicoService> logger,
+        FirstPurchaseDiscountService discount)
     {
         _opts = opts.Value;
         _repo = repo;
         _logger = logger;
+        _discount = discount;
 
         _iyziOptions = new Iyzipay.Options
         {
@@ -34,13 +37,6 @@ public sealed class IyzicoService
             BaseUrl = _opts.BaseUrl,
         };
     }
-
-    public string GetPlanPrice(string planCode) => planCode switch
-    {
-        "pro" => "39.99",
-        "premium" => "59.99",
-        _ => throw new ArgumentException($"Unknown plan: {planCode}")
-    };
 
     /// <summary>
     /// Creates an iyzico Checkout Form and returns the payment page URL.
@@ -52,8 +48,10 @@ public sealed class IyzicoService
         string userIp,
         CancellationToken ct)
     {
-        var price = GetPlanPrice(planCode);
-        var basketId = $"{userId}|{planCode}|{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        // Calculate price with first-purchase discount
+        var (finalPrice, discountAmount, isFirstPurchase) = await _discount.CalculatePriceAsync(userId, planCode, ct);
+        var price = finalPrice.ToString("F2");
+        var basketId = $"{userId}|{planCode}|{(isFirstPurchase ? "1" : "0")}|{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
         var userName = email.Split('@')[0];
 
         var request = new CreateCheckoutFormInitializeRequest
@@ -98,12 +96,15 @@ public sealed class IyzicoService
         request.ShippingAddress = billingAddress;
 
         // Basket items
+        var itemName = isFirstPurchase
+            ? $"uAlgoTrade {planCode.ToUpperInvariant()} Plan - 30 day access ({FirstPurchaseDiscountService.DiscountPct}% off!)"
+            : $"uAlgoTrade {planCode.ToUpperInvariant()} Plan - 30 day access";
         var items = new List<BasketItem>
         {
             new BasketItem
             {
                 Id = planCode,
-                Name = $"uAlgoTrade {planCode.ToUpperInvariant()} Plan - 30 day access",
+                Name = itemName,
                 Category1 = "Subscription",
                 ItemType = BasketItemType.VIRTUAL.ToString(),
                 Price = price,
@@ -146,7 +147,7 @@ public sealed class IyzicoService
 
         if (result.Status == "success" && result.PaymentStatus == "SUCCESS")
         {
-            // Parse basketId: "userId|planCode|timestamp"
+            // Parse basketId: "userId|planCode|isFirstPurchase|timestamp"
             var parts = result.BasketId?.Split('|');
             if (parts is not { Length: >= 2 } || !Guid.TryParse(parts[0], out var userId))
             {
@@ -155,6 +156,7 @@ public sealed class IyzicoService
             }
 
             var planCode = parts[1];
+            var wasFirstPurchase = parts.Length >= 3 && parts[2] == "1";
 
             // Verify conversationId matches userId (prevents token replay across users)
             if (result.ConversationId != userId.ToString())
@@ -164,12 +166,15 @@ public sealed class IyzicoService
                 return (false, _opts.CancelUrl + "?iyzico_error=verification_failed");
             }
 
-            // Verify payment amount matches expected plan price
-            var expectedPrice = GetPlanPrice(planCode);
-            if (result.PaidPrice != expectedPrice)
+            // Verify payment amount — calculate expected price (with potential first-purchase discount)
+            var (expectedFinalPrice, discountAmount, _) = await _discount.CalculatePriceAsync(userId, planCode, ct);
+            var expectedPriceStr = expectedFinalPrice.ToString("F2");
+            // Also accept base price (discount may have been consumed between checkout creation and callback)
+            var basePriceStr = FirstPurchaseDiscountService.GetBasePrice(planCode).ToString("F2");
+            if (result.PaidPrice != expectedPriceStr && result.PaidPrice != basePriceStr)
             {
-                _logger.LogWarning("iyzico amount mismatch: expected {Expected}, got {Actual} for plan {Plan}",
-                    expectedPrice, result.PaidPrice, planCode);
+                _logger.LogWarning("iyzico amount mismatch: expected {Expected} or {Base}, got {Actual} for plan {Plan}",
+                    expectedPriceStr, basePriceStr, result.PaidPrice, planCode);
                 return (false, _opts.CancelUrl + "?iyzico_error=amount_mismatch");
             }
 
@@ -183,6 +188,15 @@ public sealed class IyzicoService
                 ct,
                 periodStart: DateTime.UtcNow,
                 periodEnd: DateTime.UtcNow.AddDays(30));
+
+            // Record payment transaction with discount metadata
+            var paidAmount = decimal.TryParse(result.PaidPrice, out var pa) ? pa : expectedFinalPrice;
+            var basePrice = FirstPurchaseDiscountService.GetBasePrice(planCode);
+            var actualDiscount = basePrice - paidAmount;
+            await _discount.RecordPaymentTransactionAsync(
+                userId, null, paidAmount, "usd", "iyzico",
+                result.PaymentId, wasFirstPurchase && actualDiscount > 0, Math.Max(0, actualDiscount),
+                wasFirstPurchase ? basePrice : null, ct);
 
             _logger.LogInformation("iyzico subscription activated: user {UserId}, plan {Plan}, paymentId {PaymentId}",
                 userId, planCode, result.PaymentId);

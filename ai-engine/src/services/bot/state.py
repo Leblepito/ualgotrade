@@ -28,16 +28,16 @@ class BotConfig:
     """Configuration for the EW+SMC trading bot."""
     mode: BotMode = BotMode.LIVE
     symbols: list[str] = field(default_factory=lambda: [
-        "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT",
+        "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT",
         "ADAUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT", "UNIUSDT", "ATOMUSDT",
         "LTCUSDT", "APTUSDT", "ARBUSDT", "OPUSDT", "SUIUSDT", "NEARUSDT",
-        "PEPEUSDT", "WIFUSDT",
+        "FETUSDT", "WIFUSDT",
     ])
     timeframes: list[str] = field(default_factory=lambda: ["4h", "1h", "15m"])
-    scan_interval_seconds: int = 60        # 1 minute
-    # ── Signal Quality Filters (tuned from live demo results) ──
-    min_confidence: float = 0.80           # ≥80% confidence required for trading
-    min_risk_reward: float = 2.0           # R:R ≥ 1:2 required for every trade
+    scan_interval_seconds: int = 60
+    # ── Quality Filters (Strict) ──
+    min_confidence: float = 0.85           # 0.80→0.85: Only high-conviction setups
+    min_risk_reward: float = 2.0
     # ── Position Sizing ──
     max_risk_per_trade_pct: float = 1.5    # 2.0→1.5: conservative per-trade risk
     max_position_pct: float = 8.0          # 10→8: smaller position sizes

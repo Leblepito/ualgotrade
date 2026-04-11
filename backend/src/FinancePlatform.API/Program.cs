@@ -182,6 +182,9 @@ builder.Services.AddScoped<FinancePlatform.API.Services.IEmailService, FinancePl
 builder.Services.AddSingleton<FinancePlatform.API.Services.AlertBackgroundService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<FinancePlatform.API.Services.AlertBackgroundService>());
 
+// First-purchase discount service (shared by all payment providers)
+builder.Services.AddSingleton<FinancePlatform.API.Services.FirstPurchaseDiscountService>();
+
 // Stripe Payments
 builder.Services.Configure<FinancePlatform.API.Services.StripeOptions>(builder.Configuration.GetSection("Stripe"));
 builder.Services.AddSingleton<FinancePlatform.API.Services.StripeService>();
@@ -242,6 +245,7 @@ if (!string.IsNullOrEmpty(connStr))
 // WebSocket Hub — real-time swarm data broadcasting
 builder.Services.AddSingleton<FinancePlatform.API.Hubs.SwarmHub>();
 builder.Services.AddHostedService<FinancePlatform.API.Services.SwarmBroadcastService>();
+builder.Services.AddHostedService<FinancePlatform.API.Services.AiEngineWebSocketSubscriber>();
 
 // Admin user seed (runs once on startup when ADMIN_SEED_EMAIL is set)
 builder.Services.AddHostedService<FinancePlatform.API.Services.AdminSeedService>();
@@ -385,7 +389,8 @@ builder.Services.AddRateLimiter(options =>
         opt.Window = TimeSpan.FromMinutes(1);
     });
 
-    // Tier-based global limiter: free=10, pro=60, premium=120 req/min
+    // Tier-based global limiter: Free=30, Pro=120, Premium=200 req/min
+    // Anonymous (unauthenticated): 30 req/min
     // Testing environment: high limit to avoid flaky tests
     var isTesting = builder.Environment.IsEnvironment("Testing");
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
@@ -404,7 +409,7 @@ builder.Services.AddRateLimiter(options =>
             {
                 "premium" => (200, "premium"),
                 "pro" => (120, "pro"),
-                _ => (60, "free")  // was 10 — too low, polling contexts need headroom
+                _ => (30, "free")  // Free tier or no plan
             };
 
             return RateLimitPartition.GetSlidingWindowLimiter(
@@ -417,7 +422,7 @@ builder.Services.AddRateLimiter(options =>
                 });
         }
 
-        // Anonymous users: 30 req/min keyed by IP (was 10 — must allow auth refresh + login)
+        // Anonymous users: 30 req/min keyed by IP
         var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         return RateLimitPartition.GetSlidingWindowLimiter(
             partitionKey: $"ip:{ip}",

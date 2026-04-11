@@ -20,6 +20,8 @@ public sealed class NowPaymentsService
     private readonly HttpClient _http;
     private readonly ILogger<NowPaymentsService> _logger;
 
+    private readonly FirstPurchaseDiscountService _discount;
+
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -30,22 +32,17 @@ public sealed class NowPaymentsService
         IOptions<NowPaymentsOptions> opts,
         PostgresAuthRepository repo,
         HttpClient http,
-        ILogger<NowPaymentsService> logger)
+        ILogger<NowPaymentsService> logger,
+        FirstPurchaseDiscountService discount)
     {
         _opts = opts.Value;
         _repo = repo;
         _http = http;
         _logger = logger;
+        _discount = discount;
         _http.BaseAddress = new Uri("https://api.nowpayments.io/v1/");
         _http.DefaultRequestHeaders.Add("x-api-key", _opts.ApiKey);
     }
-
-    public decimal GetPlanPrice(string planCode) => planCode switch
-    {
-        "pro" => 39.99m,
-        "premium" => 59.99m,
-        _ => throw new ArgumentException($"Unknown plan: {planCode}")
-    };
 
     /// <summary>
     /// Creates a NOWPayments invoice for USDT payment. Returns the invoice URL.
@@ -55,8 +52,10 @@ public sealed class NowPaymentsService
         string planCode,
         CancellationToken ct)
     {
-        var price = GetPlanPrice(planCode);
-        var orderId = $"{userId}|{planCode}|{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        // Calculate price with first-purchase discount
+        var (finalPrice, discountAmount, isFirstPurchase) = await _discount.CalculatePriceAsync(userId, planCode, ct);
+        var price = finalPrice;
+        var orderId = $"{userId}|{planCode}|{(isFirstPurchase ? "1" : "0")}|{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
 
         var payload = new
         {
@@ -64,7 +63,9 @@ public sealed class NowPaymentsService
             price_currency = "usd",
             pay_currency = "usdttrc20",
             order_id = orderId,
-            order_description = $"uAlgoTrade {planCode.ToUpperInvariant()} Plan - 30 day access",
+            order_description = isFirstPurchase
+                ? $"uAlgoTrade {planCode.ToUpperInvariant()} Plan - 30 day access ({FirstPurchaseDiscountService.DiscountPct}% off!)"
+                : $"uAlgoTrade {planCode.ToUpperInvariant()} Plan - 30 day access",
             ipn_callback_url = _opts.CallbackUrl,
             success_url = _opts.SuccessUrl,
             cancel_url = _opts.CancelUrl,
@@ -164,7 +165,7 @@ public sealed class NowPaymentsService
     /// </summary>
     public async Task HandlePaymentFinishedAsync(string orderId, string paymentId, CancellationToken ct)
     {
-        // orderId format: "userId|planCode|timestamp"
+        // orderId format: "userId|planCode|isFirstPurchase|timestamp"
         var parts = orderId.Split('|');
         if (parts.Length < 2 || !Guid.TryParse(parts[0], out var userId))
         {
@@ -173,6 +174,7 @@ public sealed class NowPaymentsService
         }
 
         var planCode = parts[1];
+        var wasFirstPurchase = parts.Length >= 3 && parts[2] == "1";
 
         await _repo.UpsertSubscriptionAsync(
             userId,
@@ -184,6 +186,15 @@ public sealed class NowPaymentsService
             ct,
             periodStart: DateTime.UtcNow,
             periodEnd: DateTime.UtcNow.AddDays(30));
+
+        // Record payment transaction with discount metadata
+        var basePrice = FirstPurchaseDiscountService.GetBasePrice(planCode);
+        var discountAmount = wasFirstPurchase ? Math.Round(basePrice * FirstPurchaseDiscountService.DiscountPct / 100m, 2) : 0m;
+        var finalPrice = basePrice - discountAmount;
+        await _discount.RecordPaymentTransactionAsync(
+            userId, null, finalPrice, "usd", "nowpayments",
+            paymentId, wasFirstPurchase, discountAmount,
+            wasFirstPurchase ? basePrice : null, ct);
 
         _logger.LogInformation("NOWPayments subscription activated: user {UserId}, plan {Plan}, payment {PaymentId}",
             userId, planCode, paymentId);
