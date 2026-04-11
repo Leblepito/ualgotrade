@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/Button";
 import { StarRating } from "@/components/marketplace/StarRating";
 import { ReviewForm } from "@/components/marketplace/ReviewForm";
 import { PurchaseModal } from "@/components/marketplace/PurchaseModal";
+import { calculateRiskScore, getRiskLevel, getRiskColor, normalizeWinRate, normalizeDrawdown } from "@/lib/marketplace-metrics";
+import { useI18n } from "@/lib/i18n/useI18n";
 
 /* ------------------------------------------------------------------ */
 /*  Performance Data Types                                              */
@@ -115,6 +117,7 @@ function categoryStyle(cat: string): string {
 export default function MarketplaceDetailClient({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const { user: _user, isLoggedIn, canBuyOnMarketplace, isPro, isPremium } = useUser();
+  const { t } = useI18n();
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -363,6 +366,84 @@ export default function MarketplaceDetailClient({ params }: { params: Promise<{ 
                   )}
                 </CardContent>
               </Card>
+
+              {/* Performance Summary Card */}
+              {perfData && (perfData.livePerformance || (perfData.backtests && perfData.backtests.length > 0)) && (() => {
+                const live = perfData.livePerformance;
+                const bt = perfData.backtests?.[0];
+                const winRate = live?.winRate ?? bt?.winRate ?? null;
+                const worstDrawdown = live?.worstDrawdown ?? bt?.maxDrawdown ?? null;
+                const sharpeRatio = bt?.sharpeRatio ?? null;
+                const profitFactor = bt?.profitFactor ?? null;
+                const totalTrades = live?.totalTrades ?? bt?.totalTrades ?? null;
+                const riskScoreVal = calculateRiskScore({ worstDrawdown, sharpeRatio, winRate });
+
+                return (
+                  <div className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-6 mb-6">
+                    <h3 className="text-sm font-bold text-white mb-4">📊 {t("marketplace.performanceSummary")}</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                      {/* Success Rate */}
+                      <div>
+                        <p className="text-xs text-slate-500 mb-2">{t("marketplace.successRate")}</p>
+                        {winRate != null ? (
+                          <>
+                            <div className="w-full h-3 rounded-full bg-white/[0.06] overflow-hidden mb-1">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-[#00f0ff] to-[#00ff88]"
+                                style={{ width: `${Math.min(100, normalizeWinRate(winRate))}%` }}
+                              />
+                            </div>
+                            <p className="text-lg font-bold text-white tabular-nums">{normalizeWinRate(winRate).toFixed(1)}%</p>
+                            {totalTrades != null && (
+                              <p className="text-[10px] text-slate-500">
+                                {t("marketplace.basedOnTrades").replace("{count}", String(totalTrades))}
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <p className="text-sm text-slate-600">{t("marketplace.noData")}</p>
+                        )}
+                      </div>
+                      {/* Risk Assessment */}
+                      <div>
+                        <p className="text-xs text-slate-500 mb-2">{t("marketplace.riskScore")}</p>
+                        {riskScoreVal != null ? (() => {
+                          const level = getRiskLevel(riskScoreVal);
+                          const color = getRiskColor(level);
+                          return (
+                            <>
+                              <div className="flex items-center gap-1 mb-1">
+                                {Array.from({ length: 10 }).map((_, i) => (
+                                  <div
+                                    key={i}
+                                    className="w-3 h-3 rounded-sm"
+                                    style={{ backgroundColor: i < riskScoreVal ? color : "rgba(255,255,255,0.06)" }}
+                                  />
+                                ))}
+                              </div>
+                              <p className="text-lg font-bold tabular-nums" style={{ color }}>
+                                {riskScoreVal}/10
+                              </p>
+                              <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color }}>
+                                {t(`marketplace.risk${level.charAt(0).toUpperCase() + level.slice(1)}`)}
+                              </p>
+                            </>
+                          );
+                        })() : (
+                          <p className="text-sm text-slate-600">{t("marketplace.noData")}</p>
+                        )}
+                      </div>
+                    </div>
+                    {/* Key Metrics Row */}
+                    <div className="flex items-center gap-4 mt-4 pt-4 border-t border-white/[0.06] text-xs text-slate-400 flex-wrap">
+                      <span>{t("marketplace.keyMetrics")}:</span>
+                      {sharpeRatio != null && <span>Sharpe: <span className="text-white font-bold">{sharpeRatio.toFixed(2)}</span></span>}
+                      {worstDrawdown != null && <span>Max DD: <span className="text-[#ffaa00] font-bold">{normalizeDrawdown(worstDrawdown).toFixed(1)}%</span></span>}
+                      {profitFactor != null && <span>PF: <span className="text-white font-bold">{profitFactor.toFixed(2)}</span></span>}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Performance Metrics */}
               {perfData && (

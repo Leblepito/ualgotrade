@@ -6,32 +6,15 @@ import { tw } from "@/lib/design-tokens";
 import { cn } from "@/lib/cn";
 import { useUser } from "@/hooks/useUser";
 import { useI18n } from "@/lib/i18n/useI18n";
+import type { MarketplaceItem } from "@/types/marketplace";
+import { getRiskLevel, getRiskColor } from "@/lib/marketplace-metrics";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
 type CategoryFilter = "All" | "indicator" | "bot" | "strategy";
-type SortOption = "Popular" | "Newest" | "Top Rated" | "Price Low";
+type SortOption = "Popular" | "Newest" | "Top Rated" | "Price Low" | "Best Performance" | "Lowest Risk";
 type PriceFilter = "All" | "Free" | "Paid";
-
-interface MarketplaceItem {
-  id: string;
-  slug: string;
-  name: string;
-  description: string | null;
-  category: string;
-  provider: string;
-  priceUsd: number;
-  isFree: boolean;
-  isSubscription: boolean;
-  minPlan: string;
-  iconEmoji: string;
-  features: string[];
-  ratingAvg: number;
-  ratingCount: number;
-  downloadCount: number;
-  isOwned: boolean;
-}
 
 const CATEGORIES: CategoryFilter[] = ["All", "indicator", "bot", "strategy"];
 const CATEGORY_LABELS: Record<string, string> = {
@@ -40,7 +23,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   bot: "Bots",
   strategy: "Strategies",
 };
-const SORTS: SortOption[] = ["Popular", "Newest", "Top Rated", "Price Low"];
+const SORTS: SortOption[] = ["Popular", "Newest", "Top Rated", "Price Low", "Best Performance", "Lowest Risk"];
 const PRICES: PriceFilter[] = ["All", "Free", "Paid"];
 
 /* ------------------------------------------------------------------ */
@@ -206,6 +189,12 @@ export default function MarketplaceClient() {
         break;
       case "Price Low":
         result.sort((a, b) => a.priceUsd - b.priceUsd);
+        break;
+      case "Best Performance":
+        result.sort((a, b) => (b.winRate ?? -1) - (a.winRate ?? -1));
+        break;
+      case "Lowest Risk":
+        result.sort((a, b) => (a.riskScore ?? 999) - (b.riskScore ?? 999));
         break;
     }
 
@@ -384,6 +373,29 @@ export default function MarketplaceClient() {
                   </div>
                 )}
               </div>
+
+              {/* Performance metrics */}
+              {(item.winRate != null || item.riskScore != null) && (
+                <div className="flex items-center gap-2 mb-3 flex-wrap">
+                  {item.winRate != null && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#00ff88]/10 text-[#00ff88]">
+                      🎯 {item.winRate.toFixed(0)}% {t("marketplace.successRate")}
+                    </span>
+                  )}
+                  {item.riskScore != null && (() => {
+                    const level = getRiskLevel(item.riskScore);
+                    const color = getRiskColor(level);
+                    return (
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold"
+                        style={{ backgroundColor: `${color}15`, color }}
+                      >
+                        🛡️ {item.riskScore}/10 {t(`marketplace.risk${level.charAt(0).toUpperCase() + level.slice(1)}`)}
+                      </span>
+                    );
+                  })()}
+                </div>
+              )}
 
               {/* Price + Rating */}
               <div className="flex items-center justify-between mb-4">
