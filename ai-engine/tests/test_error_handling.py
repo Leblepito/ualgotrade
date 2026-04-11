@@ -112,11 +112,16 @@ async def test_backtest_end_before_start(test_client):
 
 @pytest.mark.asyncio
 async def test_health_returns_200(test_client):
-    """GET /health always returns 200 or 503."""
+    """GET /health returns 200 or 503, GET /readiness returns 200 or 503."""
     resp = await test_client.get("/health")
     assert resp.status_code in (200, 503)
     data = resp.json()
     assert "status" in data
+
+    resp2 = await test_client.get("/readiness")
+    assert resp2.status_code in (200, 503)
+    data2 = resp2.json()
+    assert "status" in data2
 
 
 @pytest.mark.asyncio
