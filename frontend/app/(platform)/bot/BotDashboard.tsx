@@ -310,6 +310,18 @@ export default function BotDashboard() {
           </div>
         )}
 
+        {/* ── Non-Admin Banner ───────────────────────── */}
+        {!isAdmin && !loading && (
+          <div className="mt-3 mb-2 rounded-lg border border-[#ffaa00]/25 bg-[#ffaa00]/[0.04] px-4 py-3 flex items-center gap-3 animate-stagger-in">
+            <span className="text-lg">🔒</span>
+            <div className="flex-1">
+              <p className="text-xs font-medium text-[#ffaa00]">Read-only mode — Admin permission required to start/stop bots or place orders.</p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Contact the platform administrator to get bot control access.</p>
+            </div>
+          </div>
+        )}
+
+        {/* ── Engine Offline Banner ──────────────────── */}
         {engineHealth.status === "offline" && (
           <div className="mt-4 mb-3 rounded-lg border border-[#ff3366]/30 bg-[#ff3366]/[0.06] px-4 py-3 flex items-center justify-between">
             <p className="text-sm font-bold text-[#ff3366]">AI Engine Offline</p>
