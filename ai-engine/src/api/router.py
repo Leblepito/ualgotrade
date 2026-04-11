@@ -7,7 +7,7 @@ from src.api.endpoints import daily_analysis
 
 api_router = APIRouter()
 
-api_router.include_router(health.router, tags=["health"])
+api_router.include_router(health.router)
 api_router.include_router(signals.router, prefix="/signals", tags=["signals"])
 api_router.include_router(agents.router, prefix="/agents", tags=["agents"])
 api_router.include_router(orchestrator.router, prefix="/orchestrate", tags=["orchestrator"])
