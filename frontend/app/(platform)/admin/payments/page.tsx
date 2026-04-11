@@ -18,6 +18,7 @@ const PROVIDER_META: Record<string, { color: string; label: string; bg: string }
 const PLAN_BADGE: Record<string, string> = {
   premium: "border-[#ffaa00]/30 text-[#ffaa00] bg-[#ffaa00]/10",
   pro: "border-[#00f0ff]/30 text-[#00f0ff] bg-[#00f0ff]/10",
+  starter: "border-[#00ff88]/30 text-[#00ff88] bg-[#00ff88]/10",
   free: "",
 };
 
@@ -56,10 +57,11 @@ export default function AdminPaymentsPage() {
 
   // Compute stats from current page
   const activeCount = subs.filter((s) => s.status === "active").length;
+  const starterCount = subs.filter((s) => s.planCode === "starter").length;
   const proCount = subs.filter((s) => s.planCode === "pro").length;
   const premiumCount = subs.filter((s) => s.planCode === "premium").length;
 
-  const PLAN_FILTERS = ["", "pro", "premium"];
+  const PLAN_FILTERS = ["", "starter", "pro", "premium"];
   const PROVIDER_FILTERS = ["", "stripe", "paytr", "iyzico", "crypto", "manual"];
 
   return (
@@ -127,7 +129,8 @@ export default function AdminPaymentsPage() {
         className="rounded-xl overflow-hidden"
         style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}
       >
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[600px]">
           <thead>
             <tr style={{ borderBottom: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-overlay)" }}>
               <th className="text-left px-4 py-3 font-semibold text-xs uppercase tracking-wider" style={{ color: "var(--u2-text-muted)" }}>User</th>
@@ -209,6 +212,7 @@ export default function AdminPaymentsPage() {
             })}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Pagination */}

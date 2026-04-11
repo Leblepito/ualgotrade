@@ -5,7 +5,6 @@ import { fetcher } from "@/lib/fetcher";
 import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/Button";
 import type { AuditLogEntry } from "@/types/admin";
-import { tw } from "@/lib/design-tokens";
 import { cn } from "@/lib/cn";
 
 /* ------------------------------------------------------------------ */

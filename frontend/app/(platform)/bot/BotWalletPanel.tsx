@@ -106,7 +106,7 @@ export default function BotWalletPanel({
                 <input
                   type="number" value={orderAmount} onChange={(e) => setOrderAmount(e.target.value)}
                   placeholder="500" min="10"
-                  className="w-full mt-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-xs font-mono-nums text-white placeholder:text-slate-500"
+                  className="w-full mt-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-base sm:text-xs min-h-[44px] font-mono-nums text-white placeholder:text-slate-500"
                 />
               </div>
 
@@ -116,7 +116,7 @@ export default function BotWalletPanel({
                 <input
                   type="number" value={orderEntry} onChange={(e) => setOrderEntry(e.target.value)}
                   placeholder="Market Price"
-                  className="w-full mt-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-xs font-mono-nums text-white placeholder:text-slate-500"
+                  className="w-full mt-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-base sm:text-xs min-h-[44px] font-mono-nums text-white placeholder:text-slate-500"
                 />
               </div>
             </div>
@@ -128,7 +128,7 @@ export default function BotWalletPanel({
                 <input
                   type="number" value={orderSL} onChange={(e) => setOrderSL(e.target.value)}
                   placeholder="Auto (bot)"
-                  className="w-full mt-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-xs font-mono-nums text-white placeholder:text-slate-500"
+                  className="w-full mt-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-base sm:text-xs min-h-[44px] font-mono-nums text-white placeholder:text-slate-500"
                 />
               </div>
 
@@ -138,7 +138,7 @@ export default function BotWalletPanel({
                 <input
                   type="number" value={orderTP} onChange={(e) => setOrderTP(e.target.value)}
                   placeholder="Auto (bot)"
-                  className="w-full mt-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-xs font-mono-nums text-white placeholder:text-slate-500"
+                  className="w-full mt-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-base sm:text-xs min-h-[44px] font-mono-nums text-white placeholder:text-slate-500"
                 />
               </div>
 

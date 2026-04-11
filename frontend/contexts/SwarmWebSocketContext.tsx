@@ -21,6 +21,7 @@ import { notifySignal } from "@/lib/notifications";
 const SIGNAL_DELAY_MS: Record<string, number> = {
   premium: 0,
   pro: 5 * 60 * 1000,      // 5 minutes
+  starter: 15 * 60 * 1000,  // 15 minutes
   free: 60 * 60 * 1000,    // 1 hour
 };
 
@@ -88,6 +89,10 @@ interface SwarmContextValue {
   delayMs: number;
   /** Whether user has real-time access */
   isRealtime: boolean;
+  /** Real-time bot status/portfolio */
+  botStatus: any | null;
+  /** Last trade event */
+  lastTrade: any | null;
 }
 
 const SwarmContext = createContext<SwarmContextValue | null>(null);
@@ -116,6 +121,8 @@ export function SwarmProvider({ children }: { children: React.ReactNode }) {
     riskAlert,
     killSwitch,
     wsStatus,
+    botStatus,
+    lastTrade,
   } = useSwarmWebSocket();
 
   // Show toasts for brand-new signals (only for premium / recent)
@@ -199,6 +206,8 @@ export function SwarmProvider({ children }: { children: React.ReactNode }) {
         planCode,
         delayMs,
         isRealtime,
+        botStatus,
+        lastTrade,
       }}
     >
       {children}

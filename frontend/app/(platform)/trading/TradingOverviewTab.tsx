@@ -3,6 +3,7 @@
 import { TrendingUp, TrendingDown, Wallet, Radio, Activity, Zap } from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
 import { fmtUsd, pnlColor } from "@/lib/trading-constants";
+import { useI18n } from "@/lib/i18n/useI18n";
 
 /* ── KPI Card ────────────────────────────────────────────────────── */
 
@@ -114,6 +115,7 @@ function PositionRow({
 
 export default function TradingOverviewTab() {
   const hub = useTradingHub();
+  const { t } = useI18n();
   const status = hub.botStatus;
 
   const totalPnl = status?.total_pnl ?? 0;
@@ -126,30 +128,30 @@ export default function TradingOverviewTab() {
       {/* ── KPI Row ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
-          label="Total P&L"
+          label={t("trading.overview.totalPnl")}
           value={`${totalPnl >= 0 ? "+" : ""}$${fmtUsd(Math.abs(totalPnl))}`}
-          sub={`${status?.closed_trades ?? 0} closed trades`}
+          sub={t("trading.overview.closedTrades", { count: status?.closed_trades ?? 0 })}
           icon={totalPnl >= 0 ? TrendingUp : TrendingDown}
           accent={pnlColor(totalPnl)}
         />
         <KpiCard
-          label="Daily P&L"
+          label={t("trading.overview.dailyPnl")}
           value={`${dailyPnl >= 0 ? "+" : ""}$${fmtUsd(Math.abs(dailyPnl))}`}
-          sub={`${status?.daily_trades ?? 0} trades today`}
+          sub={t("trading.overview.tradesToday", { count: status?.daily_trades ?? 0 })}
           icon={Activity}
           accent={pnlColor(dailyPnl)}
         />
         <KpiCard
-          label="Win Rate"
+          label={t("trading.overview.winRate")}
           value={`${winRate.toFixed(1)}%`}
           sub={`${status?.win_count ?? 0}W / ${status?.loss_count ?? 0}L`}
           icon={Zap}
           accent={winRate >= 50 ? "text-[#00ff88]" : "text-[#ffaa00]"}
         />
         <KpiCard
-          label="Drawdown"
+          label={t("trading.overview.drawdown")}
           value={`${drawdown.toFixed(1)}%`}
-          sub="Max 15% kill switch"
+          sub={t("trading.overview.maxKillSwitch")}
           icon={Wallet}
           accent={drawdown > 10 ? "text-[#ff3366]" : drawdown > 5 ? "text-[#ffaa00]" : "text-[#00ff88]"}
         />
@@ -162,18 +164,18 @@ export default function TradingOverviewTab() {
           <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Radio className="w-4 h-4 text-[#00f0ff]" />
-              <span className="text-sm font-semibold text-white">Active Signals</span>
+              <span className="text-sm font-semibold text-white">{t("trading.overview.activeSignals")}</span>
             </div>
             {hub.signalCount > 0 && (
               <span className="text-[10px] text-slate-400 tabular-nums">
-                {hub.signalCount} total
+                {t("trading.overview.total", { count: hub.signalCount })}
               </span>
             )}
           </div>
           <div className="px-4 py-2 max-h-72 overflow-y-auto">
             {hub.signals.length === 0 ? (
               <p className="text-sm text-slate-500 py-4 text-center">
-                No active signals
+                {t("trading.overview.noSignals")}
               </p>
             ) : (
               hub.signals.slice(0, 8).map((s) => (
@@ -194,18 +196,18 @@ export default function TradingOverviewTab() {
           <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Wallet className="w-4 h-4 text-[#00ff88]" />
-              <span className="text-sm font-semibold text-white">Open Positions</span>
+              <span className="text-sm font-semibold text-white">{t("trading.overview.openPositions")}</span>
             </div>
             {hub.openPositionCount > 0 && (
               <span className="text-[10px] text-slate-400 tabular-nums">
-                {hub.openPositionCount} open
+                {t("trading.overview.open", { count: hub.openPositionCount })}
               </span>
             )}
           </div>
           <div className="px-4 py-2 max-h-72 overflow-y-auto">
             {hub.activePositions.length === 0 ? (
               <p className="text-sm text-slate-500 py-4 text-center">
-                No open positions
+                {t("trading.overview.noPositions")}
               </p>
             ) : (
               hub.activePositions.map((p) => (
@@ -227,38 +229,38 @@ export default function TradingOverviewTab() {
         <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-4">
           <div className="flex flex-wrap items-center gap-x-8 gap-y-3 text-xs">
             <div>
-              <span className="text-slate-500">Portfolio</span>
+              <span className="text-slate-500">{t("trading.overview.portfolio")}</span>
               <span className="ml-2 font-bold text-white tabular-nums">
                 ${fmtUsd(status.portfolio_usdt ?? 0)}
               </span>
             </div>
             <div>
-              <span className="text-slate-500">Profit Factor</span>
+              <span className="text-slate-500">{t("trading.overview.profitFactor")}</span>
               <span className="ml-2 font-bold text-white tabular-nums">
                 {(status.profit_factor ?? 0).toFixed(2)}
               </span>
             </div>
             <div>
-              <span className="text-slate-500">Avg Win</span>
+              <span className="text-slate-500">{t("trading.overview.avgWin")}</span>
               <span className="ml-2 font-bold text-[#00ff88] tabular-nums">
                 ${fmtUsd(status.avg_win ?? 0)}
               </span>
             </div>
             <div>
-              <span className="text-slate-500">Avg Loss</span>
+              <span className="text-slate-500">{t("trading.overview.avgLoss")}</span>
               <span className="ml-2 font-bold text-[#ff3366] tabular-nums">
                 ${fmtUsd(Math.abs(status.avg_loss ?? 0))}
               </span>
             </div>
             <div>
-              <span className="text-slate-500">Signals</span>
+              <span className="text-slate-500">{t("trading.overview.signalsLabel")}</span>
               <span className="ml-2 font-bold text-white tabular-nums">
                 {status.signals_generated ?? 0}
               </span>
             </div>
             {hub.isDemo && (
               <span className="px-2 py-0.5 rounded bg-[#ffaa00]/10 text-[#ffaa00] text-[10px] font-bold border border-[#ffaa00]/20">
-                TESTNET
+                {t("trading.overview.testnet")}
               </span>
             )}
           </div>

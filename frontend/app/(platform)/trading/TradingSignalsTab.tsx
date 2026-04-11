@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { Target } from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
 import { SignalCard } from "@/components/trading/SignalCard";
+import { useI18n } from "@/lib/i18n/useI18n";
 
 type Direction = "all" | "LONG" | "SHORT";
 type ConfidenceMin = number;
@@ -36,6 +37,7 @@ function FilterBtn({
 /* ── Signals Tab ── */
 export default function TradingSignalsTab() {
   const { signals, wsStatus, isRealtime, delayMs } = useTradingHub();
+  const { t } = useI18n();
   const [direction, setDirection] = useState<Direction>("all");
   const [confidenceMin, setConfidenceMin] = useState<ConfidenceMin>(80);
 
@@ -56,12 +58,12 @@ export default function TradingSignalsTab() {
         {/* Direction */}
         <div className="flex flex-col gap-1.5">
           <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
-            Direction
+            {t("trading.signals.direction")}
           </span>
           <div className="flex gap-1.5">
-            <FilterBtn label="All" active={direction === "all"} onClick={() => setDirection("all")} />
-            <FilterBtn label="Long" active={direction === "LONG"} onClick={() => setDirection("LONG")} />
-            <FilterBtn label="Short" active={direction === "SHORT"} onClick={() => setDirection("SHORT")} />
+            <FilterBtn label={t("trading.signals.all")} active={direction === "all"} onClick={() => setDirection("all")} />
+            <FilterBtn label={t("trading.signals.long")} active={direction === "LONG"} onClick={() => setDirection("LONG")} />
+            <FilterBtn label={t("trading.signals.short")} active={direction === "SHORT"} onClick={() => setDirection("SHORT")} />
           </div>
         </div>
 
@@ -69,7 +71,7 @@ export default function TradingSignalsTab() {
         <div className="flex flex-col gap-1.5 min-w-[140px]">
           <div className="flex items-center justify-between">
             <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
-              Min Confidence
+              {t("trading.signals.minConfidence")}
             </span>
             <span className="text-xs font-bold text-[#00f0ff] tabular-nums">
               {confidenceMin > 0 ? `>${confidenceMin}%` : "All"}
@@ -97,7 +99,7 @@ export default function TradingSignalsTab() {
             }`}
           />
           <span className="text-[10px] text-slate-500">
-            {isRealtime ? "Real-time" : `${Math.round(delayMs / 60000)}min delay`}
+            {isRealtime ? t("trading.signals.realtime") : t("trading.signals.delay", { min: Math.round(delayMs / 60000) })}
           </span>
         </div>
       </div>
@@ -108,12 +110,12 @@ export default function TradingSignalsTab() {
           <Target className="w-10 h-10 text-slate-400 mx-auto mb-3" />
           <p className="text-slate-400 text-sm">
             {signals.length === 0
-              ? "No signals available. The AI swarm is analyzing markets..."
-              : "No signals match your current filters."}
+              ? t("trading.signals.noSignals")
+              : t("trading.signals.noMatch")}
           </p>
           {signals.length > 0 && (
             <p className="text-slate-500 text-xs mt-1">
-              Try adjusting direction or confidence threshold.
+              {t("trading.signals.adjustFilters")}
             </p>
           )}
         </div>
@@ -148,7 +150,7 @@ export default function TradingSignalsTab() {
             ))}
           </div>
           <p className="text-center text-xs text-slate-400">
-            Showing {filtered.length} of {signals.length} signals
+            {t("trading.signals.showing", { filtered: filtered.length, total: signals.length })}
           </p>
         </>
       )}

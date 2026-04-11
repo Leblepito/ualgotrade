@@ -6,8 +6,10 @@ import { Navbar } from "@/components/layout/Navbar";
 import StrategyCard, { type StrategyMeta } from "@/components/strategy/StrategyCard";
 import { useUser } from "@/hooks/useUser";
 import { fetcher, ApiError } from "@/lib/fetcher";
+import { useI18n } from "@/lib/i18n/useI18n";
 
 export default function StrategiesClient() {
+  const { t } = useI18n();
   const { user, isLoading: userLoading } = useUser();
   const [strategies, setStrategies] = useState<StrategyMeta[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,10 +48,10 @@ export default function StrategiesClient() {
     : strategies.filter((s) => s.status.toLowerCase() === filter);
 
   const FILTERS = [
-    { id: "all" as const, label: "All Strategies" },
-    { id: "draft" as const, label: "Draft" },
-    { id: "backtested" as const, label: "Backtested" },
-    { id: "live" as const, label: "Live" },
+    { id: "all" as const, label: t("strategies.filterAll") },
+    { id: "draft" as const, label: t("strategies.filterDraft") },
+    { id: "backtested" as const, label: t("strategies.filterBacktested") },
+    { id: "live" as const, label: t("strategies.filterLive") },
   ];
 
   return (
@@ -61,20 +63,20 @@ export default function StrategiesClient() {
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-[#00f0ff]/20 bg-[#00f0ff]/[0.03] px-3 py-1 text-[11px] font-semibold text-[#00f0ff] mb-3">
               <span className="w-1.5 h-1.5 rounded-full bg-[#00f0ff] animate-pulse" />
-              Strategy Workspace
+              {t("strategies.badge")}
             </div>
             <div className="flex items-center gap-3">
               <h1 className="text-white font-display text-2xl sm:text-3xl font-bold">
-                AI Strategies
+                {t("strategies.title")}
               </h1>
               {strategies.length > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-[#00f0ff]/10 border border-[#00f0ff]/20 text-[10px] font-bold text-[#00f0ff] tabular-nums">
-                  {strategies.length} total
+                  {t("strategies.totalCount", { count: strategies.length })}
                 </span>
               )}
             </div>
             <p className="text-slate-400 text-sm mt-1">
-              Create, backtest, and deploy AI-powered trading strategies
+              {t("strategies.subtitle")}
             </p>
           </div>
           <Link
@@ -84,7 +86,7 @@ export default function StrategiesClient() {
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
-            Create New Strategy
+            {t("strategies.createNew")}
           </Link>
         </div>
 
@@ -143,7 +145,7 @@ export default function StrategiesClient() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
               </svg>
             </div>
-            <p className="text-[#ff3366] text-sm font-bold mb-2">Failed to load strategies</p>
+            <p className="text-[#ff3366] text-sm font-bold mb-2">{t("strategies.loadFailed")}</p>
             <p className="text-slate-500 text-xs">{error}</p>
           </div>
         ) : filtered.length === 0 ? (
@@ -154,18 +156,18 @@ export default function StrategiesClient() {
               </svg>
             </div>
             <p className="text-white font-display font-bold text-lg mb-2">
-              {filter !== "all" ? `No ${filter} strategies` : "No strategies yet"}
+              {filter !== "all" ? t("strategies.noFiltered", { filter }) : t("strategies.noYet")}
             </p>
             <p className="text-slate-400 text-sm mb-6">
               {filter !== "all"
-                ? "Try changing the filter or create a new strategy."
-                : "Describe a trading idea and let AI build the code for you."}
+                ? t("strategies.noFilteredDesc")
+                : t("strategies.noYetDesc")}
             </p>
             <Link
               href="/strategies/new"
               className="inline-block px-6 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-black hover:opacity-90 transition-all"
             >
-              Create New Strategy
+              {t("strategies.createNew")}
             </Link>
           </div>
         ) : (

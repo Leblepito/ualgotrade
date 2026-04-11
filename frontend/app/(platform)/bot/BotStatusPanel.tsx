@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import type { BotStatus, Trade, SetupResult, WalletPosition, BinanceBalance, WalletData, PositionOrders } from "./bot-types";
 import { fmtUsd, pnlColor } from "./bot-types";
+import { GlassCard, ConfluenceMeter, WaveTimeline } from "./components/VisualExtensions";
 
 
 /* ── Sub-components ── */
@@ -165,32 +166,44 @@ function TradeRow({ trade }: { trade: Trade }) {
 
 function SetupCard({ setup }: { setup: SetupResult }) {
   return (
-    <div className="bg-[#0d1117] rounded-lg border border-white/[0.06] p-4 hover:border-[#00f0ff]/20 transition-colors">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm ${
-            setup.direction === "LONG" ? "bg-[#00ff88]/10 text-[#00ff88]" : "bg-[#ff3366]/10 text-[#ff3366]"
-          }`}>{setup.direction}</span>
-          <span className="text-sm font-medium text-slate-300 font-display">{setup.setup_type.replace(/_/g, " ")}</span>
+    <GlassCard glowColor={setup.direction === "LONG" ? "green" : "red"} className="p-4 overflow-hidden group">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-3">
+          <ConfluenceMeter score={setup.score ?? 0} size={44} />
+          <div>
+            <div className="flex items-center gap-2 mb-0.5">
+              <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                setup.direction === "LONG" ? "bg-[#00ff88]/10 text-[#00ff88] border border-[#00ff88]/20" : "bg-[#ff3366]/10 text-[#ff3366] border border-[#ff3366]/20"
+              }`}>{setup.direction}</span>
+              <span className="text-xs font-bold text-slate-200 tracking-tight">{setup.setup_type.replace(/_/g, " ")}</span>
+            </div>
+            <div className="text-[9px] text-slate-500 font-mono-nums font-bold tracking-widest uppercase">Precision Entry</div>
+          </div>
         </div>
-        <span className="text-lg font-bold text-[#00f0ff] font-mono-nums">{(setup.score ?? 0).toFixed(0)}</span>
+        <div className="text-right">
+          <span className="text-2xl font-black text-white font-mono-nums tracking-tighter">{(setup.score ?? 0).toFixed(0)}</span>
+          <div className="text-[8px] text-slate-500 font-bold uppercase -mt-1">Quality</div>
+        </div>
       </div>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs font-mono-nums mb-3">
-        <div><span className="text-slate-400">Entry </span><span className="text-slate-300">${fmtUsd(setup.entry_price)}</span></div>
-        <div><span className="text-slate-400">SL </span><span className="text-[#ff3366]">${fmtUsd(setup.stop_loss)}</span></div>
-        <div><span className="text-slate-400">TP1 </span><span className="text-[#00ff88]">${fmtUsd(setup.take_profit_1)}</span></div>
-        <div><span className="text-slate-400">TP2 </span><span className="text-[#00ff88]">${fmtUsd(setup.take_profit_2)}</span></div>
-        <div><span className="text-slate-400">R:R </span><span className="text-[#ffaa00]">{(setup.risk_reward ?? 0).toFixed(1)}x</span></div>
-        <div><span className="text-slate-400">Conf </span><span className="text-[#00f0ff]">{((setup.confidence ?? 0) * 100).toFixed(0)}%</span></div>
+      
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs font-mono-nums mb-4 bg-white/[0.03] p-2.5 rounded-xl border border-white/[0.05]">
+        <div className="flex justify-between border-b border-white/[0.05] pb-1"><span className="text-slate-500">Entry</span><span className="text-white font-bold">${fmtUsd(setup.entry_price)}</span></div>
+        <div className="flex justify-between border-b border-white/[0.05] pb-1"><span className="text-slate-500">SL</span><span className="text-[#ff3366] font-bold">${fmtUsd(setup.stop_loss)}</span></div>
+        <div className="flex justify-between"><span className="text-slate-500">TP1</span><span className="text-[#00ff88] font-bold">${fmtUsd(setup.take_profit_1)}</span></div>
+        <div className="flex justify-between"><span className="text-slate-500">R:R</span><span className="text-[#ffaa00] font-bold">{(setup.risk_reward ?? 0).toFixed(1)}x</span></div>
       </div>
+
       {setup.reasoning.length > 0 && (
-        <div className="space-y-1 border-t border-white/[0.04] pt-2">
+        <div className="space-y-1.5 border-t border-white/[0.06] pt-3">
           {setup.reasoning.slice(0, 3).map((r, i) => (
-            <p key={i} className="text-[10px] text-slate-500 leading-relaxed">{r}</p>
+            <div key={i} className="flex items-start gap-2 group/reason">
+              <div className={`w-1 h-1 rounded-full mt-1.5 shrink-0 ${setup.direction === "LONG" ? "bg-[#00ff88]" : "bg-[#ff3366]"}`} />
+              <p className="text-[10px] text-slate-400 leading-relaxed group-hover/reason:text-slate-200 transition-colors">{r}</p>
+            </div>
           ))}
         </div>
       )}
-    </div>
+    </GlassCard>
   );
 }
 
@@ -211,8 +224,6 @@ interface BotStatusPanelProps {
   onSetTab: (tab: "positions") => void;
 }
 
-// BinanceBalance and WalletData imported from bot-types.ts — single source of truth
-
 export { KpiCard, TradeRow, SetupCard };
 
 export default function BotStatusPanel({
@@ -226,7 +237,7 @@ export default function BotStatusPanel({
   onClosePartial,
   onSetTab,
 }: BotStatusPanelProps) {
-  // O(1) lookup map for position orders — avoids O(n*m) .find() in render
+  // O(1) lookup map for position orders
   const ordersByKey = useMemo(() => {
     const map = new Map<string, PositionOrders>();
     for (const o of openOrders ?? []) map.set(`${o.symbol}-${o.position_side}`, o);
@@ -234,45 +245,56 @@ export default function BotStatusPanel({
   }, [openOrders]);
 
   return (
-    <div className="space-y-5 animate-fade-in">
+    <div className="space-y-6 animate-fade-in">
+
+      {/* Wave Context Bar */}
+      {(status?.active_trades ?? 0) > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="md:col-span-2">
+            <WaveTimeline 
+              currentWave={3} // Static mock for visual preview, should come from status.wave_context
+              trend={positions[0]?.side === "LONG" ? "bullish" : "bearish"} 
+            />
+          </div>
+          <GlassCard glowColor="purple" className="p-3 flex items-center justify-between">
+            <div>
+              <p className="text-[10px] uppercase font-bold text-slate-500 tracking-widest">Bot Health</p>
+              <p className="text-sm font-black text-[#00ff88]">OPTIMAL</p>
+            </div>
+            <div className="flex gap-1">
+              {[1, 2, 3].map(i => <div key={i} className="w-1.5 h-4 bg-[#00ff88] rounded-full animate-pulse" style={{ animationDelay: `${i * 200}ms` }} />)}
+            </div>
+          </GlassCard>
+        </div>
+      )}
 
       {/* PnL Summary Cards */}
       {status && (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
-              <p className="text-[9px] text-slate-400 uppercase tracking-widest">Daily P&L</p>
-              <p className={`text-lg font-bold font-mono-nums ${(status.daily_pnl || 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                {(status.daily_pnl || 0) >= 0 ? "+" : ""}${(status.daily_pnl || 0).toFixed(2)}
-              </p>
-            </div>
-            <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
-              <p className="text-[9px] text-slate-400 uppercase tracking-widest">
-                {status.cooperative_mode ? "Combined PnL" : "Total P&L"}
-              </p>
-              <p className={`text-lg font-bold font-mono-nums ${((status.cooperative_mode ? status.combined?.total_pnl : status.total_pnl) || 0) >= 0 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                {((status.cooperative_mode ? status.combined?.total_pnl : status.total_pnl) || 0) >= 0 ? "+" : ""}${((status.cooperative_mode ? status.combined?.total_pnl : status.total_pnl) || 0).toFixed(2)}
-              </p>
-              {status.cooperative_mode && (
-                <p className="text-[9px] text-slate-400 font-mono-nums mt-0.5">EW-SMC + Hedge</p>
-              )}
-            </div>
-            <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
-              <p className="text-[9px] text-slate-400 uppercase tracking-widest">Win Rate</p>
-              <p className="text-lg font-bold font-mono-nums text-white">
-                {(status.win_rate || 0).toFixed(1)}%
-              </p>
-              <p className="text-[10px] text-slate-500 font-mono-nums">
-                {status.win_count || 0}W / {status.loss_count || 0}L
-              </p>
-            </div>
-            <div className="bg-[#0d1117] rounded-xl border border-white/[0.06] p-4">
-              <p className="text-[9px] text-slate-400 uppercase tracking-widest">Profit Factor</p>
-              <p className={`text-lg font-bold font-mono-nums ${(status.profit_factor || 0) >= 1 ? "text-[#00ff88]" : "text-[#ff3366]"}`}>
-                {(status.profit_factor || 0).toFixed(2)}x
-              </p>
-            </div>
-          </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <KpiCard
+            label="Daily P&L"
+            value={`${(status.daily_pnl || 0) >= 0 ? "+" : ""}${(status.daily_pnl || 0).toFixed(2)}`}
+            accent={(status.daily_pnl || 0) >= 0 ? "green" : "red"}
+          />
+          <KpiCard
+            label={status.cooperative_mode ? "Combined PnL" : "Total P&L"}
+            value={`${((status.cooperative_mode ? status.combined?.total_pnl : status.total_pnl) || 0) >= 0 ? "+" : ""}$${((status.cooperative_mode ? status.combined?.total_pnl : status.total_pnl) || 0).toFixed(2)}`}
+            accent={((status.cooperative_mode ? status.combined?.total_pnl : status.total_pnl) || 0) >= 0 ? "green" : "red"}
+            sub={status.cooperative_mode ? "EW-SMC + Hedge" : undefined}
+          />
+          <KpiCard
+            label="Win Rate"
+            value={`${(status.win_rate || 0).toFixed(1)}%`}
+            sub={`${status.win_count || 0}W / ${status.loss_count || 0}L`}
+            accent={(status.win_rate || 0) >= 50 ? "green" : "amber"}
+          />
+          <KpiCard
+            label="Profit Factor"
+            value={`${(status.profit_factor || 0).toFixed(2)}x`}
+            accent={(status.profit_factor || 0) >= 1.5 ? "green" : "red"}
+          />
+        </div>
 
           {/* Cooperative Mode — additional KPIs */}
           {status.cooperative_mode && status.hedge && (

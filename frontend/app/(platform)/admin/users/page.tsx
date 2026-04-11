@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import type { AdminUser } from "@/types/admin";
 
-type PlanFilter = "all" | "free" | "pro" | "premium";
+type PlanFilter = "all" | "free" | "starter" | "pro" | "premium";
 type StatusFilter = "all" | "active" | "banned" | "unverified";
 
 /* ------------------------------------------------------------------ */
@@ -31,6 +31,7 @@ function UserDetailModal({
   const planBadgeStyle: Record<string, string> = {
     premium: "border-[#ffaa00]/30 text-[#ffaa00] bg-[#ffaa00]/10",
     pro: "border-[#00f0ff]/30 text-[#00f0ff] bg-[#00f0ff]/10",
+    starter: "border-[#00ff88]/30 text-[#00ff88] bg-[#00ff88]/10",
     free: "border-[var(--u2-border-subtle)] text-[var(--u2-text-muted)]",
   };
 
@@ -225,6 +226,7 @@ export default function AdminUsersPage() {
   const planBadgeClass = (plan: string) => {
     if (plan === "premium") return "border-[#ffaa00]/30 text-[#ffaa00] bg-[#ffaa00]/10";
     if (plan === "pro") return "border-[#00f0ff]/30 text-[#00f0ff] bg-[#00f0ff]/10";
+    if (plan === "starter") return "border-[#00ff88]/30 text-[#00ff88] bg-[#00ff88]/10";
     return "";
   };
 
@@ -298,7 +300,8 @@ export default function AdminUsersPage() {
         className="rounded-xl overflow-hidden"
         style={{ border: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-raised)" }}
       >
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[600px]">
           <thead>
             <tr style={{ borderBottom: "1px solid var(--u2-border-subtle)", background: "var(--u2-surface-overlay)" }}>
               <th className="text-left px-4 py-3 font-semibold text-xs uppercase tracking-wider" style={{ color: "var(--u2-text-muted)" }}>User</th>
@@ -386,6 +389,7 @@ export default function AdminUsersPage() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Pagination */}

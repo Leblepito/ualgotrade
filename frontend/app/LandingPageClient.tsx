@@ -22,6 +22,10 @@ import { CTABanner } from "@/components/landing/CTABanner";
 import { TrustStrip } from "@/components/landing/TrustStrip";
 import { RiskDisclaimer } from "@/components/landing/RiskDisclaimer";
 
+/* ── New visual components ── */
+const MarketChartHero = dynamic(() => import("@/components/landing/MarketChartHero").then(m => m.MarketChartHero), { ssr: false });
+const VideoShowcaseStrip = dynamic(() => import("@/components/landing/VideoShowcaseStrip").then(m => m.VideoShowcaseStrip), { ssr: false });
+
 import { ArrowRight } from "lucide-react";
 
 export function LandingPageClient() {
@@ -49,6 +53,12 @@ export function LandingPageClient() {
       <div ref={heroRef}>
         <HeroSection />
       </div>
+
+      {/* 1.5 Animated Market Chart */}
+      <MarketChartHero />
+
+      {/* 1.6 Video Showcase Strip */}
+      <VideoShowcaseStrip />
 
       {/* 2. Partner Logos */}
       <PartnerLogoBanner />

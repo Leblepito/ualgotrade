@@ -73,7 +73,7 @@ export default function BotTradeControls({
                   placeholder="Filter..."
                   value={tradeFilter}
                   onChange={(e) => setTradeFilter(e.target.value.toUpperCase())}
-                  className="bg-[#0d1117] border border-white/[0.06] rounded-lg px-3 py-1.5 text-xs w-28 font-mono-nums focus:border-[#00f0ff]/30 focus:outline-none transition-colors"
+                  className="bg-[#0d1117] border border-white/[0.06] rounded-lg px-3 py-1.5 text-base sm:text-xs min-h-[44px] w-28 font-mono-nums focus:border-[#00f0ff]/30 focus:outline-none transition-colors"
                 />
                 {tradeFilter && (
                   <button aria-label="Clear filter" onClick={() => setTradeFilter("")} className="text-xs text-slate-400 hover:text-white transition-colors">&#10005;</button>
