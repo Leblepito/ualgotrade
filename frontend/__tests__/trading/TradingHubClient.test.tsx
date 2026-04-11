@@ -62,6 +62,24 @@ jest.mock("@/contexts/TradingHubContext", () => ({
   useTradingHub: () => currentHub,
 }));
 
+/* ── Mock i18n ─────────────────────────────────────────────────────── */
+const I18N_MAP: Record<string, string> = {
+  "trading.hub.tab.overview": "Overview",
+  "trading.hub.tab.signals": "Signals",
+  "trading.hub.tab.positions": "Positions",
+  "trading.hub.tab.botControl": "Bot Control",
+  "trading.hub.title": "Trading Hub",
+  "trading.hub.killSwitch.active": "Kill Switch Active",
+};
+
+jest.mock("@/lib/i18n/context", () => ({
+  useI18n: () => ({
+    t: (key: string) => I18N_MAP[key] ?? key,
+    locale: "en",
+    setLocale: jest.fn(),
+  }),
+}));
+
 /* ── Mock tab components ─────────────────────────────────────────────── */
 
 jest.mock(
