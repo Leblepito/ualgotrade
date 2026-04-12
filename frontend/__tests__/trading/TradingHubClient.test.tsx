@@ -69,12 +69,27 @@ const I18N_MAP: Record<string, string> = {
   "trading.hub.tab.positions": "Positions",
   "trading.hub.tab.botControl": "Bot Control",
   "trading.hub.title": "Trading Hub",
-  "trading.hub.killSwitch.active": "Kill Switch Active",
+  "trading.hub.subtitle": "AI-powered trading command center",
+  "trading.hub.botRunning": "Bot Running",
+  "trading.hub.botStopped": "Bot Stopped",
+  "trading.hub.live": "Live",
+  "trading.hub.offline": "Offline",
+  "trading.hub.killSwitch": "Kill Switch Active",
+  "trading.hub.killSwitchDefault": "Trading halted",
+  "trading.hub.signals_count": "{count} signals",
 };
 
 jest.mock("@/lib/i18n/context", () => ({
   useI18n: () => ({
-    t: (key: string) => I18N_MAP[key] ?? key,
+    t: (key: string, params?: Record<string, any>) => {
+      let value = I18N_MAP[key] ?? key;
+      if (params) {
+        Object.entries(params).forEach(([k, v]) => {
+          value = value.replace(`{${k}}`, String(v));
+        });
+      }
+      return value;
+    },
     locale: "en",
     setLocale: jest.fn(),
   }),
