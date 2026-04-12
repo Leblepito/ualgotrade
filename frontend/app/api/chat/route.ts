@@ -54,8 +54,7 @@ async function callClaude(message: string): Promise<string> {
     messages: [{ role: 'user', content: message }],
   });
   const textBlock = msg.content.find((block) => block.type === 'text');
-  // @ts-expect-error - block.text exists on TextBlock
-  return textBlock ? textBlock.text : 'No response generated.';
+  return textBlock && 'text' in textBlock ? textBlock.text : 'No response generated.';
 }
 
 async function callGemini(message: string): Promise<string> {
