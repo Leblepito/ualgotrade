@@ -4,9 +4,7 @@
   "description": "AI-Powered Algorithmic Cryptocurrency Trading Platform",
   "scripts": {
     "dev:frontend": "cd frontend && npm run dev",
-    "dev:school": "cd school && npm run dev",
-    "build:frontend": "cd frontend && npm run build",
-    "build:school": "cd school && npm run build"
+    "build:frontend": "cd frontend && npm run build"
   },
   "devDependencies": {
     "dotenv": "^17.3.1",

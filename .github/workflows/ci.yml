@@ -20,8 +20,6 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       backend: ${{ steps.filter.outputs.backend }}
       ai-engine: ${{ steps.filter.outputs.ai-engine }}
-      games: ${{ steps.filter.outputs.games }}
-      school: ${{ steps.filter.outputs.school }}
       database: ${{ steps.filter.outputs.database }}
     steps:
       - uses: actions/checkout@v4
@@ -36,10 +34,6 @@ jobs:
               - 'database/**'
             ai-engine:
               - 'ai-engine/**'
-            games:
-              - 'games/**'
-            school:
-              - 'school/**'
             database:
               - 'database/**'
 
@@ -143,48 +137,6 @@ jobs:
         run: python -m pytest -x --tb=short
 
   # ──────────────────────────────────────────────────────────────
-  # GAMES — type check + build (Next.js)
-  # ──────────────────────────────────────────────────────────────
-  games:
-    needs: changes
-    if: needs.changes.outputs.games == 'true' && false  # Disabled: games/ has no package.json yet
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: games
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - run: npm install
-      - name: Type check
-        run: npx tsc --noEmit
-      - name: Build
-        run: npm run build
-
-  # ──────────────────────────────────────────────────────────────
-  # SCHOOL — type check + build (Next.js)
-  # ──────────────────────────────────────────────────────────────
-  school:
-    needs: changes
-    if: needs.changes.outputs.school == 'true' && false  # Disabled: school/ has no package.json yet
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: school
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - run: npm install
-      - name: Type check
-        run: npx tsc --noEmit
-      - name: Build
-        run: npm run build
-
-  # ──────────────────────────────────────────────────────────────
   # SECURITY — secret scan + dependency audit
   # ──────────────────────────────────────────────────────────────
   security:
@@ -212,6 +164,7 @@ jobs:
 
   # ──────────────────────────────────────────────────────────────
   # DEPLOY — Railway (main only, after all checks pass)
+  # Services: frontend, backend, ai-engine, database
   # ──────────────────────────────────────────────────────────────
   deploy:
     needs: [frontend, backend, ai-engine, security]
@@ -251,5 +204,3 @@ jobs:
         run: railway up --service frontend --detach
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-      # Games and School deploy disabled — no package.json yet
-      # Re-enable when these services have proper project setup
