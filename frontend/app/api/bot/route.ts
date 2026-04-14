@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { fetchWithRetry, retryErrorToNextResponse } from "@/lib/fetchWithRetry";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60; // Bot operations can involve network calls to exchanges
@@ -157,10 +158,7 @@ export async function GET(request: NextRequest) {
 
   const target = `${targetUrl}${path}`;
   try {
-    const res = await fetch(target, {
-      headers: engineHeaders(),
-      signal: AbortSignal.timeout(10_000), // Quick lookups: 10s
-    });
+    const res = await fetchWithRetry(target, { headers: engineHeaders() });
 
     if (!res.ok) {
       return NextResponse.json(
@@ -171,7 +169,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(await res.json());
   } catch (e) {
-    return handleError(e, target);
+    return retryErrorToNextResponse(e);
   }
 }
 
@@ -216,11 +214,11 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}));
     const method = action === "config" ? "PATCH" : "POST";
-    const res = await fetch(target, {
+    const res = await fetchWithRetry(target, {
       method,
       headers: engineHeaders(),
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(60_000), // Scanner/Modifying actions: 60s
+      timeoutMs: 60_000, // Scanner/Modifying actions: 60s
     });
 
     if (!res.ok) {
@@ -232,6 +230,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(await res.json());
   } catch (e) {
-    return handleError(e, target);
+    return retryErrorToNextResponse(e);
   }
 }
