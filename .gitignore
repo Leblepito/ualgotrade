@@ -26,10 +26,13 @@
 .vs/
 .vscode/
 .idea/
-# Claude Code — allow skills/agents, ignore settings/local config
+# Claude Code — allow skills/agents/memory, ignore settings/local config
 .claude/*
 !.claude/skills/
 !.claude/agents/
+!.claude/memory/
+!.claude/agent-memory/
+!.claude/hooks/
 .claude/settings*
 .claude/projects/
 *.suo

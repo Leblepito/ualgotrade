@@ -293,3 +293,80 @@ SuperAgent MCP server: workflow orchestration, multi-provider AI delegation, pro
 - `u2algo_bot_invariants_count` — 17 safety invariant summary
 - `u2algo_mcp_servers` — MCP server inventory
 - `u2algo_design_system` — Design tokens reference
+
+---
+
+## Memory Sistemi (.claude/memory/)
+
+Her oturum başında `.claude/memory/MEMORY.md` okunur. Kalıcı bağlam sağlar.
+
+| Dosya | İçerik |
+|-------|--------|
+| `MEMORY.md` | Index — proje özeti, aktif çalışma, kritik kurallar |
+| `project_status.md` | Railway deploy durumu, bilinen sorunlar, sprint durumu |
+| `tech_decisions.md` | Proxy pattern, Railway URL, Binance WS, fetchWithRetry |
+| `trading_patterns.md` | Sinyal formatları, bot lifecycle, 13 güvenlik invariantı |
+| `design_system.md` | Dark theme, cyan accent, token referansı |
+
+**Ne zaman güncelle:** Yeni mimari karar alındığında, sorun çözüldüğünde veya önemli pattern değiştiğinde ilgili dosyayı güncelle.
+
+---
+
+## Permission Rules (.claude/settings.json)
+
+### Allow (otomatik izin)
+- `npm run dev/build/lint/test/typecheck`
+- `npm:*`, `npx:*`
+- `git status/diff/log/branch/fetch/add`
+- `dotnet build/test/restore`
+- `python3:*`, `python -m pytest:*`
+- Tüm SuperAgent MCP tools
+
+### Deny (onaysız yapılamaz)
+- `rm -rf` (herhangi bir varyant)
+- `git push --force origin main`
+- `git reset --hard`
+- `railway up` veya `railway deploy` — production deploy sadece push to main
+- `.env` dosyalarına yazma
+- API key veya secret içeren komutlar
+
+---
+
+## Error Handling Pattern (fetchWithRetry)
+
+`frontend/lib/fetchWithRetry.ts` — tüm AI Engine proxy çağrılarında kullan.
+
+```typescript
+import { fetchWithRetry, retryErrorToNextResponse } from "@/lib/fetchWithRetry";
+
+// GET handler örneği
+try {
+  const res = await fetchWithRetry(`${AI_ENGINE_URL}/endpoint`, {
+    headers: engineHeaders(),
+    // timeoutMs varsayılan: GET=10s, POST=30s
+  });
+  if (!res.ok) return NextResponse.json({ error: `Engine ${res.status}` }, { status: res.status });
+  return NextResponse.json(await res.json());
+} catch (e) {
+  return retryErrorToNextResponse(e);
+}
+
+// POST / uzun işlem
+const res = await fetchWithRetry(url, {
+  method: "POST",
+  headers: engineHeaders(),
+  body: JSON.stringify(payload),
+  timeoutMs: 60_000,  // custom timeout
+});
+```
+
+### Retry Mantığı
+| Durum | Davranış |
+|-------|---------|
+| 429 Too Many Requests | `Retry-After` header'dan süre al (default 2s), retry |
+| 529 Overloaded | Exponential backoff ile retry |
+| Network/DNS hatası | Exponential backoff: 1s → 2s → 4s (max 3 retry) |
+| Timeout | Throw `FetchRetryError` (code: TIMEOUT), retry YOK |
+| Diğer HTTP hataları | Direkt dön — caller handle eder |
+
+### Son güncelleme: 2026-04-15

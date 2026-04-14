@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { fetchWithRetry, retryErrorToNextResponse } from "@/lib/fetchWithRetry";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -28,12 +29,9 @@ export async function GET(request: NextRequest) {
   const symbol = request.nextUrl.searchParams.get("symbol") || "BTCUSDT";
 
   try {
-    const res = await fetch(
+    const res = await fetchWithRetry(
       `${AI_ENGINE_URL}/signals/v2/${encodeURIComponent(symbol)}`,
-      {
-        headers: engineHeaders(),
-        signal: AbortSignal.timeout(10_000),
-      }
+      { headers: engineHeaders() },
     );
 
     if (!res.ok) {
@@ -45,17 +43,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(await res.json());
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e);
-    const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
-    const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
-    return NextResponse.json(
-      {
-        error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
-        message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
-        code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
-      },
-      { status: isTimeout ? 504 : 503 }
-    );
+    return retryErrorToNextResponse(e);
   }
 }
 
@@ -85,10 +73,9 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const res = await fetch(`${AI_ENGINE_URL}${target.path}`, {
+    const res = await fetchWithRetry(`${AI_ENGINE_URL}${target.path}`, {
       method: target.method,
       headers: engineHeaders(),
-      signal: AbortSignal.timeout(30_000),
     });
 
     if (!res.ok) {
@@ -100,16 +87,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(await res.json());
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e);
-    const isTimeout = e instanceof DOMException && e.name === "TimeoutError";
-    const isDNS = msg.includes("ENOTFOUND") || msg.includes("fetch failed");
-    return NextResponse.json(
-      {
-        error: isTimeout ? "timeout" : isDNS ? "service_unavailable" : "internal_error",
-        message: isTimeout ? "Request timed out" : isDNS ? "Service temporarily unavailable" : "Unexpected error",
-        code: isTimeout ? "TIMEOUT" : isDNS ? "SERVICE_DOWN" : "INTERNAL",
-      },
-      { status: isTimeout ? 504 : 503 }
-    );
+    return retryErrorToNextResponse(e);
   }
 }
