@@ -89,7 +89,9 @@ export default function AuthClient() {
   };
 
   return (
-    <div className="min-h-screen flex" style={{ backgroundColor: "var(--u2-surface-base)" }}>
+    // suppressHydrationWarning: browser password managers (1Password, Chrome, etc.)
+    // inject attributes onto the form before React hydrates, causing #418 mismatch
+    <div className="min-h-screen flex" style={{ backgroundColor: "var(--u2-surface-base)" }} suppressHydrationWarning>
       {/* ═══════ Left branding panel ═══════ */}
       <div className="hidden lg:flex lg:w-[45%] xl:w-1/2 relative overflow-hidden">
         <MeshGradient />
@@ -282,6 +284,7 @@ export default function AuthClient() {
                 onBlur={() => setTouched((t) => ({ ...t, email: true }))}
                 placeholder="you@example.com"
                 required
+                suppressHydrationWarning
               />
               {touched.email && !emailOk && <p className="mt-1.5 text-xs text-rose-400">{t("auth_email_hint")}</p>}
             </div>
@@ -296,6 +299,7 @@ export default function AuthClient() {
                 onBlur={() => setTouched((t) => ({ ...t, password: true }))}
                 placeholder="••••••••••••"
                 required
+                suppressHydrationWarning
               />
 
               {/* Password strength meter */}
