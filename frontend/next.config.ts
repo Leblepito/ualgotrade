@@ -2,6 +2,24 @@ import type { NextConfig } from "next";
 import withBundleAnalyzer from "@next/bundle-analyzer";
 import { withSentryConfig } from "@sentry/nextjs";
 
+// ---------------------------------------------------------------------------
+// Build-time validation: warn when NEXT_PUBLIC_WS_URL is missing in production.
+// NEXT_PUBLIC_* variables are embedded in the client bundle at build time, so a
+// missing value cannot be patched at runtime — the warning surfaces early here
+// rather than silently falling back to the wrong host in the browser.
+// ---------------------------------------------------------------------------
+if (
+  process.env.NODE_ENV === "production" &&
+  !process.env.NEXT_PUBLIC_WS_URL
+) {
+  console.warn(
+    "\n⚠️  [next.config] NEXT_PUBLIC_WS_URL is not set.\n" +
+      "   WebSocket connections will fall back to the frontend host, which is\n" +
+      "   incorrect when the AI Engine runs as a separate Railway service.\n" +
+      "   Set NEXT_PUBLIC_WS_URL=wss://ai-engine-production-3071.up.railway.app\n" +
+      "   in the Railway dashboard under the frontend service variables.\n"
+  );
+}
 
 const nextConfig: NextConfig = {
     output: "standalone",
