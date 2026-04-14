@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-export const maxDuration = 30; // Backend can be slow on complex queries
+export const maxDuration = 60; // Backtests and complex queries can take up to 60s
 
 /**
  * Catch-all API proxy — forwards unmatched /api/* requests to the .NET backend.
@@ -8,8 +8,8 @@ export const maxDuration = 30; // Backend can be slow on complex queries
 
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
-const PROXY_TIMEOUT_GET_MS = 10_000; // standard 10s
-const PROXY_TIMEOUT_WRITE_MS = 10_000; // standard 10s
+const PROXY_TIMEOUT_GET_MS = 15_000;  // 15s — Railway cold start için yeterli
+const PROXY_TIMEOUT_WRITE_MS = 60_000; // 60s — backtest ve ağır POST işlemler için
 const MAX_RETRIES = 0;
 
 // Headers that should not be forwarded between client ↔ proxy ↔ backend

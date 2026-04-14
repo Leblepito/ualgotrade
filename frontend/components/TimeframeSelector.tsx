@@ -8,15 +8,21 @@ interface TimeframeSelectorProps {
 }
 
 const SUPPORTED_INTERVALS = [
-  { id: "1m", label: "1M" },
-  { id: "5m", label: "5M" },
-  { id: "15m", label: "15M" },
-  { id: "30m", label: "30M" },
-  { id: "1h", label: "1H" },
-  { id: "2h", label: "2H" },
-  { id: "4h", label: "4H" },
-  { id: "1d", label: "1D" },
-  { id: "1w", label: "1W" },
+  { id: "1m",  label: "1m"  },
+  { id: "3m",  label: "3m"  },
+  { id: "5m",  label: "5m"  },
+  { id: "15m", label: "15m" },
+  { id: "30m", label: "30m" },
+  { id: "1h",  label: "1H"  },
+  { id: "2h",  label: "2H"  },
+  { id: "4h",  label: "4H"  },
+  { id: "6h",  label: "6H"  },
+  { id: "8h",  label: "8H"  },
+  { id: "12h", label: "12H" },
+  { id: "1d",  label: "1D"  },
+  { id: "3d",  label: "3D"  },
+  { id: "1w",  label: "1W"  },
+  { id: "1M",  label: "1Mo" },
 ];
 
 export const TimeframeSelector: React.FC<TimeframeSelectorProps> = ({

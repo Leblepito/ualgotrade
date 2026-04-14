@@ -78,6 +78,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
   const [chartError, setChartError] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [latestPrice, setLatestPrice] = useState<number | undefined>();
+  const [retryKey, setRetryKey] = useState(0);
 
   const allCandlesRef = useRef<MappedCandle[]>([]);
   const isLoadingHistoryRef = useRef(false);
@@ -346,10 +347,10 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       msRef.current = null;
       ewRef.current = null;
       isHoveringRef.current = false;
-       
-      setOhlcData(null);
 
-      candleSeries.setData([]);
+      setOhlcData(null);
+      // setData([]) burada yapılmıyor — fetchAll başarılı olduğunda yapılacak.
+      // Bu sayede timeframe değiştirirken eski veri görünür kalıyor (sadece 1 WS mumu değil).
     }
 
     const fetchIndicators = async (limit = 500, clearFirst = true) => {
@@ -425,6 +426,8 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
         const mappedCandles = mapCandles(candles);
 
         allCandlesRef.current = mappedCandles;
+        // Atomik: eski veriyi temizle ve yeni veriyi aynı anda yükle
+        candleSeries.setData([]);
         candleSeries.setData(mappedCandles);
         candleTimesRef.current = mappedCandles
           .map((c) => timeAsUnixSeconds(c.time))
@@ -541,7 +544,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(onVisibleLogicalRangeChange);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbol, interval, scheduleDraw, fetchIndicatorsShared, updateFrontendIndicators, srRef, msRef, ewRef]);
+  }, [symbol, interval, retryKey, scheduleDraw, fetchIndicatorsShared, updateFrontendIndicators, srRef, msRef, ewRef]);
 
   // ── Indicator settings change ──
   useEffect(() => {
@@ -645,7 +648,7 @@ export const FinancialChart: React.FC<FinancialChartProps> = ({ symbol, interval
           <p className="text-sm font-medium mb-2" style={{ color: "var(--u2-text-primary, #fff)" }}>Chart Unavailable</p>
           <p className="text-xs mb-4 max-w-xs text-center" style={{ color: "var(--u2-text-muted, #64748b)" }}>{chartError}</p>
           <button
-            onClick={() => setChartError(null)}
+            onClick={() => { setChartError(null); setRetryKey(k => k + 1); }}
             className="px-4 py-2 rounded-lg text-xs font-bold bg-[#00f0ff] text-black hover:bg-[#00d4e0] transition-colors"
           >
             Retry

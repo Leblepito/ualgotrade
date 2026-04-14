@@ -368,14 +368,17 @@ namespace FinancePlatform.API.Controllers
         {
             var timeframes = new[]
             {
-                new { id = "1m", name = "1 Minute", minutes = 1 },
-                new { id = "5m", name = "5 Minutes", minutes = 5 },
-                new { id = "15m", name = "15 Minutes", minutes = 15 },
-                new { id = "30m", name = "30 Minutes", minutes = 30 },
-                new { id = "1h", name = "1 Hour", minutes = 60 },
-                new { id = "4h", name = "4 Hours", minutes = 240 },
-                new { id = "1d", name = "1 Day", minutes = 1440 },
-                new { id = "1w", name = "1 Week", minutes = 10080 }
+                new { id = "1m",  name = "1 Minute",   minutes = 1     },
+                new { id = "5m",  name = "5 Minutes",  minutes = 5     },
+                new { id = "15m", name = "15 Minutes", minutes = 15    },
+                new { id = "30m", name = "30 Minutes", minutes = 30    },
+                new { id = "1h",  name = "1 Hour",     minutes = 60    },
+                new { id = "2h",  name = "2 Hours",    minutes = 120   },
+                new { id = "4h",  name = "4 Hours",    minutes = 240   },
+                new { id = "8h",  name = "8 Hours",    minutes = 480   },
+                new { id = "12h", name = "12 Hours",   minutes = 720   },
+                new { id = "1d",  name = "1 Day",      minutes = 1440  },
+                new { id = "1w",  name = "1 Week",     minutes = 10080 }
             };
 
             return Ok(timeframes);

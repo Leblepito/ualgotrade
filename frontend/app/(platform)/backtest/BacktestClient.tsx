@@ -66,8 +66,14 @@ export default function BacktestClient() {
             position_size_pct: formState.positionSizePercent || 10,
             min_confluence: params.min_confluence || "50",
           }),
+          signal: AbortSignal.timeout(120_000),
         });
-        if (!res.ok) throw new Error(`AI Engine error: ${res.status}`);
+        if (!res.ok) {
+          const errData = await res.json().catch(() => null);
+          throw new Error(
+            errData?.message || errData?.error || `AI Engine servisi yanıt vermedi (${res.status})`
+          );
+        }
         const smcResult = await res.json();
         // Map AI Engine response to BacktestResult format
         setResult({
