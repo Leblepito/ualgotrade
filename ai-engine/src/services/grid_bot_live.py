@@ -30,6 +30,7 @@ class GridBotLive:
         total_investment: float = 10000,
         leverage: int = 3,
         is_testnet: bool = True,
+        testnet_base_url: Optional[str] = None,
     ):
         self.symbol = symbol
         self.lower_price = lower_price
@@ -39,13 +40,18 @@ class GridBotLive:
         self.leverage = leverage
         self.is_testnet = is_testnet
 
-        self.exchange = ccxt.binanceusdm({
+        exchange_config: dict = {
             "apiKey": api_key,
             "secret": api_secret,
             "sandbox": is_testnet,
             "enableRateLimit": True,
             "options": {"defaultType": "future"},
-        })
+        }
+        self.exchange = ccxt.binanceusdm(exchange_config)
+
+        # Allow overriding the testnet base URL (e.g. via U2ALGO_BINANCE_TESTNET_BASE_URL)
+        if is_testnet and testnet_base_url:
+            self.exchange.urls["api"] = testnet_base_url
 
         self.grid_levels: list[float] = []
         self.active_orders: dict[float, str] = {}  # {price_level: order_id}

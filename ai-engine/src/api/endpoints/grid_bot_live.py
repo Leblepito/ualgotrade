@@ -38,14 +38,15 @@ async def start_grid_bot(req: GridBotStartRequest):
     if req.upper_price <= req.lower_price:
         raise HTTPException(400, "upper_price must be greater than lower_price")
 
-    api_key = os.getenv("BINANCE_TRADE_API_KEY", "")
-    api_secret = os.getenv("BINANCE_TRADE_API_SECRET", "")
-    is_testnet = os.getenv("BINANCE_TESTNET", "true").lower() == "true"
+    api_key = os.getenv("BINANCE_TRADE_API_KEY") or os.getenv("U2ALGO_BINANCE_TRADE_API_KEY", "")
+    api_secret = os.getenv("BINANCE_TRADE_API_SECRET") or os.getenv("U2ALGO_BINANCE_TRADE_API_SECRET", "")
+    is_testnet = (os.getenv("BINANCE_TESTNET") or os.getenv("U2ALGO_BINANCE_TESTNET", "true")).lower() == "true"
+    testnet_base_url = os.getenv("U2ALGO_BINANCE_TESTNET_BASE_URL") or os.getenv("BINANCE_TESTNET_BASE_URL")
 
     if not api_key or not api_secret:
         raise HTTPException(
             400,
-            "BINANCE_TRADE_API_KEY / BINANCE_TRADE_API_SECRET environment variables not set",
+            "BINANCE_TRADE_API_KEY / U2ALGO_BINANCE_TRADE_API_KEY environment variables not set",
         )
 
     if _bot_instance is not None and _bot_instance.running:
@@ -63,6 +64,7 @@ async def start_grid_bot(req: GridBotStartRequest):
         total_investment=req.total_investment,
         leverage=req.leverage,
         is_testnet=is_testnet,
+        testnet_base_url=testnet_base_url,
     )
 
     try:
