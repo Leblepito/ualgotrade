@@ -178,7 +178,7 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="en" className={cn("dark", "font-sans")} suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" className={cn("dark", "font-sans")} suppressHydrationWarning>
       <head>
         <link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://data-api.binance.vision" />
