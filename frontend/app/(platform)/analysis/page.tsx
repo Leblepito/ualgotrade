@@ -98,7 +98,25 @@ export default function AnalysisPage() {
   const [scanning, setScanning] = useState(false);
   const [scanResults, setScanResults] = useState<ScanSetup[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"scan" | "signals" | "positions" | "chart">("scan");
+  const [tab, setTab] = useState<"scan" | "signals" | "positions" | "chart" | "oi">("scan");
+
+  // OI Dashboard state
+  const [oiData, setOiData] = useState<{
+    coins: Array<{
+      symbol: string;
+      oi_value: number | null;
+      oi_over_volume: number | null;
+      price: number | null;
+      change_24h: number | null;
+      volume_24h: number | null;
+    }>;
+    total_oi_usd: number;
+    coin_count: number;
+  } | null>(null);
+  const [oiLoading, setOiLoading] = useState(false);
+  const [oiError, setOiError] = useState<string | null>(null);
+  const [oiSortKey, setOiSortKey] = useState<"oi_value" | "change_24h" | "oi_over_volume" | "volume_24h">("oi_value");
+  const [oiSortDesc, setOiSortDesc] = useState(true);
   const chartTf = (CHART_TIMEFRAMES.includes(chartTfCtx as typeof CHART_TIMEFRAMES[number]) ? chartTfCtx : "1h") as typeof CHART_TIMEFRAMES[number];
   const setChartTf = (tf: typeof CHART_TIMEFRAMES[number]) => setChartTfCtx(tf);
 
@@ -123,6 +141,25 @@ export default function AnalysisPage() {
     const interval = setInterval(fetchHistory, 60_000);
     return () => clearInterval(interval);
   }, [selectedSymbol]);
+
+  // Fetch OI data when OI tab is opened (lazy load, 5-min refresh)
+  useEffect(() => {
+    if (tab !== "oi") return;
+    if (oiData) return; // already loaded
+    const load = async () => {
+      setOiLoading(true);
+      setOiError(null);
+      try {
+        const data = await fetcher<typeof oiData>("/api/open-interest?action=top");
+        setOiData(data);
+      } catch (e) {
+        setOiError(e instanceof Error ? e.message : "Failed to load OI data");
+      } finally {
+        setOiLoading(false);
+      }
+    };
+    load();
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleScan = useCallback(async () => {
     if (!multiTfMode) setScanTimeframe(selectedTf);
@@ -339,6 +376,7 @@ export default function AnalysisPage() {
               <TabsTrigger value="chart">Chart</TabsTrigger>
               <TabsTrigger value="signals">Signals ({(wsSignals || []).length})</TabsTrigger>
               <TabsTrigger value="positions">Positions ({activePositions.length})</TabsTrigger>
+              <TabsTrigger value="oi">Open Interest</TabsTrigger>
             </TabsList>
 
           {/* ── Tab: Scan ── */}
@@ -753,6 +791,148 @@ export default function AnalysisPage() {
                       </div>
                     </div>
                   )}
+                </div>
+              )}
+            </div>
+          </TabsContent>
+          {/* ── Tab: Open Interest ── */}
+          <TabsContent value="oi">
+            <div>
+              {/* Header stats */}
+              {oiData && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
+                  <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
+                    <div className="text-[9px] text-[var(--u2-text-muted)] uppercase tracking-widest font-display mb-1">Total Crypto OI</div>
+                    <div className="text-base font-bold text-[var(--u2-text-primary)] font-mono-nums">
+                      ${(oiData.total_oi_usd / 1e9).toFixed(2)}B
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
+                    <div className="text-[9px] text-[var(--u2-text-muted)] uppercase tracking-widest font-display mb-1">Coins Tracked</div>
+                    <div className="text-base font-bold text-[var(--u2-text-primary)] font-mono-nums">{oiData.coin_count}</div>
+                  </div>
+                  <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 sm:block hidden">
+                    <div className="text-[9px] text-[var(--u2-text-muted)] uppercase tracking-widest font-display mb-1">Source</div>
+                    <div className="text-xs font-bold text-[#00f0ff] font-display">Binance Futures</div>
+                    <div className="text-[9px] text-[var(--u2-text-muted)] mt-0.5">5-min cache</div>
+                  </div>
+                </div>
+              )}
+
+              {/* Refresh button */}
+              <div className="flex items-center gap-3 mb-3">
+                <button
+                  type="button"
+                  onClick={() => { setOiData(null); setOiError(null); }}
+                  disabled={oiLoading}
+                  className="px-3 py-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] text-[10px] font-bold font-display text-[var(--u2-text-muted)] hover:text-[#00f0ff] hover:border-[#00f0ff]/20 transition-all disabled:opacity-40"
+                >
+                  {oiLoading ? "Loading..." : "Refresh"}
+                </button>
+                <span className="text-[9px] text-[var(--u2-text-muted)]">Sorted by: </span>
+                {(["oi_value", "volume_24h", "oi_over_volume", "change_24h"] as const).map((key) => {
+                  const labels: Record<string, string> = { oi_value: "OI", volume_24h: "Volume", oi_over_volume: "OI/Vol", change_24h: "24h%" };
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        if (oiSortKey === key) setOiSortDesc((v) => !v);
+                        else { setOiSortKey(key); setOiSortDesc(true); }
+                      }}
+                      className={`px-2 py-1 rounded text-[10px] font-bold font-display border transition-all ${
+                        oiSortKey === key
+                          ? "bg-[#00f0ff]/10 border-[#00f0ff]/30 text-[#00f0ff]"
+                          : "border-white/[0.06] bg-transparent text-[var(--u2-text-muted)] hover:text-[var(--u2-text-secondary)]"
+                      }`}
+                    >
+                      {labels[key]}{oiSortKey === key ? (oiSortDesc ? " ▼" : " ▲") : ""}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Loading skeleton */}
+              {oiLoading && (
+                <div className="space-y-1.5">
+                  {Array.from({ length: 10 }).map((_, i) => (
+                    <div key={i} className="h-10 rounded-lg border border-white/[0.04] bg-white/[0.02] animate-pulse" />
+                  ))}
+                </div>
+              )}
+
+              {/* Error */}
+              {oiError && !oiLoading && (
+                <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.05] p-6 text-center">
+                  <p className="text-xs text-rose-400 font-display">{oiError}</p>
+                  <button
+                    type="button"
+                    onClick={() => { setOiData(null); setOiError(null); }}
+                    className="mt-3 text-[10px] text-[#00f0ff] underline underline-offset-2"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {/* Table */}
+              {oiData && !oiLoading && (() => {
+                const sorted = [...oiData.coins].sort((a, b) => {
+                  const av = a[oiSortKey] ?? -Infinity;
+                  const bv = b[oiSortKey] ?? -Infinity;
+                  return oiSortDesc ? (bv as number) - (av as number) : (av as number) - (bv as number);
+                });
+                return (
+                  <div className="rounded-xl border border-white/[0.06] overflow-hidden">
+                    {/* Table header */}
+                    <div className="grid grid-cols-7 gap-2 px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.05]">
+                      {["#", "Coin", "OI (USD)", "OI/Volume", "Price", "24h%", "Volume 24h"].map((h) => (
+                        <div key={h} className="text-[9px] font-bold uppercase tracking-widest text-[var(--u2-text-muted)] font-display">{h}</div>
+                      ))}
+                    </div>
+                    {/* Table rows */}
+                    <div className="divide-y divide-white/[0.03]">
+                      {sorted.map((coin, idx) => {
+                        const oiRising = (coin.change_24h ?? 0) > 0;
+                        const oiValueB = coin.oi_value != null ? coin.oi_value / 1e9 : null;
+                        const volB = coin.volume_24h != null ? coin.volume_24h / 1e9 : null;
+                        return (
+                          <div
+                            key={coin.symbol}
+                            className="grid grid-cols-7 gap-2 px-4 py-2.5 hover:bg-white/[0.02] transition-colors"
+                          >
+                            <div className="text-[10px] text-[var(--u2-text-muted)] font-mono-nums self-center">{idx + 1}</div>
+                            <div className="text-xs font-bold text-[var(--u2-text-primary)] font-display self-center">{coin.symbol}</div>
+                            <div className={`text-xs font-bold font-mono-nums self-center ${oiRising ? "text-emerald-400" : "text-rose-400"}`}>
+                              {oiValueB != null ? `$${oiValueB.toFixed(2)}B` : "—"}
+                            </div>
+                            <div className="text-xs text-[var(--u2-text-secondary)] font-mono-nums self-center">
+                              {coin.oi_over_volume != null ? coin.oi_over_volume.toFixed(2) : "—"}
+                            </div>
+                            <div className="text-xs text-[var(--u2-text-secondary)] font-mono-nums self-center">
+                              {coin.price != null ? `$${coin.price.toLocaleString(undefined, { maximumFractionDigits: 4 })}` : "—"}
+                            </div>
+                            <div className={`text-xs font-bold font-mono-nums self-center ${
+                              coin.change_24h == null ? "text-[var(--u2-text-muted)]"
+                              : coin.change_24h >= 0 ? "text-emerald-400" : "text-rose-400"
+                            }`}>
+                              {coin.change_24h != null ? `${coin.change_24h >= 0 ? "+" : ""}${coin.change_24h.toFixed(2)}%` : "—"}
+                            </div>
+                            <div className="text-[10px] text-[var(--u2-text-muted)] font-mono-nums self-center">
+                              {volB != null ? `$${volB.toFixed(2)}B` : "—"}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Empty state */}
+              {!oiData && !oiLoading && !oiError && (
+                <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-8 text-center">
+                  <p className="text-xs text-[var(--u2-text-muted)] font-display">Click Refresh to load Open Interest data</p>
                 </div>
               )}
             </div>

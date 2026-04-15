@@ -361,6 +361,10 @@ app.include_router(multi_chat_router)
 from src.api.endpoints.funding_rates import router as funding_rates_router
 app.include_router(funding_rates_router)
 
+# Multi-exchange open interest via CCXT (/api/v1/open-interest)
+from src.api.endpoints.open_interest import router as open_interest_router
+app.include_router(open_interest_router)
+
 # Health, ping, and readiness routes are defined by src.api.endpoints.health.
 # Keep only the legacy /health/ready alias here to avoid duplicate /health registration.
 @app.get("/health/ready")
