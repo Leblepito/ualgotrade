@@ -270,6 +270,39 @@ async def _execute_strategy_in_subprocess(
 # ---------------------------------------------------------------------------
 
 
+def _calculate_grade(
+    sharpe: float,
+    profit_factor: float,
+    max_drawdown_pct: float,
+    win_rate: float,
+    total_trades: int,
+) -> tuple[str, str]:
+    """Score a backtest and return (grade A-F, verdict)."""
+    if total_trades < 5:
+        return "F", "REJECT"
+    score = 0
+    # Sharpe (0-3 pts)
+    if sharpe >= 2.0:    score += 3
+    elif sharpe >= 1.5:  score += 2
+    elif sharpe >= 1.0:  score += 1
+    # Profit Factor (0-3 pts)
+    if profit_factor >= 2.0:    score += 3
+    elif profit_factor >= 1.5:  score += 2
+    elif profit_factor >= 1.0:  score += 1
+    # Max Drawdown (0-2 pts) — lower is better
+    if max_drawdown_pct <= 10:   score += 2
+    elif max_drawdown_pct <= 20: score += 1
+    # Win Rate (0-2 pts)
+    if win_rate >= 60:   score += 2
+    elif win_rate >= 50: score += 1
+    # Map score (max=10) → grade
+    if score >= 8:   return "A", "DEPLOY"
+    elif score >= 6: return "B", "PAPER_TRADE"
+    elif score >= 4: return "C", "OPTIMIZE"
+    elif score >= 2: return "D", "OPTIMIZE"
+    else:            return "F", "REJECT"
+
+
 def _downsample_equity(curve: list[dict], target: int = 200) -> list[dict]:
     """Downsample equity curve preserving peak and trough."""
     if len(curve) <= target:
@@ -534,6 +567,14 @@ def _calculate_metrics(
     except Exception:
         pass  # Non-critical, skip on error
 
+    grade, verdict = _calculate_grade(
+        sharpe=round(sharpe, 3),
+        profit_factor=round(profit_factor, 3),
+        max_drawdown_pct=max_drawdown_pct,
+        win_rate=win_rate,
+        total_trades=total_trades,
+    )
+
     return {
         "total_return": round(total_return, 4),
         "sharpe_ratio": round(sharpe, 3),
@@ -555,6 +596,8 @@ def _calculate_metrics(
         "equity_curve": _downsample_equity(equity_curve, 200),
         "trade_log": trade_log,
         "final_equity": round(equity, 4),
+        "grade": grade,
+        "verdict": verdict,
     }
 
 

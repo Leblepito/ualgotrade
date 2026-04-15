@@ -575,20 +575,62 @@ def calculate_indicator_metrics(
             "win_rate": round(data["wins"] / data["signals"] * 100, 1) if data["signals"] > 0 else 0.0,
         }
 
+    max_drawdown_pct = round(max_dd * 100, 3)
+
+    # Monthly returns (chunked equity curve into 12 equal periods)
+    monthly_returns: list[dict] = []
+    try:
+        if len(equity_curve) > 30:
+            step = max(1, len(equity_curve) // 12)
+            for m in range(0, len(equity_curve) - step, step):
+                s_eq = equity_curve[m]["equity"]
+                e_eq = equity_curve[min(m + step, len(equity_curve) - 1)]["equity"]
+                if s_eq > 0:
+                    monthly_returns.append({
+                        "period": m // step + 1,
+                        "return_pct": round(((e_eq - s_eq) / s_eq) * 100, 2),
+                    })
+    except Exception:
+        pass
+
+    # Grade + verdict
+    _sharpe = round(sharpe, 3)
+    _pf = round(min(pf, 999.0), 3)
+    _score = 0
+    if total_trades >= 5:
+        if _sharpe >= 2.0:       _score += 3
+        elif _sharpe >= 1.5:     _score += 2
+        elif _sharpe >= 1.0:     _score += 1
+        if _pf >= 2.0:           _score += 3
+        elif _pf >= 1.5:         _score += 2
+        elif _pf >= 1.0:         _score += 1
+        if max_drawdown_pct <= 10:  _score += 2
+        elif max_drawdown_pct <= 20: _score += 1
+        if win_rate >= 60:       _score += 2
+        elif win_rate >= 50:     _score += 1
+    if _score >= 8:   grade, verdict = "A", "DEPLOY"
+    elif _score >= 6: grade, verdict = "B", "PAPER_TRADE"
+    elif _score >= 4: grade, verdict = "C", "OPTIMIZE"
+    elif _score >= 2: grade, verdict = "D", "OPTIMIZE"
+    else:             grade, verdict = "F", "REJECT"
+
     return {
         "initial_capital": initial_capital,
         "final_equity": round(equity, 4),
         "total_return": round(total_return, 4),
         "total_trades": total_trades,
         "win_rate": round(win_rate, 2),
-        "profit_factor": round(min(pf, 999.0), 3),
-        "sharpe_ratio": round(sharpe, 3),
+        "profit_factor": _pf,
+        "sharpe_ratio": _sharpe,
         "sortino_ratio": round(sortino, 3),
-        "max_drawdown": round(max_dd * 100, 3),
+        "max_drawdown": max_drawdown_pct,
         "avg_win_loss_ratio": round(min(avg_wl_ratio, 999.0), 2),
+        "monthly_returns": monthly_returns,
         "equity_curve": _downsample_with_extremes(equity_curve, 200),
-        "trade_log": trade_log[:500],  # Cap for response size
+        "trade_log": trade_log[:500],
         "indicator_stats": ind_stats,
+        "grade": grade,
+        "verdict": verdict,
     }
 
 

@@ -6,6 +6,45 @@ import { formatCurrency, formatPercent } from "@/types/backtest";
 import { EquityChart } from "@/components/EquityChart";
 import { TradeTable } from "@/components/TradeTable";
 
+/* ── Grade helpers ─────────────────────────────────────── */
+
+type Grade = "A" | "B" | "C" | "D" | "F";
+type Verdict = "DEPLOY" | "PAPER_TRADE" | "OPTIMIZE" | "REJECT";
+
+function computeGrade(result: BacktestResult): { grade: Grade; verdict: Verdict } {
+  const { totalTrades, sharpeRatio, profitFactor, maxDrawdownPercent, winRate } = result;
+  if ((totalTrades ?? 0) < 5) return { grade: "F", verdict: "REJECT" };
+  let score = 0;
+  const sharpe = sharpeRatio ?? 0;
+  const pf = profitFactor ?? 0;
+  const dd = maxDrawdownPercent ?? 0;
+  const wr = (winRate ?? 0) * 100; // winRate is 0-1 in BacktestResult
+  if (sharpe >= 2.0) score += 3; else if (sharpe >= 1.5) score += 2; else if (sharpe >= 1.0) score += 1;
+  if (pf >= 2.0) score += 3; else if (pf >= 1.5) score += 2; else if (pf >= 1.0) score += 1;
+  if (dd <= 10) score += 2; else if (dd <= 20) score += 1;
+  if (wr >= 60) score += 2; else if (wr >= 50) score += 1;
+  if (score >= 8) return { grade: "A", verdict: "DEPLOY" };
+  if (score >= 6) return { grade: "B", verdict: "PAPER_TRADE" };
+  if (score >= 4) return { grade: "C", verdict: "OPTIMIZE" };
+  if (score >= 2) return { grade: "D", verdict: "OPTIMIZE" };
+  return { grade: "F", verdict: "REJECT" };
+}
+
+const GRADE_STYLE: Record<Grade, string> = {
+  A: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+  B: "bg-cyan-500/15 text-cyan-400 border-cyan-500/30",
+  C: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+  D: "bg-orange-500/15 text-orange-400 border-orange-500/30",
+  F: "bg-rose-500/15 text-rose-400 border-rose-500/30",
+};
+
+const VERDICT_STYLE: Record<Verdict, string> = {
+  DEPLOY:      "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+  PAPER_TRADE: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
+  OPTIMIZE:    "bg-amber-500/10 text-amber-400 border-amber-500/20",
+  REJECT:      "bg-rose-500/10 text-rose-400 border-rose-500/20",
+};
+
 interface BacktestResultsProps {
   result: BacktestResult;
 }
@@ -16,6 +55,7 @@ export function BacktestResults({ result }: BacktestResultsProps) {
   const [activeTab, setActiveTab] = useState<TabId>("overview");
 
   const isProfitable = result.totalPnL >= 0;
+  const { grade, verdict } = computeGrade(result);
 
   const tabs: { id: TabId; label: string }[] = [
     { id: "overview", label: "Overview" },
@@ -27,11 +67,22 @@ export function BacktestResults({ result }: BacktestResultsProps) {
     <div className="rounded-lg border border-white/[0.06] bg-[#0d1117] overflow-hidden">
       <div className="px-4 py-4 border-b border-white/[0.06] bg-white/[0.02]">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h2 className="font-semibold text-white font-display">Backtest Results</h2>
-            <p className="text-xs text-slate-400 mt-0.5 font-mono-nums">
-              {result.symbol} | {result.timeframe} | {result.strategyUsed}
-            </p>
+          <div className="flex items-center gap-3">
+            {/* Grade badge */}
+            <div className={`flex items-center justify-center w-12 h-12 rounded-xl border-2 text-2xl font-black shrink-0 ${GRADE_STYLE[grade]}`}>
+              {grade}
+            </div>
+            <div>
+              <div className="flex items-center gap-2 mb-0.5">
+                <h2 className="font-semibold text-white font-display">Backtest Results</h2>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${VERDICT_STYLE[verdict]}`}>
+                  {verdict.replace("_", " ")}
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 font-mono-nums">
+                {result.symbol} | {result.timeframe} | {result.strategyUsed}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-4">
             <div className="text-right">
@@ -129,6 +180,7 @@ function OverviewTab({ result }: { result: BacktestResult }) {
             <StatRow label="Largest Win" value={formatCurrency(result.largestWin)} valueColor="text-[#00ff88]" />
             <StatRow label="Largest Loss" value={formatCurrency(result.largestLoss)} valueColor="text-[#ff3366]" />
             <StatRow label="Sharpe Ratio" value={(result.sharpeRatio ?? 0).toFixed(2)} />
+            <StatRow label="Sortino Ratio" value="—" />
           </div>
         </div>
       </div>

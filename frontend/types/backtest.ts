@@ -32,10 +32,18 @@ export interface AIEngineBacktestResult {
   max_drawdown: number;
   profit_factor: number;
   avg_win_loss_ratio?: number;
+  calmar_ratio?: number;
+  avg_win_pct?: number;
+  avg_loss_pct?: number;
+  monthly_returns?: { period: number; return_pct: number }[];
   equity_curve: { i: number; equity: number }[];
   trade_log: AIEngineBacktestTrade[];
   indicator_stats?: Record<string, { signals: number; win_rate: number }>;
   execution_time_ms?: number;
+  /** A-F grade based on Sharpe, PF, MaxDD, WinRate */
+  grade?: "A" | "B" | "C" | "D" | "F";
+  /** DEPLOY | PAPER_TRADE | OPTIMIZE | REJECT */
+  verdict?: "DEPLOY" | "PAPER_TRADE" | "OPTIMIZE" | "REJECT";
 }
 
 export interface AIEngineStrategyBacktestResult {
@@ -43,14 +51,20 @@ export interface AIEngineStrategyBacktestResult {
   total_return: number;
   sharpe_ratio: number;
   sortino_ratio: number;
+  calmar_ratio?: number;
   max_drawdown: number;
   win_rate: number;
   total_trades: number;
   profit_factor: number;
+  avg_win_pct?: number;
+  avg_loss_pct?: number;
+  monthly_returns?: { period: number; return_pct: number }[];
   equity_curve: { i: number; equity: number }[];
   trade_log: { entry_price: number; exit_price: number; pnl: number; pnl_pct: number; win: boolean; side: string; bar: number }[];
   final_equity: number;
   execution_time_ms: number;
+  grade?: "A" | "B" | "C" | "D" | "F";
+  verdict?: "DEPLOY" | "PAPER_TRADE" | "OPTIMIZE" | "REJECT";
 }
 
 // ── C# Backend backtest types (camelCase) ────────────────────────

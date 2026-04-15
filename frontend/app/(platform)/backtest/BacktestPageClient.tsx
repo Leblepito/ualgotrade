@@ -10,6 +10,116 @@ const TradeReplay = dynamic(() => import("@/components/backtest/TradeReplay").th
 });
 
 /* ═══════════════════════════════════════════════════════
+   Grade + Verdict helpers
+   ═══════════════════════════════════════════════════════ */
+
+const GRADE_STYLE: Record<string, string> = {
+  A: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+  B: "bg-cyan-500/15 text-cyan-400 border-cyan-500/30",
+  C: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+  D: "bg-orange-500/15 text-orange-400 border-orange-500/30",
+  F: "bg-rose-500/15 text-rose-400 border-rose-500/30",
+};
+
+const VERDICT_STYLE: Record<string, string> = {
+  DEPLOY:      "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+  PAPER_TRADE: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
+  OPTIMIZE:    "bg-amber-500/10 text-amber-400 border-amber-500/20",
+  REJECT:      "bg-rose-500/10 text-rose-400 border-rose-500/20",
+};
+
+function GradeHeader({ results }: { results: BacktestResults }) {
+  const grade = results.grade;
+  const verdict = results.verdict;
+  if (!grade && !verdict) return null;
+  return (
+    <div className="flex items-center gap-3">
+      {grade && (
+        <div className={`flex items-center justify-center w-12 h-12 rounded-xl border-2 text-2xl font-black ${GRADE_STYLE[grade] ?? ""}`}>
+          {grade}
+        </div>
+      )}
+      <div>
+        {verdict && (
+          <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold border mb-1 ${VERDICT_STYLE[verdict] ?? ""}`}>
+            {verdict.replace("_", " ")}
+          </span>
+        )}
+        <p className="text-xs text-slate-500">{results.total_trades ?? 0} trades · {results.symbol} {results.timeframe}</p>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════
+   Inline equity curve SVG — no external dependency
+   ═══════════════════════════════════════════════════════ */
+
+function EquityCurveSvg({
+  curve,
+  initialCapital,
+}: {
+  curve: { i: number; equity: number }[];
+  initialCapital: number;
+}) {
+  if (curve.length < 2) return null;
+  const W = 600;
+  const H = 120;
+  const PAD = 4;
+
+  const equities = curve.map((p) => p.equity);
+  const minE = Math.min(...equities);
+  const maxE = Math.max(...equities);
+  const range = maxE - minE || 1;
+  const n = curve.length;
+
+  const toX = (idx: number) => PAD + ((idx / (n - 1)) * (W - PAD * 2));
+  const toY = (eq: number) => PAD + ((1 - (eq - minE) / range) * (H - PAD * 2));
+
+  const pts = curve.map((p, i) => `${toX(i)},${toY(p.equity)}`).join(" ");
+  const areaClose = `${toX(n - 1)},${H} ${toX(0)},${H}`;
+  const finalEquity = curve[curve.length - 1]?.equity ?? initialCapital;
+  const isProfit = finalEquity >= initialCapital;
+  const color = isProfit ? "#00ff88" : "#ff3366";
+
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="w-full"
+      style={{ height: "120px" }}
+      aria-label="Equity curve"
+    >
+      <defs>
+        <linearGradient id="eq-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.25" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {/* Baseline at initial capital */}
+      <line
+        x1={PAD} y1={toY(initialCapital)}
+        x2={W - PAD} y2={toY(initialCapital)}
+        stroke="rgba(255,255,255,0.06)" strokeWidth="1" strokeDasharray="4,4"
+      />
+      {/* Area fill */}
+      <polygon
+        points={`${pts} ${areaClose}`}
+        fill="url(#eq-fill)"
+      />
+      {/* Line */}
+      <polyline
+        points={pts}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════
    Types — imported from shared types/backtest.ts
    ═══════════════════════════════════════════════════════ */
 
@@ -287,23 +397,74 @@ export default function BacktestPageClient() {
 
             {results && !running && (
               <>
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <button
-                      onClick={() => setShowReplay(!showReplay)}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-sm transition-all ${
-                        showReplay ? "bg-red-500/10 text-red-400 border border-red-500/20" : "bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20"
-                      }`}
-                    >
-                      {showReplay ? "Close Replay" : "Trade Replay"}
-                    </button>
-                    <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">{results.trades?.length || 0} Trades</span>
+                {/* ── Grade + Verdict header ── */}
+                <GradeHeader results={results} />
+
+                {/* ── 6 KPI cards ── */}
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                  {[
+                    { label: "Total Return", value: formatPct(results.total_return ?? 0), color: (results.total_return ?? 0) >= 0 ? "text-[#00ff88]" : "text-red-400" },
+                    { label: "Win Rate", value: `${(results.win_rate ?? 0).toFixed(1)}%`, color: (results.win_rate ?? 0) >= 50 ? "text-[#00ff88]" : "text-red-400" },
+                    { label: "Sharpe Ratio", value: (results.sharpe_ratio ?? 0).toFixed(2), color: (results.sharpe_ratio ?? 0) >= 1 ? "text-[#00f0ff]" : "text-amber-400" },
+                    { label: "Sortino Ratio", value: (results.sortino_ratio ?? 0).toFixed(2), color: (results.sortino_ratio ?? 0) >= 1 ? "text-[#00f0ff]" : "text-amber-400" },
+                    { label: "Max Drawdown", value: `${(results.max_drawdown ?? 0).toFixed(1)}%`, color: "text-red-400" },
+                    { label: "Profit Factor", value: (results.profit_factor ?? 0).toFixed(2), color: (results.profit_factor ?? 0) >= 1 ? "text-[#ffaa00]" : "text-red-400" },
+                  ].map(m => (
+                    <div key={m.label} className="p-4 rounded-xl bg-white/[0.03] border border-white/5 text-center">
+                      <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1">{m.label}</p>
+                      <p className={`text-xl font-bold ${m.color}`}>{m.value}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* ── Equity Curve ── */}
+                {(results.equity_curve?.length ?? 0) > 1 && (
+                  <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] p-5">
+                    <p className="text-[11px] uppercase tracking-widest text-slate-500 mb-4 font-semibold">Equity Curve</p>
+                    <EquityCurveSvg curve={results.equity_curve} initialCapital={results.initial_capital ?? 10000} />
                   </div>
+                )}
+
+                {/* ── Monthly returns ── */}
+                {(results.monthly_returns?.length ?? 0) > 0 && (
+                  <div className="rounded-xl bg-white/[0.02] border border-white/[0.06] overflow-hidden">
+                    <div className="px-5 py-3 border-b border-white/5">
+                      <p className="text-[11px] uppercase tracking-widest text-slate-500 font-semibold">Period Returns</p>
+                    </div>
+                    <div className="p-4 grid grid-cols-6 gap-1.5">
+                      {results.monthly_returns!.map((m) => (
+                        <div
+                          key={m.period}
+                          className={`rounded-lg p-2 text-center text-xs font-bold ${
+                            m.return_pct >= 0
+                              ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                              : "bg-red-500/10 text-red-400 border border-red-500/20"
+                          }`}
+                        >
+                          <div className="text-[9px] text-slate-500 mb-0.5">P{m.period}</div>
+                          {m.return_pct >= 0 ? "+" : ""}{m.return_pct.toFixed(1)}%
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* ── Replay + Trade History ── */}
+                <div className="flex items-center justify-between">
+                  <button
+                    onClick={() => setShowReplay(!showReplay)}
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-sm transition-all ${
+                      showReplay ? "bg-red-500/10 text-red-400 border border-red-500/20" : "bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20"
+                    }`}
+                  >
+                    {showReplay ? "Close Replay" : "Trade Replay"}
+                  </button>
+                  <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">{results.trades?.length || 0} Trades</span>
                 </div>
 
                 {showReplay && (
-                  <div className="mb-8">
-                    <TradeReplay 
+                  <div className="mb-4">
+                    <TradeReplay
                       trades={results.trades || []}
                       equityCurve={results.equity_curve || []}
                       symbol={results.symbol}
@@ -312,20 +473,6 @@ export default function BacktestPageClient() {
                     />
                   </div>
                 )}
-
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  {[
-                    { label: "Return", value: formatPct(results.total_return_pct ?? 0), color: "text-[#00ff88]" },
-                    { label: "Profit Factor", value: results.profit_factor?.toFixed(2), color: "text-[#ffaa00]" },
-                    { label: "Win Rate", value: `${results.win_rate?.toFixed(1)}%`, color: "text-white" },
-                    { label: "Max DD", value: `${results.max_drawdown?.toFixed(1)}%`, color: "text-red-400" },
-                  ].map(m => (
-                    <div key={m.label} className="p-4 rounded-xl bg-white/[0.03] border border-white/5 text-center">
-                      <p className="text-[10px] text-slate-500 uppercase mb-1">{m.label}</p>
-                      <p className={`text-xl font-bold ${m.color}`}>{m.value}</p>
-                    </div>
-                  ))}
-                </div>
 
                 <div className="rounded-xl bg-white/[0.03] border border-white/5 overflow-hidden">
                   <div className="px-5 py-3 border-b border-white/5 bg-white/[0.02]">
