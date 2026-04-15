@@ -84,6 +84,22 @@ def _get_ai_engine_secret() -> str:
     """Support both legacy and current env var names for internal auth."""
     return _os.getenv("U2ALGO_AI_ENGINE_SECRET") or _os.getenv("AI_ENGINE_SECRET") or ""
 
+
+def _get_binance_trade_creds() -> tuple[str, str]:
+    """Support both prefixed (U2ALGO_) and bare env var names for Binance trading keys."""
+    key = (
+        _os.getenv("U2ALGO_BINANCE_TRADE_API_KEY")
+        or _os.getenv("BINANCE_TRADE_API_KEY")
+        or ""
+    )
+    secret = (
+        _os.getenv("U2ALGO_BINANCE_TRADE_API_SECRET")
+        or _os.getenv("BINANCE_TRADE_API_SECRET")
+        or ""
+    )
+    return key, secret
+
+
 # Railway: prefer private endpoint (no egress fees) over public DATABASE_URL
 _raw_db = _os.getenv("DATABASE_PRIVATE_URL") or _os.getenv("DATABASE_URL") or _os.getenv("U2ALGO_DATABASE_URL", "")
 settings = Settings()
@@ -94,3 +110,10 @@ if _raw_db and not settings.database_url.startswith("postgresql"):
     settings.database_url = _raw_db
 elif _raw_db and settings.database_url == "postgresql://postgres:postgres@localhost:5432/ukeytr":
     settings.database_url = _raw_db
+
+# Apply Binance trading key fallback (bare env var → prefixed setting)
+_raw_trade_key, _raw_trade_secret = _get_binance_trade_creds()
+if _raw_trade_key and not settings.binance_trade_api_key:
+    settings.binance_trade_api_key = _raw_trade_key
+if _raw_trade_secret and not settings.binance_trade_api_secret:
+    settings.binance_trade_api_secret = _raw_trade_secret

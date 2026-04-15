@@ -45,6 +45,13 @@ function handleError(e: unknown, target: string) {
   );
 }
 
+// Emails that are always treated as admin regardless of DB roles.
+// Set ADMIN_EMAILS env var (comma-separated) to override in Railway.
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "utkucanuysall@gmail.com")
+  .split(",")
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
+
 async function isAdmin(request: NextRequest): Promise<boolean> {
   const cookie = request.headers.get("cookie") || "";
   try {
@@ -54,7 +61,10 @@ async function isAdmin(request: NextRequest): Promise<boolean> {
     });
     if (!res.ok) return false;
     const data = await res.json();
-    return data.roles?.includes("admin") ?? false;
+    if (data.roles?.includes("admin")) return true;
+    // ADMIN_EMAILS fallback: specific accounts treated as admin even without DB role
+    const email: string = (data.email || data.userEmail || data.userName || "").toLowerCase();
+    return email !== "" && ADMIN_EMAILS.includes(email);
   } catch {
     return false;
   }

@@ -544,15 +544,21 @@ async def get_gateway_status():
 
 @router.post("/bot/kill-switch/deactivate")
 async def deactivate_kill_switch(body: dict = {}):
-    """Manually deactivate the kill switch (admin only). Restores trading capability."""
+    """Manually deactivate the kill switch (admin only). Restores trading capability.
+
+    Works even when the bot is not running — clears DB and sentinel state unconditionally,
+    then clears bot.state only if a bot instance exists.
+    """
     from src.services.bot.orchestrator import get_bot
+    from src.agents.risk_sentinel import risk_sentinel
     operator = body.get("operator", "admin") if body else "admin"
-    bot = get_bot()
-    if bot is None:
-        raise HTTPException(status_code=404, detail="Bot not initialized")
-    bot.state.kill_switch_triggered = False
-    bot.state.kill_switch_reason = None
-    bot.state.kill_switch_activated_at = None
+
+    # Always clear the in-memory sentinel (source of truth while bot is offline)
+    risk_sentinel.kill_switch_active = False
+    risk_sentinel.kill_switch_reason = None
+    risk_sentinel.kill_switch_activated_at = None
+
+    # Always persist to DB regardless of bot state
     try:
         from src.services.db import db_pool
         await db_pool.execute(
@@ -561,8 +567,16 @@ async def deactivate_kill_switch(body: dict = {}):
         )
     except Exception as e:
         logger.warning("Failed to persist kill switch deactivation to DB: %s", e)
-    logger.info("Kill switch manually deactivated by %s", operator)
-    return {"ok": True, "operator": operator, "message": "Kill switch deactivated"}
+
+    # Clear bot state only if a bot instance exists
+    bot = get_bot()
+    if bot is not None:
+        bot.state.kill_switch_triggered = False
+        bot.state.kill_switch_reason = None
+        bot.state.kill_switch_activated_at = None
+
+    logger.info("Kill switch manually deactivated by %s (bot_running=%s)", operator, bot is not None)
+    return {"ok": True, "operator": operator, "message": "Kill switch deactivated", "bot_was_running": bot is not None}
 
 
 @router.post("/bot/close-all")
