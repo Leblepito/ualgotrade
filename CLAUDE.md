@@ -370,3 +370,37 @@ const res = await fetchWithRetry(url, {
 | Diğer HTTP hataları | Direkt dön — caller handle eder |
 
 ### Son güncelleme: 2026-04-15
+
+---
+
+## Superpowers Workflow (ZORUNLU AKIS)
+
+Her gelistirme gorevi su sekilde yurur:
+
+### 1. Baslangic
+- `brainstorming` skill: Konu analiz, 2-3 yaklasim sun, ONAY al
+- `writing-plans` skill: Gorevi alt gorevlere bol, docs/superpowers/plans/ kaydet
+
+### 2. Gelistirme
+- `test-driven-development` skill: Once test (RED), sonra kod (GREEN), sonra temizle (REFACTOR)
+- `subagent-driven-development` skill: Her gorev icin implementer + reviewer dispatch
+
+### 3. Dogrulama
+- `verification-before-completion` skill: Build + test + lint ciktisi goster, ANCAK O ZAMAN bitti de
+- `systematic-debugging` skill: Bug ciktiginda REPRODUCE -> IZOLE -> KOK NEDEN -> FIX -> DOGRULA
+
+### Skill Listesi (.claude/skills/)
+| Skill | Komut | Tetikleyici |
+|-------|-------|------------|
+| brainstorming | Skill({skill:"brainstorming"}) | Her yeni feature oncesi |
+| writing-plans | Skill({skill:"writing-plans"}) | Spec onaylandiktan sonra |
+| subagent-driven-development | Skill({skill:"subagent-driven-development"}) | Plan hazirken |
+| test-driven-development | Skill({skill:"test-driven-development"}) | Kod yazmadan once |
+| verification-before-completion | Skill({skill:"verification-before-completion"}) | Bitti demeden once |
+| systematic-debugging | Skill({skill:"systematic-debugging"}) | Her bug ile karsilastiginda |
+
+### Design Spec Kaydetme
+```
+docs/superpowers/specs/YYYY-MM-DD-konu-design.md
+docs/superpowers/plans/YYYY-MM-DD-feature-plan.md
+```

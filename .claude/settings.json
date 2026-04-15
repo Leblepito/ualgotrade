@@ -71,5 +71,29 @@
             "Bash(*API_KEY*=*)",
             "Bash(*SECRET*=*)"
         ]
+    },
+    "hooks": {
+        "PreToolUse": [
+            {
+                "matcher": "Bash",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "echo \"[HOOK] Bash komutu calistirilmadan once log: $(date)\" >> /tmp/u2algo-hooks.log 2>&1 || true"
+                    }
+                ]
+            }
+        ],
+        "PostToolUse": [
+            {
+                "matcher": "Edit|Write",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "echo \"[HOOK] Dosya degisikligi: $CLAUDE_TOOL_INPUT\" >> /tmp/u2algo-hooks.log 2>&1 || true"
+                    }
+                ]
+            }
+        ]
     }
 }
