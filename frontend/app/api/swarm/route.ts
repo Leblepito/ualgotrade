@@ -12,7 +12,10 @@ export const maxDuration = 30;
  * when the C# backend or WebSocket is unavailable.
  */
 
-const AI_ENGINE_URL = process.env.AI_ENGINE_URL || "http://localhost:8000";
+const isRailway = !!(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID);
+const AI_ENGINE_URL =
+  process.env.AI_ENGINE_URL ||
+  (isRailway ? "http://ai-engine.railway.internal:8000" : "http://localhost:8000");
 
 const AI_ENGINE_SECRET = process.env.AI_ENGINE_SECRET || "";
 

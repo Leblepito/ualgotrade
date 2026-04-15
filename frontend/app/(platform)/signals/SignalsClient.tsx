@@ -103,7 +103,7 @@ export default function SignalsClient() {
   const { t } = useI18n();
   const [direction, setDirection] = useState<Direction>("all");
   const [timeframe, setTimeframe] = useState<Timeframe>("all");
-  const [confidenceMin, setConfidenceMin] = useState<ConfidenceMin>(80);
+  const [confidenceMin, setConfidenceMin] = useState<ConfidenceMin>(60);
 
   const [signals, setSignals] = useState<MockSignal[]>([]);
   const [loading, setLoading] = useState(true);

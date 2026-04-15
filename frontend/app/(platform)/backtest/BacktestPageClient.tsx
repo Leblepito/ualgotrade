@@ -46,10 +46,17 @@ const POPULAR_SYMBOLS = [
 ];
 
 const TIMEFRAMES = [
+  { value: "5m",  label: "5m"  },
   { value: "15m", label: "15m" },
-  { value: "1h", label: "1H" },
-  { value: "4h", label: "4H" },
-  { value: "1d", label: "1D" },
+  { value: "30m", label: "30m" },
+  { value: "1h",  label: "1H"  },
+  { value: "2h",  label: "2H"  },
+  { value: "4h",  label: "4H"  },
+  { value: "6h",  label: "6H"  },
+  { value: "8h",  label: "8H"  },
+  { value: "12h", label: "12H" },
+  { value: "1d",  label: "1D"  },
+  { value: "1w",  label: "1W"  },
 ];
 
 const INDICATORS = [
@@ -209,12 +216,12 @@ export default function BacktestPageClient() {
 
               <div className="space-y-1.5">
                 <label className="text-[11px] uppercase tracking-wider text-slate-500 font-medium">{t("backtest.timeframe")}</label>
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   {TIMEFRAMES.map((tf) => (
                     <button
                       key={tf.value}
                       onClick={() => setTimeframe(tf.value)}
-                      className={`flex-1 px-3 py-2 rounded-lg text-xs font-bold border transition-all ${
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
                         timeframe === tf.value ? "bg-[#00f0ff]/15 border-[#00f0ff]/30 text-[#00f0ff]" : "bg-white/[0.03] border-white/5 text-slate-400"
                       }`}
                     >

@@ -24,6 +24,13 @@ interface BinanceTicker {
   count: number;
 }
 
+// Stablecoin base assets — filtered out from the market list (they distort volume rankings)
+const STABLECOIN_BASES = new Set([
+  "USDC", "BUSD", "DAI", "TUSD", "FDUSD", "USDP", "GUSD", "FRAX", "LUSD",
+  "USTC", "EURS", "EURT", "AEUR", "SUSD", "CUSD", "AUSD", "USDD", "USDN",
+  "USDJ", "USDX", "USDT",   // USDTUSDT edge case
+]);
+
 // Category sets — baseAsset membership
 const LAYER1 = new Set(["BTC", "ETH", "SOL", "BNB", "ADA", "DOT", "AVAX", "ATOM", "NEAR", "TON", "ALGO", "TRX", "XRP", "LTC", "BCH", "XLM", "ETC", "ICP", "FIL", "HBAR"]);
 const DEFI = new Set(["UNI", "AAVE", "LINK", "CRV", "MKR", "COMP", "SUSHI", "BAL", "YFI", "SNX", "1INCH", "LDO", "DYDX", "GMX", "PENDLE", "JUP", "RAY", "ORCA", "CAKE", "REN"]);
@@ -59,15 +66,15 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "All Binance mirrors failed" }, { status: 503 });
     }
 
-    // Keep only USDT spot pairs, exclude leveraged tokens
-    const usdtPairs = (raw as BinanceTicker[]).filter(
-      (t) =>
-        t.symbol.endsWith("USDT") &&
-        !t.symbol.includes("DOWN") &&
-        !t.symbol.includes("UP") &&
-        !t.symbol.includes("BULL") &&
-        !t.symbol.includes("BEAR"),
-    );
+    // Keep only USDT spot pairs — exclude leveraged tokens and stablecoins
+    const usdtPairs = (raw as BinanceTicker[]).filter((t) => {
+      if (!t.symbol.endsWith("USDT")) return false;
+      if (t.symbol.includes("DOWN") || t.symbol.includes("UP")) return false;
+      if (t.symbol.includes("BULL") || t.symbol.includes("BEAR")) return false;
+      const base = t.symbol.slice(0, -4); // remove trailing "USDT"
+      if (STABLECOIN_BASES.has(base)) return false;
+      return true;
+    });
 
     // Sort by 24h USDT volume (quoteVolume)
     usdtPairs.sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume));

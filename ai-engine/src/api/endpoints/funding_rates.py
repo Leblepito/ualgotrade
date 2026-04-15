@@ -11,21 +11,23 @@ import ccxt.async_support as ccxt
 router = APIRouter(prefix="/api/v1/funding-rates", tags=["funding-rates"])
 
 # Exchange registry: name -> class
+# binanceusdm  = Binance USDT-M futures (separate from spot ccxt.binance)
+# krakenfutures = Kraken Futures (separate from spot ccxt.kraken)
 EXCHANGES: dict[str, Any] = {
-    "binance": ccxt.binance,
-    "bybit": ccxt.bybit,
-    "okx": ccxt.okx,
-    "kraken": ccxt.kraken,
-    "htx": ccxt.htx,          # formerly Huobi
-    "bitmex": ccxt.bitmex,
+    "binance": ccxt.binanceusdm,   # USDT-M perpetuals — spot ccxt.binance lacks fetch_funding_rate
+    "bybit":   ccxt.bybit,
+    "okx":     ccxt.okx,
+    "kraken":  ccxt.krakenfutures, # Kraken Futures — spot ccxt.kraken has no funding rates
+    "htx":     ccxt.htx,           # formerly Huobi
+    "bitmex":  ccxt.bitmex,
 }
 
 # Per-exchange symbol overrides — USDT perpetuals have different notation per exchange
 SYMBOL_MAP: dict[str, str] = {
-    "binance": "BTC/USDT:USDT",
-    "bybit":   "BTC/USDT:USDT",
+    "binance": "BTC/USDT:USDT",   # binanceusdm unified symbol
+    "bybit":   "BTC/USDT:USDT",   # linear perpetual
     "okx":     "BTC/USDT:USDT",
-    "kraken":  "BTC/USD:USD",     # Kraken futures notation
+    "kraken":  "BTC/USD:USD",     # Kraken Futures uses USD, not USDT
     "htx":     "BTC/USDT:USDT",
     "bitmex":  "BTC/USDT:USDT",
 }
@@ -37,20 +39,32 @@ _cache_time: float = 0.0
 
 async def _fetch_single(name: str, exchange_class: Any, symbol: str) -> dict:
     """Fetch funding rate from one exchange. Returns an error dict on failure."""
-    exc_symbol = SYMBOL_MAP.get(name, symbol)
+    primary = SYMBOL_MAP.get(name, symbol)
+    # Fallback variants to try if primary fails (different exchange notation)
+    fallbacks: list[str] = []
+    if primary == "BTC/USDT:USDT":
+        fallbacks = ["BTCUSDT", "BTC/USDT"]
+    elif primary == "BTC/USD:USD":
+        fallbacks = ["BTC/USD", "XBTUSD"]
+
     exchange = exchange_class({"enableRateLimit": True})
+    last_exc: str = ""
     try:
-        funding = await exchange.fetch_funding_rate(exc_symbol)
-        return {
-            "exchange": name,
-            "symbol": exc_symbol.split(":")[0],
-            "funding_rate": funding.get("fundingRate"),
-            "next_funding_rate": funding.get("nextFundingRate"),
-            "next_funding_time": funding.get("fundingDatetime"),
-            "mark_price": funding.get("markPrice"),
-        }
-    except Exception as exc:
-        return {"exchange": name, "error": str(exc)[:120]}
+        for sym in [primary] + fallbacks:
+            try:
+                funding = await exchange.fetch_funding_rate(sym)
+                return {
+                    "exchange": name,
+                    "symbol": sym.split(":")[0],
+                    "funding_rate": funding.get("fundingRate"),
+                    "next_funding_rate": funding.get("nextFundingRate"),
+                    "next_funding_time": funding.get("fundingDatetime"),
+                    "mark_price": funding.get("markPrice"),
+                }
+            except Exception as exc:
+                last_exc = str(exc)[:120]
+                continue
+        return {"exchange": name, "error": last_exc}
     finally:
         try:
             await exchange.close()
