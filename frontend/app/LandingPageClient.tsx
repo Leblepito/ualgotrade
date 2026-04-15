@@ -61,7 +61,7 @@ export function LandingPageClient() {
       <VideoShowcaseStrip />
 
       {/* Section divider */}
-      <div className="h-8 sm:h-14" />
+      <div className="h-12 sm:h-24" />
 
       {/* 2. Partner Logos */}
       <PartnerLogoBanner />
@@ -70,43 +70,43 @@ export function LandingPageClient() {
       <LiveStatsBanner />
 
       {/* Section divider */}
-      <div className="h-8 sm:h-14" />
+      <div className="h-12 sm:h-24" />
 
       {/* 4. Features */}
       <FeatureCards />
 
       {/* Section divider */}
-      <div className="h-8 sm:h-14" />
+      <div className="h-12 sm:h-24" />
 
       {/* 5. ROI Calculator */}
       <ROICalculator />
 
       {/* Section divider */}
-      <div className="h-8 sm:h-14" />
+      <div className="h-12 sm:h-24" />
 
       {/* 6. Comparison Table */}
       <ComparisonTable />
 
       {/* Section divider */}
-      <div className="h-8 sm:h-14" />
+      <div className="h-12 sm:h-24" />
 
       {/* 7. Dashboard Preview */}
       <DashboardPreview />
 
       {/* Section divider */}
-      <div className="h-8 sm:h-14" />
+      <div className="h-12 sm:h-24" />
 
       {/* 8. Video Testimonials */}
       <VideoTestimonials />
 
       {/* Section divider */}
-      <div className="h-8 sm:h-14" />
+      <div className="h-12 sm:h-24" />
 
       {/* 9. FAQ */}
       <FAQSection />
 
       {/* Section divider */}
-      <div className="h-8 sm:h-14" />
+      <div className="h-12 sm:h-24" />
 
       {/* 10. CTA Banner */}
       <CTABanner />

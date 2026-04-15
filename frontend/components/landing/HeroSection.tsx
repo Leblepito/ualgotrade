@@ -318,6 +318,10 @@ export function HeroSection() {
       {/* Keyframes defined in globals.css: hero-ticker-scroll, hero-gradient-x, cta-glow */}
 
       {/* Background layers */}
+      <div
+        className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.08)_0%,transparent_65%)] pointer-events-none z-0"
+        aria-hidden="true"
+      />
       <MeshGradient className="z-0" />
       <ParticleField />
 
@@ -363,25 +367,18 @@ export function HeroSection() {
         {/* Headline */}
         <h1
           className={`
-            font-display font-bold tracking-tight leading-[1.08]
-            text-4xl sm:text-5xl md:text-6xl lg:text-7xl
+            font-display font-extrabold tracking-tight leading-[1.08]
+            text-5xl sm:text-6xl lg:text-7xl
             max-w-4xl
             transition-all duration-700 delay-200
             ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}
           `}
         >
           <span className="text-white">Trade Smarter with </span>
-          <span
-            className="bg-clip-text text-transparent"
-            style={{
-              backgroundImage:
-                "linear-gradient(90deg, #ffffff, #00f0ff, #0080ff, #6366f1, #00f0ff, #ffffff)",
-              backgroundSize: "200% auto",
-              animation: "hero-gradient-x 4s ease infinite",
-            }}
-          >
-            AI-Powered Trading
+          <span className="bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-500 bg-clip-text text-transparent">
+            AI-Powered
           </span>
+          <span className="text-white"> Trading</span>
         </h1>
 
         {/* Subheadline */}
@@ -409,9 +406,9 @@ export function HeroSection() {
           <Link
             href="/auth"
             className="
-              group relative inline-flex items-center gap-2.5 px-9 py-4
+              group relative inline-flex items-center gap-2.5 px-8 py-4
               bg-gradient-to-r from-[#00f0ff] to-[#0080ff]
-              text-white font-bold text-base rounded-xl
+              text-white font-bold text-lg rounded-xl
               hover:brightness-110
               hover:shadow-[0_0_40px_rgba(0,240,255,0.28)]
               transition-all duration-300
@@ -427,9 +424,9 @@ export function HeroSection() {
           <a
             href="#live-stats"
             className="
-              inline-flex items-center gap-2.5 px-9 py-4
+              inline-flex items-center gap-2.5 px-8 py-4
               border border-white/[0.12] bg-white/[0.04]
-              text-slate-200 font-bold text-base rounded-xl
+              text-slate-200 font-bold text-lg rounded-xl
               hover:bg-white/[0.09] hover:border-white/[0.22]
               hover:shadow-[0_0_20px_rgba(255,255,255,0.05)]
               transition-all duration-300

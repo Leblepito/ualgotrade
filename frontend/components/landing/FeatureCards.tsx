@@ -81,7 +81,7 @@ function FeatureCard({ feature, delay }: { feature: Feature; delay: number }) {
 
   return (
     <ScrollReveal delay={delay}>
-      <div className="group relative flex flex-col gap-4 p-6 sm:p-7 rounded-2xl bg-white/[0.03] border border-white/[0.06] hover:border-white/[0.14] hover:-translate-y-1 transition-all duration-300 h-full">
+      <div className="group relative flex flex-col gap-4 p-6 sm:p-7 rounded-2xl bg-white/[0.03] border border-white/[0.06] hover:border-cyan-500/20 hover:-translate-y-1 transition-all duration-300 h-full">
         {/* Glow effect behind icon on hover */}
         <div
           className="absolute top-6 left-6 w-14 h-14 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 blur-2xl pointer-events-none"
