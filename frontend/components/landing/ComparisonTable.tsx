@@ -59,7 +59,7 @@ export function ComparisonTable() {
         </ScrollReveal>
 
         <ScrollReveal delay={100}>
-          <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] overflow-hidden">
+          <div className="rounded-2xl border border-white/5 bg-white/[0.03] overflow-hidden shadow-[0_0_60px_-12px_rgba(6,182,212,0.15)]">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px]">
                 <thead>

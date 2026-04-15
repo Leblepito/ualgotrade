@@ -1,11 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Navbar } from "@/components/layout/Navbar";
 const Footer = dynamic(() => import("@/components/Footer").then(m => m.Footer), { ssr: true });
 import { useI18n } from "@/lib/i18n/context";
+import { useScrollReveal } from "@/hooks/useScrollReveal";
+
+function Reveal({ children }: { children: ReactNode }) {
+  const { ref, isVisible } = useScrollReveal(0.08);
+  return (
+    <div ref={ref} className={`transition-all duration-700 ${isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}>
+      {children}
+    </div>
+  );
+}
 
 /* ── Landing components ── */
 import { HeroSection } from "@/components/landing/HeroSection";
@@ -73,43 +83,43 @@ export function LandingPageClient() {
       <div className="h-12 sm:h-24" />
 
       {/* 4. Features */}
-      <FeatureCards />
+      <Reveal><FeatureCards /></Reveal>
 
       {/* Section divider */}
       <div className="h-12 sm:h-24" />
 
       {/* 5. ROI Calculator */}
-      <ROICalculator />
+      <Reveal><ROICalculator /></Reveal>
 
       {/* Section divider */}
       <div className="h-12 sm:h-24" />
 
       {/* 6. Comparison Table */}
-      <ComparisonTable />
+      <Reveal><ComparisonTable /></Reveal>
 
       {/* Section divider */}
       <div className="h-12 sm:h-24" />
 
       {/* 7. Dashboard Preview */}
-      <DashboardPreview />
+      <Reveal><DashboardPreview /></Reveal>
 
       {/* Section divider */}
       <div className="h-12 sm:h-24" />
 
       {/* 8. Video Testimonials */}
-      <VideoTestimonials />
+      <Reveal><VideoTestimonials /></Reveal>
 
       {/* Section divider */}
       <div className="h-12 sm:h-24" />
 
       {/* 9. FAQ */}
-      <FAQSection />
+      <Reveal><FAQSection /></Reveal>
 
       {/* Section divider */}
       <div className="h-12 sm:h-24" />
 
       {/* 10. CTA Banner */}
-      <CTABanner />
+      <Reveal><CTABanner /></Reveal>
 
       {/* 12. Risk Disclaimer (after CTA — avoids dampening conversion) */}
       <RiskDisclaimer />

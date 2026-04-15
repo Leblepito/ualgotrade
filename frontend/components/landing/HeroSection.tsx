@@ -41,11 +41,6 @@ const BADGES = [
   { icon: Lock, label: "256-bit Encrypted", delay: 1000 },
 ];
 
-const SOCIAL_PROOF = [
-  { numValue: 2400, suffix: "+", label: "Active Traders", color: "text-[#00f0ff]" },
-  { numValue: 15, suffix: "K+", label: "AI Strategies", color: "text-[#a855f7]" },
-  { numValue: 50, suffix: "K+", label: "Backtests Run", color: "text-[#00ff88]" },
-];
 
 /* ─── Particle dot field (canvas-based) ──────────────── */
 function ParticleField() {
@@ -228,79 +223,6 @@ function FloatingBadge({
   );
 }
 
-/* ─── Animated hero stat counter ────────────────────── */
-function AnimatedHeroStat({
-  numValue,
-  suffix,
-  color,
-  mounted,
-  delay = 0,
-}: {
-  numValue: number;
-  suffix: string;
-  color: string;
-  mounted: boolean;
-  delay?: number;
-}) {
-  const [count, setCount] = useState(0);
-  const animated = useRef(false);
-
-  useEffect(() => {
-    if (!mounted || animated.current) return;
-    const timer = setTimeout(() => {
-      animated.current = true;
-      const start = performance.now();
-      const duration = 2200;
-      const step = (now: number) => {
-        const p = Math.min((now - start) / duration, 1);
-        const eased = 1 - Math.pow(1 - p, 3);
-        setCount(eased * numValue);
-        if (p < 1) requestAnimationFrame(step);
-        else setCount(numValue);
-      };
-      requestAnimationFrame(step);
-    }, delay);
-    return () => clearTimeout(timer);
-  }, [mounted, numValue, delay]);
-
-  const display = numValue >= 100
-    ? Math.floor(count).toLocaleString()
-    : count.toFixed(0);
-
-  return (
-    <span className={`text-2xl sm:text-3xl font-mono-nums font-bold ${color}`}>
-      {display}{suffix}
-    </span>
-  );
-}
-
-/* ─── Social proof strip ────────────────────────────── */
-function SocialProofStrip({ mounted }: { mounted: boolean }) {
-  return (
-    <div
-      className={`
-        mt-12 flex flex-wrap items-center justify-center gap-10 sm:gap-16
-        transition-all duration-700 delay-[600ms]
-        ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"}
-      `}
-    >
-      {SOCIAL_PROOF.map((item, i) => (
-        <div key={item.label} className="flex flex-col items-center gap-1.5">
-          <AnimatedHeroStat
-            numValue={item.numValue}
-            suffix={item.suffix}
-            color={item.color}
-            mounted={mounted}
-            delay={600 + i * 200}
-          />
-          <span className="text-[11px] text-slate-500 uppercase tracking-widest font-medium">
-            {item.label}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /* ═══════════════════════════════════════════════════════
    HeroSection — dramatic, full-viewport landing hero
@@ -322,6 +244,24 @@ export function HeroSection() {
         className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.08)_0%,transparent_65%)] pointer-events-none z-0"
         aria-hidden="true"
       />
+
+      {/* Animated gradient orbs */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none z-0" aria-hidden="true">
+        <div className="absolute -top-40 -right-40 w-[600px] h-[600px] rounded-full bg-cyan-500/5 blur-[120px] animate-pulse" />
+        <div className="absolute -bottom-40 -left-40 w-[500px] h-[500px] rounded-full bg-blue-500/5 blur-[120px] animate-pulse" style={{ animationDelay: "2s" }} />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] rounded-full bg-purple-500/[0.03] blur-[160px]" />
+      </div>
+
+      {/* Subtle grid pattern */}
+      <div
+        className="absolute inset-0 pointer-events-none z-0"
+        style={{
+          backgroundImage: "linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)",
+          backgroundSize: "64px 64px",
+        }}
+        aria-hidden="true"
+      />
+
       <MeshGradient className="z-0" />
       <ParticleField />
 
@@ -452,8 +392,26 @@ export function HeroSection() {
           </div>
         </ScrollReveal>
 
-        {/* Social proof numbers */}
-        <SocialProofStrip mounted={mounted} />
+        {/* Stat bar */}
+        <div
+          className={`
+            mt-16 grid grid-cols-2 sm:grid-cols-4 gap-6 max-w-3xl mx-auto
+            transition-all duration-700 delay-[700ms]
+            ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"}
+          `}
+        >
+          {[
+            { label: "Signals Generated", value: "50,000+" },
+            { label: "Backtests Run", value: "10,000+" },
+            { label: "Active Traders", value: "2,500+" },
+            { label: "Avg Win Rate", value: "73.2%" },
+          ].map((stat) => (
+            <div key={stat.label} className="text-center">
+              <div className="text-2xl sm:text-3xl font-bold text-white font-display">{stat.value}</div>
+              <div className="text-xs text-slate-500 mt-1 uppercase tracking-wider">{stat.label}</div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Ticker strip anchored to bottom */}

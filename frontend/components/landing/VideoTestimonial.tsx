@@ -64,7 +64,7 @@ function VideoCard({ testimonial }: { testimonial: VideoTestimonialProps }) {
   }, [name, rating]);
 
   return (
-    <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] overflow-hidden group hover:border-white/[0.12] transition-all duration-300">
+    <div className="relative rounded-2xl border border-white/5 bg-slate-900/40 overflow-hidden group hover:border-white/[0.12] transition-all duration-300 shadow-[0_0_30px_-8px_rgba(0,0,0,0.5)]" style={{ background: "linear-gradient(180deg, rgba(15,20,40,0.8) 0%, rgba(5,10,20,0.95) 100%)" }}>
       {/* Thumbnail / Video */}
       <div className="relative aspect-video cursor-pointer" onClick={() => setPlaying(!playing)}>
         <PexelsImage
