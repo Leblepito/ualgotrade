@@ -73,6 +73,16 @@
         ]
     },
     "hooks": {
+        "SessionStart": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "bash .claude/hooks/supervisor-startup.sh"
+                    }
+                ]
+            }
+        ],
         "PreToolUse": [
             {
                 "matcher": "Bash",
@@ -91,6 +101,35 @@
                     {
                         "type": "command",
                         "command": "echo \"[HOOK] Dosya degisikligi: $CLAUDE_TOOL_INPUT\" >> /tmp/u2algo-hooks.log 2>&1 || true"
+                    }
+                ]
+            },
+            {
+                "matcher": ".*",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "bash .claude/hooks/cowork-bridge-hook.sh"
+                    }
+                ]
+            }
+        ],
+        "SubagentStart": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "bash .claude/hooks/cowork-bridge-hook.sh"
+                    }
+                ]
+            }
+        ],
+        "SubagentStop": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "bash .claude/hooks/cowork-bridge-hook.sh"
                     }
                 ]
             }
