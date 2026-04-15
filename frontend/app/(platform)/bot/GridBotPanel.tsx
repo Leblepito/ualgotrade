@@ -1,8 +1,16 @@
 "use client";
 
-import { useState, useCallback } from "react";
-import { postApi } from "@/lib/fetcher";
+import { useState, useCallback, useEffect } from "react";
+import { postApi, fetcher } from "@/lib/fetcher";
 import { cn } from "@/lib/cn";
+
+/** Convert Binance symbol (BTCUSDT) → CCXT perpetual futures symbol (BTC/USDT:USDT) */
+function toCCXTSymbol(sym: string): string {
+  const isUSDT = sym.endsWith("USDT");
+  const base = sym.replace(/USDT$|BUSD$/, "");
+  const quote = isUSDT ? "USDT" : "BUSD";
+  return `${base}/${quote}:${quote}`;
+}
 
 const SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT", "ADAUSDT", "AVAXUSDT"];
 
@@ -68,6 +76,24 @@ export function GridBotPanel() {
   const [calcResult, setCalcResult] = useState<CalcResult | null>(null);
   const [botState, setBotState] = useState<BotState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [livePrice, setLivePrice] = useState<number | null>(null);
+
+  // Poll live testnet price from Binance proxy
+  useEffect(() => {
+    let cancelled = false;
+    const fetchPrice = async () => {
+      try {
+        const data = await fetcher<{ price?: string; lastPrice?: string }>(
+          `/api/binance?action=price&symbol=${symbol}`
+        );
+        const p = parseFloat(data.price ?? data.lastPrice ?? "0");
+        if (!cancelled && p > 0) setLivePrice(p);
+      } catch { /* silent */ }
+    };
+    fetchPrice();
+    const id = setInterval(fetchPrice, 5000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [symbol]);
 
   const buildPayload = useCallback(() => ({
     symbol,
@@ -100,34 +126,79 @@ export function GridBotPanel() {
   }, [buildPayload, lowerPrice, upperPrice, investment]);
 
   const handleStart = useCallback(async () => {
+    // Validate inputs before sending
+    const lower = parseFloat(lowerPrice);
+    const upper = parseFloat(upperPrice);
+    const inv = parseFloat(investment);
+    if (!lower || !upper || !inv || upper <= lower) {
+      setError("Geçerli fiyat aralığı ve yatırım miktarı girin (upper > lower).");
+      return;
+    }
+
     setError(null);
     setStartLoading(true);
     try {
-      const data = await postApi<{ bot_id: string; status: string; is_paper: boolean }>(
-        "/api/grid-bot?action=start",
-        buildPayload()
-      );
-      setBotState({
-        bot_id: data.bot_id,
-        status: data.status,
-        is_paper: data.is_paper,
-        total_pnl: 0,
-        triggered_count: 0,
-        orders_placed: 0,
-        uptime_seconds: 0,
-      });
+      if (!isPaper) {
+        // Live mode: route to grid-bot-live (Binance Testnet via CCXT)
+        const payload = {
+          symbol: toCCXTSymbol(symbol),
+          lower_price: lower,
+          upper_price: upper,
+          grid_count: gridCount,
+          total_investment: inv,
+          leverage,
+        };
+        const data = await postApi<{
+          bot_id?: string; symbol: string; current_price?: number;
+          placed_buy_orders?: number; placed_sell_orders?: number;
+          total_orders?: number; is_testnet?: boolean;
+        }>("/api/grid-bot-live?action=start", payload);
+        setBotState({
+          bot_id: data.bot_id ?? `live-${symbol}-${Date.now()}`,
+          status: "running",
+          is_paper: false,
+          total_pnl: 0,
+          triggered_count: 0,
+          orders_placed: data.total_orders ?? 0,
+          uptime_seconds: 0,
+        });
+      } else {
+        // Paper mode: simulation (no real orders)
+        const data = await postApi<{ bot_id: string; status: string; is_paper: boolean }>(
+          "/api/grid-bot?action=start",
+          buildPayload()
+        );
+        setBotState({
+          bot_id: data.bot_id,
+          status: data.status,
+          is_paper: data.is_paper,
+          total_pnl: 0,
+          triggered_count: 0,
+          orders_placed: 0,
+          uptime_seconds: 0,
+        });
+      }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Bot başlatılamadı");
+      const msg = e instanceof Error ? e.message : "Bot başlatılamadı";
+      // Friendly error for missing API keys
+      const detail = msg.includes("BINANCE_TRADE_API_KEY") || msg.includes("not set")
+        ? "Testnet API anahtarları yapılandırılmamış. Railway → AI Engine → BINANCE_TRADE_API_KEY ayarlayın."
+        : msg;
+      setError(detail);
     } finally {
       setStartLoading(false);
     }
-  }, [buildPayload]);
+  }, [buildPayload, isPaper, symbol, lowerPrice, upperPrice, gridCount, investment, leverage]);
 
   const handleStop = useCallback(async () => {
     if (!botState) return;
     setStartLoading(true);
     try {
-      await postApi("/api/grid-bot?action=stop", { bot_id: botState.bot_id });
+      if (!botState.is_paper) {
+        await postApi("/api/grid-bot-live?action=stop", {});
+      } else {
+        await postApi("/api/grid-bot?action=stop", { bot_id: botState.bot_id });
+      }
       setBotState(null);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Bot durdurulamadı");
@@ -149,17 +220,27 @@ export function GridBotPanel() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {livePrice !== null && (
+            <span className="text-[10px] text-slate-300 font-mono-nums bg-white/[0.03] border border-white/[0.06] rounded px-2 py-0.5">
+              {symbol.replace("USDT", "")} <span className="text-cyan-400 font-bold">${livePrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            </span>
+          )}
           {isRunning && (
             <span className="flex items-center gap-1.5 text-[10px] text-emerald-400 font-bold">
               <span className="relative flex h-2 w-2">
-                <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-40" />
+                <span className="absolute inset-0 rounded-full bg-emerald-400" style={{ animation: "orb-pulse 1.5s ease-in-out infinite" }} />
                 <span className="relative inline-block w-2 h-2 rounded-full bg-emerald-400" />
               </span>
               CALISIYOR
             </span>
           )}
-          <span className="text-[9px] px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-bold uppercase">
-            {isPaper ? "PAPER" : "LIVE"}
+          <span className={cn(
+            "text-[9px] px-2 py-0.5 rounded border font-bold uppercase",
+            isPaper
+              ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/20"
+              : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+          )}>
+            {isPaper ? "PAPER" : "TESTNET LIVE"}
           </span>
         </div>
       </div>
