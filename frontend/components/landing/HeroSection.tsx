@@ -241,15 +241,16 @@ export function HeroSection() {
 
       {/* Background layers */}
       <div
-        className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.08)_0%,transparent_65%)] pointer-events-none z-0"
+        className="absolute inset-0 pointer-events-none z-0"
         aria-hidden="true"
+        style={{ background: "radial-gradient(circle at center, rgba(6,182,212,0.08) 0%, transparent 65%)" }}
       />
 
       {/* Animated gradient orbs */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-0" aria-hidden="true">
-        <div className="absolute -top-40 -right-40 w-[600px] h-[600px] rounded-full bg-cyan-500/5 blur-[120px] animate-pulse" />
-        <div className="absolute -bottom-40 -left-40 w-[500px] h-[500px] rounded-full bg-blue-500/5 blur-[120px] animate-pulse" style={{ animationDelay: "2s" }} />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] rounded-full bg-purple-500/[0.03] blur-[160px]" />
+        <div style={{ position: "absolute", top: "-10rem", right: "-10rem", width: "600px", height: "600px", borderRadius: "9999px", background: "rgba(6,182,212,0.05)", filter: "blur(120px)", animation: "orb-pulse 4s ease-in-out infinite" }} />
+        <div style={{ position: "absolute", bottom: "-10rem", left: "-10rem", width: "500px", height: "500px", borderRadius: "9999px", background: "rgba(59,130,246,0.05)", filter: "blur(120px)", animation: "orb-pulse 4s ease-in-out infinite", animationDelay: "2s" }} />
+        <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: "800px", height: "800px", borderRadius: "9999px", background: "rgba(168,85,247,0.03)", filter: "blur(160px)" }} />
       </div>
 
       {/* Subtle grid pattern */}
