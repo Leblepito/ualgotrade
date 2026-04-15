@@ -79,13 +79,31 @@ class SignalEngine:
         for bot in bots:
             bot_id: str = str(bot.get("id", "unknown"))
             symbol: str = bot.get("symbol", "BTCUSDT")
-            strategy_code: str | None = bot.get("strategy_code")
+            strategy_id: str | None = str(bot.get("strategy_id")) if bot.get("strategy_id") else None
+
+            # Load the generated Python code from the strategies table
+            strategy_code: str | None = None
+            if strategy_id:
+                try:
+                    row = await db_pool.fetchrow(
+                        "SELECT generated_python FROM strategies WHERE id = $1",
+                        strategy_id,
+                    )
+                    strategy_code = row["generated_python"] if row else None
+                except Exception as exc:
+                    logger.warning(
+                        "signal_engine.strategy_code_lookup_error",
+                        bot_id=bot_id,
+                        strategy_id=strategy_id,
+                        error=str(exc),
+                    )
 
             if not strategy_code:
                 logger.warning(
                     "signal_engine.no_strategy_code",
                     bot_id=bot_id,
                     symbol=symbol,
+                    strategy_id=strategy_id,
                 )
                 continue
 
@@ -214,7 +232,7 @@ class SignalEngine:
         """
         try:
             rows = await db_pool.fetch(
-                """SELECT id, symbol, timeframe, strategy_code, strategy_id,
+                """SELECT id, symbol, timeframe, strategy_id,
                           config, user_id
                    FROM trading_bots
                    WHERE status = 'running'
