@@ -52,6 +52,7 @@ class GridBotState:
     total_pnl_pct: float = 0.0
     current_price: float = 0.0
     orders_placed: int = 0
+    last_triggered_at: float = 0.0  # cooldown: prevents same level firing every tick
 
 
 # In-memory registry: bot_id -> GridBotState
@@ -216,13 +217,26 @@ class GridBotService:
             logger.warning("grid_bot_price_update_failed", bot_id=bot_id, error=str(exc))
 
 
+_GRID_TRIGGER_COOLDOWN_S = 60  # seconds between fills for the same grid level
+
+
 def _simulate_paper_fill(state: GridBotState, current_price: float) -> None:
-    """Simulate grid trigger when price crosses a grid level (paper mode)."""
+    """Simulate grid trigger when price crosses a grid level (paper mode).
+
+    Cooldown guard: a fill can only occur once per _GRID_TRIGGER_COOLDOWN_S seconds
+    to prevent the same level from triggering on every rapid price-update tick.
+    """
     if not state.config.is_paper or not state.grid_levels:
         return
 
+    now = time.time()
+    if now - state.last_triggered_at < _GRID_TRIGGER_COOLDOWN_S:
+        return  # cooldown: skip until enough time has passed
+
     # Find crossed levels (simplistic: check if current_price is near any level ±0.1%)
     for level in state.grid_levels:
+        if level.price <= 0:
+            continue
         distance_pct = abs(current_price - level.price) / level.price * 100
         if distance_pct < 0.1:   # within 0.1% of a grid level
             # Simulate fill: earn grid_spacing profit
@@ -232,6 +246,7 @@ def _simulate_paper_fill(state: GridBotState, current_price: float) -> None:
             state.total_pnl += profit
             state.triggered_count += 1
             state.orders_placed += 2  # buy + sell
+            state.last_triggered_at = now
             if state.config.total_investment > 0:
                 state.total_pnl_pct = state.total_pnl / state.config.total_investment * 100
             break  # one trigger per price check

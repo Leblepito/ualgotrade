@@ -536,14 +536,13 @@ def calculate_indicator_metrics(
         mean_r = returns[0] if returns else 0.0
         sharpe = 0.0
 
-    # Sortino
-    neg_returns = [r for r in returns if r < 0]
-    if len(neg_returns) > 1:
-        import statistics as _st
-        ds = _st.stdev(neg_returns)
-        sortino = (mean_r / ds * math.sqrt(252)) if ds > 0 else 0.0
+    # Sortino — canonical downside deviation vs target=0
+    if returns:
+        _ds_sq = sum(min(r, 0.0) ** 2 for r in returns) / len(returns)
+        _ds = math.sqrt(_ds_sq) if _ds_sq > 0 else 0.0
+        sortino = (mean_r / _ds * math.sqrt(252)) if _ds > 0 else 0.0
     else:
-        sortino = sharpe
+        sortino = 0.0
 
     # Max drawdown
     max_dd = 0.0

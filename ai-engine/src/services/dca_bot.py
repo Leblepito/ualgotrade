@@ -54,6 +54,7 @@ class DCABotState:
     status: str = "stopped"
     started_at: Optional[float] = None
     last_buy_time: float = 0.0
+    last_safety_time: float = 0.0     # cooldown: prevents safety orders firing every tick
     entries: list[DCAEntry] = field(default_factory=list)
     safety_order_count: int = 0
     total_invested: float = 0.0
@@ -192,12 +193,16 @@ def _evaluate_dca_triggers(state: DCABotState, current_price: float) -> None:
         state.last_buy_time = now
 
     # Safety order: price dropped below average entry by deviation_threshold%
+    # Cooldown: at least one full interval must pass between safety orders to prevent
+    # rapid exhaustion of max_safety_orders when update_price() is called frequently.
     elif (
         state.average_entry_price > 0
         and state.safety_order_count < state.config.max_safety_orders
         and current_price < state.average_entry_price * (1 - state.config.deviation_threshold / 100)
+        and now - state.last_safety_time >= interval_sec
     ):
         _execute_paper_buy(state, current_price, is_safety=True)
+        state.last_safety_time = now
 
 
 def _execute_paper_buy(state: DCABotState, price: float, is_safety: bool) -> None:

@@ -476,14 +476,14 @@ def _calculate_metrics(
         mean_r = returns[0] if returns else 0.0
         sharpe = 0.0
 
-    # Sortino ratio (downside deviation only)
-    negative_returns = [r for r in returns if r < 0]
-    if len(negative_returns) > 1:
-        import statistics as _stats
-        downside_std = _stats.stdev(negative_returns)
-        sortino = (mean_r / downside_std * math.sqrt(252)) if downside_std > 0 else 0.0
+    # Sortino ratio — canonical downside deviation vs target=0
+    # downside_dev = sqrt(mean(min(r, 0)^2)) across ALL returns
+    if returns:
+        downside_sq = sum(min(r, 0.0) ** 2 for r in returns) / len(returns)
+        downside_dev = math.sqrt(downside_sq) if downside_sq > 0 else 0.0
+        sortino = (mean_r / downside_dev * math.sqrt(252)) if downside_dev > 0 else 0.0
     else:
-        sortino = sharpe  # No downside returns = same as Sharpe
+        sortino = 0.0
 
     # Max drawdown
     max_dd = 0.0
