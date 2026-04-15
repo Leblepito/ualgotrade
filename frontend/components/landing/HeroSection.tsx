@@ -10,9 +10,6 @@ import {
   Lock,
   TrendingUp,
   TrendingDown,
-  Users,
-  BarChart3,
-  Brain,
 } from "lucide-react";
 import { MeshGradient } from "@/components/shared/MeshGradient";
 import { ScrollReveal } from "@/components/shared/ScrollReveal";
@@ -45,9 +42,9 @@ const BADGES = [
 ];
 
 const SOCIAL_PROOF = [
-  { icon: Users, value: "2,400+", label: "Active Traders", color: "text-[#00f0ff]" },
-  { icon: Brain, value: "15K+", label: "AI Strategies", color: "text-[#a855f7]" },
-  { icon: BarChart3, value: "50K+", label: "Backtests Run", color: "text-[#00ff88]" },
+  { numValue: 2400, suffix: "+", label: "Active Traders", color: "text-[#00f0ff]" },
+  { numValue: 15, suffix: "K+", label: "AI Strategies", color: "text-[#a855f7]" },
+  { numValue: 50, suffix: "K+", label: "Backtests Run", color: "text-[#00ff88]" },
 ];
 
 /* ─── Particle dot field (canvas-based) ──────────────── */
@@ -231,32 +228,76 @@ function FloatingBadge({
   );
 }
 
+/* ─── Animated hero stat counter ────────────────────── */
+function AnimatedHeroStat({
+  numValue,
+  suffix,
+  color,
+  mounted,
+  delay = 0,
+}: {
+  numValue: number;
+  suffix: string;
+  color: string;
+  mounted: boolean;
+  delay?: number;
+}) {
+  const [count, setCount] = useState(0);
+  const animated = useRef(false);
+
+  useEffect(() => {
+    if (!mounted || animated.current) return;
+    const timer = setTimeout(() => {
+      animated.current = true;
+      const start = performance.now();
+      const duration = 2200;
+      const step = (now: number) => {
+        const p = Math.min((now - start) / duration, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        setCount(eased * numValue);
+        if (p < 1) requestAnimationFrame(step);
+        else setCount(numValue);
+      };
+      requestAnimationFrame(step);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [mounted, numValue, delay]);
+
+  const display = numValue >= 100
+    ? Math.floor(count).toLocaleString()
+    : count.toFixed(0);
+
+  return (
+    <span className={`text-2xl sm:text-3xl font-mono-nums font-bold ${color}`}>
+      {display}{suffix}
+    </span>
+  );
+}
+
 /* ─── Social proof strip ────────────────────────────── */
 function SocialProofStrip({ mounted }: { mounted: boolean }) {
   return (
     <div
       className={`
-        mt-10 flex flex-wrap items-center justify-center gap-6 sm:gap-10
+        mt-12 flex flex-wrap items-center justify-center gap-10 sm:gap-16
         transition-all duration-700 delay-[600ms]
         ${mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"}
       `}
     >
-      {SOCIAL_PROOF.map((item) => {
-        const Icon = item.icon;
-        return (
-          <div key={item.label} className="flex items-center gap-2.5">
-            <Icon className={`w-4 h-4 ${item.color} opacity-70`} strokeWidth={1.5} />
-            <div className="flex flex-col">
-              <span className={`text-lg sm:text-xl font-bold font-mono-nums ${item.color}`}>
-                {item.value}
-              </span>
-              <span className="text-[10px] text-slate-500 uppercase tracking-wider">
-                {item.label}
-              </span>
-            </div>
-          </div>
-        );
-      })}
+      {SOCIAL_PROOF.map((item, i) => (
+        <div key={item.label} className="flex flex-col items-center gap-1.5">
+          <AnimatedHeroStat
+            numValue={item.numValue}
+            suffix={item.suffix}
+            color={item.color}
+            mounted={mounted}
+            delay={600 + i * 200}
+          />
+          <span className="text-[11px] text-slate-500 uppercase tracking-widest font-medium">
+            {item.label}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -280,13 +321,22 @@ export function HeroSection() {
       <MeshGradient className="z-0" />
       <ParticleField />
 
-      {/* Radial glow behind headline */}
+      {/* Radial glow behind headline — cyan primary */}
       <div
-        className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[600px] pointer-events-none z-0"
+        className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1100px] h-[900px] pointer-events-none z-0"
         aria-hidden="true"
         style={{
           background:
-            "radial-gradient(ellipse at center, rgba(0,240,255,0.08) 0%, transparent 70%)",
+            "radial-gradient(ellipse at center, rgba(0,240,255,0.13) 0%, rgba(0,128,255,0.06) 40%, transparent 70%)",
+        }}
+      />
+      {/* Radial glow — purple accent, offset right */}
+      <div
+        className="absolute top-1/2 left-[60%] -translate-x-1/2 -translate-y-1/2 w-[700px] h-[500px] pointer-events-none z-0"
+        aria-hidden="true"
+        style={{
+          background:
+            "radial-gradient(ellipse at center, rgba(99,102,241,0.07) 0%, transparent 65%)",
         }}
       />
 
@@ -359,32 +409,34 @@ export function HeroSection() {
           <Link
             href="/auth"
             className="
-              group relative inline-flex items-center gap-2 px-7 py-3.5
+              group relative inline-flex items-center gap-2.5 px-9 py-4
               bg-gradient-to-r from-[#00f0ff] to-[#0080ff]
-              text-white font-semibold text-sm rounded-xl
+              text-white font-bold text-base rounded-xl
               hover:brightness-110
+              hover:shadow-[0_0_40px_rgba(0,240,255,0.28)]
               transition-all duration-300
               active:scale-[0.97]
               animate-cta-glow
             "
           >
             Start Free Demo
-            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+            <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
           </Link>
 
           {/* Ghost / outline CTA — scrolls to live stats */}
           <a
             href="#live-stats"
             className="
-              inline-flex items-center gap-2 px-7 py-3.5
-              border border-white/[0.1] bg-white/[0.04]
-              text-slate-200 font-semibold text-sm rounded-xl
-              hover:bg-white/[0.08] hover:border-white/[0.15]
+              inline-flex items-center gap-2.5 px-9 py-4
+              border border-white/[0.12] bg-white/[0.04]
+              text-slate-200 font-bold text-base rounded-xl
+              hover:bg-white/[0.09] hover:border-white/[0.22]
+              hover:shadow-[0_0_20px_rgba(255,255,255,0.05)]
               transition-all duration-300
               active:scale-[0.97]
             "
           >
-            <Play className="w-4 h-4" />
+            <Play className="w-4.5 h-4.5" />
             See Live Results
           </a>
         </div>

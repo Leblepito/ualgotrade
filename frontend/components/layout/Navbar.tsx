@@ -246,6 +246,7 @@ export const Navbar = () => {
                             { href: "/backtest", label: t("nav_backtest") },
                             { href: "/strategies", label: t("nav_strategies") },
                             { href: "/signals", label: t("nav_signals") },
+                            { href: "/news", label: "News" },
                             { href: "/showcase", label: "Showcase" },
                             { href: "/gallery", label: "Gallery" },
                             { href: "/pricing", label: t("nav_pricing") },
@@ -443,6 +444,9 @@ export const Navbar = () => {
                                 </Link>
                                 <Link href="/signals" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
                                     {t("nav_signals")}
+                                </Link>
+                                <Link href="/news" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold rounded-lg transition-all font-display nav-link-default">
+                                    News
                                 </Link>
                                 {user?.isAdmin && (
                                     <Link href="/bot" onClick={() => setMobileMenuOpen(false)} className="block px-4 py-3 text-sm font-bold text-[#00ff88] hover:text-white hover:bg-[#00ff88]/10 rounded-lg transition-all font-display">

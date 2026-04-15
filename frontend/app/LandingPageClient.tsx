@@ -60,29 +60,53 @@ export function LandingPageClient() {
       {/* 1.6 Video Showcase Strip */}
       <VideoShowcaseStrip />
 
+      {/* Section divider */}
+      <div className="h-8 sm:h-14" />
+
       {/* 2. Partner Logos */}
       <PartnerLogoBanner />
 
       {/* 3. Live Stats */}
       <LiveStatsBanner />
 
+      {/* Section divider */}
+      <div className="h-8 sm:h-14" />
+
       {/* 4. Features */}
       <FeatureCards />
+
+      {/* Section divider */}
+      <div className="h-8 sm:h-14" />
 
       {/* 5. ROI Calculator */}
       <ROICalculator />
 
+      {/* Section divider */}
+      <div className="h-8 sm:h-14" />
+
       {/* 6. Comparison Table */}
       <ComparisonTable />
+
+      {/* Section divider */}
+      <div className="h-8 sm:h-14" />
 
       {/* 7. Dashboard Preview */}
       <DashboardPreview />
 
+      {/* Section divider */}
+      <div className="h-8 sm:h-14" />
+
       {/* 8. Video Testimonials */}
       <VideoTestimonials />
 
+      {/* Section divider */}
+      <div className="h-8 sm:h-14" />
+
       {/* 9. FAQ */}
       <FAQSection />
+
+      {/* Section divider */}
+      <div className="h-8 sm:h-14" />
 
       {/* 10. CTA Banner */}
       <CTABanner />
