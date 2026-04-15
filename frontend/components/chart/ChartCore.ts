@@ -118,7 +118,9 @@ export function mapCandles(candles: CandleDto[]): MappedCandle[] {
 }
 
 /**
- * Fetches candle data from the API for a given symbol and interval.
+ * Fetches candle data from the Binance REST proxy.
+ * Uses multi-mirror fallback with geo-block handling.
+ * Returns CandleDto[] with `time` in unix seconds.
  */
 export async function fetchCandles(
   symbol: string,
@@ -127,9 +129,9 @@ export async function fetchCandles(
   signal: AbortSignal,
   endTimeMs?: number,
 ): Promise<CandleDto[]> {
-  let url = `/api/MarketData/${symbol}?interval=${encodeURIComponent(interval)}&limit=${limit}`;
+  let url = `/api/binance?action=klines&symbol=${symbol}&interval=${encodeURIComponent(interval)}&limit=${limit}`;
   if (endTimeMs !== undefined) {
-    url += `&endTimeMs=${endTimeMs}`;
+    url += `&endTime=${endTimeMs}`;
   }
   return fetcher<CandleDto[]>(url, { signal });
 }

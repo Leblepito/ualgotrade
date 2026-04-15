@@ -94,9 +94,11 @@ export async function GET(request: NextRequest) {
         if (!data) {
           return NextResponse.json({ error: "All Binance mirrors failed" }, { status: 503 });
         }
-        // Transform kline array to objects
+        // Transform kline array to objects.
+        // 'time' (unix seconds) added for ChartCore / useBinanceKline compatibility.
         const candles = (data as unknown[][]).map((k: unknown[]) => ({
           openTime: k[0],
+          time: Math.floor((k[0] as number) / 1000),
           open: parseFloat(k[1] as string),
           high: parseFloat(k[2] as string),
           low: parseFloat(k[3] as string),
