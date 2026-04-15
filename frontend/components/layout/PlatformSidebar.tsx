@@ -17,6 +17,7 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  Globe,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { href: "/trading", icon: Zap, label: "Trading Hub" },
   { href: "/bot", icon: Bot, label: "Bot" },
   { href: "/signals", icon: Radio, label: "Signals" },
+  { href: "/markets", icon: Globe, label: "Markets" },
   { href: "/backtest", icon: BarChart3, label: "Backtest" },
   { href: "/performance", icon: TrendingUp, label: "Performance" },
   { href: "/indicators", icon: Activity, label: "Indicators" },
