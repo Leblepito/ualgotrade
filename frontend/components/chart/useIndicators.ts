@@ -74,7 +74,7 @@ export function useIndicators(
           { signal }
         ).then((data) => {
           if (!onCancelled()) srRef.current = data;
-        }).catch((e) => { console.warn("[SR] Fetch failed:", e); })
+        }).catch((e) => { if (signal.aborted) return; console.warn("[SR] Fetch failed:", e); })
       );
     }
 
@@ -88,7 +88,7 @@ export function useIndicators(
           { signal }
         ).then((data) => {
           if (!onCancelled()) msRef.current = data;
-        }).catch((e) => { console.warn("[MS] Fetch failed:", e); })
+        }).catch((e) => { if (signal.aborted) return; console.warn("[MS] Fetch failed:", e); })
       );
     }
 
@@ -108,7 +108,7 @@ export function useIndicators(
           if (!onCancelled()) {
             ewRef.current = data;
           }
-        }).catch((e) => { console.warn("[EW] Fetch failed:", e); })
+        }).catch((e) => { if (signal.aborted) return; console.warn("[EW] Fetch failed:", e); })
       );
     }
 

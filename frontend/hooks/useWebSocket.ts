@@ -33,19 +33,40 @@ function getBackoffDelay(attempt: number, baseDelay: number, maxDelay: number): 
   return Math.min(delay, maxDelay);
 }
 
+// In production, only connect if NEXT_PUBLIC_WS_URL is explicitly configured.
+// Falling back to window.location.host would point to the frontend service, which
+// does not host the WebSocket endpoint — this causes browser connection errors.
+// In development, fall back to localhost so devs don't need to configure anything
+// for local runs (they still see a warn if they forget to set NEXT_PUBLIC_WS_URL).
+const _isLocalDev =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
 const WS_BASE =
   typeof window !== "undefined"
     ? (process.env.NEXT_PUBLIC_WS_URL ||
-        (window.location.protocol === "https:" ? "wss://" : "ws://") +
-          (process.env.NEXT_PUBLIC_API_HOST || window.location.host))
+        (_isLocalDev
+          ? (window.location.protocol === "https:" ? "wss://" : "ws://") +
+              (process.env.NEXT_PUBLIC_API_HOST || window.location.host)
+          : ""))
     : "";
 
-if (process.env.NODE_ENV === "development" && typeof window !== "undefined" && !process.env.NEXT_PUBLIC_WS_URL) {
-  console.warn(
-    "[useWebSocket] NEXT_PUBLIC_WS_URL not set — using auto-detected URL: " + WS_BASE + "\n" +
-      "On Railway: set NEXT_PUBLIC_WS_URL=wss://<ai-engine-public-url> in Railway environment variables.\n" +
-      "Example: NEXT_PUBLIC_WS_URL=wss://ai-engine-xxxx.up.railway.app"
-  );
+if (typeof window !== "undefined" && !process.env.NEXT_PUBLIC_WS_URL) {
+  if (_isLocalDev) {
+    // Dev-only hint — removed in production builds by removeConsole
+    console.warn(
+      "[useWebSocket] NEXT_PUBLIC_WS_URL not set — using auto-detected URL: " + WS_BASE + "\n" +
+        "On Railway: set NEXT_PUBLIC_WS_URL=wss://<ai-engine-public-url> in Railway environment variables.\n" +
+        "Example: NEXT_PUBLIC_WS_URL=wss://ai-engine-xxxx.up.railway.app"
+    );
+  } else {
+    // Production without NEXT_PUBLIC_WS_URL — WS disabled, no connection attempt
+    console.warn(
+      "[useWebSocket] NEXT_PUBLIC_WS_URL is not set — Swarm WebSocket disabled.\n" +
+        "To enable real-time signals, set NEXT_PUBLIC_WS_URL=wss://<ai-engine-public-url>\n" +
+        "in Railway environment variables for the frontend service."
+    );
+  }
 }
 
 /**
