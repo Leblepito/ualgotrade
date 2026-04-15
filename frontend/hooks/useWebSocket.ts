@@ -40,9 +40,9 @@ const WS_BASE =
           (process.env.NEXT_PUBLIC_API_HOST || window.location.host))
     : "";
 
-if (typeof window !== "undefined" && !process.env.NEXT_PUBLIC_WS_URL && window.location.protocol === "https:") {
+if (process.env.NODE_ENV === "development" && typeof window !== "undefined" && !process.env.NEXT_PUBLIC_WS_URL) {
   console.warn(
-    "[useWebSocket] NEXT_PUBLIC_WS_URL not set — WebSocket will connect to frontend host, which may not be the backend.\n" +
+    "[useWebSocket] NEXT_PUBLIC_WS_URL not set — using auto-detected URL: " + WS_BASE + "\n" +
       "On Railway: set NEXT_PUBLIC_WS_URL=wss://<ai-engine-public-url> in Railway environment variables.\n" +
       "Example: NEXT_PUBLIC_WS_URL=wss://ai-engine-xxxx.up.railway.app"
   );
