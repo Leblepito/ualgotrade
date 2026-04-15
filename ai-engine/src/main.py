@@ -365,6 +365,14 @@ app.include_router(funding_rates_router)
 from src.api.endpoints.open_interest import router as open_interest_router
 app.include_router(open_interest_router)
 
+# Grid Bot (/api/v1/grid-bot)
+from src.api.endpoints.grid_bot import router as grid_bot_router
+app.include_router(grid_bot_router)
+
+# DCA Bot (/api/v1/dca-bot)
+from src.api.endpoints.dca_bot import router as dca_bot_router
+app.include_router(dca_bot_router)
+
 # Health, ping, and readiness routes are defined by src.api.endpoints.health.
 # Keep only the legacy /health/ready alias here to avoid duplicate /health registration.
 @app.get("/health/ready")

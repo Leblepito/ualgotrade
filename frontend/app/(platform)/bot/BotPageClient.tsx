@@ -7,6 +7,8 @@ import { fetcher, postApi } from "@/lib/fetcher";
 import { BotGrid } from "@/components/BotGrid";
 import BotDashboard from "./BotDashboard";
 import HedgeBotDetail from "@/components/HedgeBotDetail";
+import { GridBotPanel } from "./GridBotPanel";
+import { DCABotPanel } from "./DCABotPanel";
 import { Badge } from "@/components/ui/Badge";
 import { DrawdownGauge } from "@/components/trading/RiskGauge";
 import Link from "next/link";
@@ -170,7 +172,7 @@ function EmergencyStopButton() {
 export default function BotPageClient() {
   const { t } = useI18n();
   const [selectedBot, setSelectedBot] = useState("ew-smc");
-  const [activeTab, setActiveTab] = useState<"system" | "ai">("system");
+  const [activeTab, setActiveTab] = useState<"system" | "ai" | "algo">("system");
   const [currentDrawdown, setCurrentDrawdown] = useState(0);
   const [liveBotStatus, setLiveBotStatus] = useState<string>("unknown");
   const [isTestnet, setIsTestnet] = useState<boolean | null>(null);
@@ -296,6 +298,17 @@ export default function BotPageClient() {
           >
             {t("bot_ai_strategy_bots")}
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("algo")}
+            className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all duration-150 ${
+              activeTab === "algo"
+                ? "bg-[var(--u2-hero-accent)]/15 text-[var(--u2-hero-accent)]"
+                : "text-slate-500 hover:text-slate-300"
+            }`}
+          >
+            Algo Botlari
+          </button>
         </div>
 
         {activeTab === "ai" ? (
@@ -308,6 +321,21 @@ export default function BotPageClient() {
             <div className="p-4">
               <AIBotsTab />
             </div>
+          </div>
+        ) : activeTab === "algo" ? (
+          <div className="space-y-4">
+            <div className="flex items-center gap-3 mb-2">
+              <h2 className="text-xs font-bold text-white">Algo Botlari</h2>
+              <span className="text-[9px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold uppercase">
+                Paper Mode
+              </span>
+            </div>
+            <p className="text-[10px] text-slate-500 -mt-2 mb-4">
+              Grid Bot ve DCA Bot simule modunda calisir — gercek emir vermez.
+              Live trading icin exchange API anahtari gerekir.
+            </p>
+            <GridBotPanel />
+            <DCABotPanel />
           </div>
         ) : (
         <>
