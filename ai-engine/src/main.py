@@ -353,6 +353,10 @@ app.include_router(signal_v2_router, prefix="/signals", tags=["signals-v2"])
 from src.api.endpoints.warmup import router as warmup_router, record_startup_time
 app.include_router(warmup_router, tags=["warmup"])
 
+# Multi-provider AI chat endpoint (/api/v1/multi-chat)
+from src.api.endpoints.multi_chat import router as multi_chat_router
+app.include_router(multi_chat_router)
+
 # Health, ping, and readiness routes are defined by src.api.endpoints.health.
 # Keep only the legacy /health/ready alias here to avoid duplicate /health registration.
 @app.get("/health/ready")

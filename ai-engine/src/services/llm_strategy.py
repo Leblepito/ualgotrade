@@ -24,14 +24,21 @@ from src.services.code_validator import validate_generated_code
 
 logger = logging.getLogger(__name__)
 
-_SYSTEM_PROMPT = """You are an expert algorithmic trading strategy developer. When given a trading idea or prompt, you generate a complete, executable trading strategy.
+_SYSTEM_PROMPT = """You are an expert algorithmic trading strategy developer. When given a trading idea or prompt, you generate a complete, executable trading strategy with strict risk management.
+
+STRATEGY DESIGN PRINCIPLES:
+1. Every strategy MUST define a clear entry condition, stop loss (SL), and at least one take profit (TP)
+2. Default risk/reward must be >= 2:1 (TP distance >= 2x SL distance from entry)
+3. Use multi-condition confluence — never enter on a single indicator alone
+4. signal_strength must represent genuine edge probability (0.0 = no edge, 1.0 = maximum confluence)
+5. Parameters must be sensible defaults tested on crypto (not equity) data
 
 You MUST respond with a single valid JSON object (no markdown, no explanation outside JSON) with exactly these fields:
 {
   "strategy_name": "Descriptive name for the strategy",
-  "description": "Brief description of how the strategy works",
+  "description": "How the strategy works including entry logic, SL logic, and TP logic",
   "python_code": "Complete Python strategy code using only: pandas, numpy, ta, math, datetime, json, typing",
-  "js_indicator_code": "TradingView Pine Script or lightweight JS indicator for visualization",
+  "js_indicator_code": "TradingView Pine Script v5 or lightweight JS indicator for visualization",
   "parameters": [
     {
       "name": "param_name",
@@ -42,7 +49,7 @@ You MUST respond with a single valid JSON object (no markdown, no explanation ou
       "description": "What this parameter controls"
     }
   ],
-  "risk_notes": "Important risk considerations and known limitations"
+  "risk_notes": "Specific risks, known failure modes, and market conditions where this strategy underperforms"
 }
 
 Rules for python_code:
@@ -50,12 +57,51 @@ Rules for python_code:
 - Define a function: def generate_signals(df: pd.DataFrame, **params) -> pd.DataFrame
 - df has columns: open, high, low, close, volume (all floats)
 - Return df with added columns: signal (1=buy, -1=sell, 0=hold), signal_strength (0.0-1.0)
+- Add columns: sl_price (stop loss level), tp1_price (first TP), tp2_price (second TP)
 - Never use: os, subprocess, socket, requests, urllib, eval, exec, open, compile, __import__
 - Handle NaN values gracefully with .fillna() or .dropna()
+- Include at minimum 2 confluence conditions before generating a signal
 
 Rules for js_indicator_code:
-- Write valid Pine Script v5 for TradingView or plain JS
-- Keep it concise and focused on visualization
+- Write valid Pine Script v5 for TradingView
+- Visualize entry zones, SL level, and TP levels on the chart
+- Keep it concise and focused on actionable visualization
+"""
+
+
+# Backtest analysis system prompt — structured performance review
+_BACKTEST_ANALYSIS_PROMPT = """You are a quantitative trading analyst reviewing backtest results.
+Analyze the performance metrics and provide a structured assessment.
+
+You MUST respond with a single valid JSON object (no markdown, no explanation outside JSON):
+{
+  "overall_grade": "A|B|C|D|F",
+  "verdict": "DEPLOY|PAPER_TRADE|OPTIMIZE|REJECT",
+  "strengths": ["list of 1-3 specific strengths with numbers"],
+  "weaknesses": ["list of 1-3 specific weaknesses with numbers"],
+  "risk_assessment": "HIGH|MEDIUM|LOW",
+  "key_metrics_analysis": {
+    "win_rate": "analysis of win rate",
+    "profit_factor": "analysis of profit factor",
+    "max_drawdown": "analysis of drawdown",
+    "sharpe_ratio": "analysis of Sharpe ratio"
+  },
+  "optimization_suggestions": ["list of 1-3 concrete parameter adjustments"],
+  "market_conditions": "Best market conditions for this strategy (trending/ranging/volatile)"
+}
+
+GRADING CRITERIA:
+- A: win_rate>55%, profit_factor>2.0, max_drawdown<10%, sharpe>1.5
+- B: win_rate>50%, profit_factor>1.5, max_drawdown<15%, sharpe>1.0
+- C: win_rate>45%, profit_factor>1.2, max_drawdown<20%, sharpe>0.5
+- D: Marginal positive — needs significant optimization
+- F: Negative expected value or catastrophic drawdown
+
+VERDICT CRITERIA:
+- DEPLOY: Grade A or B with sufficient trade count (>50 trades)
+- PAPER_TRADE: Grade B or C — validate in simulation first
+- OPTIMIZE: Grade C or D — specific improvements identified
+- REJECT: Grade F or insufficient trades (<20)
 """
 
 
@@ -253,3 +299,122 @@ def extract_indicators_used(python_code: str) -> list[str]:
         pass
 
     return sorted(found)
+
+
+async def analyze_backtest_results(
+    metrics: dict,
+    strategy_name: str = "Unknown Strategy",
+    model: str = "claude-sonnet-4-20250514",
+) -> dict:
+    """Analyse backtest performance metrics and return a structured verdict.
+
+    Args:
+        metrics: Dict with keys: win_rate, profit_factor, sharpe_ratio,
+            max_drawdown, total_pnl, total_trades, avg_trade_pnl.
+        strategy_name: Human-readable strategy name for context.
+        model: Anthropic model to use.
+
+    Returns:
+        Structured assessment dict (overall_grade, verdict, strengths,
+        weaknesses, risk_assessment, optimization_suggestions, etc.).
+        Falls back to a heuristic assessment if LLM is unavailable.
+    """
+    api_key = os.getenv("ANTHROPIC_API_KEY", "")
+
+    if not api_key or api_key.startswith("sk-ant-test"):
+        logger.info("ANTHROPIC_API_KEY not set — using heuristic backtest analysis")
+        return _heuristic_backtest_analysis(metrics, strategy_name)
+
+    try:
+        from anthropic import AsyncAnthropic
+    except ImportError:
+        return _heuristic_backtest_analysis(metrics, strategy_name)
+
+    user_message = (
+        f"Strategy: {strategy_name}\n\n"
+        f"Backtest Metrics:\n"
+        f"- Win Rate: {metrics.get('win_rate', 0):.1%}\n"
+        f"- Profit Factor: {metrics.get('profit_factor', 0):.2f}\n"
+        f"- Sharpe Ratio: {metrics.get('sharpe_ratio', 0):.2f}\n"
+        f"- Max Drawdown: {metrics.get('max_drawdown', 0):.1%}\n"
+        f"- Total PnL: {metrics.get('total_pnl', 0):.2f}%\n"
+        f"- Total Trades: {metrics.get('total_trades', 0)}\n"
+        f"- Avg Trade PnL: {metrics.get('avg_trade_pnl', 0):.2f}%\n\n"
+        "Provide a structured performance assessment."
+    )
+
+    try:
+        client = AsyncAnthropic(api_key=api_key)
+        response = await client.messages.create(
+            model=model,
+            max_tokens=1024,
+            system=_BACKTEST_ANALYSIS_PROMPT,
+            messages=[{"role": "user", "content": user_message}],
+        )
+    except Exception as exc:
+        logger.error("Anthropic backtest analysis failed: %s", exc)
+        return _heuristic_backtest_analysis(metrics, strategy_name)
+
+    raw_text = response.content[0].text if response.content else ""
+
+    import re
+    match = re.search(r"\{.*\}", raw_text, re.DOTALL)
+    if not match:
+        return _heuristic_backtest_analysis(metrics, strategy_name)
+
+    try:
+        result = json.loads(match.group())
+        result["source"] = "llm"
+        return result
+    except json.JSONDecodeError:
+        return _heuristic_backtest_analysis(metrics, strategy_name)
+
+
+def _heuristic_backtest_analysis(metrics: dict, strategy_name: str) -> dict:
+    """Fallback rule-based assessment when LLM is unavailable."""
+    win_rate = metrics.get("win_rate", 0)
+    profit_factor = metrics.get("profit_factor", 0)
+    max_drawdown = abs(metrics.get("max_drawdown", 1))
+    sharpe = metrics.get("sharpe_ratio", 0)
+    total_trades = metrics.get("total_trades", 0)
+
+    if (win_rate > 0.55 and profit_factor > 2.0 and max_drawdown < 0.10 and sharpe > 1.5):
+        grade, verdict = "A", "DEPLOY"
+    elif (win_rate > 0.50 and profit_factor > 1.5 and max_drawdown < 0.15 and sharpe > 1.0):
+        grade, verdict = "B", "PAPER_TRADE" if total_trades >= 50 else "PAPER_TRADE"
+    elif (win_rate > 0.45 and profit_factor > 1.2 and max_drawdown < 0.20):
+        grade, verdict = "C", "OPTIMIZE"
+    elif profit_factor > 1.0:
+        grade, verdict = "D", "OPTIMIZE"
+    else:
+        grade, verdict = "F", "REJECT"
+
+    if total_trades < 20:
+        verdict = "REJECT"
+
+    return {
+        "overall_grade": grade,
+        "verdict": verdict,
+        "strengths": [
+            f"Win rate: {win_rate:.1%}",
+            f"Profit factor: {profit_factor:.2f}",
+        ],
+        "weaknesses": [
+            f"Max drawdown: {max_drawdown:.1%}",
+            f"Total trades: {total_trades} ({'sufficient' if total_trades >= 50 else 'insufficient'})",
+        ],
+        "risk_assessment": "HIGH" if max_drawdown > 0.20 else ("MEDIUM" if max_drawdown > 0.10 else "LOW"),
+        "key_metrics_analysis": {
+            "win_rate": f"{win_rate:.1%} ({'above' if win_rate > 0.5 else 'below'} 50% threshold)",
+            "profit_factor": f"{profit_factor:.2f} ({'good' if profit_factor > 1.5 else 'marginal'})",
+            "max_drawdown": f"{max_drawdown:.1%} ({'acceptable' if max_drawdown < 0.15 else 'high'})",
+            "sharpe_ratio": f"{sharpe:.2f} ({'good' if sharpe > 1.0 else 'poor'})",
+        },
+        "optimization_suggestions": [
+            "Increase min_confidence threshold to reduce false signals",
+            "Tighten stop loss to reduce max drawdown",
+            "Add trend filter to avoid counter-trend trades",
+        ],
+        "market_conditions": "Trending markets with clear directional bias",
+        "source": "heuristic",
+    }
