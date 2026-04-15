@@ -2,12 +2,6 @@
 
 import { useState, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import {
-  LayoutDashboard,
-  Radio,
-  Wallet,
-  Bot,
-} from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
 import { useI18n } from "@/lib/i18n/useI18n";
 import { postApi } from "@/lib/fetcher";
@@ -21,11 +15,11 @@ import TradingBotControlTab from "./TradingBotControlTab";
 
 type TabKey = "overview" | "signals" | "positions" | "bot" | "settings";
 
-const TAB_KEYS: { key: TabKey; i18nKey: string; icon: typeof LayoutDashboard }[] = [
-  { key: "overview", i18nKey: "trading.hub.tab.overview", icon: LayoutDashboard },
-  { key: "signals", i18nKey: "trading.hub.tab.signals", icon: Radio },
-  { key: "positions", i18nKey: "trading.hub.tab.positions", icon: Wallet },
-  { key: "bot", i18nKey: "trading.hub.tab.botControl", icon: Bot },
+const TAB_KEYS: { key: TabKey; i18nKey: string }[] = [
+  { key: "overview", i18nKey: "trading.hub.tab.overview" },
+  { key: "signals", i18nKey: "trading.hub.tab.signals" },
+  { key: "positions", i18nKey: "trading.hub.tab.positions" },
+  { key: "bot", i18nKey: "trading.hub.tab.botControl" },
 ];
 
 /* ── Main Component ────────────────────────────────────────────────── */
@@ -153,7 +147,7 @@ export default function TradingHubClient() {
 
         {/* ── Tab Navigation ── */}
         <div className="flex items-center gap-1 mb-6 p-1 rounded-xl bg-white/[0.02] border border-white/[0.06] overflow-x-auto">
-          {TAB_KEYS.map(({ key, i18nKey, icon: Icon }) => (
+          {TAB_KEYS.map(({ key, i18nKey }) => (
             <button
               key={key}
               type="button"
@@ -164,7 +158,6 @@ export default function TradingHubClient() {
                   : "text-slate-400 hover:text-white hover:bg-white/[0.04] border border-transparent"
               }`}
             >
-              <Icon className="w-4 h-4" />
               {t(i18nKey)}
               {/* Badge for positions tab */}
               {key === "positions" && hub.openPositionCount > 0 && (

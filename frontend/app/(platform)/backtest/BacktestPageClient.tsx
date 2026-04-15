@@ -3,15 +3,6 @@
 import { useState, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { MiniLineChart } from "@/components/shared/MiniLineChart";
-import {
-  BarChart3,
-  Play,
-  Loader2,
-  TrendingUp,
-  TrendingDown,
-  AlertTriangle,
-  CheckCircle,
-} from "lucide-react";
 
 const TradeReplay = dynamic(() => import("@/components/backtest/TradeReplay").then(m => m.TradeReplay), {
   ssr: false,
@@ -180,9 +171,6 @@ export default function BacktestPageClient() {
         {/* ── Header ── */}
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-[#00f0ff]/10 border border-[#00f0ff]/20 flex items-center justify-center">
-              <BarChart3 className="w-5 h-5 text-[#00f0ff]" />
-            </div>
             <div>
               <h1 className="text-2xl font-bold text-white font-display">{t("backtest.title")}</h1>
               <p className="text-sm text-slate-400">{t("backtest.realDataSubtitle")}</p>
@@ -196,7 +184,6 @@ export default function BacktestPageClient() {
           <div className="w-full lg:w-[38%] shrink-0 space-y-4">
             <div className="rounded-xl bg-white/[0.03] backdrop-blur-sm border border-white/[0.06] p-5 space-y-5 sticky top-24">
               <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                <Play className="w-4 h-4 text-[#00f0ff]" />
                 {t("backtest.configuration")}
               </h2>
 
@@ -279,7 +266,7 @@ export default function BacktestPageClient() {
                 disabled={running}
                 className="w-full py-3 bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-black font-bold rounded-xl disabled:opacity-50"
               >
-                {running ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : t("backtest.runBacktest")}
+                {running ? "..." : t("backtest.runBacktest")}
               </button>
             </div>
           </div>
@@ -288,13 +275,12 @@ export default function BacktestPageClient() {
           <div className="flex-1 min-w-0 space-y-4">
             {error && (
               <div className="p-4 rounded-xl border border-red-500/20 bg-red-500/5 text-red-400 text-sm">
-                <AlertTriangle className="w-4 h-4 inline mr-2" /> {error}
+                {error}
               </div>
             )}
 
             {running && (
               <div className="p-16 text-center space-y-4 rounded-xl bg-white/[0.02] border border-white/5">
-                <Loader2 className="w-10 h-10 animate-spin text-[#00f0ff] mx-auto" />
                 <p className="text-slate-400">Fetching {symbol} real data from Binance...</p>
               </div>
             )}
@@ -309,7 +295,6 @@ export default function BacktestPageClient() {
                         showReplay ? "bg-red-500/10 text-red-400 border border-red-500/20" : "bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/20"
                       }`}
                     >
-                      <Play className="w-4 h-4" />
                       {showReplay ? "Close Replay" : "Trade Replay"}
                     </button>
                     <span className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">{results.trades?.length || 0} Trades</span>

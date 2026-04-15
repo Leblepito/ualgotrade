@@ -1,6 +1,5 @@
 "use client";
 
-import { TrendingUp, TrendingDown, Wallet, Radio, Activity, Zap } from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
 import { fmtUsd, pnlColor } from "@/lib/trading-constants";
 import { useI18n } from "@/lib/i18n/useI18n";
@@ -11,22 +10,17 @@ function KpiCard({
   label,
   value,
   sub,
-  icon: Icon,
   accent = "text-[#00f0ff]",
 }: {
   label: string;
   value: string;
   sub?: string;
-  icon: typeof TrendingUp;
   accent?: string;
 }) {
   return (
     <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-4">
       <div className="flex items-center justify-between mb-3">
         <span className="text-xs text-slate-400 uppercase tracking-wider">{label}</span>
-        <div className={`w-8 h-8 rounded-lg bg-white/[0.04] flex items-center justify-center`}>
-          <Icon className={`w-4 h-4 ${accent}`} />
-        </div>
       </div>
       <p className={`text-xl font-bold ${accent} tabular-nums`}>{value}</p>
       {sub && <p className="text-[11px] text-slate-500 mt-1">{sub}</p>}
@@ -131,28 +125,24 @@ export default function TradingOverviewTab() {
           label={t("trading.overview.totalPnl")}
           value={`${totalPnl >= 0 ? "+" : ""}$${fmtUsd(Math.abs(totalPnl))}`}
           sub={t("trading.overview.closedTrades", { count: status?.closed_trades ?? 0 })}
-          icon={totalPnl >= 0 ? TrendingUp : TrendingDown}
           accent={pnlColor(totalPnl)}
         />
         <KpiCard
           label={t("trading.overview.dailyPnl")}
           value={`${dailyPnl >= 0 ? "+" : ""}$${fmtUsd(Math.abs(dailyPnl))}`}
           sub={t("trading.overview.tradesToday", { count: status?.daily_trades ?? 0 })}
-          icon={Activity}
           accent={pnlColor(dailyPnl)}
         />
         <KpiCard
           label={t("trading.overview.winRate")}
           value={`${winRate.toFixed(1)}%`}
           sub={`${status?.win_count ?? 0}W / ${status?.loss_count ?? 0}L`}
-          icon={Zap}
           accent={winRate >= 50 ? "text-[#00ff88]" : "text-[#ffaa00]"}
         />
         <KpiCard
           label={t("trading.overview.drawdown")}
           value={`${drawdown.toFixed(1)}%`}
           sub={t("trading.overview.maxKillSwitch")}
-          icon={Wallet}
           accent={drawdown > 10 ? "text-[#ff3366]" : drawdown > 5 ? "text-[#ffaa00]" : "text-[#00ff88]"}
         />
       </div>
@@ -163,7 +153,6 @@ export default function TradingOverviewTab() {
         <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
           <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Radio className="w-4 h-4 text-[#00f0ff]" />
               <span className="text-sm font-semibold text-white">{t("trading.overview.activeSignals")}</span>
             </div>
             {hub.signalCount > 0 && (
@@ -195,7 +184,6 @@ export default function TradingOverviewTab() {
         <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
           <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Wallet className="w-4 h-4 text-[#00ff88]" />
               <span className="text-sm font-semibold text-white">{t("trading.overview.openPositions")}</span>
             </div>
             {hub.openPositionCount > 0 && (

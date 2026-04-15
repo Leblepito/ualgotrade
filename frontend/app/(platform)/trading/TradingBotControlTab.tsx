@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Bot, Play, Square, AlertTriangle, Settings } from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
 import {
   startBot,
@@ -99,7 +98,6 @@ export default function TradingBotControlTab() {
         {/* Left: Status & Controls */}
         <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
           <div className="px-4 py-3 border-b border-white/[0.06] flex items-center gap-2">
-            <Bot className="w-4 h-4 text-[#00f0ff]" />
             <span className="text-sm font-semibold text-white">{t("trading.bot.status")}</span>
           </div>
 
@@ -148,7 +146,6 @@ export default function TradingBotControlTab() {
                   disabled={loading || hub.killSwitch}
                   className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-sm font-bold text-black hover:opacity-90 transition-opacity disabled:opacity-50"
                 >
-                  <Play className="w-4 h-4" />
                   {t("trading.bot.startBot")}
                 </button>
               ) : (
@@ -158,7 +155,6 @@ export default function TradingBotControlTab() {
                   disabled={loading}
                   className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white/[0.06] border border-white/[0.1] text-sm font-bold text-white hover:bg-white/[0.1] transition-colors disabled:opacity-50"
                 >
-                  <Square className="w-4 h-4" />
                   {t("trading.bot.stopBot")}
                 </button>
               )}
@@ -169,7 +165,7 @@ export default function TradingBotControlTab() {
                 disabled={loading}
                 className="px-4 py-2.5 rounded-xl bg-[#ff3366]/10 border border-[#ff3366]/30 text-sm font-bold text-[#ff3366] hover:bg-[#ff3366]/20 transition-colors disabled:opacity-50"
               >
-                <AlertTriangle className="w-4 h-4" />
+                STOP
               </button>
             </div>
 
@@ -188,7 +184,6 @@ export default function TradingBotControlTab() {
         {/* Right: Configuration */}
         <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
           <div className="px-4 py-3 border-b border-white/[0.06] flex items-center gap-2">
-            <Settings className="w-4 h-4 text-[#00f0ff]" />
             <span className="text-sm font-semibold text-white">{t("trading.bot.configuration")}</span>
           </div>
 

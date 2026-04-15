@@ -6,13 +6,6 @@ import { AdminKPICard } from "@/components/admin/AdminKPICard";
 import { BotStatusCard } from "@/components/trading/BotStatusCard";
 import { SignalCard } from "@/components/trading/SignalCard";
 import { useUser } from "@/hooks/useUser";
-import {
-  DollarSign,
-  TrendingUp,
-  Bot,
-  BarChart3,
-  ArrowUpRight,
-} from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
 import { tw } from "@/lib/design-tokens";
 import { cn } from "@/lib/cn";
@@ -130,8 +123,7 @@ export default function DashboardClient() {
                   {t("dashboard_account_value")}
                 </span>
                 <span className="flex items-center gap-0.5 text-[10px] text-[var(--u2-trade-bullish)] font-bold">
-                  <ArrowUpRight className="w-3 h-3" />
-                  24h
+                  ↑ 24h
                 </span>
               </div>
               <div className="flex items-baseline gap-3">
@@ -156,7 +148,6 @@ export default function DashboardClient() {
                 previousValue="+$10,420"
                 changePercent={23.3}
                 sparklineData={SPARK_PNL}
-                icon={DollarSign}
                 accentColor="#00ff88"
               />
               <AdminKPICard
@@ -165,7 +156,6 @@ export default function DashboardClient() {
                 previousValue="71.8%"
                 changePercent={1.9}
                 sparklineData={SPARK_WR}
-                icon={TrendingUp}
                 accentColor="#00f0ff"
               />
               <AdminKPICard
@@ -174,7 +164,6 @@ export default function DashboardClient() {
                 previousValue="2"
                 changePercent={50}
                 sparklineData={SPARK_BOTS}
-                icon={Bot}
                 accentColor="#a855f7"
               />
               <AdminKPICard
@@ -183,7 +172,6 @@ export default function DashboardClient() {
                 previousValue="4"
                 changePercent={25}
                 sparklineData={SPARK_POS}
-                icon={BarChart3}
                 accentColor="#ffaa00"
               />
             </>

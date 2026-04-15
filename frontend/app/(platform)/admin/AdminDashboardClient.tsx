@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Users, DollarSign, Bot, Radio } from "lucide-react";
 import { AdminKPICard } from "@/components/admin/AdminKPICard";
 import { RevenueChart } from "@/components/admin/RevenueChart";
 import { UserFunnelChart } from "@/components/admin/UserFunnelChart";
@@ -94,7 +93,6 @@ export default function AdminDashboardClient() {
           previousValue="11,923"
           changePercent={7.7}
           sparklineData={sparkUsers}
-          icon={Users}
           accentColor="var(--u2-hero-accent)"
         />
         <AdminKPICard
@@ -103,7 +101,6 @@ export default function AdminDashboardClient() {
           previousValue="$43,020"
           changePercent={12.3}
           sparklineData={sparkRevenue}
-          icon={DollarSign}
           accentColor="var(--u2-trade-bullish)"
         />
         <AdminKPICard
@@ -112,7 +109,6 @@ export default function AdminDashboardClient() {
           previousValue="2,928"
           changePercent={10.7}
           sparklineData={sparkBots}
-          icon={Bot}
           accentColor="var(--u2-trade-neutral)"
         />
         <AdminKPICard
@@ -121,7 +117,6 @@ export default function AdminDashboardClient() {
           previousValue="148"
           changePercent={5.2}
           sparklineData={sparkSignals}
-          icon={Radio}
           accentColor="#a855f7"
         />
       </div>
@@ -136,7 +131,6 @@ export default function AdminDashboardClient() {
       <div className={cn(tw.card, "overflow-hidden")}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
           <div className="flex items-center gap-2">
-            <Users className={cn("w-4 h-4", tw.accent, "opacity-60")} />
             <h3 className="text-sm font-bold text-white">{t("admin_recent_signups")}</h3>
           </div>
           <span className="text-[11px] text-slate-500">{t("admin_last_registrations")}</span>

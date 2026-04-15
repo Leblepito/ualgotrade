@@ -3,7 +3,6 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { SignalCard } from "@/components/trading/SignalCard";
-import { Target, TrendingUp, Award, Zap } from "lucide-react";
 import { tw } from "@/lib/design-tokens";
 import { cn } from "@/lib/cn";
 import { useI18n } from "@/lib/i18n/useI18n";
@@ -195,9 +194,6 @@ export default function SignalsClient() {
         {/* ── Header ── */}
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-[var(--u2-hero-accent)]/10 border border-[var(--u2-hero-accent)]/20 flex items-center justify-center">
-              <Zap className="w-5 h-5 text-[var(--u2-hero-accent)]" />
-            </div>
             <div>
               <div className="flex items-center gap-3">
                 <h1 className="text-2xl font-bold text-white font-display">{t("signals.title")}</h1>
@@ -300,7 +296,6 @@ export default function SignalsClient() {
             {/* Empty state — filters match nothing */}
             {!loading && signals.length > 0 && filtered.length === 0 && (
               <div className={cn(tw.card, "p-12 text-center")}>
-                <Target className="w-10 h-10 text-slate-400 mx-auto mb-3" />
                 <p className="text-slate-400 text-sm">
                   {t("signals.noMatch")}
                 </p>
@@ -338,7 +333,6 @@ export default function SignalsClient() {
             <div className={cn(tw.card, "sticky top-24 overflow-hidden")}>
               {/* Sidebar Header */}
               <div className="px-4 py-3 border-b border-white/[0.06] flex items-center gap-2">
-                <Award className={cn(tw.accent, "w-4 h-4")} />
                 <span className="text-sm font-semibold text-white">
                   {t("signals.todayPerformance")}
                 </span>
@@ -362,7 +356,7 @@ export default function SignalsClient() {
               {/* Mini chart placeholder */}
               <div className="px-4 pb-4">
                 <div className="h-16 rounded-lg bg-white/[0.02] border border-white/[0.04] flex items-center justify-center">
-                  <TrendingUp className="w-5 h-5 text-[var(--u2-trade-bullish)]/40" />
+                  <span className="text-xs text-slate-600">PnL</span>
                 </div>
                 <p className="text-[10px] text-slate-500 text-center mt-1.5">
                   {t("signals.cumulativePnl")}

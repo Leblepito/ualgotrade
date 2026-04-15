@@ -8,7 +8,6 @@ import { useUser } from "@/hooks/useUser";
 import { useI18n } from "@/lib/i18n/useI18n";
 import { MOCK_LEADERS, MOCK_SUBSCRIPTIONS } from "@/lib/mock/copy-trade";
 import type { CopyTradeLeader } from "@/lib/mock/copy-trade";
-import { TrendingUp, Users, Award, Shield, ArrowUpRight, Lock } from "lucide-react";
 
 function Sparkline({ data, color }: { data: number[]; color: string }) {
   if (!data.length) return null;
@@ -84,8 +83,7 @@ function LeaderCard({ leader, onFollow, isPro }: { leader: CopyTradeLeader; onFo
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3 text-[10px] text-slate-500">
           <span className="flex items-center gap-1">
-            <Users className="w-3 h-3" />
-            {leader.followerCount}
+            {leader.followerCount} followers
           </span>
           <span>{leader.totalTrades} trades</span>
         </div>
@@ -104,7 +102,6 @@ function LeaderCard({ leader, onFollow, isPro }: { leader: CopyTradeLeader; onFo
           onClick={() => onFollow(leader.id)}
           className="w-full py-2 rounded-lg bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-black text-xs font-bold font-display transition-all hover:opacity-90 flex items-center justify-center gap-1.5"
         >
-          <ArrowUpRight className="w-3.5 h-3.5" />
           Follow Trader
         </button>
       ) : (
@@ -112,7 +109,6 @@ function LeaderCard({ leader, onFollow, isPro }: { leader: CopyTradeLeader; onFo
           className="w-full py-2 rounded-lg border border-white/[0.06] bg-white/[0.03] text-slate-500 text-xs font-bold font-display flex items-center justify-center gap-1.5 cursor-not-allowed"
           disabled
         >
-          <Lock className="w-3.5 h-3.5" />
           Pro Required
         </button>
       )}
@@ -161,7 +157,6 @@ export function CopyTradeClient() {
             </div>
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03]">
-                <Shield className="w-3.5 h-3.5 text-[#00f0ff]" />
                 <span className="text-[10px] text-slate-400">Risk-controlled copying</span>
               </div>
             </div>
@@ -171,15 +166,12 @@ export function CopyTradeClient() {
           <Tabs value={tab} onValueChange={setTab} className="mb-6">
             <TabsList variant="line" className="mb-6">
               <TabsTrigger value="leaderboard">
-                <Award className="w-3.5 h-3.5 mr-1.5" />
                 Leaderboard
               </TabsTrigger>
               <TabsTrigger value="subscriptions">
-                <Users className="w-3.5 h-3.5 mr-1.5" />
                 My Subscriptions
               </TabsTrigger>
               <TabsTrigger value="trades">
-                <TrendingUp className="w-3.5 h-3.5 mr-1.5" />
                 Copied Trades
               </TabsTrigger>
             </TabsList>
@@ -223,7 +215,7 @@ export function CopyTradeClient() {
               {MOCK_SUBSCRIPTIONS.length === 0 ? (
                 <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-12 text-center">
                   <div className="w-16 h-16 mx-auto mb-4 rounded-xl border border-white/[0.06] bg-white/[0.03] flex items-center justify-center">
-                    <Users className="w-8 h-8 text-slate-600" />
+                    <span className="text-slate-600 text-2xl">—</span>
                   </div>
                   <h3 className="text-sm font-bold text-white mb-2 font-display">No Active Subscriptions</h3>
                   <p className="text-[10px] text-slate-500 max-w-sm mx-auto mb-4">
@@ -247,7 +239,7 @@ export function CopyTradeClient() {
             <TabsContent value="trades">
               <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-12 text-center">
                 <div className="w-16 h-16 mx-auto mb-4 rounded-xl border border-white/[0.06] bg-white/[0.03] flex items-center justify-center">
-                  <TrendingUp className="w-8 h-8 text-slate-600" />
+                  <span className="text-slate-600 text-2xl">—</span>
                 </div>
                 <h3 className="text-sm font-bold text-white mb-2 font-display">No Copied Trades Yet</h3>
                 <p className="text-[10px] text-slate-500 max-w-sm mx-auto">

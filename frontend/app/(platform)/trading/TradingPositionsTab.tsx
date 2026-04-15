@@ -2,7 +2,6 @@
 
 import { useCallback } from "react";
 import useSWR from "swr";
-import { Wallet, RefreshCw, AlertCircle } from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
 import { fmtUsd, pnlColor, pnlBg } from "@/lib/trading-constants";
 import { useI18n } from "@/lib/i18n/useI18n";
@@ -45,7 +44,6 @@ export default function TradingPositionsTab() {
       {/* ── API Keys Not Configured Warning ── */}
       {wallet && !walletConfigured && (
         <div className="rounded-xl border border-[#ffaa00]/30 bg-[#ffaa00]/10 p-4 flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-[#ffaa00] shrink-0" />
           <div>
             <p className="text-sm font-bold text-[#ffaa00]">{t("trading.positions.apiNotConfigured")}</p>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -58,7 +56,6 @@ export default function TradingPositionsTab() {
       {/* ── Wallet Error ── */}
       {walletError && walletConfigured && (
         <div className="rounded-xl border border-[#ff3366]/20 bg-[#ff3366]/10 p-4 flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-[#ff3366] shrink-0" />
           <div>
             <p className="text-sm font-bold text-[#ff3366]">{t("trading.positions.walletError")}</p>
             <p className="text-xs text-slate-400 mt-0.5">{walletError}</p>
@@ -78,7 +75,6 @@ export default function TradingPositionsTab() {
         <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-4">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
-              <Wallet className="w-4 h-4 text-[#00f0ff]" />
               <span className="text-sm font-semibold text-white">{t("trading.positions.wallet")}</span>
               {wallet?.testnet && (
                 <span className="px-1.5 py-0.5 rounded bg-[#ffaa00]/10 text-[#ffaa00] text-[9px] font-bold border border-[#ffaa00]/20">
@@ -92,7 +88,7 @@ export default function TradingPositionsTab() {
               disabled={loading}
               className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors disabled:opacity-50"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              ↻
             </button>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -142,7 +138,6 @@ export default function TradingPositionsTab() {
 
         {loading && positions.length === 0 ? (
           <div className="p-8 text-center">
-            <RefreshCw className="w-5 h-5 text-slate-500 animate-spin mx-auto mb-2" />
             <p className="text-sm text-slate-500">{t("trading.positions.loading")}</p>
           </div>
         ) : positions.length === 0 ? (

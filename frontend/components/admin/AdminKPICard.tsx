@@ -9,7 +9,7 @@ interface AdminKPICardProps {
   previousValue?: string;
   changePercent: number;
   sparklineData: number[];
-  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+  icon?: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
   accentColor?: string;
   prefix?: string;
 }
@@ -51,12 +51,7 @@ export function AdminKPICard({
     <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-4 hover:border-white/[0.12] transition-all duration-300 group">
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${accentColor}12`, border: `1px solid ${accentColor}20` }}>
-            <Icon className="w-4 h-4" style={{ color: accentColor }} />
-          </div>
-          <span className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">{title}</span>
-        </div>
+        <span className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">{title}</span>
         <MiniSparkline data={sparklineData} color={trendColor} />
       </div>
 

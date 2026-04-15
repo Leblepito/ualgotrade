@@ -3,17 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ScrollReveal } from "@/components/shared/ScrollReveal";
-import {
-  BarChart3,
-  TrendingUp,
-  Heart,
-  Repeat2,
-  MessageCircle,
-  ExternalLink,
-  Play,
-  Filter,
-  ArrowRight,
-} from "lucide-react";
 import { GALLERY_VIDEOS } from "@/lib/config/video-content";
 
 /* ================================================================== */
@@ -448,14 +437,12 @@ export default function GalleryClient() {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,240,255,0.08)_0%,transparent_70%)]" />
         <div className="relative mx-auto max-w-6xl px-4 text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#00f0ff]/20 bg-[#00f0ff]/5 px-4 py-1.5 mb-6">
-            <BarChart3 className="h-4 w-4 text-[#00f0ff]" />
             <span className="text-xs font-mono text-[#00f0ff] tracking-wider uppercase">Trading Gallery</span>
           </div>
           <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight">
             Chart Gallery & <span className="bg-gradient-to-r from-[#00f0ff] to-[#00ff88] bg-clip-text text-transparent">Trading Insights</span>
           </h1>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-2">
-            <Filter className="h-4 w-4 text-slate-500 mr-1" />
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
@@ -537,7 +524,6 @@ export default function GalleryClient() {
                 <div className="flex items-center gap-5 mt-4 pt-3 border-t border-white/[0.04]">
                   <div className="ml-auto flex items-center gap-1 text-xs text-slate-500 cursor-default">
                     <span className="font-mono">Illustrative Tweet</span>
-                    <ExternalLink className="h-3 w-3" />
                   </div>
                 </div>
               </div>
@@ -552,7 +538,7 @@ export default function GalleryClient() {
             <div className="relative">
               <h2 className="font-display text-3xl md:text-4xl font-bold mb-4">Ready to Trade <span className="bg-gradient-to-r from-[#00f0ff] to-[#00ff88] bg-clip-text text-transparent">Smarter?</span></h2>
               <p className="text-slate-400 font-sans mb-8 max-w-lg mx-auto">Join thousands of traders using AI-powered signals and backtested strategies.</p>
-              <Link href="/auth" className="inline-flex items-center gap-2 rounded-xl px-8 py-3.5 text-sm font-semibold text-black bg-gradient-to-r from-[#00f0ff] to-[#00ff88] transition-all duration-300 hover:scale-105">Get Started <ArrowRight className="h-4 w-4" /></Link>
+              <Link href="/auth" className="inline-flex items-center gap-2 rounded-xl px-8 py-3.5 text-sm font-semibold text-black bg-gradient-to-r from-[#00f0ff] to-[#00ff88] transition-all duration-300 hover:scale-105">Get Started →</Link>
             </div>
           </div>
         </ScrollReveal>

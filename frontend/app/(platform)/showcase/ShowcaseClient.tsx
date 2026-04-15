@@ -3,16 +3,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { ScrollReveal } from "@/components/shared/ScrollReveal";
-import {
-  TrendingUp,
-  BarChart3,
-  Target,
-  Zap,
-  Globe,
-  Users,
-  Play,
-  ArrowRight,
-} from "lucide-react";
 import { SHOWCASE_VIDEOS } from "@/lib/config/video-content";
 
 /* ═══════════════════════════════════════════════════════════
@@ -20,10 +10,10 @@ import { SHOWCASE_VIDEOS } from "@/lib/config/video-content";
    ═══════════════════════════════════════════════════════════ */
 
 const KPI_DATA = [
-  { label: "Active Users", value: "12.4K", icon: Users, color: "text-[#00f0ff]" },
-  { label: "Total Volume", value: "$1.2B", icon: BarChart3, color: "text-[#00ff88]" },
-  { label: "Signals/Day", value: "850+", icon: Zap, color: "text-[#ffaa00]" },
-  { label: "Avg. Win Rate", value: "68.4%", icon: Target, color: "text-purple-400" },
+  { label: "Active Users", value: "12.4K", color: "text-[#00f0ff]" },
+  { label: "Total Volume", value: "$1.2B", color: "text-[#00ff88]" },
+  { label: "Signals/Day", value: "850+", color: "text-[#ffaa00]" },
+  { label: "Avg. Win Rate", value: "68.4%", color: "text-purple-400" },
 ] as const;
 
 const STRATEGIES = [
@@ -148,7 +138,7 @@ function VideoCard({ video }: { video: any }) {
               onClick={() => setLoaded(true)}
               className="flex items-center justify-center w-16 h-16 rounded-full bg-white/[0.08] border border-white/[0.12] hover:bg-white/[0.15] transition-all duration-300 hover:scale-110"
             >
-              <Play className="w-7 h-7 text-[#00f0ff] ml-1" />
+              <span className="text-[#00f0ff] text-2xl ml-1">▶</span>
             </button>
           </div>
         )}
@@ -217,7 +207,6 @@ export default function ShowcaseClient() {
           <ScrollReveal>
             <div className="text-center">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white/10 bg-white/5 backdrop-blur-md mb-8">
-                <Globe className="w-4 h-4 text-[#00f0ff]" />
                 <span className="text-xs font-mono font-medium text-slate-300 uppercase tracking-widest">Platform Performance</span>
               </div>
               <h1 className="font-display text-5xl md:text-7xl font-black tracking-tighter mb-6 bg-gradient-to-b from-white to-slate-400 bg-clip-text text-transparent leading-[1.1]">
@@ -236,7 +225,6 @@ export default function ShowcaseClient() {
               <ScrollReveal key={kpi.label} delay={i * 100}>
                 <div className="bg-white/[0.03] border border-white/[0.06] backdrop-blur-md p-6 rounded-2xl">
                   <div className="flex items-center gap-3 mb-2">
-                    <kpi.icon className={`w-4 h-4 ${kpi.color}`} />
                     <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest font-bold">{kpi.label}</span>
                   </div>
                   <div className="text-3xl font-black text-white tracking-tight">{kpi.value}</div>
@@ -349,8 +337,7 @@ export default function ShowcaseClient() {
               href="/auth"
               className="group inline-flex items-center gap-3 bg-white text-black px-10 py-4 rounded-2xl font-bold text-lg hover:bg-[#00f0ff] hover:text-black transition-all shadow-[0_0_40px_rgba(255,255,255,0.1)] hover:shadow-[#00f0ff]/40"
             >
-              Start Your Demo Account
-              <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
+              Start Your Demo Account →
             </Link>
             <p className="mt-8 text-xs text-slate-500 uppercase tracking-widest font-bold">No Credit Card Required</p>
           </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Target } from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
 import { SignalCard } from "@/components/trading/SignalCard";
 import { useI18n } from "@/lib/i18n/useI18n";
@@ -107,7 +106,6 @@ export default function TradingSignalsTab() {
       {/* ── Empty state ── */}
       {filtered.length === 0 && (
         <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-12 text-center">
-          <Target className="w-10 h-10 text-slate-400 mx-auto mb-3" />
           <p className="text-slate-400 text-sm">
             {signals.length === 0
               ? t("trading.signals.noSignals")

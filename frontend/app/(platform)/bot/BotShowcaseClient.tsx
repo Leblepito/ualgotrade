@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { PlatformShell } from "@/components/layout/PlatformShell";
 import { BotStatusCard } from "@/components/trading/BotStatusCard";
-import { Plus, Inbox } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /*  Mock Data                                                           */
@@ -157,8 +156,7 @@ export default function BotShowcaseClient() {
             href="/strategies/new"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-[#00f0ff] to-[#0080ff] text-black hover:opacity-90 transition-all"
           >
-            <Plus className="w-4 h-4" />
-            Create New Bot
+            + Create New Bot
           </Link>
         </div>
 
@@ -211,7 +209,7 @@ export default function BotShowcaseClient() {
           /* Empty state */
           <div className="flex flex-col items-center justify-center py-16 rounded-xl border border-white/[0.06] bg-white/[0.02]">
             <div className="w-14 h-14 rounded-xl border border-white/[0.06] bg-white/[0.03] flex items-center justify-center mb-4">
-              <Inbox className="w-6 h-6 text-slate-400" />
+              <span className="text-slate-400 text-2xl">—</span>
             </div>
             <p className="text-sm text-slate-500 font-medium">
               No bots match the selected filter.
