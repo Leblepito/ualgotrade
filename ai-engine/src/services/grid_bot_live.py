@@ -43,15 +43,19 @@ class GridBotLive:
         exchange_config: dict = {
             "apiKey": api_key,
             "secret": api_secret,
-            "sandbox": is_testnet,
             "enableRateLimit": True,
             "options": {"defaultType": "future"},
         }
         self.exchange = ccxt.binanceusdm(exchange_config)
 
-        # Allow overriding the testnet base URL (e.g. via U2ALGO_BINANCE_TESTNET_BASE_URL)
-        if is_testnet and testnet_base_url:
-            self.exchange.urls["api"] = testnet_base_url
+        # Testnet: sandbox=True KULLANMA (fapiPublic URL eksik hatasi verir).
+        # Bunun yerine URL'leri manuel override et.
+        if is_testnet:
+            base = (testnet_base_url or "https://testnet.binancefuture.com").rstrip("/")
+            self.exchange.urls["api"]["fapiPublic"] = base + "/fapi/v1"
+            self.exchange.urls["api"]["fapiPrivate"] = base + "/fapi/v1"
+            self.exchange.urls["api"]["fapiPublicV2"] = base + "/fapi/v2"
+            self.exchange.urls["api"]["fapiPrivateV2"] = base + "/fapi/v2"
 
         self.grid_levels: list[float] = []
         self.active_orders: dict[float, str] = {}  # {price_level: order_id}
