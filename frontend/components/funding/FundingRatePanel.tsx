@@ -1,252 +1,185 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { fetcher } from "@/lib/fetcher";
+import { useState, useEffect, useCallback } from "react";
 
-interface ExchangeRate {
+/** Single exchange entry returned by the AI engine CCXT endpoint. */
+interface ExchangeEntry {
   exchange: string;
-  rate: number;
-  rateFormatted: string;
+  symbol?: string;
+  funding_rate?: number | null;
+  next_funding_rate?: number | null;
+  next_funding_time?: string | null;
+  mark_price?: number | null;
+  error?: string;
 }
 
-interface FundingData {
-  current: { count: number; exchanges: ExchangeRate[] };
-  predicted: { count: number; exchanges: ExchangeRate[] };
-  aggregated?: {
-    oiWeightedCurrent: number;
-    oiWeightedPredicted: number;
-    oiWeightedCurrentFormatted: string;
-    oiWeightedPredictedFormatted: string;
-  };
+interface FundingRatesResponse {
+  symbol: string;
+  exchanges: ExchangeEntry[];
+  average_funding_rate: number | null;
+  exchange_count: number;
+  cached: boolean;
 }
 
-const STABLECOIN_EXCHANGES = [
-  { key: "Binance-USDT", label: "BINANCE" },
-  { key: "BitMEX-XBTUSDT", label: "BITMEX" },
-  { key: "Bybit-USDT", label: "BYBIT" },
-  { key: "Huobi-USDT", label: "HUOBI" },
-  { key: "Hyperliquid", label: "HYPERLIQUID" },
-  { key: "Kraken-PF", label: "KRAKEN" },
-  { key: "OKX-USDT", label: "OKX" },
-  { key: "WooX", label: "WOO X" },
-];
+// ── helpers ──────────────────────────────────────────────────────────────────
 
-const COIN_MARGINED_EXCHANGES = [
-  { key: "Binance-USD", label: "BINANCE" },
-  { key: "BitMEX-XBTUSD", label: "BITMEX" },
-  { key: "Bybit-USD", label: "BYBIT" },
-  { key: "Deribit", label: "DERIBIT" },
-  { key: "Huobi-USD", label: "HUOBI" },
-  { key: "Kraken-PI", label: "KRAKEN" },
-  { key: "OKX-USD", label: "OKX" },
-];
-
-function formatRate(rate: number | undefined): string {
-  if (rate === undefined || rate === null) return "n/a";
+function fmtRate(rate: number | null | undefined): string {
+  if (rate == null) return "n/a";
   const sign = rate >= 0 ? "+" : "";
-  return `${sign}${rate.toFixed(4)}%`;
+  return `${sign}${(rate * 100).toFixed(4)}%`;
 }
 
-function getRateColor(rate: number | undefined): string {
-  if (rate === undefined || rate === null) return "text-slate-400";
+function rateColor(rate: number | null | undefined): string {
+  if (rate == null) return "text-slate-400";
   if (rate > 0) return "text-[#00ff88]";
   if (rate < 0) return "text-[#ff3366]";
   return "text-slate-400";
 }
 
-function ValueSkeleton({ className }: { className: string }) {
-  return <div className={`mx-auto rounded bg-white/[0.02] animate-pulse ${className}`} />;
+function Skeleton({ className }: { className?: string }) {
+  return (
+    <div className={`rounded bg-white/[0.02] animate-pulse ${className ?? ""}`} />
+  );
 }
 
+// ── component ─────────────────────────────────────────────────────────────────
+
 export default function FundingRatePanel() {
-  const [data, setData] = useState<FundingData | null>(null);
+  const [data, setData] = useState<FundingRatesResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
-      const json = await fetcher<FundingData>("/api/FundingRate/btc/debug");
-
+      const res = await fetch("/api/funding-rates?action=all", { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json: FundingRatesResponse = await res.json();
       setData(json);
-
       setLastUpdate(new Date());
-
       setError(null);
-    } catch {
-
-      setError("Failed to load funding rates");
+    } catch (e) {
+      setError("Funding rate data unavailable");
     } finally {
-
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, 30000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const getRate = (exchanges: ExchangeRate[] | undefined, key: string): number | undefined => {
-    if (!exchanges) return undefined;
-    const found = exchanges.find((e) => e.exchange === key);
-    return found?.rate;
-  };
+    const id = setInterval(fetchData, 30_000);
+    return () => clearInterval(id);
+  }, [fetchData]);
 
   if (error) {
     return (
-      <div className="rounded-lg p-4 mb-4 border border-[var(--u2-border-subtle)]" style={{ background: "var(--u2-surface-raised)" }}>
+      <div className="rounded-lg p-4 mb-4 border border-white/[0.06] bg-[#0d0d1a]">
         <div className="text-center py-4 flex flex-col items-center gap-2">
-          <span className="text-sm" style={{ color: "var(--u2-text-muted)" }}>Funding rate data unavailable</span>
-          <button onClick={fetchData} className="text-xs text-[#00f0ff] hover:underline font-display">Retry</button>
+          <span className="text-sm text-slate-400">Funding rate data unavailable</span>
+          <button
+            onClick={fetchData}
+            className="text-xs text-[#00f0ff] hover:underline"
+          >
+            Retry
+          </button>
         </div>
       </div>
     );
   }
 
+  const entries = data?.exchanges ?? [];
+
   return (
-    <div className="bg-[#0d0d1a] rounded-lg p-4 mb-4 border border-white/[0.06] min-h-[360px]">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold font-display text-white">
-          BTC Funding Rate and <span className="text-[#00f0ff]">Predicted</span> Funding Rate
+    <div className="bg-[#0d0d1a] rounded-lg p-4 mb-4 border border-white/[0.06]">
+      {/* ── Header ── */}
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-sm font-semibold font-display text-white">
+          BTC Funding Rate —{" "}
+          <span className="text-[#00f0ff]">Multi-Exchange</span>
         </h2>
-        {lastUpdate && (
-          <span className="text-xs text-slate-400">
-            Updated: {lastUpdate.toLocaleTimeString()}
+        <div className="flex items-center gap-3">
+          {data?.cached && (
+            <span className="text-[10px] text-slate-500 italic">cached</span>
+          )}
+          {lastUpdate && (
+            <span className="text-xs text-slate-500">
+              {lastUpdate.toLocaleTimeString()}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* ── OI-Weighted Average ── */}
+      <div className="mb-3 bg-[#12121f] rounded-lg p-2.5 flex items-center justify-between">
+        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+          Avg ({data?.exchange_count ?? "—"} exchanges)
+        </span>
+        {loading ? (
+          <Skeleton className="h-4 w-24" />
+        ) : (
+          <span className={`text-sm font-mono font-bold ${rateColor(data?.average_funding_rate)}`}>
+            {fmtRate(data?.average_funding_rate)}
           </span>
         )}
       </div>
 
-      {/* OI-Weighted Aggregated Rate */}
-      {data?.aggregated && (
-        <div className="mb-4 bg-[#12121f] rounded-lg p-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">OI-Weighted Avg</span>
-            <span className="text-[9px] text-slate-400 italic">({data.current.count} exchanges)</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-slate-400">Current:</span>
-              <span className={`text-sm font-mono font-bold ${getRateColor(data.aggregated.oiWeightedCurrent)}`}>
-                {data.aggregated.oiWeightedCurrentFormatted}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-[#00f0ff]/70">Predicted:</span>
-              <span className={`text-sm font-mono font-bold ${getRateColor(data.aggregated.oiWeightedPredicted)}`}>
-                {data.aggregated.oiWeightedPredictedFormatted}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="mb-6">
-        <div className="bg-[#12121f] rounded-lg p-3 mb-3">
-          <h3 className="text-center text-sm text-slate-400 font-medium">STABLECOIN MARGINED</h3>
-        </div>
-        <div className="flex items-center gap-2 mb-2">
-          <div className="w-20 text-right">
-            <span className="text-xs text-slate-400">CURRENT:</span>
-          </div>
-          <div className="flex-1 overflow-x-auto">
-            <div className="min-w-[720px] grid grid-cols-8 gap-2">
-              {STABLECOIN_EXCHANGES.map((ex) => (
-                <div key={ex.key} className="text-center">
-                  <div className="text-xs text-slate-400 font-medium mb-1">{ex.label}</div>
-                  {loading ? (
-                    <ValueSkeleton className="h-4 w-16" />
-                  ) : (
-                    <div className={`text-sm font-mono ${getRateColor(getRate(data?.current.exchanges, ex.key))}`}>
-                      {formatRate(getRate(data?.current.exchanges, ex.key))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-20 text-right">
-            <span className="text-xs text-slate-400">PREDICTED:</span>
-          </div>
-          <div className="flex-1 overflow-x-auto">
-            <div className="min-w-[720px] grid grid-cols-8 gap-2">
-              {STABLECOIN_EXCHANGES.map((ex) => {
-                const predicted = getRate(data?.predicted.exchanges, ex.key);
-                const isNA = ex.key === "Huobi-USDT" || ex.key === "OKX-USDT";
-                return (
-                  <div key={ex.key} className="text-center">
-                    {loading ? (
-                      <ValueSkeleton className="h-4 w-16" />
-                    ) : (
-                      <div className={`text-sm font-mono ${isNA ? "text-slate-400" : getRateColor(predicted)}`}>
-                        {isNA ? "n/a" : formatRate(predicted)}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+      {/* ── Per-exchange table ── */}
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="text-slate-500 border-b border-white/[0.04]">
+              <th className="text-left py-1.5 pr-4 font-medium uppercase tracking-wider">Exchange</th>
+              <th className="text-right py-1.5 px-3 font-medium uppercase tracking-wider">Current</th>
+              <th className="text-right py-1.5 px-3 font-medium uppercase tracking-wider">Predicted</th>
+              <th className="text-right py-1.5 pl-3 font-medium uppercase tracking-wider">Mark Price</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading
+              ? Array.from({ length: 6 }).map((_, i) => (
+                  <tr key={i} className="border-b border-white/[0.02]">
+                    <td className="py-2 pr-4"><Skeleton className="h-3 w-16" /></td>
+                    <td className="py-2 px-3 text-right"><Skeleton className="h-3 w-16 ml-auto" /></td>
+                    <td className="py-2 px-3 text-right"><Skeleton className="h-3 w-16 ml-auto" /></td>
+                    <td className="py-2 pl-3 text-right"><Skeleton className="h-3 w-20 ml-auto" /></td>
+                  </tr>
+                ))
+              : entries.map((ex) => (
+                  <tr
+                    key={ex.exchange}
+                    className="border-b border-white/[0.02] hover:bg-white/[0.01] transition-colors"
+                  >
+                    <td className="py-2 pr-4 font-medium text-slate-300 uppercase">
+                      {ex.exchange}
+                    </td>
+                    <td className={`py-2 px-3 text-right font-mono ${rateColor(ex.funding_rate)}`}>
+                      {ex.error ? (
+                        <span className="text-slate-600 text-[10px]" title={ex.error}>n/a</span>
+                      ) : (
+                        fmtRate(ex.funding_rate)
+                      )}
+                    </td>
+                    <td className={`py-2 px-3 text-right font-mono ${rateColor(ex.next_funding_rate)}`}>
+                      {ex.error ? (
+                        <span className="text-slate-600 text-[10px]">n/a</span>
+                      ) : (
+                        fmtRate(ex.next_funding_rate)
+                      )}
+                    </td>
+                    <td className="py-2 pl-3 text-right font-mono text-slate-300">
+                      {ex.mark_price != null
+                        ? ex.mark_price.toLocaleString(undefined, { maximumFractionDigits: 2 })
+                        : "—"}
+                    </td>
+                  </tr>
+                ))}
+          </tbody>
+        </table>
       </div>
 
-      <div>
-        <div className="bg-[#12121f] rounded-lg p-3 mb-3">
-          <h3 className="text-center text-sm text-slate-400 font-medium">COIN MARGINED</h3>
-        </div>
-        <div className="flex items-center gap-2 mb-2">
-          <div className="w-20 text-right">
-            <span className="text-xs text-slate-400">CURRENT:</span>
-          </div>
-          <div className="flex-1 overflow-x-auto">
-            <div className="min-w-[620px] grid grid-cols-7 gap-2">
-              {COIN_MARGINED_EXCHANGES.map((ex) => (
-                <div key={ex.key} className="text-center">
-                  <div className="text-xs text-slate-400 font-medium mb-1">{ex.label}</div>
-                  {loading ? (
-                    <ValueSkeleton className="h-4 w-16" />
-                  ) : (
-                    <div className={`text-sm font-mono ${getRateColor(getRate(data?.current.exchanges, ex.key))}`}>
-                      {formatRate(getRate(data?.current.exchanges, ex.key))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-20 text-right">
-            <span className="text-xs text-slate-400">PREDICTED:</span>
-          </div>
-          <div className="flex-1 overflow-x-auto">
-            <div className="min-w-[620px] grid grid-cols-7 gap-2">
-              {COIN_MARGINED_EXCHANGES.map((ex) => {
-                const predicted = getRate(data?.predicted.exchanges, ex.key);
-                const isNA = ex.key === "Deribit" || ex.key === "Huobi-USD" || ex.key === "OKX-USD";
-                return (
-                  <div key={ex.key} className="text-center">
-                    {loading ? (
-                      <ValueSkeleton className="h-4 w-16" />
-                    ) : (
-                      <div className={`text-sm font-mono ${isNA ? "text-slate-400" : getRateColor(predicted)}`}>
-                        {isNA ? "n/a" : formatRate(predicted)}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-4 text-xs text-slate-400 italic">
-        * All funding rates normalized to 8 hours
-      </div>
+      <p className="mt-3 text-[10px] text-slate-500 italic">
+        * Rates normalised to 8 hours. Data via CCXT.
+      </p>
     </div>
   );
 }

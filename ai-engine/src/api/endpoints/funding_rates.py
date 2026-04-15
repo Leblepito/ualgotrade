@@ -1,0 +1,113 @@
+"""Multi-exchange funding rate endpoint — powered by CCXT async."""
+
+import asyncio
+import time as _time
+from typing import Any
+
+from fastapi import APIRouter
+
+import ccxt.async_support as ccxt
+
+router = APIRouter(prefix="/api/v1/funding-rates", tags=["funding-rates"])
+
+# Exchange registry: name -> class
+EXCHANGES: dict[str, Any] = {
+    "binance": ccxt.binance,
+    "bybit": ccxt.bybit,
+    "okx": ccxt.okx,
+    "kraken": ccxt.kraken,
+    "htx": ccxt.htx,          # formerly Huobi
+    "bitmex": ccxt.bitmex,
+}
+
+# Per-exchange symbol overrides — USDT perpetuals have different notation per exchange
+SYMBOL_MAP: dict[str, str] = {
+    "binance": "BTC/USDT:USDT",
+    "bybit":   "BTC/USDT:USDT",
+    "okx":     "BTC/USDT:USDT",
+    "kraken":  "BTC/USD:USD",     # Kraken futures notation
+    "htx":     "BTC/USDT:USDT",
+    "bitmex":  "BTC/USDT:USDT",
+}
+
+# In-memory cache — 5-minute TTL
+_cache: dict[str, Any] = {}
+_cache_time: float = 0.0
+
+
+async def _fetch_single(name: str, exchange_class: Any, symbol: str) -> dict:
+    """Fetch funding rate from one exchange. Returns an error dict on failure."""
+    exc_symbol = SYMBOL_MAP.get(name, symbol)
+    exchange = exchange_class({"enableRateLimit": True})
+    try:
+        funding = await exchange.fetch_funding_rate(exc_symbol)
+        return {
+            "exchange": name,
+            "symbol": exc_symbol.split(":")[0],
+            "funding_rate": funding.get("fundingRate"),
+            "next_funding_rate": funding.get("nextFundingRate"),
+            "next_funding_time": funding.get("fundingDatetime"),
+            "mark_price": funding.get("markPrice"),
+        }
+    except Exception as exc:
+        return {"exchange": name, "error": str(exc)[:120]}
+    finally:
+        try:
+            await exchange.close()
+        except Exception:
+            pass
+
+
+@router.get("")
+async def get_funding_rates(symbol: str = "BTC/USDT:USDT"):
+    """Fetch funding rates from all configured exchanges (5-min cache)."""
+    global _cache, _cache_time
+
+    cache_key = f"funding_{symbol}"
+    if cache_key in _cache and _time.time() - _cache_time < 300:
+        return _cache[cache_key]
+
+    tasks = [_fetch_single(name, cls, symbol) for name, cls in EXCHANGES.items()]
+    results: list[dict] = await asyncio.gather(*tasks)
+
+    valid = [r for r in results if r.get("funding_rate") is not None]
+    avg_rate = sum(r["funding_rate"] for r in valid) / len(valid) if valid else None
+
+    response: dict[str, Any] = {
+        "symbol": symbol,
+        "exchanges": results,
+        "average_funding_rate": avg_rate,
+        "exchange_count": len(valid),
+        "cached": False,
+    }
+
+    _cache[cache_key] = {**response, "cached": True}
+    _cache_time = _time.time()
+    return response
+
+
+@router.get("/multi")
+async def get_multi_funding(symbols: str = "BTC/USDT:USDT,ETH/USDT:USDT,SOL/USDT:USDT"):
+    """Fetch funding rates for multiple symbols from Binance (speed-optimised)."""
+    symbol_list = [s.strip() for s in symbols.split(",")][:20]
+
+    exchange = ccxt.binance({"enableRateLimit": True})
+    results: list[dict] = []
+    try:
+        for sym in symbol_list:
+            try:
+                fr = await exchange.fetch_funding_rate(sym)
+                results.append({
+                    "symbol": sym.split(":")[0],
+                    "funding_rate": fr.get("fundingRate"),
+                    "mark_price": fr.get("markPrice"),
+                })
+            except Exception as exc:
+                results.append({"symbol": sym.split(":")[0], "error": str(exc)[:80]})
+    finally:
+        try:
+            await exchange.close()
+        except Exception:
+            pass
+
+    return {"rates": results}

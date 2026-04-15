@@ -357,6 +357,10 @@ app.include_router(warmup_router, tags=["warmup"])
 from src.api.endpoints.multi_chat import router as multi_chat_router
 app.include_router(multi_chat_router)
 
+# Multi-exchange funding rates via CCXT (/api/v1/funding-rates)
+from src.api.endpoints.funding_rates import router as funding_rates_router
+app.include_router(funding_rates_router)
+
 # Health, ping, and readiness routes are defined by src.api.endpoints.health.
 # Keep only the legacy /health/ready alias here to avoid duplicate /health registration.
 @app.get("/health/ready")

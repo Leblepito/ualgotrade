@@ -33,6 +33,7 @@ dependencies = [
     "arq>=0.26.0",
     "redis>=5.0.0",
     "quantstats>=0.0.64",
+    "ccxt>=4.0",
 ]
 
 [project.optional-dependencies]
