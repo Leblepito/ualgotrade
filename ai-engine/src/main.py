@@ -373,6 +373,10 @@ app.include_router(grid_bot_router)
 from src.api.endpoints.dca_bot import router as dca_bot_router
 app.include_router(dca_bot_router)
 
+# Grid Bot Live — Binance Testnet (/api/v1/grid-bot-live)
+from src.api.endpoints.grid_bot_live import router as grid_bot_live_router
+app.include_router(grid_bot_live_router)
+
 # Health, ping, and readiness routes are defined by src.api.endpoints.health.
 # Keep only the legacy /health/ready alias here to avoid duplicate /health registration.
 @app.get("/health/ready")
