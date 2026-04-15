@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { useTradingHub } from "@/contexts/TradingHubContext";
 import { useI18n } from "@/lib/i18n/useI18n";
+import { postApi } from "@/lib/fetcher";
+import { useUser } from "@/hooks/useUser";
 import TradingOverviewTab from "./TradingOverviewTab";
 import TradingSignalsTab from "./TradingSignalsTab";
 import TradingPositionsTab from "./TradingPositionsTab";
@@ -36,6 +38,22 @@ export default function TradingHubClient() {
 
   const hub = useTradingHub();
   const { t } = useI18n();
+  const { isAdmin } = useUser();
+
+  const isTestnet = hub.isDemo;
+  const [togglingMode, setTogglingMode] = useState(false);
+
+  const toggleMode = useCallback(async () => {
+    if (!isAdmin) return;
+    setTogglingMode(true);
+    try {
+      await postApi("/api/bot?action=config", { binance_testnet: !isTestnet });
+    } catch {
+      // silent
+    } finally {
+      setTogglingMode(false);
+    }
+  }, [isAdmin, isTestnet]);
 
   const switchTab = useCallback(
     (tab: TabKey) => {
@@ -62,6 +80,36 @@ export default function TradingHubClient() {
 
           {/* Status indicators */}
           <div className="hidden sm:flex items-center gap-3">
+            {/* Paper / Live mode toggle — admin only */}
+            {isAdmin && isTestnet !== undefined && (
+              <div className="flex items-center gap-0.5 p-0.5 rounded-lg border border-white/[0.06] bg-white/[0.02]">
+                <button
+                  type="button"
+                  onClick={() => { if (!isTestnet) toggleMode(); }}
+                  disabled={togglingMode || !!isTestnet}
+                  className={`px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all duration-150 ${
+                    isTestnet
+                      ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                      : "text-slate-500 hover:text-slate-300"
+                  } disabled:cursor-default`}
+                >
+                  PAPER
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { if (isTestnet) toggleMode(); }}
+                  disabled={togglingMode || !isTestnet}
+                  className={`px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all duration-150 ${
+                    !isTestnet
+                      ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                      : "text-slate-500 hover:text-slate-300"
+                  } disabled:cursor-default`}
+                >
+                  LIVE
+                </button>
+              </div>
+            )}
+
             {/* Bot status pill */}
             <div
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
@@ -138,6 +186,23 @@ export default function TradingHubClient() {
                 {hub.botStatus?.kill_switch_reason || t("trading.hub.killSwitchDefault")}
               </p>
             </div>
+          </div>
+        )}
+
+        {/* ── Paper Trading Banner ── */}
+        {isTestnet && (
+          <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 mb-6 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] font-bold text-amber-400 uppercase tracking-widest px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/30">
+                PAPER
+              </span>
+              <p className="text-xs text-amber-400 font-medium">
+                PAPER TRADING — Gercek para kullanilmiyor
+              </p>
+            </div>
+            <span className="text-[10px] text-amber-500/60 hidden sm:block">
+              Binance Testnet • Simule edilmis islemler
+            </span>
           </div>
         )}
 

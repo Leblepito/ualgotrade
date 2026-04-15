@@ -127,7 +127,14 @@ export default function TradingPositionsTab() {
       {/* ── Positions Table ── */}
       <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
         <div className="px-4 py-3 border-b border-white/[0.06] flex items-center justify-between">
-          <span className="text-sm font-semibold text-white">{t("trading.positions.openPositions")}</span>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-white">{t("trading.positions.openPositions")}</span>
+            {(hub.isDemo || wallet?.testnet) && (
+              <span className="text-[9px] font-bold text-amber-400 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/25">
+                PAPER
+              </span>
+            )}
+          </div>
           {positions.length > 0 && (
             <span className="text-[10px] text-slate-400 tabular-nums">{t("trading.overview.open", { count: positions.length })}</span>
           )}

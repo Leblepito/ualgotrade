@@ -359,6 +359,9 @@ export default function BotDashboard() {
                   <p className={`text-2xl sm:text-3xl font-bold ${pnlColor(unrealizedPnl)}`}>
                     {unrealizedPnl >= 0 ? "+" : ""}${fmtUsd(unrealizedPnl)}
                   </p>
+                  {status?.is_testnet && (
+                    <p className="text-[9px] text-amber-500/70 mt-0.5">(Simulated)</p>
+                  )}
                 </div>
                 <div>
                   <p className="text-[10px] uppercase text-slate-400 mb-1">Margin Used</p>
@@ -370,9 +373,9 @@ export default function BotDashboard() {
             {/* KPIs */}
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 mb-5">
               <KpiCard label="Portfolio" value={`$${fmtUsd(status?.portfolio_usdt ?? 0)}`} accent="cyan" />
-              <KpiCard label="Total P&L" value={`$${fmtUsd(status?.total_pnl ?? 0)}`} sub={`${(status?.total_pnl_pct ?? 0).toFixed(2)}%`} accent={(status?.total_pnl ?? 0) >= 0 ? "green" : "red"} />
+              <KpiCard label={status?.is_testnet ? "Total P&L (Sim)" : "Total P&L"} value={`$${fmtUsd(status?.total_pnl ?? 0)}`} sub={`${(status?.total_pnl_pct ?? 0).toFixed(2)}%`} accent={(status?.total_pnl ?? 0) >= 0 ? "green" : "red"} />
               <KpiCard label="Win Rate" value={`${(status?.win_rate ?? 0).toFixed(1)}%`} accent="green" />
-              <KpiCard label="Daily P&L" value={`$${fmtUsd(status?.daily_pnl ?? 0)}`} accent={(status?.daily_pnl ?? 0) >= 0 ? "green" : "red"} />
+              <KpiCard label={status?.is_testnet ? "Daily P&L (Sim)" : "Daily P&L"} value={`$${fmtUsd(status?.daily_pnl ?? 0)}`} accent={(status?.daily_pnl ?? 0) >= 0 ? "green" : "red"} />
               <KpiCard label="Drawdown" value={`${(status?.current_drawdown_pct ?? 0).toFixed(2)}%`} accent="red" />
             </div>
 

@@ -173,16 +173,32 @@ export default function BotPageClient() {
   const [activeTab, setActiveTab] = useState<"system" | "ai">("system");
   const [currentDrawdown, setCurrentDrawdown] = useState(0);
   const [liveBotStatus, setLiveBotStatus] = useState<string>("unknown");
+  const [isTestnet, setIsTestnet] = useState<boolean | null>(null);
+  const [togglingMode, setTogglingMode] = useState(false);
   const { isAdmin } = useUser();
 
   useEffect(() => {
-    fetcher<{ current_drawdown_pct?: number; status?: string }>("/api/bot?action=status")
+    fetcher<{ current_drawdown_pct?: number; status?: string; is_testnet?: boolean }>("/api/bot?action=status")
       .then((d) => {
         setCurrentDrawdown(d.current_drawdown_pct ?? 0);
         setLiveBotStatus(d.status ?? "unknown");
+        setIsTestnet(d.is_testnet ?? false);
       })
       .catch(() => setCurrentDrawdown(0));
   }, [selectedBot]);
+
+  const toggleMode = useCallback(async () => {
+    if (!isAdmin || isTestnet === null) return;
+    setTogglingMode(true);
+    try {
+      await postApi("/api/bot?action=config", { binance_testnet: !isTestnet });
+      setIsTestnet(!isTestnet);
+    } catch {
+      // silent
+    } finally {
+      setTogglingMode(false);
+    }
+  }, [isAdmin, isTestnet]);
 
   const botLabel = selectedBot === "hedge" ? "Hedge Bot" : "EW-SMC Trader";
   const botStatus = liveBotStatus === "running" ? "active" : liveBotStatus === "paused" ? "paused" : liveBotStatus === "unknown" ? "active" : "inactive";
@@ -205,10 +221,56 @@ export default function BotPageClient() {
             </Badge>
           </div>
           <div className="flex items-center gap-4">
+            {/* Paper / Live mode toggle — admin only */}
+            {isAdmin && isTestnet !== null && (
+              <div className="flex items-center gap-0.5 p-0.5 rounded-lg border border-white/[0.06] bg-white/[0.02]">
+                <button
+                  type="button"
+                  onClick={() => { if (!isTestnet) toggleMode(); }}
+                  disabled={togglingMode || !!isTestnet}
+                  className={`px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all duration-150 ${
+                    isTestnet
+                      ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                      : "text-slate-500 hover:text-slate-300"
+                  } disabled:cursor-default`}
+                >
+                  PAPER
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { if (isTestnet) toggleMode(); }}
+                  disabled={togglingMode || !isTestnet}
+                  className={`px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all duration-150 ${
+                    !isTestnet
+                      ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                      : "text-slate-500 hover:text-slate-300"
+                  } disabled:cursor-default`}
+                >
+                  LIVE
+                </button>
+              </div>
+            )}
             <div className="w-[60px] sm:w-[80px]"><DrawdownGauge drawdown={currentDrawdown} killSwitch={15} size={80} /></div>
             {isAdmin && <EmergencyStopButton />}
           </div>
         </div>
+
+        {/* Paper Trading Banner */}
+        {isTestnet && (
+          <div className="mb-6 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] font-bold text-amber-400 uppercase tracking-widest px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/30">
+                PAPER
+              </span>
+              <p className="text-xs text-amber-400 font-medium">
+                PAPER TRADING — Gercek para kullanilmiyor
+              </p>
+            </div>
+            <span className="text-[10px] text-amber-500/60 hidden sm:block">
+              Binance Testnet • Simule edilmis islemler
+            </span>
+          </div>
+        )}
 
         {/* Tab Switcher */}
         <div className={cn(tw.card, "flex items-center gap-1 mb-6 backdrop-blur-sm p-1 w-fit")}>
