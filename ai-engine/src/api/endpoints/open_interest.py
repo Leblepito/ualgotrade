@@ -1,10 +1,11 @@
 """Multi-exchange Open Interest endpoint — powered by CCXT async."""
 
 import asyncio
+import re
 import time as _time
 from typing import Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 import ccxt.async_support as ccxt
 
@@ -166,6 +167,9 @@ async def get_top_oi():
     return {**response, "cached": False}
 
 
+_SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,10}/[A-Z]{2,6}(:[A-Z]{2,6})?$")
+
+
 @router.get("")
 async def get_coin_oi(symbol: str = Query("BTC/USDT:USDT", description="CCXT unified symbol, e.g. BTC/USDT:USDT")):
     """
@@ -173,6 +177,9 @@ async def get_coin_oi(symbol: str = Query("BTC/USDT:USDT", description="CCXT uni
 
     Queries Binance, Bybit, and OKX in parallel. 5-minute cache per symbol.
     """
+    if not _SYMBOL_RE.match(symbol):
+        raise HTTPException(status_code=422, detail="Invalid symbol format. Expected e.g. BTC/USDT:USDT")
+
     cache_key = symbol
     if cache_key in _cache_detail and _time.time() - _cache_detail_time.get(cache_key, 0) < _CACHE_TTL:
         return {**_cache_detail[cache_key], "cached": True}

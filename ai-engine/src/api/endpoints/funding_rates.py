@@ -4,7 +4,9 @@ import asyncio
 import time as _time
 from typing import Any
 
-from fastapi import APIRouter
+import re
+
+from fastapi import APIRouter, HTTPException
 
 import ccxt.async_support as ccxt
 
@@ -32,9 +34,9 @@ SYMBOL_MAP: dict[str, str] = {
     "bitmex":  "BTC/USDT:USDT",
 }
 
-# In-memory cache — 5-minute TTL
+# In-memory cache — 5-minute TTL per symbol key
 _cache: dict[str, Any] = {}
-_cache_time: float = 0.0
+_cache_times: dict[str, float] = {}  # per-key timestamp to avoid TTL cross-contamination
 
 
 async def _fetch_single(name: str, exchange_class: Any, symbol: str) -> dict:
@@ -72,13 +74,19 @@ async def _fetch_single(name: str, exchange_class: Any, symbol: str) -> dict:
             pass
 
 
+_SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,10}/[A-Z]{2,6}(:[A-Z]{2,6})?$")
+
+
 @router.get("")
 async def get_funding_rates(symbol: str = "BTC/USDT:USDT"):
     """Fetch funding rates from all configured exchanges (5-min cache)."""
-    global _cache, _cache_time
+    global _cache, _cache_times
+
+    if not _SYMBOL_RE.match(symbol):
+        raise HTTPException(status_code=422, detail="Invalid symbol format. Expected e.g. BTC/USDT:USDT")
 
     cache_key = f"funding_{symbol}"
-    if cache_key in _cache and _time.time() - _cache_time < 300:
+    if cache_key in _cache and _time.time() - _cache_times.get(cache_key, 0) < 300:
         return _cache[cache_key]
 
     tasks = [_fetch_single(name, cls, symbol) for name, cls in EXCHANGES.items()]
@@ -96,7 +104,7 @@ async def get_funding_rates(symbol: str = "BTC/USDT:USDT"):
     }
 
     _cache[cache_key] = {**response, "cached": True}
-    _cache_time = _time.time()
+    _cache_times[cache_key] = _time.time()
     return response
 
 
@@ -105,7 +113,7 @@ async def get_multi_funding(symbols: str = "BTC/USDT:USDT,ETH/USDT:USDT,SOL/USDT
     """Fetch funding rates for multiple symbols from Binance (speed-optimised)."""
     symbol_list = [s.strip() for s in symbols.split(",")][:20]
 
-    exchange = ccxt.binance({"enableRateLimit": True})
+    exchange = ccxt.binanceusdm({"enableRateLimit": True})
     results: list[dict] = []
     try:
         for sym in symbol_list:
