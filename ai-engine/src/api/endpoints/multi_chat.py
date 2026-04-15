@@ -8,6 +8,7 @@ If the requested provider key is missing, falls back to Anthropic with a notice.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from typing import Any
@@ -24,10 +25,13 @@ router = APIRouter(prefix="/api/v1", tags=["multi-chat"])
 SUPPORTED_PROVIDERS = {"anthropic", "openai", "gemini"}
 
 DEFAULT_MODELS = {
-    "anthropic": "claude-sonnet-4-20250514",
+    "anthropic": "claude-sonnet-4-6",
     "openai": "gpt-4o",
     "gemini": "gemini-2.0-flash",
 }
+
+# Provider API call timeout (seconds)
+_PROVIDER_TIMEOUT = 30.0
 
 
 class ChatMessage(BaseModel):
@@ -76,7 +80,9 @@ async def multi_chat(request: MultiChatRequest, req: Request) -> MultiChatRespon
         )
     except ProviderUnavailableError as exc:
         logger.info("Provider '%s' unavailable (%s), falling back to Anthropic", provider, exc)
-        # Fallback to Anthropic
+        # Only fall back if the originally requested provider wasn't already anthropic
+        if provider == "anthropic":
+            raise HTTPException(status_code=503, detail="Anthropic provider unavailable") from exc
         fallback_model = DEFAULT_MODELS["anthropic"]
         try:
             result = await _dispatch("anthropic", fallback_model, request)
@@ -90,6 +96,9 @@ async def multi_chat(request: MultiChatRequest, req: Request) -> MultiChatRespon
         except Exception as fb_exc:
             logger.error("Anthropic fallback also failed: %s", fb_exc)
             raise HTTPException(status_code=503, detail="All AI providers unavailable") from fb_exc
+    except asyncio.TimeoutError as exc:
+        logger.error("Provider '%s' timed out after %.0fs", provider, _PROVIDER_TIMEOUT)
+        raise HTTPException(status_code=504, detail=f"Provider '{provider}' timed out") from exc
     except Exception as exc:
         logger.error("Chat error with provider %s: %s", provider, exc)
         raise HTTPException(status_code=500, detail=str(exc)) from exc
@@ -107,7 +116,9 @@ async def _dispatch(provider: str, model: str, request: MultiChatRequest) -> str
 
 
 async def _call_anthropic(model: str, request: MultiChatRequest) -> str:
-    api_key = os.getenv("ANTHROPIC_API_KEY", "")
+    api_key = (
+        os.getenv("ANTHROPIC_API_KEY") or os.getenv("anthropic_api_key") or ""
+    )
     if not api_key or api_key.startswith("sk-ant-test"):
         raise ProviderUnavailableError("anthropic")
 
@@ -125,12 +136,15 @@ async def _call_anthropic(model: str, request: MultiChatRequest) -> str:
     if request.system:
         kwargs["system"] = request.system
 
-    response = await client.messages.create(**kwargs)
+    response = await asyncio.wait_for(
+        client.messages.create(**kwargs),
+        timeout=_PROVIDER_TIMEOUT,
+    )
     return response.content[0].text if response.content else ""
 
 
 async def _call_openai(model: str, request: MultiChatRequest) -> str:
-    api_key = os.getenv("OPENAI_API_KEY", "")
+    api_key = os.getenv("OPENAI_API_KEY") or os.getenv("openai_api_key") or ""
     if not api_key:
         raise ProviderUnavailableError("openai")
 
@@ -145,16 +159,24 @@ async def _call_openai(model: str, request: MultiChatRequest) -> str:
         messages.append({"role": "system", "content": request.system})
     messages.extend({"role": m.role, "content": m.content} for m in request.messages)
 
-    completion = await client.chat.completions.create(
-        model=model,
-        max_tokens=request.max_tokens,
-        messages=messages,
+    completion = await asyncio.wait_for(
+        client.chat.completions.create(
+            model=model,
+            max_tokens=request.max_tokens,
+            messages=messages,
+        ),
+        timeout=_PROVIDER_TIMEOUT,
     )
-    return completion.choices[0].message.content or ""
+    return completion.choices[0].message.content or "" if completion.choices else ""
 
 
 async def _call_gemini(model: str, request: MultiChatRequest) -> str:
-    api_key = os.getenv("GEMINI_API_KEY", "") or os.getenv("U2ALGO_GEMINI_API_KEY", "")
+    api_key = (
+        os.getenv("GEMINI_API_KEY")
+        or os.getenv("gemini_api_key")
+        or os.getenv("U2ALGO_GEMINI_API_KEY")
+        or ""
+    )
     if not api_key:
         raise ProviderUnavailableError("gemini")
 
@@ -175,5 +197,8 @@ async def _call_gemini(model: str, request: MultiChatRequest) -> str:
     last_message = request.messages[-1].content
 
     chat = gemini_model.start_chat(history=history)
-    response = await chat.send_message_async(last_message)
+    response = await asyncio.wait_for(
+        chat.send_message_async(last_message),
+        timeout=_PROVIDER_TIMEOUT,
+    )
     return response.text or ""

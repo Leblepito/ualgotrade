@@ -5,6 +5,7 @@ No exec/eval -- JSON parsing only.
 """
 
 from __future__ import annotations
+import asyncio
 import json
 import logging
 import os
@@ -53,7 +54,7 @@ class LLMSignalAnalysis:
         self,
         symbol: str,
         indicator_data: dict,
-        model: str = "claude-sonnet-4-20250514",
+        model: str = "claude-sonnet-4-6",
     ) -> dict:
         api_key = os.getenv("ANTHROPIC_API_KEY", "")
         if not api_key or api_key.startswith("sk-ant-test"):
@@ -67,12 +68,18 @@ class LLMSignalAnalysis:
         user_message = self._build_user_message(symbol, indicator_data)
         try:
             client = AsyncAnthropic(api_key=api_key)
-            response = await client.messages.create(
-                model=model,
-                max_tokens=1024,
-                system=_SIGNAL_SYSTEM_PROMPT,
-                messages=[{"role": "user", "content": user_message}],
+            response = await asyncio.wait_for(
+                client.messages.create(
+                    model=model,
+                    max_tokens=1024,
+                    system=_SIGNAL_SYSTEM_PROMPT,
+                    messages=[{"role": "user", "content": user_message}],
+                ),
+                timeout=30.0,
             )
+        except asyncio.TimeoutError:
+            logger.error("Anthropic signal analysis timed out for %s", symbol)
+            return self._neutral(symbol, "LLM timeout")
         except Exception as exc:
             logger.error("Anthropic signal analysis failed for %s: %s", symbol, exc)
             return self._neutral(symbol, str(exc))
@@ -110,9 +117,15 @@ class LLMSignalAnalysis:
             return self._neutral(symbol, "JSON parse error")
 
         direction = parsed.get("direction", "NEUTRAL").upper()
-        confidence = float(parsed.get("confidence", 0))
+        try:
+            confidence = float(parsed.get("confidence", 0))
+        except (TypeError, ValueError):
+            return self._neutral(symbol, "confidence is not numeric")
         stop_loss = parsed.get("stop_loss")
-        risk_reward = float(parsed.get("risk_reward", 0))
+        try:
+            risk_reward = float(parsed.get("risk_reward", 0))
+        except (TypeError, ValueError):
+            return self._neutral(symbol, "risk_reward is not numeric")
 
         if direction in ("LONG", "SHORT"):
             if confidence < 50:
