@@ -26,6 +26,17 @@ logger = logging.getLogger(__name__)
 _SLIPPAGE_PCT = 0.0005
 _COMMISSION_PCT = 0.001
 
+# Ordered so geo-unrestricted mirrors come first — Railway/other restricted
+# regions get 451 on api.binance.com but not on data-api.binance.vision.
+_BINANCE_KLINE_MIRRORS = [
+    "https://data-api.binance.vision/api/v3/klines",
+    "https://api1.binance.com/api/v3/klines",
+    "https://api2.binance.com/api/v3/klines",
+    "https://api3.binance.com/api/v3/klines",
+    "https://api4.binance.com/api/v3/klines",
+    "https://api.binance.com/api/v3/klines",
+]
+
 
 async def fetch_binance_ohlcv_strict(
     symbol: str,
@@ -36,6 +47,9 @@ async def fetch_binance_ohlcv_strict(
     """Fetch OHLCV from Binance. Raises on failure — NO synthetic fallback.
 
     Returns list of dicts with: timestamp, open, high, low, close, volume
+
+    Cycles through multiple Binance mirror URLs on 451 (geo-block) or
+    connection errors. Raises RuntimeError if every mirror fails.
     """
     valid_tf = {"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w"}
     if timeframe not in valid_tf:
@@ -48,20 +62,36 @@ async def fetch_binance_ohlcv_strict(
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         while current_start < end_ms:
-            resp = await client.get(
-                "https://api.binance.com/api/v3/klines",
-                params={
-                    "symbol": symbol.upper(),
-                    "interval": timeframe,
-                    "startTime": current_start,
-                    "endTime": end_ms,
-                    "limit": 1000,
-                },
-            )
-            if resp.status_code != 200:
-                raise RuntimeError(f"Binance API error {resp.status_code}: {resp.text[:200]}")
+            params = {
+                "symbol": symbol.upper(),
+                "interval": timeframe,
+                "startTime": current_start,
+                "endTime": end_ms,
+                "limit": 1000,
+            }
+            klines = None
+            last_error = ""
+            for url in _BINANCE_KLINE_MIRRORS:
+                try:
+                    resp = await client.get(url, params=params)
+                except (httpx.ConnectError, httpx.TimeoutException) as exc:
+                    last_error = f"connect: {exc}"
+                    continue
+                if resp.status_code == 451:
+                    last_error = f"{url}: 451 geo-blocked"
+                    continue
+                if resp.status_code != 200:
+                    last_error = f"{url}: {resp.status_code} {resp.text[:100]}"
+                    continue
+                klines = resp.json()
+                break
 
-            klines = resp.json()
+            if klines is None:
+                raise RuntimeError(
+                    f"All Binance mirrors failed for {symbol}/{timeframe} "
+                    f"(last: {last_error}) — includes 451 fallback attempts"
+                )
+
             if not klines:
                 break
 
