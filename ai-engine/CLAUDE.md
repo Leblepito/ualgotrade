@@ -242,6 +242,37 @@ SENTRY_DSN                       -- Error tracking
 INTERNAL_SECRET                  -- X-Internal-Secret auth
 ```
 
+## Backtest Worker Service (Railway)
+
+Backtests run in a **separate Railway service** to keep the main FastAPI event loop free.
+
+### Service definition (Railway dashboard)
+- Name: `ai-engine-worker`
+- Source: same repo, same branch (main)
+- Builder: DOCKERFILE, path: `ai-engine/Dockerfile`
+- Start command override: `bash scripts/start_worker.sh`
+- Healthcheck: **disabled** (worker is not an HTTP server)
+- Restart policy: ON_FAILURE, max retries 3
+
+### Required env vars (same Redis + DB as API)
+```
+U2ALGO_REDIS_URL       -- shared Redis (same instance as API service)
+U2ALGO_DATABASE_URL    -- Postgres (worker writes backtest_results)
+U2ALGO_BINANCE_API_KEY -- market data for backtest OHLCV fetch
+U2ALGO_BINANCE_API_SECRET
+```
+
+### Strict mode env var (API service only)
+```
+U2ALGO_ARQ_STRICT_MODE=true  -- prod: refuse sync fallback, 503 when worker down
+```
+
+### Local dev
+Leave `U2ALGO_ARQ_STRICT_MODE=false` (default). Run worker manually:
+```bash
+bash scripts/start_worker.sh
+```
+
 ## Testing
 ```bash
 pytest                          # All tests
