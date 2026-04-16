@@ -1,0 +1,94 @@
+[
+  {
+    "platform": "tradingview",
+    "content_type": "tv_idea",
+    "text": "📊 BTCUSDT 4H | Neutral Bias with Key SMC and Elliott Wave Confluence\n\n=== OVERVIEW ===\nBTCUSDT on the 4H timeframe is currently in a consolidative phase after an extended corrective wave. Price shows indecision near an important demand zone highlighted by overlapping Smart Money Concepts (SMC) order blocks and Elliott Wave retracement levels.\n\n=== MARKET STRUCTURE ===\n• HTF trend remains bullish on the daily, but 4H shows sideways price action forming a potential wave 4 correction.\n• Recent Break of Structure (BOS) to the downside followed by a Change of Character (CHOCH) signals a mixed short-term momentum.\n• Elliott Wave count suggests the completion of wave 3 impulse at ~31400 with wave 4 correction underway, respecting Fibonacci retracement between 0.382 and 0.5.\n\n=== KEY LEVELS ===\n• Resistance zones:\n    - 31400 to 31800 (wave 3 high and upper Fair Value Gap)\n    - 32400 to 32600 (Previous Order Block resistance on 1D)\n• Support zones:\n    - 29100 to 29500 (major Order Block with Liquidity Pool cluster)\n    - 28300 to 28500 (Wave 4 Elliott Wave 0.618 Fibonacci level)\n• SMC identified key Order Blocks at 29100-29500 (bullish) and FVG at 31400-31800 (bearish)\n• Elliott Wave retracement targets for wave 4 are 0.382 (approx. 29800) and 0.5 (approx. 29150)\n\n=== BULLISH SCENARIO ===\n• Price holds above 29100 demand Order Block and reclaims 30000 level.\n• Confirmation via BOS above 31800 with wave 5 impulse targeting 33200 (1.618 Fibonacci extension).\n• Invalidation: sustained break below 28300 with daily close erasing wave 4 support invalidates bullish wave count.\n\n=== BEARISH SCENARIO ===\n• Failure to hold 29100 demand zone leads to continuation of wave 4 correction towards 28300 and possibly 27500.\n• Bearish BOS below 28300 breaks key structure, invalidating wave 3 impulse and signaling deeper correction.\n• Invalidation: strong reclaim and close above 31800 resistance with volume support negates bearish scenario.\n\n=== u2Algo AI ANALYSIS ===\nThe u2Algo 5-agent swarm has identified a complex corrective wave 4 structure on BTCUSDT 4H combining SMC Suite’s detection of overlapping Order Blocks and Fair Value Gaps with Elliott Wave’s Fibonacci retracement zones. The AI Signal currently shows Neutral sentiment, reflecting indecision as price tests key confluence zones. Explore these insights further with u2Algo’s Elliott Wave automatic counts and SMC overlays at https://u2algo.com.\n\n=== DISCLAIMER ===\nThis is not financial advice. For educational purposes only.",
+    "hashtags": [
+      "bitcoin",
+      "smc",
+      "elliottwave"
+    ],
+    "cashtags": [
+      "BTCUSDT"
+    ],
+    "char_count": 2501,
+    "metadata": {
+      "asset": "BTCUSDT",
+      "timeframe": "4H",
+      "analysis_type": "combined",
+      "bias": "neutral",
+      "title": "BTCUSDT 4H | Neutral Bias with Key SMC and Elliott Wave Confluence",
+      "key_levels": {
+        "resistance": [
+          31400,
+          31800,
+          32400,
+          32600
+        ],
+        "support": [
+          29100,
+          29500,
+          28300,
+          28500
+        ]
+      },
+      "scenarios": {
+        "bullish": "Price holds above 29100 demand Order Block and breaks above 31800 resistance, confirming wave 5 impulse targeting 33200. Invalidation occurs if price closes daily below 28300.",
+        "bearish": "Price breaks below 29100 support and continues down to test 28300 and possibly 27500. Invalidated by a strong recovery above 31800 resistance with volume."
+      },
+      "tv_tags": [
+        "bitcoin",
+        "smc",
+        "elliottwave"
+      ]
+    },
+    "generated_at": "2026-03-18T10:11:22.372587+00:00"
+  },
+  {
+    "platform": "tradingview",
+    "content_type": "tv_idea",
+    "text": "=== WHAT IS SMART MONEY CONCEPTS TRADING? ===\nSmart Money Concepts (SMC) trading is a strategy based on understanding how large institutional traders (the “smart money”) operate in the markets. Instead of following crowd sentiment, SMC aims to identify the footprints of these big players through specific price action patterns and structural shifts. By recognizing these footprints, retail traders can align their trades with the dominant market forces, improving the probability of success.\n\n=== HOW TO IDENTIFY IT ON A CHART ===\nTo spot smart money concepts on a chart, look for the following visual cues:\n• **Order Blocks (OB):** These are areas where price consolidation occurs before a strong move, typically representing institutional accumulation or distribution zones.\n• **Fair Value Gaps (FVG):** These appear as price gaps or imbalances between candles where the market didn’t trade, often acting as future fill targets.\n• **Break of Structure (BOS) and Change of Character (CHOCH):** Key shifts in the market’s directional bias indicating possible trend continuation (BOS) or reversal (CHOCH).\n\n=== REAL EXAMPLE ===\nImagine a 4-hour chart where price rallies strongly after a consolidation zone around $1200. This consolidation forms a bullish Order Block. Following the breakout, a Fair Value Gap opens between $1215 and $1220. Later, price retraces to fill this gap before resuming its upwards momentum, confirming the bullish bias. A Break of Structure at $1235 signals continuation, with the previous resistance turning into support.\n\n=== TRADING WITH SMART MONEY CONCEPTS TRADING ===\nTraders using SMC typically enter trades based on confluence of these concepts:\n• **Entry criteria:** Enter near a validated Order Block after a Fair Value Gap has been filled and a Break of Structure confirms the direction.\n• **Stop loss placement:** Place stops just beyond the boundaries of the Order Block or just below the last significant Liquidity Pool to minimize risk.\n• **Take profit targets:** Use Fibonacci extensions (1.272, 1.618 levels) or previous liquidity zones as profit-taking points.\n\n=== COMMON MISTAKES ===\n• **Mistake 1:** Entering trades prematurely before confirmation of Break of Structure or Fair Value Gap fill. Avoid by waiting for clear price action confirmation.\n• **Mistake 2:** Ignoring higher timeframe structure leading to poor context judgment. Always analyze multi-timeframe trends (weekly/daily) before trade execution.\n\n=== AUTOMATE IT WITH u2Algo ===\nu2Algo's AI automatically detects Smart Money Concepts like Order Blocks, Fair Value Gaps, Liquidity Pools, and Break of Structure on multiple timeframes. This saves time, reduces errors, and provides a data-driven edge for your trading decisions.\nExplore more at https://u2algo.com\n\n=== DISCLAIMER ===\nThis is not financial advice. For educational purposes only.",
+    "hashtags": [
+      "education",
+      "smc"
+    ],
+    "cashtags": [],
+    "char_count": 2856,
+    "metadata": {
+      "concept": "smart money concepts trading",
+      "title": "Understanding Smart Money Concepts (SMC) Trading: A Trader’s Guide",
+      "key_takeaways": [
+        "Smart Money Concepts help identify institutional footprints in price action.",
+        "Order Blocks, Fair Value Gaps, and Breaks of Structure are key visual cues.",
+        "Combining these concepts enhances trade entries and risk management.",
+        "Avoid premature entries and always respect higher timeframe context.",
+        "u2Algo automates detection of SMC elements for precise trading analysis."
+      ],
+      "idea_type": "educational"
+    },
+    "generated_at": "2026-03-18T10:11:33.927498+00:00"
+  },
+  {
+    "platform": "tradingview",
+    "content_type": "tv_script_description",
+    "text": "=== DESCRIPTION ===\nThe u2Algo SMC + Elliott Wave Suite automatically detects key Smart Money Concepts such as bullish and bearish Order Blocks, Fair Value Gaps, Liquidity Pools, and signals like Break of Structure (BOS) and Change of Character (CHOCH). It also provides automatic Elliott Wave counts complete with Fibonacci projections alongside a unique 5-agent AI consensus signal overlay to support informed trading decisions.\n\n=== HOW IT WORKS ===\n• Step 1: The algorithm scans price action to identify bullish and bearish Order Blocks based on recent market structure shifts.\n• Step 2: Fair Value Gaps are detected by analyzing price discontinuities where imbalanced orders exist.\n• Step 3: Liquidity Pools are mapped by highlighting typical buy-side and sell-side stop zones around swing highs and lows.\n• Step 4: Break of Structure (BOS) and Change of Character (CHOCH) signals are generated by tracking price momentum and reversal patterns.\n• Step 5: Elliott Wave automatic counting is performed by detecting impulse and corrective waves and projecting Fibonacci retracement and extension levels.\n• Step 6: A 5-agent AI swarm consensus synthesizes multi-dimensional data to overlay actionable buy, neutral, or sell signals.\n\n=== FEATURES ===\n• Automatic detection of bullish and bearish Order Blocks for Smart Money Concept analysis.\n• Fair Value Gap (FVG) identification and clear visual labeling to spot market inefficiencies.\n• Buy-side and sell-side Liquidity Pool mapping to anticipate potential stop-hunting zones.\n• Real-time Break of Structure (BOS) and Change of Character (CHOCH) alerts reflecting market trend shifts.\n• Elliott Wave automatic wave count with Fibonacci projections (0.382, 0.5, 0.618, 1.618, 2.618).\n• 5-agent AI consensus signal overlay indicating Strong Buy, Buy, Neutral, Sell, or Strong Sell conditions.\n\n=== SETTINGS ===\n• Order Block Sensitivity: Adjusts detection strictness for bullish and bearish OBs.\n• FVG Threshold: Sets minimum gap size for Fair Value Gap identification.\n• Liquidity Pool Range: Defines area around swing points considered for liquidity mapping.\n• Wave Count Mode: Toggle between automatic and manual Elliott Wave count adjustments.\n• AI Signal Display: Configure visibility and style of the 5-agent consensus signals.\n\n=== HOW TO USE ===\n1. Load the indicator on your preferred chart.\n2. Observe auto-identified Order Blocks, Fair Value Gaps, and Liquidity Pools as support/resistance zones.\n3. Use Break of Structure and Change of Character alerts to confirm trend direction changes.\n4. Reference Elliott Wave counts and Fibonacci projections to anticipate potential wave targets.\n5. Align your entries or exits with the 5-agent AI consensus signal to improve timing.\n6. Combine multi-timeframe analysis for higher confidence.\n\n=== BEST TIMEFRAMES ===\n• Recommended on 4H and 1D charts for reliable Smart Money and Elliott Wave structure.\n• Suitable for multi-timeframe setups using HTF trend and MTF entry confirmation.\n\n=== PART OF u2Algo SUITE ===\nThis indicator is part of the u2Algo AI Trading Suite, integrating advanced Smart Money Concepts with Elliott Wave analytics powered by a 5-agent AI swarm. Learn more at https://u2algo.com\n\n=== DISCLAIMER ===\nThis is not financial advice. For educational purposes only.",
+    "hashtags": [
+      "smc",
+      "elliottwave",
+      "ai"
+    ],
+    "cashtags": [],
+    "char_count": 3288,
+    "metadata": {
+      "script_name": "u2Algo SMC + Elliott Wave Suite",
+      "script_type": "indicator",
+      "title": "u2Algo SMC + Elliott Wave Suite: Advanced Smart Money & Elliott Wave Analysis",
+      "recommended_timeframes": [
+        "4H",
+        "1D"
+      ],
+      "settings_summary": "Configurable parameters include Order Block Sensitivity, FVG Threshold, Liquidity Pool Range, Wave Count Mode, and AI Signal Display settings allowing precise customization of Smart Money and Elliott Wave feature sensitivity."
+    },
+    "generated_at": "2026-03-18T10:11:49.248602+00:00"
+  }
+]

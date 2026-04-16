@@ -1,0 +1,371 @@
+"use client";
+
+import { useState, useMemo, useEffect, useCallback } from "react";
+import Link from "next/link";
+import { SignalCard } from "@/components/trading/SignalCard";
+import { tw } from "@/lib/design-tokens";
+import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n/useI18n";
+import { CardSkeleton } from "@/components/ui/CardSkeleton";
+import { ErrorFallback } from "@/components/ui/ErrorFallback";
+
+/* ── Types ── */
+type Direction = "all" | "long" | "short";
+type Timeframe = "all" | "1h" | "4h" | "1d";
+type ConfidenceMin = number; // 0-100 slider value
+
+interface MockSignal {
+  symbol: string;
+  direction: "long" | "short";
+  confidence: number;
+  entry: number;
+  stopLoss: number;
+  takeProfit: number;
+  timeframe: string;
+  timestamp: string;
+  agents: number;
+  totalAgents: number;
+}
+
+/* ── Filter Button ── */
+function FilterBtn({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${
+        active
+          ? "bg-[var(--u2-hero-accent)]/15 text-[var(--u2-hero-accent)] border border-[var(--u2-hero-accent)]/30"
+          : "bg-white/[0.03] text-slate-400 border border-white/[0.06] hover:bg-white/[0.06] hover:text-slate-300"
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
+
+/* ── Performance Stat Row ── */
+function StatRow({
+  label,
+  value,
+  color = "text-white",
+}: {
+  label: string;
+  value: string;
+  color?: string;
+}) {
+  return (
+    <div className="flex items-center justify-between py-2 border-b border-white/[0.04] last:border-0">
+      <span className="text-xs text-slate-400">{label}</span>
+      <span className={`text-sm font-bold ${color}`}>{value}</span>
+    </div>
+  );
+}
+
+/* ── Normalize API response to MockSignal shape ── */
+function normalizeSignals(data: Record<string, unknown>): MockSignal[] {
+  const rawSignals = (data.signals || data.data || data || []) as Record<string, unknown>[];
+  if (!Array.isArray(rawSignals)) return [];
+  return rawSignals.map((s) => ({
+    symbol: (s.symbol as string) || (s.pair as string) || "UNKNOWN",
+    direction: (
+      ((s.direction as string) || (s.side as string) || "long").toLowerCase()
+    ) as "long" | "short",
+    confidence: (s.confidence as number) ?? (s.score as number) ?? 50,
+    entry: (s.entry_price as number) ?? (s.entry as number) ?? 0,
+    stopLoss: (s.stop_loss as number) ?? (s.sl as number) ?? 0,
+    takeProfit:
+      (s.take_profit_1 as number) ??
+      (s.take_profit as number) ??
+      (s.tp as number) ??
+      0,
+    timeframe: (s.timeframe as string) ?? (s.tf as string) ?? "4h",
+    timestamp:
+      (s.timestamp as string) ??
+      (s.created_at as string) ??
+      new Date().toISOString(),
+    agents: (s.agent_count as number) ?? (s.agents as number) ?? 3,
+    totalAgents: (s.total_agents as number) ?? 5,
+  }));
+}
+
+/* ── Main Component ── */
+export default function SignalsClient() {
+  const { t } = useI18n();
+  const [direction, setDirection] = useState<Direction>("all");
+  const [timeframe, setTimeframe] = useState<Timeframe>("all");
+  const [confidenceMin, setConfidenceMin] = useState<ConfidenceMin>(60);
+
+  const [signals, setSignals] = useState<MockSignal[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    let backoffMs = 30_000;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    async function fetchSignals() {
+      if (cancelled) return;
+      setLoading(true);
+      try {
+        const res = await fetch("/api/swarm?action=signals&limit=50");
+        if (res.status === 429) {
+          backoffMs = Math.min(backoffMs * 2, 120_000);
+          setError(`Rate limited — retrying in ${Math.round(backoffMs / 1000)}s`);
+          timeoutId = setTimeout(fetchSignals, backoffMs);
+          return;
+        }
+        if (!res.ok) throw new Error(`API ${res.status}`);
+        const data = await res.json();
+        if (cancelled) return;
+
+        const normalized = normalizeSignals(data);
+        setSignals(normalized);
+        setError(null);
+        backoffMs = 30_000;
+      } catch (e) {
+        if (!cancelled) {
+          setError(String(e));
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+          timeoutId = setTimeout(fetchSignals, backoffMs);
+        }
+      }
+    }
+
+    fetchSignals();
+    return () => {
+      cancelled = true;
+      if (timeoutId) clearTimeout(timeoutId);
+    };
+  }, [retryKey]);
+
+  const handleRetry = useCallback(() => {
+    setError(null);
+    setRetryKey((k) => k + 1);
+  }, []);
+
+  const filtered = useMemo(() => {
+    return signals.filter((s) => {
+      if (direction !== "all" && s.direction !== direction) return false;
+      if (timeframe !== "all" && s.timeframe !== timeframe) return false;
+      if (s.confidence < confidenceMin) return false;
+      return true;
+    });
+  }, [signals, direction, timeframe, confidenceMin]);
+
+  const { hitRate, avgConfidence, longCount, shortCount } = useMemo(() => {
+    if (signals.length === 0) return { hitRate: "\u2014", avgConfidence: "\u2014", longCount: 0, shortCount: 0 };
+    const highConf = signals.filter((s) => s.confidence >= 80).length;
+    const avgConf = signals.reduce((sum, s) => sum + s.confidence, 0) / signals.length;
+    return {
+      hitRate: `${Math.round((highConf / signals.length) * 100)}%`,
+      avgConfidence: `${Math.round(avgConf)}%`,
+      longCount: signals.filter((s) => s.direction === "long").length,
+      shortCount: signals.filter((s) => s.direction === "short").length,
+    };
+  }, [signals]);
+
+  return (
+    <div className="min-h-screen bg-black text-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+        {/* ── Migration Banner ── */}
+        <Link
+          href="/trading?tab=signals"
+          className="flex items-center gap-2 mb-4 px-4 py-2.5 rounded-xl border border-[var(--u2-hero-accent)]/20 bg-[var(--u2-hero-accent)]/5 hover:bg-[var(--u2-hero-accent)]/10 transition-colors group"
+        >
+          <span className="text-sm text-slate-300">
+            {t("signals.movedNotice")}
+          </span>
+          <span className={cn(tw.accent, "group-hover:translate-x-0.5 transition-transform")}>→</span>
+        </Link>
+        {/* ── Header ── */}
+        <div className="mb-8">
+          <div className="flex items-center gap-3 mb-2">
+            <div>
+              <div className="flex items-center gap-3">
+                <h1 className="text-2xl font-bold text-white font-display">{t("signals.title")}</h1>
+                {signals.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--u2-hero-accent)]/10 border border-[var(--u2-hero-accent)]/20 text-[10px] font-bold text-[var(--u2-hero-accent)] tabular-nums">
+                    {t("signals.active", { count: signals.length })}
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-slate-400">
+                {t("signals.subtitle")}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* ── Filter Row ── */}
+        <div className={cn(tw.card, "flex flex-wrap items-center gap-6 mb-6 p-4 backdrop-blur-sm")}>
+          {/* Direction */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
+              {t("signals.direction")}
+            </span>
+            <div className="flex gap-1.5">
+              <FilterBtn label={t("signals.all")} active={direction === "all"} onClick={() => setDirection("all")} />
+              <FilterBtn label={t("signals.long")} active={direction === "long"} onClick={() => setDirection("long")} />
+              <FilterBtn label={t("signals.short")} active={direction === "short"} onClick={() => setDirection("short")} />
+            </div>
+          </div>
+
+          {/* Timeframe */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
+              {t("signals.timeframe")}
+            </span>
+            <div className="flex gap-1.5">
+              <FilterBtn label={t("signals.all")} active={timeframe === "all"} onClick={() => setTimeframe("all")} />
+              <FilterBtn label="1H" active={timeframe === "1h"} onClick={() => setTimeframe("1h")} />
+              <FilterBtn label="4H" active={timeframe === "4h"} onClick={() => setTimeframe("4h")} />
+              <FilterBtn label="1D" active={timeframe === "1d"} onClick={() => setTimeframe("1d")} />
+            </div>
+          </div>
+
+          {/* Confidence Slider */}
+          <div className="flex flex-col gap-1.5 min-w-[140px]">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">
+                {t("signals.minConfidence")}
+              </span>
+              <span className={cn(tw.accent, "text-xs font-bold tabular-nums")}>
+                {confidenceMin > 0 ? `>${confidenceMin}%` : t("signals.all")}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={confidenceMin}
+              onChange={(e) => setConfidenceMin(Number(e.target.value))}
+              className="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-white/[0.06] accent-[var(--u2-hero-accent)]"
+              style={{
+                background: `linear-gradient(to right, var(--u2-hero-accent) ${confidenceMin}%, rgba(255,255,255,0.06) ${confidenceMin}%)`,
+              }}
+            />
+          </div>
+        </div>
+
+        {/* ── Main Layout: Feed + Sidebar ── */}
+        <div className="flex gap-6">
+          {/* Signal Feed */}
+          <div className="flex-1 min-w-0">
+            {/* Error state */}
+            {error && (
+              <ErrorFallback
+                message={error.includes("429") ? t("signals.rateLimited") : t("signals.loadFailed")}
+                onRetry={handleRetry}
+                className="mb-6"
+              />
+            )}
+
+            {/* Loading state */}
+            {loading && signals.length === 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[...Array(4)].map((_, i) => (
+                  <CardSkeleton key={i} className="h-[120px]" />
+                ))}
+              </div>
+            )}
+
+            {/* Empty state — no signals from API */}
+            {!loading && signals.length === 0 && !error && (
+              <div className="text-center py-16">
+                <p className="text-slate-500 text-sm">
+                  {t("signals.noSignals")}
+                </p>
+              </div>
+            )}
+
+            {/* Empty state — filters match nothing */}
+            {!loading && signals.length > 0 && filtered.length === 0 && (
+              <div className={cn(tw.card, "p-12 text-center")}>
+                <p className="text-slate-400 text-sm">
+                  {t("signals.noMatch")}
+                </p>
+                <p className="text-slate-500 text-xs mt-1">
+                  {t("signals.adjustFilters")}
+                </p>
+              </div>
+            )}
+
+            {/* Signal grid */}
+            {(filtered.length > 0 || (loading && signals.length > 0)) && (
+              <div className={cn("grid grid-cols-1 md:grid-cols-2 gap-4", loading && "opacity-50 pointer-events-none")}>
+                {filtered.map((signal, idx) => (
+                  <div
+                    key={`${signal.symbol}-${signal.direction}-${idx}`}
+                    className="animate-fade-in"
+                    style={{ animationDelay: `${Math.min(idx * 50, 400)}ms`, animationFillMode: "backwards" }}
+                  >
+                    <SignalCard {...signal} />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Signal count */}
+            {!loading && filtered.length > 0 && (
+              <p className="text-center text-xs text-slate-400 mt-4">
+                {t("signals.showing", { filtered: filtered.length, total: signals.length })}
+              </p>
+            )}
+          </div>
+
+          {/* Right Sidebar */}
+          <div className="hidden lg:block w-72 shrink-0">
+            <div className={cn(tw.card, "sticky top-24 overflow-hidden")}>
+              {/* Sidebar Header */}
+              <div className="px-4 py-3 border-b border-white/[0.06] flex items-center gap-2">
+                <span className="text-sm font-semibold text-white">
+                  {t("signals.todayPerformance")}
+                </span>
+              </div>
+
+              {/* Stats */}
+              <div className="px-4 py-3">
+                <StatRow label={t("signals.highConfidence")} value={hitRate} color="text-[var(--u2-trade-bullish)]" />
+                <StatRow label={t("signals.avgConfidence")} value={avgConfidence} color={tw.accent} />
+                <StatRow label={t("signals.totalSignals")} value={signals.length > 0 ? String(signals.length) : "\u2014"} />
+                <StatRow
+                  label={t("signals.longShort")}
+                  value={
+                    signals.length > 0
+                      ? `${longCount} / ${shortCount}`
+                      : "\u2014"
+                  }
+                />
+              </div>
+
+              {/* Mini chart placeholder */}
+              <div className="px-4 pb-4">
+                <div className="h-16 rounded-lg bg-white/[0.02] border border-white/[0.04] flex items-center justify-center">
+                  <span className="text-xs text-slate-600">PnL</span>
+                </div>
+                <p className="text-[10px] text-slate-500 text-center mt-1.5">
+                  {t("signals.cumulativePnl")}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

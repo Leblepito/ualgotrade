@@ -1,0 +1,12 @@
+# Build context is backend/ (Railway Root Directory = backend/)
+# Exclude build artifacts only — source code must be included
+
+**/bin/
+**/obj/
+.git/
+.github/
+.vs/
+*.user
+*.suo
+*.pdb
+tests/

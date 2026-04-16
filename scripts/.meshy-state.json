@@ -1,0 +1,157 @@
+{
+  "tasks": {
+    "aseel": {
+      "key": "aseel",
+      "taskId": "019d4a55-0552-7019-a84c-fdbb53882db6",
+      "status": "succeeded",
+      "createdAt": "2026-04-01T18:36:18.991Z",
+      "downloaded": true,
+      "completedAt": "2026-04-01T18:46:16.116Z",
+      "modelUrl": "https://assets.meshy.ai/46859230-5e28-49e1-a833-06231c713141/tasks/019d4a55-0552-7019-a84c-fdbb53882db6/output/model.glb?Expires=4928601600&Signature=j~ZovoADvbc4nzWguYfPWZCtPeUj9OyPYec5YObDmbOYQPr1yr0qqq8tEXZNmuUECIttePqDNzjgP3UULe4~IQwJ-yewn9g9~wAf1U5B3NH8lP0v1AyL1RJTDPFZ4tIOGqlodmStDWlkRh9eB3fh3X57Rn32PS1kBc7GLSXi4JDPHwtm9l71LN9JpYm3oc9EeeGr6CjS35AIHsc3lbiCmvakUJjaaZRjDYkOOlvQPgfQPSO4751r01eN6aoi0r66QYRw6pM5dwRKugLysFYyyvf1Osf3ORtDlMilKQVZoMdgEcMQrTnmv1clRnAcR~EyU6vEVRdNmwNhy3KQrFSOEA__&Key-Pair-Id=KL5I0C8H7HX83"
+    },
+    "shamo": {
+      "key": "shamo",
+      "taskId": "019d4a55-83d0-7ab5-98ba-686668514c0e",
+      "status": "succeeded",
+      "createdAt": "2026-04-01T18:36:51.347Z",
+      "downloaded": true,
+      "completedAt": "2026-04-01T18:46:17.940Z",
+      "modelUrl": "https://assets.meshy.ai/46859230-5e28-49e1-a833-06231c713141/tasks/019d4a55-83d0-7ab5-98ba-686668514c0e/output/model.glb?Expires=4928601600&Signature=SKWhVZw3Z~u~8kieMZtwmyE1LoRhrGerDeXm8CFwgzunh5tKJYNj12nL4RNS3oRzsL6NqZvAaDXmyoWwcujxFd5kQte9KUTyl8GUZGOQx4xw5bWC~MGUtuf3a~F5bZn105j0-dCXiTaIgBKJHTjLMVXBA0OLp0m8B8eYADS78NQ32VcPtPmRTs6rUgMf5AU0BflWReN0ItRBRCd5f70n6Ffr7740jZPZgcjQUugPI8NODW-KW21xTC1mlw45MerT-1lfnqG8KMzle6o1rp5iww-h6u4Tt0BM7x3cTFOxh0oFtevqe3d5COy2qpu11lyEGkDOUinC~~ynoEm6gIVK9g__&Key-Pair-Id=KL5I0C8H7HX83"
+    },
+    "silkie": {
+      "key": "silkie",
+      "taskId": "019d4a5e-69de-7ce8-befb-78eac05ad836",
+      "status": "in_progress",
+      "createdAt": "2026-04-01T18:46:34.546Z",
+      "downloaded": false
+    },
+    "ogye": {
+      "key": "ogye",
+      "taskId": "019d4a5e-7733-7922-bc1a-c33be5cf4a8b",
+      "status": "in_progress",
+      "createdAt": "2026-04-01T18:46:37.916Z",
+      "downloaded": false
+    },
+    "betong": {
+      "key": "betong",
+      "taskId": "019d4a5e-8455-7ce9-9bf6-2b612f7d473f",
+      "status": "in_progress",
+      "createdAt": "2026-04-01T18:46:41.312Z",
+      "downloaded": false
+    },
+    "onagadori": {
+      "key": "onagadori",
+      "taskId": "019d4a5e-91a0-7ff9-9f54-0fbeb96ac2ac",
+      "status": "in_progress",
+      "createdAt": "2026-04-01T18:46:44.718Z",
+      "downloaded": false
+    },
+    "malay": {
+      "key": "malay",
+      "taskId": "019d4a5e-9ef2-7cef-80ba-8751da0c6dc5",
+      "status": "in_progress",
+      "createdAt": "2026-04-01T18:46:48.088Z",
+      "downloaded": false
+    },
+    "cochin": {
+      "key": "cochin",
+      "taskId": "019d4a5e-ac17-7cfb-b3ce-f560977d9abb",
+      "status": "in_progress",
+      "createdAt": "2026-04-01T18:46:51.495Z",
+      "downloaded": false
+    },
+    "sumatra": {
+      "key": "sumatra",
+      "taskId": "019d4a5e-b962-7006-a287-8574b3aa2653",
+      "status": "in_progress",
+      "createdAt": "2026-04-01T18:46:54.858Z",
+      "downloaded": false
+    },
+    "aseel-hen": {
+      "key": "aseel-hen",
+      "taskId": "019d4a5e-c687-7cfe-8252-aa13eb4b0722",
+      "status": "in_progress",
+      "createdAt": "2026-04-01T18:46:58.253Z",
+      "downloaded": false
+    },
+    "betong-hen": {
+      "key": "betong-hen",
+      "taskId": "019d4a5e-d3d6-700a-aead-9746c31d92f7",
+      "status": "in_progress",
+      "createdAt": "2026-04-01T18:47:01.655Z",
+      "downloaded": false
+    },
+    "silkie-hen": {
+      "key": "silkie-hen",
+      "taskId": "019d4a5e-e112-717e-89d4-ce23327b03ea",
+      "status": "in_progress",
+      "createdAt": "2026-04-01T18:47:05.014Z",
+      "downloaded": false
+    },
+    "village-arena": {
+      "key": "village-arena",
+      "taskId": "",
+      "status": "failed",
+      "createdAt": "2026-04-01T18:47:08.395Z",
+      "downloaded": false,
+      "error": "Meshy API 402: {\"message\":\"Insufficient funds\"}"
+    },
+    "small-coop": {
+      "key": "small-coop",
+      "taskId": "",
+      "status": "failed",
+      "createdAt": "2026-04-01T18:47:09.149Z",
+      "downloaded": false,
+      "error": "Meshy API 402: {\"message\":\"Insufficient funds\"}"
+    },
+    "wooden-spur": {
+      "key": "wooden-spur",
+      "taskId": "",
+      "status": "failed",
+      "createdAt": "2026-04-01T18:47:09.506Z",
+      "downloaded": false,
+      "error": "Meshy API 402: {\"message\":\"Insufficient funds\"}"
+    },
+    "leather-wrap": {
+      "key": "leather-wrap",
+      "taskId": "",
+      "status": "failed",
+      "createdAt": "2026-04-01T18:47:09.864Z",
+      "downloaded": false,
+      "error": "Meshy API 402: {\"message\":\"Insufficient funds\"}"
+    },
+    "bamboo-helmet": {
+      "key": "bamboo-helmet",
+      "taskId": "",
+      "status": "failed",
+      "createdAt": "2026-04-01T18:47:10.246Z",
+      "downloaded": false,
+      "error": "Meshy API 402: {\"message\":\"Insufficient funds\"}"
+    },
+    "feed-bowl": {
+      "key": "feed-bowl",
+      "taskId": "",
+      "status": "failed",
+      "createdAt": "2026-04-01T18:47:10.597Z",
+      "downloaded": false,
+      "error": "Meshy API 402: {\"message\":\"Insufficient funds\"}"
+    },
+    "wooden-fence": {
+      "key": "wooden-fence",
+      "taskId": "",
+      "status": "failed",
+      "createdAt": "2026-04-01T18:47:10.954Z",
+      "downloaded": false,
+      "error": "Meshy API 402: {\"message\":\"Insufficient funds\"}"
+    },
+    "hay-bale": {
+      "key": "hay-bale",
+      "taskId": "",
+      "status": "failed",
+      "createdAt": "2026-04-01T18:47:11.313Z",
+      "downloaded": false,
+      "error": "Meshy API 402: {\"message\":\"Insufficient funds\"}"
+    }
+  },
+  "lastUpdated": "2026-04-01T18:47:11.313Z"
+}
