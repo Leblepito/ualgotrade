@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     arq_job_timeout: int = 35
     arq_result_ttl: int = 3600
     use_arq_queue: bool = True  # Feature flag: False = fallback to sync
+    arq_strict_mode: bool = False  # Prod: True → sync fallback disabled, 503 when worker down
 
     # Internal auth
     ai_engine_secret: str = ""
