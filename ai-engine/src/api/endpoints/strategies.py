@@ -25,6 +25,23 @@ def _get_user_id(request: Request) -> str:
     return getattr(request.state, "user_id", "") or request.headers.get("x-user-id", "")
 
 
+def _require_arq_pool_or_503(request: Request) -> None:
+    """In strict mode, raise 503 if the ARQ pool is unavailable.
+
+    Returns None in non-strict mode so the caller can proceed to sync fallback.
+    """
+    if not settings.arq_strict_mode:
+        return None
+    pool = getattr(request.app.state, "arq_pool", None)
+    if pool is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Backtest worker unavailable. Retry shortly.",
+            headers={"Retry-After": "30"},
+        )
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Request / Response models
 # ---------------------------------------------------------------------------
@@ -382,6 +399,9 @@ async def run_backtest(request: Request, strategy_id: str, body: BacktestRequest
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
 
+    # --- Strict mode gate: in prod, never run sync in-process ---
+    _require_arq_pool_or_503(request)
+
     # --- Sync fallback (ARQ unavailable) ---
     from src.services.backtest_engine import run_backtest as engine_run
 
@@ -597,6 +617,8 @@ async def indicator_backtest(request: Request, body: IndicatorBacktestRequest) -
     if not enabled:
         raise HTTPException(status_code=422, detail="At least one indicator must be enabled")
 
+    _require_arq_pool_or_503(request)
+
     try:
         result = await asyncio.wait_for(
             run_indicator_backtest(
@@ -646,6 +668,8 @@ async def ew_smc_backtest(request: Request, body: EWSMCBacktestRequest) -> dict:
 
     if start_dt >= end_dt:
         raise HTTPException(status_code=422, detail="start_date must be before end_date")
+
+    _require_arq_pool_or_503(request)
 
     try:
         result = await asyncio.wait_for(
