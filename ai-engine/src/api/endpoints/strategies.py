@@ -617,6 +617,32 @@ async def indicator_backtest(request: Request, body: IndicatorBacktestRequest) -
     if not enabled:
         raise HTTPException(status_code=422, detail="At least one indicator must be enabled")
 
+    # --- ARQ async queue path ---
+    arq_pool = getattr(request.app.state, "arq_pool", None)
+    if arq_pool and settings.use_arq_queue:
+        job = await arq_pool.enqueue_job(
+            "backtest_indicator",
+            symbol=body.symbol,
+            timeframe=body.timeframe,
+            start_date=start_dt.isoformat(),
+            end_date=end_dt.isoformat(),
+            indicators=body.indicators,
+            initial_capital=body.initial_capital,
+            risk_per_trade_pct=body.risk_per_trade_pct,
+            confluence_mode=body.confluence_mode,
+            min_confluence=body.min_confluence,
+            entry_mode=body.entry_mode,
+            sl_atr_multiplier=body.sl_atr_multiplier,
+            tp_atr_multiplier=body.tp_atr_multiplier,
+            _queue_name="u2algo:backtest",
+        )
+        return {
+            "task_id": job.job_id,
+            "status": "queued",
+            "status_url": f"/backtest/task/{job.job_id}",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+
     _require_arq_pool_or_503(request)
 
     try:
@@ -668,6 +694,33 @@ async def ew_smc_backtest(request: Request, body: EWSMCBacktestRequest) -> dict:
 
     if start_dt >= end_dt:
         raise HTTPException(status_code=422, detail="start_date must be before end_date")
+
+    # --- ARQ async queue path ---
+    arq_pool = getattr(request.app.state, "arq_pool", None)
+    if arq_pool and settings.use_arq_queue:
+        job = await arq_pool.enqueue_job(
+            "backtest_ew_smc",
+            symbol=body.symbol,
+            timeframe=body.timeframe,
+            start_date=start_dt.isoformat(),
+            end_date=end_dt.isoformat(),
+            initial_capital=body.initial_capital,
+            risk_per_trade_pct=body.risk_per_trade_pct,
+            enabled_setups=body.enabled_setups,
+            confluence_mode=body.confluence_mode,
+            min_confluence=body.min_confluence,
+            min_confidence=body.min_confidence,
+            min_risk_reward=body.min_risk_reward,
+            max_daily_trades=body.max_daily_trades,
+            entry_mode=body.entry_mode,
+            _queue_name="u2algo:backtest",
+        )
+        return {
+            "task_id": job.job_id,
+            "status": "queued",
+            "status_url": f"/backtest/task/{job.job_id}",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
 
     _require_arq_pool_or_503(request)
 

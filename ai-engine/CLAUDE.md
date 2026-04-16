@@ -282,8 +282,14 @@ Leave `U2ALGO_ARQ_STRICT_MODE=false` (default). Run worker manually:
 bash scripts/start_worker.sh
 ```
 
-### Known limitations
-- Only `POST /strategies/{id}/backtest` actually enqueues to ARQ. `/indicator-backtest` and `/ew-smc-backtest` still run inline on the API event loop in all modes. Their strict-mode gate only fails-closed when the pool is down. Worker already has their functions registered — follow-up PR needs to add the enqueue calls.
+### Queue coverage (2026-04-16 update)
+All three backtest endpoints now enqueue to ARQ when the pool is available:
+- `POST /strategies/{id}/backtest` → `backtest_strategy`
+- `POST /strategies/indicator-backtest` → `backtest_indicator`
+- `POST /strategies/ew-smc-backtest` → `backtest_ew_smc`
+
+When `arq_pool` is `None` and `arq_strict_mode=True` (prod), endpoints return 503
+with `Retry-After: 30`. Otherwise they fall back to inline execution (dev default).
 
 ## Testing
 ```bash
