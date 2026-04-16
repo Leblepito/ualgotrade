@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, status
 
 from src.config import settings
+from src.services.event_streamer import event_streamer
 from src.core.message_bus import (
     message_bus,
     AgentMessage,
