@@ -260,6 +260,7 @@ U2ALGO_REDIS_URL       -- shared Redis (same instance as API service)
 U2ALGO_DATABASE_URL    -- Postgres (worker writes backtest_results)
 U2ALGO_BINANCE_API_KEY -- market data for backtest OHLCV fetch
 U2ALGO_BINANCE_API_SECRET
+SENTRY_DSN             -- worker errors must be observable; blind worker is painful to debug
 ```
 
 ### Strict mode env var (API service only)
@@ -267,11 +268,22 @@ U2ALGO_BINANCE_API_SECRET
 U2ALGO_ARQ_STRICT_MODE=true  -- prod: refuse sync fallback, 503 when worker down
 ```
 
+### Rollback (if worker misbehaves)
+Set BOTH on the API service, then redeploy:
+```
+U2ALGO_ARQ_STRICT_MODE=false
+U2ALGO_USE_ARQ_QUEUE=false   # critical — without this, enqueue still fires and jobs pile up in Redis
+```
+Stopping the worker service alone is NOT a rollback — Redis still accepts enqueues.
+
 ### Local dev
 Leave `U2ALGO_ARQ_STRICT_MODE=false` (default). Run worker manually:
 ```bash
 bash scripts/start_worker.sh
 ```
+
+### Known limitations
+- Only `POST /strategies/{id}/backtest` actually enqueues to ARQ. `/indicator-backtest` and `/ew-smc-backtest` still run inline on the API event loop in all modes. Their strict-mode gate only fails-closed when the pool is down. Worker already has their functions registered — follow-up PR needs to add the enqueue calls.
 
 ## Testing
 ```bash

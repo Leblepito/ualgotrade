@@ -435,6 +435,8 @@ git commit -m "docs: mark u2Algo backtest isolation as code-ready"
 
 ### Task 7: Create Railway worker service
 
+**Order matters.** Provision and verify the worker first; only then flip strict mode on the API. If you reverse these steps, every backtest request returns 503 until the worker is live.
+
 - [ ] **Step 7.1: User creates service in Railway dashboard**
 
 Steps for the user:
@@ -443,9 +445,33 @@ Steps for the user:
 3. Settings → **Build**: Dockerfile, path `ai-engine/Dockerfile`
 4. Settings → **Deploy** → Start Command: `bash scripts/start_worker.sh`
 5. Settings → **Deploy** → Healthcheck: clear the field (disabled)
-6. Variables tab → copy from `ai-engine` service: `U2ALGO_REDIS_URL`, `U2ALGO_DATABASE_URL`, `U2ALGO_BINANCE_API_KEY`, `U2ALGO_BINANCE_API_SECRET`
+6. Variables tab → copy from `ai-engine` service: `U2ALGO_REDIS_URL`, `U2ALGO_DATABASE_URL`, `U2ALGO_BINANCE_API_KEY`, `U2ALGO_BINANCE_API_SECRET`, `SENTRY_DSN` (so worker errors are observable)
 
-- [ ] **Step 7.2: Turn on strict mode on the existing API service**
+- [ ] **Step 7.2: Verify worker is consuming the queue BEFORE touching the API**
+
+Railway logs for `ai-engine-worker` must show a startup line like:
+```
+Starting worker for queue=u2algo:backtest, max_jobs=2
+```
+Enqueue a smoke job from any machine with Redis access:
+```python
+python -c "
+import asyncio
+from arq import create_pool
+from src.workers.arq_worker import _parse_redis_url
+from src.config import settings
+async def m():
+    p = await create_pool(_parse_redis_url(settings.redis_url))
+    j = await p.enqueue_job('backtest_indicator', symbol='BTCUSDT', timeframe='1h', indicator='RSI',
+        start_date='2026-03-01T00:00:00+00:00', end_date='2026-03-02T00:00:00+00:00',
+        _queue_name='u2algo:backtest')
+    print('job_id=', j.job_id); await p.close()
+asyncio.run(m())
+"
+```
+Worker logs should show `backtest_indicator: symbol=BTCUSDT ...`. Do NOT proceed to Step 7.3 until this works.
+
+- [ ] **Step 7.3: Turn on strict mode on the existing API service**
 
 On the `ai-engine` (API) service → Variables → add:
 ```
@@ -453,7 +479,7 @@ U2ALGO_ARQ_STRICT_MODE=true
 ```
 Redeploy.
 
-- [ ] **Step 7.3: Verify**
+- [ ] **Step 7.4: Verify end-to-end from a real client**
 
 From a pro/premium user session, POST a backtest:
 ```bash
@@ -466,7 +492,7 @@ Expected: HTTP 200 with `status: "queued"` and a `task_id`. Then `GET /strategie
 
 Check Railway logs for `ai-engine-worker` → should show `backtest_strategy: symbol=BTCUSDT ...`.
 
-- [ ] **Step 7.4: Flip known-issue marker to ✅ after verification**
+- [ ] **Step 7.5: Flip known-issue marker to ✅ after verification**
 
 In `Med-UI-Tra/CLAUDE.md`, change `🟡 Code ready, Railway service deploy bekliyor` to `✅ İzole edildi — ai-engine-worker servisinde`.
 
@@ -481,9 +507,17 @@ git commit -m "docs: u2Algo backtest isolation verified in prod"
 ## Rollback
 
 If the worker service misbehaves:
-1. Set `U2ALGO_ARQ_STRICT_MODE=false` on the API service → redeploy
-2. Stop the `ai-engine-worker` service in Railway
-3. Sync fallback restores — no code change needed
+1. On the API service, set BOTH:
+   - `U2ALGO_ARQ_STRICT_MODE=false`
+   - `U2ALGO_USE_ARQ_QUEUE=false`  ← critical: without this, enqueue still fires (Redis alone is enough) and jobs pile up forever with no consumer
+2. Redeploy the API service
+3. Stop the `ai-engine-worker` service in Railway (optional — it now has nothing to consume)
+4. Sync fallback restores — no code change needed
+
+## Known Limitations
+
+- `/indicator-backtest` and `/ew-smc-backtest` still execute **inline on the API event loop** in all modes. The strict-mode gate on these endpoints only prevents execution when the ARQ pool is down; it does not re-route them through the queue. They are rate-limited (5/min, 2/min) and have 120s timeouts, so the blast radius is bounded, but a future PR should add ARQ enqueue paths for them. The worker already has `backtest_indicator` and `backtest_ew_smc` functions registered and tested — only the enqueue call sites are missing.
+- Queued backtests do not write to the `backtest_results` table — only the sync fallback path does. This is pre-existing behavior; re-evaluate in a follow-up if product expects persistence for queued results.
 
 ## Verification Checklist (post-deploy)
 
