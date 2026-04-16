@@ -63,8 +63,8 @@ async def backtest_ew_smc(
     result = await run_ew_smc_backtest(
         symbol=symbol,
         timeframe=timeframe,
-        start_date=start_date,
-        end_date=end_date,
+        start_date=datetime.fromisoformat(start_date),
+        end_date=datetime.fromisoformat(end_date),
     )
 
     elapsed_ms = int((datetime.now(timezone.utc) - start).total_seconds() * 1000)
@@ -89,9 +89,9 @@ async def backtest_indicator(
     result = await run_indicator_backtest(
         symbol=symbol,
         timeframe=timeframe,
-        indicator=indicator,
-        start_date=start_date,
-        end_date=end_date,
+        indicators={indicator.lower(): {"enabled": True}},
+        start_date=datetime.fromisoformat(start_date),
+        end_date=datetime.fromisoformat(end_date),
     )
 
     elapsed_ms = int((datetime.now(timezone.utc) - start).total_seconds() * 1000)
