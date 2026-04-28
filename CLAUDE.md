@@ -5,7 +5,7 @@ u2Algo is an AI-powered crypto trading platform where users write prompts to gen
 
 ## Architecture
 - **Frontend**: Next.js 16 + React 19 + TypeScript + Tailwind 4 (`frontend/`)
-- **Backend**: .NET 9 + C# + PostgreSQL 15 (`backend/`)
+- **Backend**: net9.0 (5 csproj) + C# + PostgreSQL 15 (`backend/`) — **.NET 10 LTS migration açık track** (evo-2026-W17). Bump 5 csproj + integration test + Railway runner update gerektirir; mimar onayı bekliyor.
 - **AI Engine**: Python 3.12 + FastAPI (`ai-engine/`) — trading bots, signals, AI strategy generation
 - **Database**: PostgreSQL 15 with 64 migrations (`database/postgres/`)
 
