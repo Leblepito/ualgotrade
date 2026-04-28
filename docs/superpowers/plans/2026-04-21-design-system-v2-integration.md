@@ -17,7 +17,7 @@ u2Algo engaged Claude Design (design AI tool) to produce a complete design syste
 |-------|-------------|--------|
 | Phase 1 | Foundation — tokens + 30 primitives + 14 crypto components + 3 flagship screens (landing/dashboard/bot) | Delivered (source files pending local download) |
 | Phase 2 | Conversion Funnel — 8 screens (features, how-it-works, pricing, demo, auth hybrid, signin, signup, onboarding) | Delivered (HANDOFF additions complete, source files pending) |
-| Phase 2.5 | Primitive Harvest — refactor 10 deferred patterns into proper primitives | In flight at Claude Design |
+| Phase 2.5 | Primitive Harvest — 10 new primitives, all Phase 2 inline duplicates removed | **Delivered** (verified, playground renders clean) |
 | Phase 3 | Trading Core — 8 screens (trading hub, signals, analysis, backtest, indicators, performance, markets, portfolio) | Pending |
 | Phase 4 | Strategies + Marketplace + Swarm — 6 screens | Pending |
 | Phase 5 | Admin + Settings + Social — 10 screens | Pending |
@@ -30,6 +30,63 @@ u2Algo engaged Claude Design (design AI tool) to produce a complete design syste
 3. **Shared marketing chrome is compositional, NOT primitive.** MarketingNav, MarketingFooter, HeroBg, SectionHead, GradText, BrandMark compose existing primitives — they go under `components/marketing/` and `components/brand/`.
 4. **Route groups:** `(marketing)` for public pages shares layout with MarketingNav + MarketingFooter; `(auth)` has dedicated chrome (no nav/footer); platform pages stay in `(platform)`.
 5. **Component API contracts are strict** (see "Known API shapes" section below) — breaking these causes silent render failures.
+
+---
+
+## Phase 2.5 primitive set (40 total — Phase 1 30 + harvest 10)
+
+### New primitives delivered in 2.5
+
+Per HANDOFF.md "Phase 2.5 additions". All extend the Phase 1 API conventions: `value`/`onChange` for controlled state, `variant` enums, `size` matching Button, items as array-of-objects.
+
+| Primitive                | API contract (preserve exactly)                                                                                       | Source                          |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `SegmentedToggle`        | `options: [{value,label,icon?}]`, `value`, `onChange`, `size?: "sm"\|"md"\|"lg"`, `variant?: "bordered"\|"ghost"`     | `src/primitives.jsx`            |
+| `OAuthButtonRow`         | `providers: Array<"google"\|"github"\|"passkey"\|"apple"\|"discord">`, `onProvider(p)` — uses `OAUTH_PROVIDER_MAP`    | `src/primitives.jsx`            |
+| `PasswordStrengthMeter`  | `value: string`, `score?: 0..4` (computes if absent)                                                                 | `src/primitives.jsx`            |
+| `FaqAccordion`           | `items: [{q,a}]`, `singleOpen?: boolean = true`, `seo?: boolean` (emits inline JSON-LD `FAQPage`)                    | `src/primitives.jsx`            |
+| `ComparisonTable`        | `rows: [{label, values: string[]}]`, `tiers: string[]`, `highlightTier?: string` — collapses below 720px              | `src/primitives.jsx`            |
+| `ValueCard`              | `icon`, `title`, `body`, `tag?`, `variant?: "outline"\|"glow"`, `onClick?`                                            | `src/primitives.jsx`            |
+| `SocialProofStats`       | `stats: [{k,v,sub?}]`, `animate?: boolean`, `columns?: number` — IntersectionObserver entrance                       | `src/primitives.jsx`            |
+| `WizardProgress`         | `step: number`, `total: number`, `labels: string[]`, `onStepClick?(i)`                                                | `src/primitives.jsx`            |
+| `WizardShell`            | `steps: [{key,label,Component,validate?}]`, `initialStep?`, `onFinish`, `onExit?`, `brandSlot?`, `headerLeft?`        | `src/primitives.jsx`            |
+| `ScrollyReveal`          | `direction?: "up"\|"down"\|"left"\|"right"`, `threshold?: number = 0.2`, `delay?: number`, `as?: string = "div"`      | `src/primitives.jsx`            |
+
+### Phase 2.5 invariants (Claude Design confirmed)
+
+- **No Phase 1 primitive API changed.** Original 30 retain exact signatures.
+- **No `tokens.css` edits in Phase 2.5.** All new primitives consume `var(--u2-*)` only.
+- **No new icons added.** Uses existing lucide registry: `Globe`, `GitBranch`, `Fingerprint`, `Apple`, `MessageCircle`, `Plus`, `Minus`, `ArrowLeft`, `ArrowRight`, `CheckCircle2`.
+- **All Phase 2 i18n keys preserved.** Refactor passed copy through new primitive props — no key renames or deletions.
+- **Zero inline duplicates remaining** across `src/p2/marketing.jsx` and `src/p2/auth_onboarding.jsx`.
+
+### Visual deltas after harvest (intentional micro-improvements)
+
+- `/features` pillars — `ScrollyReveal` adds fade-and-rise on scroll (was static)
+- `/features` outcomes — `SocialProofStats animate` triggers count-up entrance
+- `/pricing` toggle — `Switch + 2 labels` collapsed into single `SegmentedToggle`
+- `/how-it-works` steps — `ScrollyReveal` per row (was no animation)
+- `/pricing` FAQ — `seo` prop emits JSON-LD `FAQPage` (invisible, indexable)
+
+### Migration mapping additions (new `components/ui/` files)
+
+| Primitive                | Repo destination                                            |
+| ------------------------ | ----------------------------------------------------------- |
+| `SegmentedToggle`        | `frontend/components/ui/SegmentedToggle.tsx`                |
+| `OAuthButtonRow`         | `frontend/components/ui/OAuthButtonRow.tsx`                 |
+| `PasswordStrengthMeter`  | `frontend/components/ui/PasswordStrengthMeter.tsx`          |
+| `FaqAccordion`           | `frontend/components/ui/FaqAccordion.tsx`                   |
+| `ComparisonTable`        | `frontend/components/ui/ComparisonTable.tsx`                |
+| `ValueCard`              | `frontend/components/ui/ValueCard.tsx`                      |
+| `SocialProofStats`       | `frontend/components/ui/SocialProofStats.tsx`               |
+| `WizardProgress`         | `frontend/components/ui/WizardProgress.tsx`                 |
+| `WizardShell`            | `frontend/components/ui/WizardShell.tsx`                    |
+| `ScrollyReveal`          | `frontend/components/ui/ScrollyReveal.tsx`                  |
+| `OAUTH_PROVIDER_MAP`     | `frontend/lib/oauth-providers.ts` (colocated with row)      |
+
+### Onboarding implementation note
+
+`WizardShell` is fully wired in primitives.jsx but the playground's `/onboarding` screen continues to use a pre-existing inline scaffold (predates the primitive). When porting to `frontend/app/onboarding/page.tsx`, consume `<WizardShell steps={[...]} onFinish={...} />` directly — do **not** hand-roll the topbar/footer layout.
 
 ---
 
@@ -101,14 +158,18 @@ Once source arrives:
 - [ ] Copy `tokens.css` verbatim into a separate file: `frontend/app/tokens-v2.css`, import it from `globals.css`
 - [ ] Audit `tokens-v2.css` vs existing `globals.css` `--u2-*` values — resolve conflicts preferring playground values (they are the canonical "intended shape")
 - [ ] Port `src/icons.jsx` → `frontend/components/ui/icons/index.tsx` — TypeScript with name-union type
-- [ ] Port each primitive file-by-file from `src/primitives.jsx` into `frontend/components/ui/`:
-  - Button / IconButton / AppLink → `button.tsx` (rewrite existing)
-  - TextInput / NumericInput / Combobox / DateRange → `input.tsx` + `numeric-input.tsx` + `combobox.tsx`
-  - Badge / Chip / Pill / Tag → `badge.tsx` (consolidate per HANDOFF)
-  - Modal / Drawer / Popover / Tooltip → `dialog.tsx` + `drawer.tsx` (existing)
-  - Toast / Banner → already handled by `sonner.tsx` (reskin)
-  - Table / KpiTile / StatCard → `table.tsx` + `components/metrics/kpi-tile.tsx` + `components/metrics/stat-card.tsx`
-  - Tabs / Breadcrumb / Pagination → `tabs.tsx` + `breadcrumb.tsx` + `pagination.tsx`
+- [ ] Port the 40 primitives file-by-file from `src/primitives.jsx` into `frontend/components/ui/`:
+  - **Phase 1 (30):**
+    - Button / IconButton / AppLink → `button.tsx` (rewrite existing)
+    - TextInput / NumericInput / Combobox / DateRange → `input.tsx` + `numeric-input.tsx` + `combobox.tsx`
+    - Badge / Chip / Pill / Tag → `badge.tsx` (consolidate per HANDOFF)
+    - Modal / Drawer / Popover / Tooltip → `dialog.tsx` + `drawer.tsx` (existing)
+    - Toast / Banner → already handled by `sonner.tsx` (reskin)
+    - Table / KpiTile / StatCard → `table.tsx` + `components/metrics/kpi-tile.tsx` + `components/metrics/stat-card.tsx`
+    - Tabs / Breadcrumb / Pagination → `tabs.tsx` + `breadcrumb.tsx` + `pagination.tsx`
+  - **Phase 2.5 harvest (10):**
+    - SegmentedToggle, OAuthButtonRow, PasswordStrengthMeter, FaqAccordion, ComparisonTable, ValueCard, SocialProofStats, WizardProgress, WizardShell, ScrollyReveal → individual files in `components/ui/`
+    - `OAUTH_PROVIDER_MAP` → `frontend/lib/oauth-providers.ts`
 - [ ] Port `src/crypto.jsx` → `frontend/components/trading/*` (per-component files):
   - `PriceCell.tsx`, `CandleChart.tsx`, `OrderBookDepth.tsx`, `PositionRow.tsx`, `BotStatusCard.tsx` (exists — merge), `SignalCard.tsx`, `RiskGauge.tsx` (exists — merge), `DrawdownMeter.tsx`, `TickerStrip.tsx`, `ConsensusViewer.tsx`, `ExchangeLogoPicker.tsx`, `LeverageSlider.tsx`, `KillSwitchBanner.tsx`, `PnlSparkline.tsx`
 - [ ] **Safety:** All ports preserve exact API shapes from HANDOFF. Any deviation must be documented in this file.
@@ -121,9 +182,9 @@ Once source arrives:
 - [ ] `npm run dev` — visual smoke test
 - [ ] Deploy to Railway preview URL for side-by-side comparison with prod
 
-### Stage 4 — Phase 2 screens (requires Phase 2.5 completion)
+### Stage 4 — Phase 2 screens (Phase 2.5 complete — unblocked once source files arrive)
 
-BLOCKED on Phase 2.5 finishing (primitive harvest). Once the 10 deferred patterns are primitives:
+Phase 2.5 delivered 10 new primitives. Stage 4 unblocks once source bundle is downloaded and Stage 2 ports the 40-primitive set.
 
 - [ ] Port `src/p2/shared.jsx` → `components/marketing/*` + `components/brand/*`
 - [ ] Create `(marketing)` group layout using MarketingNav + MarketingFooter
@@ -163,7 +224,7 @@ Phase 1 integration (Stages 1-3) complete when:
 2. `/` renders new landing flagship at parity or better than previous visual
 3. `/dashboard` and `/bot` render new flagships behind a feature flag or query param (?v=2) for side-by-side
 4. All three flagships pass a visual diff against the playground screenshots
-5. `components/ui/*` exports 30 primitives matching HANDOFF API shapes
+5. `components/ui/*` exports 40 primitives matching HANDOFF API shapes (30 Phase 1 + 10 Phase 2.5 harvest)
 6. `components/trading/*` exports 14 crypto components
 7. Existing pages (strategies, signals, etc.) still render — no regression
 
