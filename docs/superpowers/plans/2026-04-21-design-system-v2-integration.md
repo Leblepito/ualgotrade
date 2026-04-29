@@ -253,6 +253,15 @@ Additive (no conflict): `--u2-cyan-dim`, `--u2-cyan-border`, `--u2-blue`, `--u2-
 
 Stage 2 token audit checkbox: [x]
 
+### Stage 2 — primitive port destination deviation
+
+Plan originally targeted `frontend/components/ui/{Button,Badge,...}.tsx` (rewrite existing PascalCase shadcn-style files). Audit found:
+
+- 46 app imports reference existing `Button.tsx`, `Badge.tsx`, `Modal.tsx`, `Input.tsx`, `Select.tsx`, `Tabs.tsx`, `Tooltip.tsx`, `Card.tsx`, `EmptyState.tsx`. Their APIs (`leftIcon`, `variant="default"`, etc.) are incompatible with HANDOFF API contracts (`leading` string, `variant="primary"`, etc.).
+- Lowercase shadcn files (`switch.tsx`, `popover.tsx`, `slider.tsx`, …) would case-collide with new `Switch.tsx`/`Popover.tsx` etc. on Windows (case-insensitive default).
+
+**Resolution:** Phase 1 + 2.5 primitives land under `frontend/components/ui/v2/`. Existing files untouched; v2 imports use `@/components/ui/v2/Button`. Stage 3 flagship replace switches imports to v2 path. Stage 5+ deprecation removes v1 once flagships and pages are migrated. All other plan paths (`frontend/components/trading/*`, `frontend/lib/oauth-providers.ts`) unchanged.
+
 ## Current blocker
 
 **Need:** Phase 1 source files from Claude Design download.
