@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>u2Algo · Phase 2 — Conversion Funnel</title>
+  <link rel="stylesheet" href="tokens.css" />
+  <style>
+    /* ───────── Playground chrome (not product surface) ───────── */
+    .p2-shell { min-height: 100vh; background: #05050e; }
+    .p2-topbar {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 20px;
+      background: rgba(10,10,26,0.8);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--u2-border-subtle);
+    }
+    .p2-brand { display: flex; align-items: center; gap: 10px; font-family: var(--u2-font-display); font-weight: 700; color: #fff; letter-spacing: -0.02em; }
+    .p2-brand-mark {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #00f0ff, #0080ff 60%, #a855f7);
+      box-shadow: 0 0 16px rgba(0,240,255,0.5);
+      display: grid; place-items: center; color: #00111a; font-weight: 900; font-size: 14px;
+    }
+    .p2-tabs { display: flex; gap: 4px; margin-left: 20px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+    .p2-tabs::-webkit-scrollbar { display: none; }
+    .p2-tab {
+      padding: 8px 14px; border-radius: 8px;
+      color: var(--u2-text-secondary); font-size: 13px; font-weight: 500;
+      background: transparent; border: 1px solid transparent;
+      cursor: pointer; white-space: nowrap;
+      transition: all var(--u2-dur-fast) var(--u2-ease-standard);
+      font-family: var(--u2-font-mono);
+    }
+    .p2-tab:hover { color: #fff; background: rgba(255,255,255,0.04); }
+    .p2-tab.active {
+      color: var(--u2-cyan);
+      background: rgba(0,240,255,0.08);
+      border-color: rgba(0,240,255,0.25);
+    }
+    .p2-seg {
+      display: inline-flex; padding: 3px; gap: 2px; border-radius: 8px;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+    }
+    .p2-seg button {
+      background: transparent; border: 0; padding: 5px 10px; border-radius: 6px;
+      color: var(--u2-text-muted); font-family: var(--u2-font-mono); font-size: 11px; font-weight: 600;
+      cursor: pointer; letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .p2-seg button.on { background: rgba(0,240,255,0.12); color: var(--u2-cyan); }
+
+    /* Viewport frames */
+    .p2-stage {
+      padding: 28px 24px 56px;
+      display: flex; justify-content: center;
+    }
+    .p2-stage.desktop .p2-frame-desktop { display: block; }
+    .p2-stage.desktop .p2-frame-mobile { display: none; }
+    .p2-stage.mobile .p2-frame-desktop { display: none; }
+    .p2-stage.mobile .p2-frame-mobile { display: block; }
+    .p2-stage.dual { gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+    .p2-stage.dual .p2-frame-desktop,
+    .p2-stage.dual .p2-frame-mobile { display: block; }
+
+    .p2-frame-desktop {
+      width: 1440px; max-width: 100%;
+      border-radius: 14px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.06);
+      box-shadow: 0 30px 80px -20px rgba(0,0,0,0.6);
+      background: #000;
+    }
+    .p2-frame-mobile {
+      width: 375px;
+      border-radius: 32px; overflow: hidden;
+      border: 8px solid #0a0a1a;
+      box-shadow: 0 30px 80px -20px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.04);
+      background: #000;
+      position: relative;
+    }
+    .p2-frame-label {
+      font-family: var(--u2-font-mono); font-size: 10px; color: var(--u2-text-muted);
+      text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 8px;
+      padding-left: 4px;
+    }
+    .p2-dual-col { display: flex; flex-direction: column; }
+
+    /* Mobile status bar faux */
+    .p2-mobile-status {
+      height: 28px;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0 20px;
+      font-family: var(--u2-font-mono); font-size: 11px; color: #fff;
+      background: #000;
+    }
+
+    .p2-meta { color: var(--u2-text-muted); font-size: 11px; font-family: var(--u2-font-mono); }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.js"></script>
+
+  <!-- Phase 1 primitives (reused as-is) -->
+  <script type="text/babel" src="src/icons.jsx"></script>
+  <script type="text/babel" src="src/primitives.jsx"></script>
+  <script type="text/babel" src="src/crypto.jsx"></script>
+
+  <!-- Phase 2 shared chrome (nav + footer, not a new primitive, composed) -->
+  <script type="text/babel" src="src/p2/shared.jsx"></script>
+
+  <!-- Phase 2 screens (marketing: features/how/pricing/demo · auth+onboarding) -->
+  <script type="text/babel" src="src/p2/marketing.jsx"></script>
+  <script type="text/babel" src="src/p2/auth_onboarding.jsx"></script>
+
+  <!-- Phase 2 app shell -->
+  <script type="text/babel" src="src/p2/app.jsx"></script>
+</body>
+</html>
