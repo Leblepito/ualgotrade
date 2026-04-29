@@ -3,6 +3,7 @@ import withBundleAnalyzer from "@next/bundle-analyzer";
 
 const nextConfig: NextConfig = {
     // Vercel deployment — no standalone output needed
+    turbopack: {},   // Next.js 16 default, silences webpack conflict warning
     images: {
         formats: ["image/webp", "image/avif"],
         deviceSizes: [640, 750, 828, 1080, 1200, 1920],
@@ -32,11 +33,11 @@ const nextConfig: NextConfig = {
                         key: "Content-Security-Policy",
                         value: [
                             "default-src 'self'",
-                            `script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' 'unsafe-inline' https://js.stripe.com https://*.sentry.io https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms`,
+                            "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' 'unsafe-inline' https://js.stripe.com https://www.googletagmanager.com https://www.google-analytics.com https://www.clarity.ms",
                             "style-src 'self' 'unsafe-inline'",
                             "img-src 'self' data: https: blob:",
                             "font-src 'self' data:",
-                            "connect-src 'self' ws://localhost:* wss://*.u2algo.com https://*.u2algo.com https://*.vercel.app wss://*.vercel.app https://*.supabase.co wss://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io https://api.stripe.com https://api.binance.com https://api1.binance.com https://api2.binance.com https://api3.binance.com https://fapi.binance.com wss://stream.binance.com wss://stream.binance.com:9443 wss://fstream.binance.com https://www.google-analytics.com https://www.clarity.ms",
+                            "connect-src 'self' ws://localhost:* wss://*.u2algo.com https://*.u2algo.com https://*.vercel.app wss://*.vercel.app https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://api.binance.com https://api1.binance.com https://api2.binance.com https://api3.binance.com https://fapi.binance.com wss://stream.binance.com wss://stream.binance.com:9443 https://www.google-analytics.com https://www.clarity.ms",
                             "worker-src 'self' blob:",
                             "frame-src https://js.stripe.com https://www.youtube-nocookie.com",
                             "frame-ancestors 'none'",
@@ -60,10 +61,6 @@ const nextConfig: NextConfig = {
                 permanent: true,
             },
         ];
-    },
-    webpack: (config) => {
-        config.watchOptions = { ...config.watchOptions, ignored: ["**/node_modules/**"] };
-        return config;
     },
 };
 
