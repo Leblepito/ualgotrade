@@ -23,6 +23,8 @@ jobs:
       database: ${{ steps.filter.outputs.database }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: dorny/paths-filter@v3
         id: filter
         with:
@@ -143,6 +145,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Secret pattern scan
         run: |
           echo "Scanning for hardcoded secrets..."
@@ -156,7 +160,16 @@ jobs:
           echo "No secrets detected."
       - name: Check for .env commits
         run: |
-          if git diff --name-only HEAD~1 2>/dev/null | grep -E '\.env($|\.)' ; then
+          # Compare against PR base on pull_request, otherwise the previous commit on push.
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          if [ -z "$BASE_SHA" ]; then
+            BASE_SHA="$(git rev-parse HEAD~1 2>/dev/null || echo "")"
+          fi
+          if [ -z "$BASE_SHA" ]; then
+            echo "No base ref to diff against — skipping .env check."
+            exit 0
+          fi
+          if git diff --name-only "$BASE_SHA" HEAD | grep -E '\.env($|\.)' ; then
             echo "::error::.env file should not be committed!"
             exit 1
           fi

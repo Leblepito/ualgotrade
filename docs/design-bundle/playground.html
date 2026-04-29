@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>u2Algo Design System — Phase 1 Playground</title>
+  <link rel="stylesheet" href="tokens.css" />
+  <style>
+    /* Playground chrome (not part of product design system) */
+    .pg-shell { min-height: 100vh; }
+    .pg-topbar {
+      position: sticky; top: 0; z-index: 50;
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 20px;
+      background: rgba(10,10,26,0.72);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--u2-border-subtle);
+    }
+    .pg-brand { display: flex; align-items: center; gap: 10px; font-family: var(--u2-font-display); font-weight: 700; color: #fff; letter-spacing: -0.02em; }
+    .pg-brand-mark {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #00f0ff, #0080ff 60%, #a855f7);
+      box-shadow: 0 0 16px rgba(0,240,255,0.5);
+      display: grid; place-items: center; color: #00111a; font-weight: 900; font-size: 14px;
+    }
+    .pg-tabs { display: flex; gap: 4px; margin-left: 20px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+    .pg-tabs::-webkit-scrollbar { display: none; }
+    .pg-tab {
+      padding: 8px 14px; border-radius: 8px;
+      color: var(--u2-text-secondary); font-size: 13px; font-weight: 500;
+      background: transparent; border: 1px solid transparent;
+      cursor: pointer; white-space: nowrap;
+      transition: all var(--u2-dur-fast) var(--u2-ease-standard);
+    }
+    .pg-tab:hover { color: #fff; background: rgba(255,255,255,0.04); }
+    .pg-tab.active {
+      color: var(--u2-cyan);
+      background: rgba(0,240,255,0.08);
+      border-color: rgba(0,240,255,0.25);
+    }
+    .pg-meta { color: var(--u2-text-muted); font-size: 12px; font-family: var(--u2-font-mono); }
+    .pg-page { max-width: 1400px; margin: 0 auto; padding: 40px 24px 96px; }
+    .pg-section-title {
+      display: flex; align-items: baseline; gap: 12px; margin: 0 0 20px;
+      font-family: var(--u2-font-display); font-weight: 600;
+      color: #fff; letter-spacing: -0.02em; font-size: 28px;
+    }
+    .pg-section-title .kicker {
+      font-family: var(--u2-font-mono); font-size: 11px;
+      color: var(--u2-cyan); text-transform: uppercase; letter-spacing: 0.12em;
+      padding: 4px 8px; background: rgba(0,240,255,0.08);
+      border: 1px solid rgba(0,240,255,0.2); border-radius: 4px;
+    }
+    .pg-section-sub { color: var(--u2-text-secondary); font-size: 14px; margin: -12px 0 28px; max-width: 720px; }
+    .pg-section { margin-bottom: 56px; }
+    .pg-subhead { font-family: var(--u2-font-display); font-weight: 600; color: #fff; font-size: 16px; margin: 32px 0 14px; letter-spacing: -0.01em; }
+    .pg-subhead-kicker { color: var(--u2-text-muted); font-size: 11px; font-family: var(--u2-font-mono); text-transform: uppercase; letter-spacing: 0.12em; margin-left: 10px; }
+
+    /* Card frame for spec tiles */
+    .spec-card {
+      background: var(--u2-card-bg);
+      border: 1px solid var(--u2-card-border);
+      border-radius: 16px; padding: 20px;
+      transition: all var(--u2-dur-base) var(--u2-ease-standard);
+    }
+    .spec-card:hover { background: var(--u2-card-bg-hover); border-color: var(--u2-card-border-hover); }
+    .spec-label { font-family: var(--u2-font-mono); font-size: 11px; color: var(--u2-text-muted); text-transform: uppercase; letter-spacing: 0.1em; }
+    .spec-value { color: #fff; font-weight: 500; }
+
+    /* Loader */
+    .pg-loader { display: grid; place-items: center; min-height: 40vh; color: var(--u2-text-muted); font-family: var(--u2-font-mono); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+  <!-- lucide (icon set used in repo) -->
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.js"></script>
+
+  <script type="text/babel" src="src/icons.jsx"></script>
+  <script type="text/babel" src="src/primitives.jsx"></script>
+  <script type="text/babel" src="src/crypto.jsx"></script>
+  <script type="text/babel" src="src/system_page.jsx"></script>
+  <script type="text/babel" src="src/primitives_page.jsx"></script>
+  <script type="text/babel" src="src/crypto_page.jsx"></script>
+  <script type="text/babel" src="src/landing_page.jsx"></script>
+  <script type="text/babel" src="src/dashboard_page.jsx"></script>
+  <script type="text/babel" src="src/bot_page.jsx"></script>
+  <script type="text/babel" src="src/app.jsx"></script>
+</body>
+</html>

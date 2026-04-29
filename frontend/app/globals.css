@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./tokens-v2.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -192,6 +193,47 @@
   --u2-trade-bullish: #00ff88;
   --u2-trade-bearish: #ff3366;
   --u2-trade-neutral: #64748b;
+
+  /* ══════════════════════════════════════════════════════════
+     Phase 1 Design System Additions (Claude Design tool)
+     Source: docs/superpowers/plans/2026-04-21-design-system-v2-integration.md
+     Canonical names per HANDOFF.md — do not rename.
+     ══════════════════════════════════════════════════════════ */
+
+  /* Brand companions (gradient stops) */
+  --u2-cyan-alt: #0080ff;                                    /* electric blue, end of cyan→blue gradient */
+  --u2-gradient-cyan: linear-gradient(135deg, #00f0ff 0%, #0080ff 100%);
+  --u2-gradient-text: linear-gradient(90deg, #00f0ff 0%, #0080ff 50%, #a855f7 100%);
+
+  /* Hero canvas — three layered radials (drop on body, background-attachment: fixed) */
+  --u2-bg-hero:
+    radial-gradient(ellipse 70% 55% at 15% 20%, rgba(0, 240, 255, 0.10) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 45% at 85% 30%, rgba(99, 102, 241, 0.07) 0%, transparent 65%),
+    radial-gradient(ellipse 80% 60% at 50% 100%, rgba(168, 85, 247, 0.06) 0%, transparent 70%);
+  --u2-bg-base: #050510;                                     /* near-black blue-tinted, behind hero */
+
+  /* Card surface (canonical — over hero, not over #000) */
+  --u2-card-bg: rgba(255, 255, 255, 0.03);
+  --u2-card-bg-raised: rgba(255, 255, 255, 0.05);
+  --u2-card-border: rgba(255, 255, 255, 0.06);
+  --u2-card-border-hover: rgba(255, 255, 255, 0.12);
+
+  /* Motion durations */
+  --u2-dur-fast: 150ms;
+  --u2-dur-base: 300ms;
+  --u2-dur-slow: 500ms;
+
+  /* Easing curves */
+  --u2-ease-standard: cubic-bezier(0.16, 1, 0.3, 1);          /* out-expo-ish, default for transitions */
+  --u2-ease-emphasized: cubic-bezier(0.34, 1.56, 0.64, 1);    /* overshoot, playful affordances */
+
+  /* Calibrated motion durations — domain-specific */
+  --u2-flash-pricecell: 600ms;                                /* PriceCell green/red wash; do not change */
+
+  /* Font aliases for direct CSS use (mirror @theme --font-* values) */
+  --u2-font-display: var(--font-outfit), 'Outfit', system-ui, sans-serif;
+  --u2-font-body: var(--font-inter), Inter, system-ui, sans-serif;
+  --u2-font-mono: var(--font-jetbrains), 'JetBrains Mono', monospace;
 }
 
 /* ── Light Mode ──────────────────────────────────────── */
@@ -598,4 +640,35 @@ textarea:focus-visible {
 @keyframes grid-drift {
   0% { background-position: 0 0; }
   100% { background-position: 60px 60px; }
+}
+
+/* ══════════════════════════════════════════════════════════
+   Phase 1 Design System Keyframes (from Claude Design tool)
+   Replaces runtime-injected keyframes from src/primitives.jsx.
+   Per HANDOFF.md — preserve durations exactly.
+   ══════════════════════════════════════════════════════════ */
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes slide-in-right {
+  from { transform: translateX(100%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+@keyframes slide-in-left {
+  from { transform: translateX(-100%); opacity: 0; }
+  to   { transform: translateX(0);     opacity: 1; }
+}
+
+/* PriceCell flash — 600ms wash on price change. Calibrated; do not change duration. */
+@keyframes price-flash-green {
+  0%   { background-color: rgba(0, 255, 136, 0.20); }
+  100% { background-color: transparent; }
+}
+
+@keyframes price-flash-red {
+  0%   { background-color: rgba(255, 51, 102, 0.20); }
+  100% { background-color: transparent; }
 }
