@@ -238,6 +238,21 @@ Phase 2 integration (Stage 4) complete when:
 
 ---
 
+## Stage 2 — token audit log
+
+`tokens-v2.css` created (additive harvest), imported from `globals.css`. Per HANDOFF playground is canonical; divergences resolved as follows:
+
+| Token | Repo (pre-audit) | Bundle (canonical) | Resolution |
+|-------|------------------|--------------------|------------|
+| `--u2-bg-hero` | cyan/indigo/purple radials, smaller | bundle's larger cyan/purple/deep-blue radials | Override → bundle |
+| `--u2-ease-standard` | `cubic-bezier(0.16, 1, 0.3, 1)` | `cubic-bezier(0.22, 1, 0.36, 1)` | Override → bundle |
+| `--u2-card-bg-hover` | absent (`--u2-card-bg-raised` only) | `rgba(255,255,255,0.05)` | Added; raised retained |
+| `--u2-font-sans` | absent (`--u2-font-body` exists) | bundle uses `--u2-font-sans` | Added as alias to body |
+
+Additive (no conflict): `--u2-cyan-dim`, `--u2-cyan-border`, `--u2-blue`, `--u2-indigo`, `--u2-purple`, `--u2-gradient-primary/accent/success`, `--u2-text-faint`, `--u2-fs-*` (11), `--u2-lh-*` (4), `--u2-tracking-*` (7), `--u2-s-*` (10), `--u2-r-*` (7), `--u2-elev-*` (3), `--u2-glow-*` (4), `--u2-bp-*` (4).
+
+Stage 2 token audit checkbox: [x]
+
 ## Current blocker
 
 **Need:** Phase 1 source files from Claude Design download.
