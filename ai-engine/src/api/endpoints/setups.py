@@ -363,7 +363,7 @@ class StartBotRequest(BaseModel):
     max_daily_trades: int = Field(default=10, ge=1, le=9999)
     scan_interval_seconds: int = Field(default=60, ge=10)
     confluence_mode: str = Field(default="OR", pattern="^(AND|OR|THRESHOLD)$")
-    min_confluence: int = Field(default=1, ge=1, le=10)
+    min_confluence: int | None = Field(default=None, ge=1, le=10)
     max_risk_per_trade_pct: float = Field(default=2.0, ge=0.1, le=10.0)
     max_position_pct: float = Field(default=10.0, ge=1.0, le=100.0)
     reserved_balance_pct: float = Field(default=50.0, ge=0.0, le=90.0)
