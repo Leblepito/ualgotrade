@@ -775,6 +775,92 @@ async def patch_bot_config(request: UpdateConfigRequest):
     return {"updated": True, "config": updated}
 
 
+# ──────────────── Strategy-level config (DB-backed singleton) ────────────────
+
+
+class EfloudStrategyConfig(BaseModel):
+    """PATCH payload for /bot/strategy. Any subset of these fields is allowed."""
+
+    strategy: str | None = Field(default=None, pattern="^(ew_smc|efloud)$")
+    min_confluence: int | None = Field(default=None, ge=0, le=100)
+    min_rr: float | None = Field(default=None, ge=1.0, le=10.0)
+    risk_per_trade_pct: float | None = Field(default=None, ge=0.1, le=2.0)
+    daily_loss_limit_pct: float | None = Field(default=None, ge=0.5, le=10.0)
+    weekly_drawdown_limit_pct: float | None = Field(default=None, ge=1.0, le=20.0)
+    max_position_notional_pct: float | None = Field(default=None, ge=0.5, le=10.0)
+    testnet: bool | None = None
+
+
+def _config_to_response(strategy: str, cfg) -> dict:
+    """Build the JSON response shape used by both GET and PATCH /bot/strategy."""
+    return {
+        "strategy": strategy,
+        "min_confluence": cfg.min_confluence,
+        "min_rr": cfg.min_rr,
+        "risk_per_trade_pct": cfg.risk_per_trade_pct,
+        "daily_loss_limit_pct": cfg.daily_loss_limit_pct,
+        "weekly_drawdown_limit_pct": cfg.weekly_drawdown_limit_pct,
+        "max_position_notional_pct": cfg.max_position_notional_pct,
+        "testnet": cfg.testnet,
+    }
+
+
+@router.get("/bot/strategy")
+async def get_bot_strategy():
+    """Return the active strategy + EfloudConfig knobs from ualgo_bot_config."""
+    from src.services.bot.efloud.db_repository import (
+        load_active_strategy, load_bot_config,
+    )
+    from src.services.db import db_pool
+
+    strategy = await load_active_strategy(db_pool)
+    cfg = await load_bot_config(db_pool)
+    return _config_to_response(strategy, cfg)
+
+
+@router.patch("/bot/strategy")
+async def patch_bot_strategy(request: EfloudStrategyConfig):
+    """Update the strategy and/or EfloudConfig knobs in ualgo_bot_config.
+
+    Only non-null fields are applied. The change is persisted; the running
+    bot is NOT auto-restarted — operator restarts via /bot/start when ready.
+    Mainnet flips (testnet=False) require EFLOUD_ALLOW_MAINNET=1 in env.
+    """
+    from src.services.bot.efloud import EfloudConfig
+    from src.services.bot.efloud.db_repository import (
+        load_active_strategy, load_bot_config, save_bot_config,
+    )
+    from src.services.db import db_pool
+    from src.config import settings
+
+    updates = {k: v for k, v in request.model_dump().items() if v is not None}
+    if not updates:
+        cfg = await load_bot_config(db_pool)
+        strategy = await load_active_strategy(db_pool)
+        return {"updated": False, **_config_to_response(strategy, cfg)}
+
+    if updates.get("testnet") is False:
+        if not getattr(settings, "efloud_allow_mainnet", False):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "Mainnet flip blocked: set EFLOUD_ALLOW_MAINNET=1 in env "
+                    "and restart the AI engine before disabling testnet."
+                ),
+            )
+
+    current_cfg = await load_bot_config(db_pool)
+    current_strategy = await load_active_strategy(db_pool)
+
+    next_strategy = updates.pop("strategy", current_strategy)
+    merged = current_cfg.model_dump()
+    merged.update(updates)
+    next_cfg = EfloudConfig(**merged)
+
+    await save_bot_config(db_pool, strategy=next_strategy, config=next_cfg)
+    return {"updated": True, **_config_to_response(next_strategy, next_cfg)}
+
+
 @router.get("/bot/balance")
 async def get_bot_balance():
     """Get Binance account balance (testnet or live)."""

@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     binance_trade_api_secret: str = ""
     binance_testnet_base_url: str = "https://demo-fapi.binance.com"
 
+    # efloud strategy mainnet guard — must be True before /bot/strategy
+    # accepts testnet=False. Combined with admin JWT for double safety.
+    efloud_allow_mainnet: bool = False
+
     # Telegram
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
