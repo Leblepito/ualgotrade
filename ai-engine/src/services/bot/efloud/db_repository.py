@@ -1,8 +1,8 @@
 """Async SQL repository for efloud DB tables (migration 065).
 
 Wraps the two persistence concerns:
-  - ualgo_bot_config singleton (active strategy + EfloudConfig knobs)
-  - ualgo_efloud_state per-user snapshot (breaker, positions, telemetry)
+  - bot_runtime_config singleton (active strategy + EfloudConfig knobs)
+  - efloud_state per-user snapshot (breaker, positions, telemetry)
 
 Uses the project's `db_pool` surface (fetchrow / fetchval / execute).
 JSONB columns are bound as JSON strings so any asyncpg version accepts
@@ -40,7 +40,7 @@ class _Pool(Protocol):
     async def execute(self, query: str, *args) -> str: ...
 
 
-# ─────────────────────────── ualgo_bot_config ───────────────────────────
+# ─────────────────────────── bot_runtime_config ───────────────────────────
 
 
 _BOT_CONFIG_COLS = (
@@ -64,7 +64,7 @@ async def load_bot_config(pool: _Pool) -> EfloudConfig:
     """
     row = await pool.fetchrow(
         f"SELECT {', '.join(_BOT_CONFIG_COLS)} "
-        f"FROM ualgo_bot_config WHERE id = 1"
+        f"FROM bot_runtime_config WHERE id = 1"
     )
     if not row:
         return EfloudConfig()
@@ -92,7 +92,7 @@ async def save_bot_config(
     extra_json = json.dumps(efloud_config_extra(config))
 
     sql = """
-        INSERT INTO ualgo_bot_config (
+        INSERT INTO bot_runtime_config (
             id, strategy, min_confluence, min_rr, risk_per_trade_pct,
             daily_loss_limit_pct, weekly_drawdown_limit_pct,
             max_position_notional_pct, testnet, extra
@@ -125,7 +125,7 @@ async def save_bot_config(
 
 async def load_active_strategy(pool: _Pool) -> str:
     """Return the current strategy name, or DEFAULT_STRATEGY when absent."""
-    val = await pool.fetchval("SELECT strategy FROM ualgo_bot_config WHERE id = 1")
+    val = await pool.fetchval("SELECT strategy FROM bot_runtime_config WHERE id = 1")
     if not val:
         return DEFAULT_STRATEGY
     return str(val)
@@ -139,7 +139,7 @@ async def set_active_strategy(pool: _Pool, strategy: str) -> None:
         )
     await pool.execute(
         """
-        INSERT INTO ualgo_bot_config (id, strategy)
+        INSERT INTO bot_runtime_config (id, strategy)
         VALUES (1, $1)
         ON CONFLICT (id) DO UPDATE SET strategy = EXCLUDED.strategy
         """,
@@ -147,12 +147,12 @@ async def set_active_strategy(pool: _Pool, strategy: str) -> None:
     )
 
 
-# ─────────────────────────── ualgo_efloud_state ───────────────────────────
+# ─────────────────────────── efloud_state ───────────────────────────
 
 
 @dataclass
 class EfloudStateSnapshot:
-    """In-process projection of a ualgo_efloud_state row."""
+    """In-process projection of a efloud_state row."""
 
     breaker_state: BreakerState = field(default_factory=BreakerState)
     positions: list[LivePosition] = field(default_factory=list)
@@ -177,7 +177,7 @@ async def load_efloud_state(pool: _Pool, *, user_id: str) -> EfloudStateSnapshot
     row = await pool.fetchrow(
         """
         SELECT breaker_state, positions, scenarios, trades_today, telemetry
-        FROM ualgo_efloud_state WHERE user_id = $1
+        FROM efloud_state WHERE user_id = $1
         """,
         user_id,
     )
@@ -210,7 +210,7 @@ async def save_efloud_state(
     telemetry_json = json.dumps(snapshot.telemetry)
 
     sql = """
-        INSERT INTO ualgo_efloud_state (
+        INSERT INTO efloud_state (
             user_id, breaker_state, positions, scenarios, trades_today, telemetry
         )
         VALUES ($1, $2::jsonb, $3::jsonb, $4::jsonb, $5::jsonb, $6::jsonb)

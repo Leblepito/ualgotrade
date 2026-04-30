@@ -1,18 +1,16 @@
--- Migration 065: efloud strategy state + bot-level config singleton
+-- Migration 065: efloud strategy state + bot runtime config singleton
 -- Faz 3 of efloud integration plan. Idempotent — safe to re-run.
 --
--- Adds:
---   1. ualgo_bot_config — singleton runtime config (active strategy + efloud risk knobs)
---   2. ualgo_efloud_state — per-user persisted breaker state + positions snapshot
---
--- Naming: prefixed with `ualgo_` to match this project's table convention
--- (ualgo_kill_switch_state, ualgo_signal, etc.). The plan referenced
--- bare `bot_config` / `efloud_state`, but no such tables exist in the
--- 64-migration history, so we create them under the project namespace.
+-- Adapted to Supabase schema (uses public.users, not the legacy app_user
+-- referenced by historical migrations 001-064). Tables created:
+--   1. bot_runtime_config — singleton runtime config (active strategy +
+--      efloud risk knobs). No FK; admin-managed.
+--   2. efloud_state — per-user persisted breaker + positions snapshot.
+--      FK → public.users(id). RLS enabled per Supabase convention.
 
--- ── 1. Bot-level singleton config ──────────────────────────────────────────
+-- ── 1. Bot runtime singleton config ────────────────────────────────────────
 
-CREATE TABLE IF NOT EXISTS ualgo_bot_config (
+CREATE TABLE IF NOT EXISTS bot_runtime_config (
     id INT PRIMARY KEY DEFAULT 1,
     strategy VARCHAR(32) NOT NULL DEFAULT 'ew_smc',
     -- efloud risk knobs (mirror EfloudConfig fields)
@@ -26,20 +24,20 @@ CREATE TABLE IF NOT EXISTS ualgo_bot_config (
     extra JSONB NOT NULL DEFAULT '{}'::jsonb,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     -- Singleton guard — only one row allowed (id MUST be 1)
-    CONSTRAINT ualgo_bot_config_singleton CHECK (id = 1)
+    CONSTRAINT bot_runtime_config_singleton CHECK (id = 1)
 );
 
 -- Seed the singleton row if missing.
-INSERT INTO ualgo_bot_config (id, strategy)
+INSERT INTO bot_runtime_config (id, strategy)
 VALUES (1, 'ew_smc')
 ON CONFLICT (id) DO NOTHING;
 
 -- ── 2. efloud per-user runtime state ───────────────────────────────────────
 
-CREATE TABLE IF NOT EXISTS ualgo_efloud_state (
+CREATE TABLE IF NOT EXISTS efloud_state (
     id BIGSERIAL PRIMARY KEY,
-    user_id UUID NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
-    -- 5-layer breaker (CircuitBreaker.BreakerState shape)
+    user_id UUID NOT NULL,
+    -- 5-layer breaker (BreakerState shape from src/services/bot/efloud/safety.py)
     breaker_state JSONB NOT NULL DEFAULT '{}'::jsonb,
     -- LivePosition list (PositionLifecycle.positions)
     positions JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -53,12 +51,30 @@ CREATE TABLE IF NOT EXISTS ualgo_efloud_state (
     UNIQUE (user_id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_ualgo_efloud_state_user
-    ON ualgo_efloud_state (user_id);
+CREATE INDEX IF NOT EXISTS idx_efloud_state_user
+    ON efloud_state (user_id);
+
+-- Conditional FK: only add if a `users` table exists (Supabase-style schema).
+-- On a legacy schema using `app_user`, the FK is skipped and user_id stays
+-- unconstrained — the admin layer enforces it.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.tables
+        WHERE table_schema = 'public' AND table_name = 'users'
+    ) AND NOT EXISTS (
+        SELECT 1 FROM information_schema.table_constraints
+        WHERE table_name = 'efloud_state' AND constraint_name = 'efloud_state_user_id_fkey'
+    ) THEN
+        EXECUTE 'ALTER TABLE efloud_state '
+                'ADD CONSTRAINT efloud_state_user_id_fkey '
+                'FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE';
+    END IF;
+END $$;
 
 -- ── 3. Trigger: keep updated_at fresh ──────────────────────────────────────
 
-CREATE OR REPLACE FUNCTION ualgo_efloud_touch_updated_at()
+CREATE OR REPLACE FUNCTION efloud_touch_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW.updated_at := NOW();
@@ -66,21 +82,36 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS ualgo_bot_config_updated_at_trg ON ualgo_bot_config;
-CREATE TRIGGER ualgo_bot_config_updated_at_trg
-    BEFORE UPDATE ON ualgo_bot_config
-    FOR EACH ROW EXECUTE FUNCTION ualgo_efloud_touch_updated_at();
+DROP TRIGGER IF EXISTS bot_runtime_config_updated_at_trg ON bot_runtime_config;
+CREATE TRIGGER bot_runtime_config_updated_at_trg
+    BEFORE UPDATE ON bot_runtime_config
+    FOR EACH ROW EXECUTE FUNCTION efloud_touch_updated_at();
 
-DROP TRIGGER IF EXISTS ualgo_efloud_state_updated_at_trg ON ualgo_efloud_state;
-CREATE TRIGGER ualgo_efloud_state_updated_at_trg
-    BEFORE UPDATE ON ualgo_efloud_state
-    FOR EACH ROW EXECUTE FUNCTION ualgo_efloud_touch_updated_at();
+DROP TRIGGER IF EXISTS efloud_state_updated_at_trg ON efloud_state;
+CREATE TRIGGER efloud_state_updated_at_trg
+    BEFORE UPDATE ON efloud_state
+    FOR EACH ROW EXECUTE FUNCTION efloud_touch_updated_at();
 
--- ── 4. Documentation ───────────────────────────────────────────────────────
+-- ── 4. RLS — Supabase-only (guarded by auth schema check) ─────────────────
+-- bot_runtime_config: server-side only (no anon access). Service role bypasses
+-- RLS so the AI engine can read/write via SUPABASE_SERVICE_ROLE_KEY.
+-- efloud_state: each user only sees their own row (when accessed with user JWT).
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'auth') THEN
+        EXECUTE 'ALTER TABLE bot_runtime_config ENABLE ROW LEVEL SECURITY';
+        EXECUTE 'ALTER TABLE efloud_state ENABLE ROW LEVEL SECURITY';
+        EXECUTE 'DROP POLICY IF EXISTS efloud_state_owner_select ON efloud_state';
+        EXECUTE 'CREATE POLICY efloud_state_owner_select ON efloud_state '
+                'FOR SELECT USING (user_id = auth.uid())';
+    END IF;
+END $$;
 
-COMMENT ON TABLE ualgo_bot_config IS
+-- ── 5. Documentation ───────────────────────────────────────────────────────
+
+COMMENT ON TABLE bot_runtime_config IS
     'Singleton runtime config for the active trading strategy. id=1 enforced by CHECK.';
-COMMENT ON COLUMN ualgo_bot_config.strategy IS
+COMMENT ON COLUMN bot_runtime_config.strategy IS
     'Active strategy name: ew_smc | efloud. Matches _STRATEGIES registry in bot/utils.py.';
-COMMENT ON TABLE ualgo_efloud_state IS
+COMMENT ON TABLE efloud_state IS
     'Per-user persisted efloud runtime state — breaker, positions, scenarios. CLAUDE.md invariant #1: kill-switch DB-persisted, survives restart.';

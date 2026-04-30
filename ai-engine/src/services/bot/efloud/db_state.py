@@ -6,9 +6,9 @@ successor); this module just turns dataclasses into dicts that round-trip
 cleanly through `json.dumps` / Postgres JSONB.
 
 Schemas mirror migration `065_efloud_state.sql`:
-  - ualgo_bot_config.{strategy, min_confluence, min_rr, ...}
-  - ualgo_efloud_state.breaker_state  ↔ BreakerState
-  - ualgo_efloud_state.positions      ↔ list[LivePosition]
+  - bot_runtime_config.{strategy, min_confluence, min_rr, ...}
+  - efloud_state.breaker_state  ↔ BreakerState
+  - efloud_state.positions      ↔ list[LivePosition]
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from .safety import BreakerState
 
 
 def breaker_state_to_dict(state: BreakerState) -> dict[str, Any]:
-    """BreakerState → JSON-serializable dict (matches ualgo_efloud_state.breaker_state)."""
+    """BreakerState → JSON-serializable dict (matches efloud_state.breaker_state)."""
     return asdict(state)
 
 
@@ -123,7 +123,7 @@ _CONFIG_ROW_FIELDS = (
 
 
 def efloud_config_to_dict(cfg: EfloudConfig) -> dict[str, Any]:
-    """EfloudConfig → ualgo_bot_config row column dict.
+    """EfloudConfig → bot_runtime_config row column dict.
 
     Only the columns that exist in the table are emitted. Other fields
     (timeframes, symbols, recency_bars, daily_filter_strict) live in the

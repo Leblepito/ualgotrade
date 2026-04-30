@@ -108,7 +108,7 @@ class TestPositionSerialization:
 
 class TestBotConfigSerialization:
     def test_efloud_config_round_trip(self):
-        """EfloudConfig <-> dict for ualgo_bot_config row mapping."""
+        """EfloudConfig <-> dict for bot_runtime_config row mapping."""
         from src.services.bot.efloud import EfloudConfig
         from src.services.bot.efloud.db_state import (
             efloud_config_to_dict, efloud_config_from_dict,

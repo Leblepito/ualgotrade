@@ -807,7 +807,7 @@ def _config_to_response(strategy: str, cfg) -> dict:
 
 @router.get("/bot/strategy")
 async def get_bot_strategy():
-    """Return the active strategy + EfloudConfig knobs from ualgo_bot_config."""
+    """Return the active strategy + EfloudConfig knobs from bot_runtime_config."""
     from src.services.bot.efloud.db_repository import (
         load_active_strategy, load_bot_config,
     )
@@ -820,7 +820,7 @@ async def get_bot_strategy():
 
 @router.patch("/bot/strategy")
 async def patch_bot_strategy(request: EfloudStrategyConfig):
-    """Update the strategy and/or EfloudConfig knobs in ualgo_bot_config.
+    """Update the strategy and/or EfloudConfig knobs in bot_runtime_config.
 
     Only non-null fields are applied. The change is persisted; the running
     bot is NOT auto-restarted — operator restarts via /bot/start when ready.

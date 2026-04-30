@@ -61,7 +61,7 @@ class TestBotConfigRepo:
 
         pool.execute.assert_awaited_once()
         sql = pool.execute.call_args.args[0]
-        assert "ualgo_bot_config" in sql
+        assert "bot_runtime_config" in sql
         assert "INSERT" in sql.upper() or "UPDATE" in sql.upper()
         # Verify strategy got bound (positional or named)
         bound = pool.execute.call_args.args
