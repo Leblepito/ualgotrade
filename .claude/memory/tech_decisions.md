@@ -23,14 +23,15 @@ const data = await fetch("/api/signals?action=list");
 
 ## 2. Railway Internal Networking
 
-Servisler arası iletişim env var bazlı, deploy-yer bağımsız (eski Railway isRailway pattern kaldırıldı 2026-04-30 — AWS migration).
+Servisler arası iletişim Railway internal DNS kullanır (prod'da daha hızlı ve güvenli).
 
 ```typescript
-const AI_ENGINE_URL = process.env.AI_ENGINE_URL || "http://localhost:8000";
-const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
+const isRailway = !!(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID);
+const AI_ENGINE_URL = process.env.AI_ENGINE_URL ||
+  (isRailway ? "http://ai-engine.railway.internal:8000" : "http://localhost:8000");
+const BACKEND_URL = process.env.BACKEND_URL ||
+  (isRailway ? "http://backend.railway.internal:8080" : "http://localhost:8080");
 ```
-
-Production'da bu env var'lar deploy ortamında ayarlanır (AWS Docker Compose'da Caddy reverse proxy ile internal hostname'ler).
 
 ## 3. Binance WebSocket Architecture
 

@@ -4,7 +4,7 @@
 
 ## TL;DR
 
-u2Algo, AI destekli kripto trading platformu. Frontend (Next.js) + Backend (.NET) + AI Engine (Python FastAPI) + PostgreSQL. **🚧 Deploy migration in progress (2026-04-30): Railway → AWS EC2 + Docker Compose.** Plan: `~/.claude/plans/med-ui-tra-railway-to-aws-migration.md`. Detaylı envanter için [CLAUDE.md](./CLAUDE.md). Geliştirme metodolojisi: **superpowers framework** (brainstorm → plan → TDD → review → verify).
+u2Algo, AI destekli kripto trading platformu. Frontend (Next.js) + Backend (.NET) + AI Engine (Python FastAPI) + PostgreSQL + Railway deploy. Detaylı envanter için [CLAUDE.md](./CLAUDE.md). Geliştirme metodolojisi: **superpowers framework** (brainstorm → plan → TDD → review → verify).
 
 ---
 

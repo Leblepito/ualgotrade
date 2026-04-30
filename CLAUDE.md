@@ -10,9 +10,10 @@ u2Algo is an AI-powered crypto trading platform where users write prompts to gen
 - **Database**: PostgreSQL 15 with 64 migrations (`database/postgres/`)
 
 ## Deploy
-- **🚧 Migration in progress (2026-04-30): Railway → AWS EC2 + Docker Compose.** Plan: `~/.claude/plans/med-ui-tra-railway-to-aws-migration.md`. Yeni deploy hedefi: tek EC2 t3.xlarge sunucu, eu-central-1, Caddy reverse proxy + auto-SSL.
-- Eski Railway konfig dosyaları (`railway.toml`) silindi; deployment env-var bazlı, deploy-yer bağımsız.
-- Faz 2-4 tamamlanana kadar Railway hala canlı olabilir (rollback için).
+- Platform: **Railway** — Frontend, Backend, AI Engine, Database hepsi Railway'de
+- Frontend deploy: push to main → Railway auto-deploy
+- Backend/AI Engine: push to main → Railway auto-deploy
+- Services: frontend (Railway), backend (Railway), ai-engine (Railway), postgres (Railway)
 
 ## Key Rules
 - NEVER break the running backend/ai-engine — protect production systems
