@@ -340,8 +340,15 @@ async def list_active_bots():
 
 
 class StartBotRequest(BaseModel):
-    """Request to start the live EW+SMC trading bot."""
+    """Request to start the live trading bot.
 
+    `strategy` selects the orchestrator: "ew_smc" (legacy) or "efloud"
+    (new SMC). Defaults to None — start_bot then reads `DEFAULT_STRATEGY`,
+    or the bot_runtime_config singleton via the read path. Explicit
+    request overrides DB-stored choice.
+    """
+
+    strategy: str | None = Field(default=None, pattern="^(ew_smc|efloud)$")
     portfolio_usdt: float = Field(default=10000.0, gt=0)
     mode: str = Field(default="live", pattern="^(paper|live)$")
     symbols: list[str] | None = None
@@ -382,7 +389,21 @@ async def start_trading_bot(request: StartBotRequest):
     """
     global _cooperative_mode_active
     try:
+        # Strategy resolution: explicit request → DB-stored → DEFAULT_STRATEGY.
+        # The DB-stored choice keeps the admin-panel slider authoritative
+        # without forcing every /bot/start caller to know about strategies.
+        effective_strategy = request.strategy
+        if effective_strategy is None:
+            try:
+                from src.services.bot.efloud.db_repository import load_active_strategy
+                from src.services.db import db_pool
+                effective_strategy = await load_active_strategy(db_pool)
+            except Exception as exc:
+                logger.warning("start_bot: strategy DB read failed, defaulting: %s", exc)
+                effective_strategy = None  # let start_bot pick DEFAULT_STRATEGY
+
         status = await start_bot(
+            strategy=effective_strategy,
             portfolio_usdt=request.portfolio_usdt,
             mode=request.mode,
             symbols=request.symbols,
