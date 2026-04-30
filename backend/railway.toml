@@ -1,7 +1,12 @@
 [build]
 builder = "DOCKERFILE"
 dockerfilePath = "Dockerfile"
-watchPatterns = ["backend/**"]
+# watchPatterns drives Railway's auto-redeploy. Backend MUST also rebuild
+# when database/postgres/*.sql changes so its MigrationRunner picks up
+# new migrations on the next startup. Without database/** in this list,
+# adding migration 065 to a non-backend PR (e.g. PR #55) wouldn't trigger
+# a backend redeploy and migrations silently lag behind the code.
+watchPatterns = ["backend/**", "database/postgres/**"]
 
 [deploy]
 healthcheckPath = "/health/live"
