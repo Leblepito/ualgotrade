@@ -2,7 +2,11 @@ import type { NextConfig } from "next";
 import withBundleAnalyzer from "@next/bundle-analyzer";
 
 const nextConfig: NextConfig = {
-    // Vercel deployment — no standalone output needed
+    // Hybrid deploy: Vercel (native build, ignores `output`) + Railway
+    // (Docker, copies `.next/standalone` per frontend/Dockerfile). Setting
+    // `output: "standalone"` is required for the Railway path; Vercel
+    // simply ignores it. See AGENTS.md TUZAK 6.
+    output: "standalone",
     turbopack: {},   // Next.js 16 default, silences webpack conflict warning
     images: {
         formats: ["image/webp", "image/avif"],
