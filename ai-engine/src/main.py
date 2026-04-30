@@ -301,26 +301,45 @@ class RateLimitHeaderMiddleware(BaseHTTPMiddleware):
 app.add_middleware(RateLimitHeaderMiddleware)
 
 
+_MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
 @app.middleware("http")
 async def verify_internal_secret(request: Request, call_next):
-    """Reject requests without valid X-Internal-Secret header."""
-    # OpenAPI docs are only reachable in debug/development mode
+    """Fail-closed gate for mutating requests.
+
+    Read-only requests (GET/HEAD/OPTIONS) and exempt paths pass through.
+    Mutating requests require X-Internal-Secret matching AI_ENGINE_SECRET;
+    missing env returns 503, missing/wrong header returns 401.
+    """
     docs_paths = {"/docs", "/openapi.json", "/redoc"}
     exempt_paths = _AUTH_EXEMPT_PATHS | (docs_paths if settings.debug else set())
 
     if request.url.path in exempt_paths:
-        # In production, docs_paths are NOT in exempt_paths,
-        # so they fall through to the auth check and get 401.
         return await call_next(request)
-    # WebSocket upgrades bypass HTTP middleware — auth is enforced inside
-    # each WS endpoint handler via query-param secret verification.
-    # (HTTP middleware cannot properly reject WS upgrades with JSON errors.)
     if request.headers.get("upgrade", "").lower() == "websocket":
         return await call_next(request)
+
+    # Read-only methods are not gated by this middleware. CORS + rate-limit
+    # already cover them; mutations are the sensitive surface.
+    if request.method not in _MUTATING_METHODS:
+        return await call_next(request)
+
     expected = settings.ai_engine_secret
+    if not expected:
+        logger.error(
+            "AI_ENGINE_SECRET not configured; refusing %s %s",
+            request.method, request.url.path,
+        )
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Service misconfigured (AI_ENGINE_SECRET unset)"},
+        )
+
     incoming = request.headers.get("X-Internal-Secret", "")
-    if expected and not hmac.compare_digest(incoming, expected):
+    if not hmac.compare_digest(incoming, expected):
         return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+
     return await call_next(request)
 
 app.include_router(api_router)
