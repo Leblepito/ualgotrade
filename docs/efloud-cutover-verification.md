@@ -8,13 +8,14 @@
 - **Branch**: `efloud-integration`
 - **Final commit**: `<git rev-parse HEAD>`
 - **Stack**: Vercel (frontend) + Railway (backend, ai-engine) + Supabase (DB)
-- **Migration applied**: `065_efloud_state.sql` — verify with
-  `\dt ualgo_bot_config` + `\dt ualgo_efloud_state`
+- **Migration applied**: `065_efloud_state.sql` (idempotent — also self-healed by
+  `ai-engine/src/services/bot/efloud/bootstrap.py:ensure_efloud_tables` at startup) — verify with
+  `\dt bot_runtime_config` + `\dt efloud_state`
 
 ## Step 1 — Switch to efloud strategy (testnet only)
 
 - Action: PATCH `/setups/bot/strategy` with `{"strategy":"efloud","testnet":true}`
-- Expected: 200, `ualgo_bot_config.strategy = 'efloud'`
+- Expected: 200, `bot_runtime_config.strategy = 'efloud'` (singleton row, id=1)
 - Result: ☐ done   timestamp: ____________________
 
 ## Step 2 — Run the 6-step automated verification
@@ -45,8 +46,8 @@ Notes / surprises observed:
 URL: https://u2algo.vercel.app/admin/bots
 
 - ☐ `EfloudConfigPanel` renders with current strategy + risk knobs
-- ☐ Toggling a slider + Save updates `ualgo_bot_config` (verify with
-  `psql -c "SELECT * FROM ualgo_bot_config"`)
+- ☐ Toggling a slider + Save updates `bot_runtime_config` (verify with
+  `psql -c "SELECT * FROM bot_runtime_config"` or via GET `/api/bot?action=strategy`)
 - ☐ Mainnet flip blocked when `EFLOUD_ALLOW_MAINNET` is unset (403)
 
 ## Step 4 — 1-hour testnet soak
@@ -60,7 +61,7 @@ Procedure:
 Acceptance:
 
 - ☐ No unhandled exceptions in logs
-- ☐ Circuit breaker not tripped (check `ualgo_efloud_state.breaker_state`)
+- ☐ Circuit breaker not tripped (check `efloud_state.breaker_state`)
 - ☐ At least 1 cycle completed (cycle_count > 0)
 - ☐ No telegram error alerts fired
 - ☐ Final cycle count: ____    Telegram errors: ____    Soak window: ___-___ UTC
@@ -88,3 +89,66 @@ Signed off by: ____________   Date: ____________
 4. Watch first 60 minutes manually + manually approve the first opened position
 5. If anything looks off: PATCH `/setups/bot/strategy` `{"testnet":true}`
    then POST `/setups/bot/stop`
+
+---
+
+## Operator Runbook (browser steps for admin)
+
+> These steps require an authenticated admin session. Cookie is set automatically
+> after Supabase login. Anonymous visitors get 403 on POST/PATCH (verified —
+> production gate is working).
+
+### A. Switch strategy to efloud (testnet)
+
+1. Navigate to <https://u2algo.com/admin/bots>
+2. Sign in if prompted (Supabase auth)
+3. Locate the **Efloud Config Panel** card
+4. **Strategy** selector → choose `efloud`
+5. _(optional — adjust risk knobs if desired; defaults are conservative)_
+6. Click **Save** — toast/badge should confirm `strategy=efloud`
+7. Public sanity check (any browser/curl):
+
+   ```bash
+   curl https://u2algo.com/api/bot?action=strategy
+   # expect: {"strategy":"efloud", ..., "testnet":true}
+   ```
+
+### B. Restart the bot under the new strategy
+
+1. Same page — bot status card
+2. If currently Running: click **Stop** → wait until status flips to *stopped*
+3. Click **Start**
+4. Status should flip `is_running=true`. The handler picks `strategy` from
+   `bot_runtime_config` (PR #61) — no need to pass it explicitly.
+5. Public sanity check:
+
+   ```bash
+   curl https://u2algo.com/api/bot?action=status | jq '.is_running, .is_testnet'
+   # expect: true, true
+   ```
+
+### C. Hand back to Claude
+
+Tell Claude: **"panel'den efloud'a aldım, soak başlatıyorum"**.
+Claude will start the soak monitor (`scripts/soak_monitor_efloud.sh`) in the
+background and watch for 1 hour.
+
+---
+
+## Soak monitor (autonomous — Claude runs this)
+
+After operator confirms Step A+B, run:
+
+```bash
+ai-engine/scripts/soak_monitor_efloud.sh > /tmp/efloud-soak-$(date +%s).log 2>&1 &
+```
+
+The monitor polls `https://u2algo.com/api/bot?action=status` every 60s for
+60 minutes (no auth needed for status GET). It alerts if:
+
+- `is_running` flips back to `false` (bot crashed / stopped externally)
+- `kill_switch_triggered` becomes `true`
+- `signals_generated` advances but `cycle_count` stalls (deadlock signal)
+- HTTP non-200 for 3 consecutive polls
+
+Final report dropped to `/tmp/efloud-soak-<ts>.log` + summary printed at end.
