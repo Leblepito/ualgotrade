@@ -74,11 +74,46 @@ Tam liste: CLAUDE.md, "Bot Guvenlik Invariant'lari" bölümü.
 
 Kısa süre boyunca CLAUDE.md "NO Railway. NO Docker in production." iddiasında bulundu — **bu yanlıştı**. Doğru durum:
 
-- **Frontend (`frontend/`) → Vercel** (auto-deploy from main, `vercel.json`).
+- **Frontend (`frontend/`) → Vercel + Railway (paralel)** — u2algo.com domain Railway'e DNS edilmiş, `frontend/Dockerfile` standalone Next.js çıktısı bekliyor; `vercel.json` Vercel native build için ayrıca var.
 - **Backend (`backend/`) + AI Engine (`ai-engine/`) → Railway** (Dockerfile + railway.toml her ikisinde).
-- **DB → Supabase** managed Postgres.
+- **DB → Supabase** managed Postgres (`gjfndaaewpssvooqnudr`, ap-southeast-1).
 
 `railway.toml` dosyalarını silme, `Dockerfile`'ları silme, `BACKEND_URL`/`AI_ENGINE_URL`'i Vercel routes'tan çıkarma. Bu üçlü bir bütün — kaldırma kararı stack-level karar gerektirir.
+
+### ⚠️ TUZAK 7 — Hybrid Frontend için `output: "standalone"` ZORUNLU
+
+`frontend/next.config.ts`'te `output: "standalone"` REQUIRED. Vercel native build path bu alanı yok sayar; **Railway Docker path bunu kopyalar**:
+
+```dockerfile
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+```
+
+Olmazsa `/app/.next/standalone` üretilmez → Docker COPY çakar → Railway frontend deploy her commit'te FAILURE → u2algo.com eski koddan beslenmeye devam eder. Tarihçe: PR #54'te "Vercel için gerekmiyor" diye silinmişti, PR #58'de geri eklendi.
+
+### ⚠️ TUZAK 8 — Backend `watchPatterns` `database/postgres/**` İÇERMELİ
+
+`backend/railway.toml`'da:
+
+```toml
+watchPatterns = ["backend/**", "database/postgres/**"]
+```
+
+Backend startup'ta `MigrationRunner` `/app/database/postgres/*.sql` dosyalarını çalıştırır. Eğer watchPatterns sadece `backend/**` ise migration-only PR (PR #55 gibi) backend redeploy'unu tetiklemez → MigrationRunner çalışmaz → migration uygulanmaz. PR #59 düzeltti.
+
+### ⚠️ TUZAK 9 — `MigrationRunner` Hatada da Kayıt Atar (Silent Skip)
+
+`backend/src/FinancePlatform.API/Helpers/MigrationRunner.cs:80-93` — bir SQL dosyası çalışırken hata alırsa transaction rollback'i yapar AMA `schema_migrations` tablosuna o dosya ismini ekler (yorum: "to avoid re-running"). Sonuç: tablo yok, dosya "applied" olarak işaretli, sonraki redeploy'lar dosyayı atlar.
+
+**Korunma:** Kritik tablolar için tüketici servis (ai-engine) startup'ta `CREATE TABLE IF NOT EXISTS` ile self-heal yapsın. Örnek: `ai-engine/src/services/bot/efloud/bootstrap.py:ensure_efloud_tables()` — PR #60 ekledi.
+
+### ⚠️ TUZAK 10 — `start_bot()` Dönüş Tipi Kontratı
+
+`ai-engine/src/services/bot/utils.py:start_bot()` **dict** dönmek zorunda (`bot.get_status()`). Çağıranlar dict bekliyor:
+- `setups.py` `/bot/start` → `return {"status": status, ...}` (FastAPI JSON serialize)
+- `telegram_bot.py` → `result.get("mode")`, `result.get("symbols")`
+
+Orchestrator instance dönüş tipi olarak ayarlanırsa JSON serialize 500'le, AttributeError'lar 500'le. Orchestrator'a erişim için `_bot_instance` singleton kullan — PR #57 düzeltti.
 
 ---
 
