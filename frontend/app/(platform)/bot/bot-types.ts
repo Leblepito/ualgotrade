@@ -251,6 +251,58 @@ export async function updateConfig(updates: Partial<BotConfig>): Promise<BotConf
 }
 
 /* ================================================================== */
+/*  Strategy config (DB-backed singleton — Faz 4 of efloud integration) */
+/* ================================================================== */
+
+export type StrategyName = "ew_smc" | "efloud";
+
+export interface EfloudStrategyConfig {
+  strategy: StrategyName;
+  min_confluence: number;
+  min_rr: number;
+  risk_per_trade_pct: number;
+  daily_loss_limit_pct: number;
+  weekly_drawdown_limit_pct: number;
+  max_position_notional_pct: number;
+  testnet: boolean;
+}
+
+export type EfloudStrategyUpdate = Partial<EfloudStrategyConfig>;
+
+export async function fetchStrategyConfig(): Promise<EfloudStrategyConfig | null> {
+  try {
+    return await fetcher<EfloudStrategyConfig>("/api/bot?action=strategy");
+  } catch {
+    return null;
+  }
+}
+
+export async function updateStrategyConfig(
+  updates: EfloudStrategyUpdate,
+): Promise<{ ok: boolean; config?: EfloudStrategyConfig; error?: string }> {
+  try {
+    const data = await postApi<EfloudStrategyConfig & { updated?: boolean }>(
+      "/api/bot?action=strategy",
+      updates,
+    );
+    return { ok: true, config: data };
+  } catch (e) {
+    const err = e as { status?: number; message?: string };
+    if (err.status === 403) {
+      return {
+        ok: false,
+        error:
+          "Mainnet flip blocked: set EFLOUD_ALLOW_MAINNET=1 on the AI engine before disabling testnet.",
+      };
+    }
+    if (err.status === 422) {
+      return { ok: false, error: "Invalid strategy or risk parameter values." };
+    }
+    return { ok: false, error: err.message || "Failed to update strategy config" };
+  }
+}
+
+/* ================================================================== */
 /*  Helpers                                                             */
 /* ================================================================== */
 

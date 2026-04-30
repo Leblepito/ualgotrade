@@ -153,6 +153,81 @@ def get_bot():
     return _bot_instance
 
 
+# Strategy registry — maps a strategy name to a starter coroutine. The
+# starter returns the constructed/started orchestrator. The default is
+# "ew_smc" until cutover; flip via DB config (Faz 3) and env override.
+DEFAULT_STRATEGY = "ew_smc"
+
+
+async def _start_ew_smc(**kwargs):
+    """Construct and start the legacy EW+SMC BotOrchestrator."""
+    from src.config import settings
+    from src.services.bot.orchestrator_core import BotOrchestrator
+    from src.services.bot.state import BotConfig, BotMode
+
+    portfolio_usdt = kwargs.pop("portfolio_usdt", 10000.0)
+    mode = kwargs.pop("mode", "live")
+    config = BotConfig(
+        mode=BotMode(mode),
+        symbols=kwargs.pop("symbols", None) or settings.default_symbols,
+        timeframes=kwargs.pop("timeframes", None) or settings.default_timeframes,
+        leverage=max(1, min(125, kwargs.pop("leverage", 1))),
+        market_type=(
+            kwargs.pop("market_type", "futures")
+            if kwargs.get("market_type", "futures") in ("spot", "futures")
+            else "futures"
+        ),
+        hedge_mode=kwargs.pop("hedge_mode", False),
+        auto_quote_select=kwargs.pop("auto_quote_select", True),
+        min_confidence=kwargs.pop("min_confidence", 0.55),
+        min_risk_reward=kwargs.pop("min_risk_reward", 1.0),
+        max_risk_per_trade_pct=max(0.1, min(2.0, kwargs.pop("max_risk_per_trade_pct", 2.0))),
+        max_position_pct=max(1.0, min(25.0, kwargs.pop("max_position_pct", 10.0))),
+        reserved_balance_pct=max(0.0, min(90.0, kwargs.pop("reserved_balance_pct", 50.0))),
+        max_open_positions=max(1, min(50, kwargs.pop("max_open_positions", 20))),
+        max_daily_trades=max(1, min(10, kwargs.pop("max_daily_trades", 999))),
+        scan_interval_seconds=kwargs.pop("scan_interval_seconds", 60),
+        confluence_mode=(
+            kwargs.pop("confluence_mode", "OR")
+            if kwargs.get("confluence_mode", "OR") in ("AND", "OR", "THRESHOLD")
+            else "OR"
+        ),
+        min_confluence=max(1, min(10, kwargs.pop("min_confluence", 1))),
+        max_drawdown_pct=kwargs.pop("max_drawdown_pct", 100.0),
+        cooldown_after_loss_seconds=kwargs.pop("cooldown_after_loss_seconds", 0),
+        monthly_target_pct=kwargs.pop("monthly_target_pct", 0.0),
+    )
+    bot = BotOrchestrator(config)
+    await bot.start(portfolio_usdt)
+    return bot
+
+
+async def _start_efloud(**kwargs):
+    """Construct and start the efloud SMC orchestrator.
+
+    Risk kwargs (min_confluence, min_rr, risk_per_trade_pct, etc.) flow
+    into EfloudConfig — anything unknown is ignored so callers reusing
+    EW+SMC-shaped kwargs (e.g. /api/bot?action=start) don't break.
+    """
+    from src.services.bot.efloud import EfloudConfig
+    from src.services.bot.efloud.orchestrator import EfloudOrchestrator
+
+    cfg_fields = set(EfloudConfig.model_fields.keys())
+    # Drop unknown keys + None overrides (None means "use default").
+    cfg_kwargs = {
+        k: v for k, v in kwargs.items() if k in cfg_fields and v is not None
+    }
+    bot = EfloudOrchestrator(config=EfloudConfig(**cfg_kwargs))
+    await bot.start()
+    return bot
+
+
+_STRATEGIES = {
+    "ew_smc": _start_ew_smc,
+    "efloud": _start_efloud,
+}
+
+
 async def start_bot(
     portfolio_usdt: float = 10000.0,
     mode: str = "live",
@@ -162,7 +237,7 @@ async def start_bot(
     market_type: str = "futures",
     hedge_mode: bool = False,
     auto_quote_select: bool = True,
-    min_confidence: float = 0.55,  # Raised to filter C-grade setups (see setup grading system)
+    min_confidence: float = 0.55,
     min_risk_reward: float = 1.0,
     max_open_positions: int = 20,
     max_daily_trades: int = 999,
@@ -175,38 +250,50 @@ async def start_bot(
     max_drawdown_pct: float = 100.0,
     cooldown_after_loss_seconds: int = 0,
     monthly_target_pct: float = 0.0,
-) -> dict:
-    """Start the trading bot."""
-    global _bot_instance
-    from src.config import settings
-    from src.services.bot.orchestrator_core import BotOrchestrator
-    from src.services.bot.state import BotConfig, BotMode
+    strategy: str | None = None,
+    **extra,
+):
+    """Start the trading bot under the chosen strategy.
 
-    config = BotConfig(
-        mode=BotMode(mode),
-        symbols=symbols or settings.default_symbols,
-        timeframes=timeframes or settings.default_timeframes,
-        leverage=max(1, min(125, leverage)),
-        market_type=market_type if market_type in ("spot", "futures") else "futures",
-        hedge_mode=hedge_mode and market_type == "futures",
+    `strategy` selects the orchestrator: "ew_smc" (legacy) or "efloud"
+    (new SMC). Default is `DEFAULT_STRATEGY`. Returns the orchestrator
+    instance; callers that want a status dict can call `.get_status()`.
+    """
+    global _bot_instance
+
+    strategy_name = strategy or DEFAULT_STRATEGY
+    if strategy_name not in _STRATEGIES:
+        raise ValueError(
+            f"Unknown strategy: {strategy_name!r}. Known: {sorted(_STRATEGIES)}"
+        )
+
+    starter = _STRATEGIES[strategy_name]
+    bot = await starter(
+        portfolio_usdt=portfolio_usdt,
+        mode=mode,
+        symbols=symbols,
+        timeframes=timeframes,
+        leverage=leverage,
+        market_type=market_type,
+        hedge_mode=hedge_mode,
         auto_quote_select=auto_quote_select,
         min_confidence=min_confidence,
         min_risk_reward=min_risk_reward,
-        max_risk_per_trade_pct=max(0.1, min(2.0, max_risk_per_trade_pct)),
-        max_position_pct=max(1.0, min(25.0, max_position_pct)),
-        reserved_balance_pct=max(0.0, min(90.0, reserved_balance_pct)),
-        max_open_positions=max(1, min(50, max_open_positions)),
-        max_daily_trades=max(1, min(10, max_daily_trades)),
+        max_open_positions=max_open_positions,
+        max_daily_trades=max_daily_trades,
         scan_interval_seconds=scan_interval_seconds,
-        confluence_mode=confluence_mode if confluence_mode in ("AND", "OR", "THRESHOLD") else "OR",
-        min_confluence=max(1, min(10, min_confluence)),
+        confluence_mode=confluence_mode,
+        min_confluence=min_confluence,
+        max_risk_per_trade_pct=max_risk_per_trade_pct,
+        max_position_pct=max_position_pct,
+        reserved_balance_pct=reserved_balance_pct,
         max_drawdown_pct=max_drawdown_pct,
         cooldown_after_loss_seconds=cooldown_after_loss_seconds,
         monthly_target_pct=monthly_target_pct,
+        **extra,
     )
-    _bot_instance = BotOrchestrator(config)
-    await _bot_instance.start(portfolio_usdt)
-    return _bot_instance.get_status()
+    _bot_instance = bot
+    return bot
 
 
 async def stop_bot() -> dict:

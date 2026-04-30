@@ -148,42 +148,39 @@ async def lifespan(app: FastAPI):
     # NOTE: Old _auto_restart_bot() removed — config-based restart supersedes it
     try:
         import asyncio as _asyncio
-        _config_path = os.getenv("BOT_CONFIG_FILE", "/tmp/bot_last_config.json")
-        if os.path.exists(_config_path):
-            with open(_config_path) as _f:
-                _saved = json.load(_f)
+        from src.services.bot.auto_restart import (
+            load_saved_config, plan_auto_restart,
+        )
 
-            if "ew_smc" in _saved:
-                _cfg = _saved["ew_smc"]
+        _saved = load_saved_config(os.getenv("BOT_CONFIG_FILE", "/tmp/bot_last_config.json"))
+        if _saved is None:
+            logger.info("Auto-restart: no saved config")
+        else:
+            plan = plan_auto_restart(_saved)
+            if plan.strategy == "efloud":
+                logger.info("Auto-restarting EfloudOrchestrator from saved config...")
+                from src.services.ew_smc_bot import start_bot
+                _asyncio.create_task(start_bot(
+                    strategy="efloud",
+                    **plan.kwargs,
+                ))
+            elif plan.strategy == "ew_smc":
                 logger.info("Auto-restarting EWSMCBot from saved config...")
                 from src.services.ew_smc_bot import start_bot
                 _asyncio.create_task(start_bot(
-                    portfolio_usdt=_cfg.get("portfolio_usdt", 10000),
-                    mode=_cfg.get("mode", "live"),
-                    symbols=_cfg.get("symbols"),
-                    timeframes=_cfg.get("timeframes"),
-                    leverage=_cfg.get("leverage", 5),
-                    market_type=_cfg.get("market_type", "futures"),
-                    hedge_mode=_cfg.get("hedge_mode", False),
-                    auto_quote_select=_cfg.get("auto_quote_select", False),
-                    min_confidence=_cfg.get("min_confidence", 0.55),
-                    min_risk_reward=_cfg.get("min_risk_reward", 1.0),
-                    scan_interval_seconds=_cfg.get("scan_interval_seconds", 30),
-                    confluence_mode=_cfg.get("confluence_mode", "THRESHOLD"),
-                    min_confluence=_cfg.get("min_confluence", 1),
+                    strategy="ew_smc",
+                    **plan.kwargs,
                 ))
 
-            # Only start hedge bot if cooperative mode was active (not standalone)
-            if _saved.get("ew_smc", {}).get("cooperative_mode"):
+            if plan.cooperative_mode:
                 logger.info("Auto-restarting Hedge Bot (cooperative mode)...")
                 from src.services.hedge_bot import start_hedge_bot
-                _hcfg = _saved.get("hedge", {})
-                _asyncio.create_task(start_hedge_bot(_hcfg))
-                # Set runtime flag
+                _asyncio.create_task(start_hedge_bot(_saved.get("hedge", {})))
                 from src.api.endpoints import setups
                 setups._cooperative_mode_active = True
 
-            logger.info("Auto-restart complete")
+            logger.info("Auto-restart complete (strategy=%s, cooperative=%s)",
+                        plan.strategy, plan.cooperative_mode)
     except Exception as e:
         logger.warning("Auto-restart failed (non-fatal): %s", e)
 

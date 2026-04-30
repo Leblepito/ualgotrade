@@ -4,7 +4,7 @@
 
 ## TL;DR
 
-u2Algo, AI destekli kripto trading platformu. Frontend (Next.js) + Backend (.NET) + AI Engine (Python FastAPI) + PostgreSQL + Railway deploy. Detaylı envanter için [CLAUDE.md](./CLAUDE.md). Geliştirme metodolojisi: **superpowers framework** (brainstorm → plan → TDD → review → verify).
+u2Algo, AI destekli kripto trading platformu. **Hybrid deploy**: Frontend (Next.js) → **Vercel**, Backend (.NET 9) + AI Engine (Python FastAPI) → **Railway** (Docker), DB → **Supabase**. Lokal taraf: Mac mini + bağlı sunucu üzerinde 7/24 Leblep + otomasyon ajanları. Detaylı envanter için [CLAUDE.md](./CLAUDE.md). Geliştirme metodolojisi: **superpowers framework** (brainstorm → plan → TDD → review → verify).
 
 ---
 
@@ -69,6 +69,29 @@ Tam liste: CLAUDE.md, "Bot Guvenlik Invariant'lari" bölümü.
 
 ### ⚠️ TUZAK 5 — LLM Üretilen Kodu ASLA exec() ile Çalıştırma
 `code_validator.py` + RestrictedPython sandbox **zorunlu**. Bu kural tartışılmaz.
+
+### ⚠️ TUZAK 6 — Hybrid Deploy Yanılgısı (Railway / Vercel / Supabase Birbirine Karıştırmak)
+
+Kısa süre boyunca CLAUDE.md "NO Railway. NO Docker in production." iddiasında bulundu — **bu yanlıştı**. Doğru durum:
+
+- **Frontend (`frontend/`) → Vercel** (auto-deploy from main, `vercel.json`).
+- **Backend (`backend/`) + AI Engine (`ai-engine/`) → Railway** (Dockerfile + railway.toml her ikisinde).
+- **DB → Supabase** managed Postgres.
+
+`railway.toml` dosyalarını silme, `Dockerfile`'ları silme, `BACKEND_URL`/`AI_ENGINE_URL`'i Vercel routes'tan çıkarma. Bu üçlü bir bütün — kaldırma kararı stack-level karar gerektirir.
+
+---
+
+## Lokal Agent Altyapısı (Mac mini + Sunucu)
+
+7/24 çalışacak lokal kurulum:
+
+- **Mac mini**: Leblep + Claude Code + otomasyon scriptleri host edilir. Repo'yu klonlar, plan görevleri çalıştırır, PR'ları açar.
+- **Bağlı sunucu**: Mac mini'ye bağlı ek node — uzun süren görevler (1-saat soak, backtest sweep, agent ordusu) burada koşar.
+- **Production değil**: Bu makineler kullanıcı trafiği almaz. Sadece dev/asistan/otomasyon. Prod trafiği Vercel + Railway + Supabase üçgeninden geçer.
+- **Workflow**: Lokal agent → commit → push → GitHub Actions / Vercel / Railway pipeline'ları çalışır → prod güncellenir.
+
+Lokal agent çıktıları (commit, PR, dosya değişiklikleri) Mac mini repo klonunda yaşar; uzak Vercel/Railway pipeline'ları lokal makineden bağımsızdır.
 
 ---
 
