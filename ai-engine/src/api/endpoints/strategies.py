@@ -51,13 +51,13 @@ class GenerateStrategyRequest(BaseModel):
     user_id: str
     prompt: str = Field(..., min_length=10, max_length=4000)
     conversation_history: list[dict] = Field(default_factory=list)
-    model: str = "claude-sonnet-4-5-20250929"
+    model: str = "claude-opus-4-6"
 
 
 class UpdateStrategyRequest(BaseModel):
     prompt: str = Field(..., min_length=10, max_length=4000)
     conversation_history: list[dict] = Field(default_factory=list)
-    model: str = "claude-sonnet-4-5-20250929"
+    model: str = "claude-opus-4-6"
 
 
 class BacktestRequest(BaseModel):
