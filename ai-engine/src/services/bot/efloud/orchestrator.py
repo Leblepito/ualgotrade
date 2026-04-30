@@ -5,8 +5,13 @@ exposes start() / stop() / is_running / run_cycle() / get_status() so it
 can sit alongside the existing EW+SMC orchestrator without API changes.
 
 Per-symbol pipeline (Task 1.2): _scan_symbol fetches OHLCV via the
-_runtime helper and runs signals.compute_signal. Signal -> position
-execution wiring lands in Chunk 3 (Task 2.x).
+_runtime helper and runs signals.compute_signal.
+
+Execution wiring (Chunk 3 Task 2.3): _scan_symbol now also calls
+self.executor.open_position when a signal fires. Live deps (client,
+gateway, seal_service) are optional constructor kwargs; absent → paper
+mode. Per-symbol asyncio locks prevent two concurrent scans of the same
+symbol from both opening positions.
 """
 
 import asyncio
@@ -17,6 +22,7 @@ from typing import Any
 from .config import EfloudConfig
 from .signals import SignalResult, compute_signal
 from ._runtime import fetch_ohlcv_for_symbol
+from ._executor import EfloudExecutor
 
 log = logging.getLogger(__name__)
 
@@ -24,14 +30,29 @@ log = logging.getLogger(__name__)
 class EfloudOrchestrator:
     """In-process efloud strategy runtime; spawned as an asyncio task."""
 
-    def __init__(self, config: EfloudConfig | None = None):
+    def __init__(
+        self,
+        config: EfloudConfig | None = None,
+        *,
+        client=None,
+        gateway=None,
+        seal_service=None,
+    ):
         self.config = config or EfloudConfig()
         self._task: asyncio.Task | None = None
         self._stop_event = asyncio.Event()
         self._cycle_count = 0
         self._signal_count = 0
+        self._position_count = 0
         self._last_signals: dict[str, SignalResult] = {}
         self._last_breaker = None  # populated each cycle by _load_breaker_state
+        self._symbol_locks: dict[str, asyncio.Lock] = {}
+        self.executor = EfloudExecutor(
+            client=client, gateway=gateway, seal_service=seal_service,
+        )
+
+    def _get_symbol_lock(self, symbol: str) -> asyncio.Lock:
+        return self._symbol_locks.setdefault(symbol, asyncio.Lock())
 
     @property
     def is_running(self) -> bool:
@@ -117,35 +138,60 @@ class EfloudOrchestrator:
             return BreakerState()
 
     async def _scan_symbol(self, symbol: str) -> SignalResult | None:
-        """Fetch 4-TF OHLCV, compute the best signal, record it.
+        """Per-symbol scan + execution. Returns the signal (or None).
 
-        Returns the signal (for callers/tests). Increments _signal_count
-        and fills _last_signals[symbol]. Empty data → no compute call →
-        return None. Compute exceptions are swallowed (logged) so a
-        single symbol's indicator bug doesn't propagate up to run_cycle.
+        Acquires a per-symbol asyncio lock so two concurrent run_cycle
+        scans of the same symbol cannot both open a position.
 
-        No execution wiring yet — that lands in Chunk 3 (Task 2.x).
+        Short-circuits if a position for this symbol is already open
+        (regardless of direction). On signal: invokes
+        self.executor.open_position; increments _position_count when
+        the executor returns a position.
+
+        Compute and execution exceptions are swallowed (logged) so a
+        single symbol's bug doesn't propagate to run_cycle.
         """
-        ohlcv_by_tf = await fetch_ohlcv_for_symbol(symbol, self.config)
-        if not any(ohlcv_by_tf.values()):
-            return None
-        try:
-            signal = compute_signal(
-                symbol=symbol, ohlcv_by_tf=ohlcv_by_tf, config=self.config,
+        async with self._get_symbol_lock(symbol):
+            # Short-circuit when a position is already open for this symbol.
+            # Lifecycle.open_positions filters by is_open + symbol.
+            if self.executor.lifecycle.open_positions(symbol=symbol):
+                log.debug(
+                    "efloud _scan_symbol(%s): position already open, skipping scan",
+                    symbol,
+                )
+                return None
+
+            ohlcv_by_tf = await fetch_ohlcv_for_symbol(symbol, self.config)
+            if not any(ohlcv_by_tf.values()):
+                return None
+            try:
+                signal = compute_signal(
+                    symbol=symbol, ohlcv_by_tf=ohlcv_by_tf, config=self.config,
+                )
+            except Exception:
+                log.exception("efloud compute_signal(%s) failed", symbol)
+                return None
+            if signal is None:
+                return None
+            self._signal_count += 1
+            self._last_signals[symbol] = signal
+            log.info(
+                "efloud signal: %s %s @ %.4f score=%.1f rr=%.2f",
+                symbol, signal.direction, signal.entry_price,
+                signal.confluence_score, signal.risk_reward,
             )
-        except Exception:
-            log.exception("efloud compute_signal(%s) failed", symbol)
-            return None
-        if signal is None:
-            return None
-        self._signal_count += 1
-        self._last_signals[symbol] = signal
-        log.info(
-            "efloud signal: %s %s @ %.4f score=%.1f rr=%.2f",
-            symbol, signal.direction, signal.entry_price,
-            signal.confluence_score, signal.risk_reward,
-        )
-        return signal
+
+            try:
+                opened = await self.executor.open_position(signal, self.config)
+                if opened is not None:
+                    self._position_count += 1
+            except Exception:
+                log.exception(
+                    "efloud open_position(%s) raised — signal recorded, position not opened",
+                    symbol,
+                )
+
+            return signal
 
     async def _run_forever(self) -> None:
         while not self._stop_event.is_set():
