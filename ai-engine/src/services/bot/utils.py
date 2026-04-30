@@ -192,7 +192,7 @@ async def _start_ew_smc(**kwargs):
             if kwargs.get("confluence_mode", "OR") in ("AND", "OR", "THRESHOLD")
             else "OR"
         ),
-        min_confluence=max(1, min(10, kwargs.pop("min_confluence", 1))),
+        min_confluence=max(1, min(10, kwargs.pop("min_confluence", None) or 1)),
         max_drawdown_pct=kwargs.pop("max_drawdown_pct", 100.0),
         cooldown_after_loss_seconds=kwargs.pop("cooldown_after_loss_seconds", 0),
         monthly_target_pct=kwargs.pop("monthly_target_pct", 0.0),
@@ -205,19 +205,47 @@ async def _start_ew_smc(**kwargs):
 async def _start_efloud(**kwargs):
     """Construct and start the efloud SMC orchestrator.
 
-    Risk kwargs (min_confluence, min_rr, risk_per_trade_pct, etc.) flow
-    into EfloudConfig — anything unknown is ignored so callers reusing
-    EW+SMC-shaped kwargs (e.g. /api/bot?action=start) don't break.
+    Resolution order for EfloudConfig knobs:
+      1. `bot_runtime_config` row (panel-saved, source of truth)
+      2. Explicit kwargs that match EfloudConfig fields and aren't None
+      3. EfloudConfig defaults (only if DB unreachable)
+
+    None-valued kwargs are dropped — they're sentinels meaning "no override".
+
+    Scale note for `min_confluence`: EfloudConfig accepts 0-100; EW+SMC's
+    StartBotRequest validates 1-10. The sentinel default in start_bot is
+    `None`, so EW+SMC defaults DO NOT leak. Explicit kwargs (e.g.
+    `start_bot(strategy="efloud", min_confluence=72)`) are honored as
+    efloud-scale overrides — this is the documented contract pinned by
+    `tests/test_strategy_dispatcher.py::test_efloud_orchestrator_uses_provided_config`.
+    Callers wanting the panel-saved value should omit the kwarg / send None;
+    callers wanting a different value MUST send it on efloud's 0-100 scale.
     """
     from src.services.bot.efloud import EfloudConfig
     from src.services.bot.efloud.orchestrator import EfloudOrchestrator
+    from src.services.bot.efloud.db_repository import load_bot_config
+    from src.services.db import db_pool
+
+    try:
+        base = await load_bot_config(db_pool)  # EfloudConfig
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).warning(
+            "_start_efloud: load_bot_config failed, using defaults: %s", exc
+        )
+        base = EfloudConfig()
 
     cfg_fields = set(EfloudConfig.model_fields.keys())
-    # Drop unknown keys + None overrides (None means "use default").
-    cfg_kwargs = {
-        k: v for k, v in kwargs.items() if k in cfg_fields and v is not None
+    # `if v is not None` (NOT `if v`) preserves explicit 0/False — those are
+    # legitimate efloud values (e.g. min_confluence=0 disables the gate).
+    overrides = {
+        k: v for k, v in kwargs.items()
+        if k in cfg_fields and v is not None
     }
-    bot = EfloudOrchestrator(config=EfloudConfig(**cfg_kwargs))
+
+    merged = base.model_dump()
+    merged.update(overrides)
+    bot = EfloudOrchestrator(config=EfloudConfig(**merged))
     await bot.start()
     return bot
 
@@ -243,7 +271,7 @@ async def start_bot(
     max_daily_trades: int = 999,
     scan_interval_seconds: int = 60,
     confluence_mode: str = "OR",
-    min_confluence: int = 1,
+    min_confluence: int | None = None,
     max_risk_per_trade_pct: float = 2.0,
     max_position_pct: float = 10.0,
     reserved_balance_pct: float = 50.0,
