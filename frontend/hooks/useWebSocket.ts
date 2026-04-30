@@ -56,15 +56,15 @@ if (typeof window !== "undefined" && !process.env.NEXT_PUBLIC_WS_URL) {
     // Dev-only hint — removed in production builds by removeConsole
     console.warn(
       "[useWebSocket] NEXT_PUBLIC_WS_URL not set — using auto-detected URL: " + WS_BASE + "\n" +
-        "On Railway: set NEXT_PUBLIC_WS_URL=wss://<ai-engine-public-url> in Railway environment variables.\n" +
-        "Example: NEXT_PUBLIC_WS_URL=wss://ai-engine-xxxx.up.railway.app"
+        "Set NEXT_PUBLIC_WS_URL=wss://<ai-engine-public-url> in your deployment environment.\n" +
+        "Example: NEXT_PUBLIC_WS_URL=wss://engine.u2algo.com"
     );
   } else {
     // Production without NEXT_PUBLIC_WS_URL — WS disabled, no connection attempt
     console.warn(
       "[useWebSocket] NEXT_PUBLIC_WS_URL is not set — Swarm WebSocket disabled.\n" +
         "To enable real-time signals, set NEXT_PUBLIC_WS_URL=wss://<ai-engine-public-url>\n" +
-        "in Railway environment variables for the frontend service."
+        "in the frontend service environment variables."
     );
   }
 }

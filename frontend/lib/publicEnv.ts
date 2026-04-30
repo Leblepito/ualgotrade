@@ -18,7 +18,7 @@ export function requirePublicEnv(name: string): string {
   if (!value) {
     throw new Error(
       `${name} is not set. Set it in frontend/.env.local for local dev (copy from frontend/.env.example), ` +
-        `or configure it as an environment variable in your deployment (Railway Variables).`
+        `or configure it as an environment variable in your deployment.`
     );
   }
   return value;
