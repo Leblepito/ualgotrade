@@ -211,6 +211,15 @@ async def _start_efloud(**kwargs):
       3. EfloudConfig defaults (only if DB unreachable)
 
     None-valued kwargs are dropped — they're sentinels meaning "no override".
+
+    Scale note for `min_confluence`: EfloudConfig accepts 0-100; EW+SMC's
+    StartBotRequest validates 1-10. The sentinel default in start_bot is
+    `None`, so EW+SMC defaults DO NOT leak. Explicit kwargs (e.g.
+    `start_bot(strategy="efloud", min_confluence=72)`) are honored as
+    efloud-scale overrides — this is the documented contract pinned by
+    `tests/test_strategy_dispatcher.py::test_efloud_orchestrator_uses_provided_config`.
+    Callers wanting the panel-saved value should omit the kwarg / send None;
+    callers wanting a different value MUST send it on efloud's 0-100 scale.
     """
     from src.services.bot.efloud import EfloudConfig
     from src.services.bot.efloud.orchestrator import EfloudOrchestrator
@@ -227,6 +236,8 @@ async def _start_efloud(**kwargs):
         base = EfloudConfig()
 
     cfg_fields = set(EfloudConfig.model_fields.keys())
+    # `if v is not None` (NOT `if v`) preserves explicit 0/False — those are
+    # legitimate efloud values (e.g. min_confluence=0 disables the gate).
     overrides = {
         k: v for k, v in kwargs.items()
         if k in cfg_fields and v is not None

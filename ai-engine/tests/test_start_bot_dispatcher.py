@@ -119,6 +119,67 @@ class TestStartEfloudDispatcher:
         # Falls back to EfloudConfig() defaults
         assert cfg.min_confluence == EfloudConfig().min_confluence
 
+    async def test_explicit_zero_overrides_db(self, monkeypatch):
+        """Explicit min_confluence=0 (efloud-valid edge) MUST override DB.
+
+        EfloudConfig allows ge=0; an explicit 0 means "disable confluence
+        gate". The None-sentinel filter must NOT swallow legitimate 0/False
+        values (uses `v is not None`, not falsy check).
+        """
+        db_cfg = EfloudConfig(min_confluence=55)
+        async def fake_load(_pool): return db_cfg
+        monkeypatch.setattr(
+            "src.services.bot.efloud.db_repository.load_bot_config", fake_load
+        )
+        captured = {}
+        class FakeOrch:
+            def __init__(self, config): captured["cfg"] = config
+            async def start(self): pass
+        monkeypatch.setattr(
+            "src.services.bot.efloud.orchestrator.EfloudOrchestrator", FakeOrch
+        )
+
+        from src.services.bot.utils import _start_efloud
+        await _start_efloud(min_confluence=0)
+
+        cfg = captured["cfg"]
+        assert cfg.min_confluence == 0  # 0 is a valid explicit override
+
+    async def test_explicit_min_confluence_is_efloud_scale(self, monkeypatch):
+        """Pin the documented contract: explicit `min_confluence` to _start_efloud
+        is interpreted on efloud's 0-100 scale, NOT silently filtered.
+
+        Reviewer concern (TUZAK 7 review I-1): an external API caller might
+        send `{"strategy":"efloud","min_confluence":5}` thinking 5/10 (EW+SMC
+        scale) but actually setting 5/100. This test pins the deliberate
+        trade-off: we honor explicit kwargs as efloud-scale, matching
+        existing test_efloud_orchestrator_uses_provided_config (which passes
+        72 and asserts 72). The protection against scale confusion lives in
+        the StartBotRequest schema (`ge=1, le=10` would reject 72), so
+        public API clients are forced to use the panel/`/bot/config` for
+        wider efloud-scale tuning. In-process callers (telegram_bot,
+        auto_restart, tests) are trusted.
+        """
+        db_cfg = EfloudConfig(min_confluence=55)
+        async def fake_load(_pool): return db_cfg
+        monkeypatch.setattr(
+            "src.services.bot.efloud.db_repository.load_bot_config", fake_load
+        )
+        captured = {}
+        class FakeOrch:
+            def __init__(self, config): captured["cfg"] = config
+            async def start(self): pass
+        monkeypatch.setattr(
+            "src.services.bot.efloud.orchestrator.EfloudOrchestrator", FakeOrch
+        )
+
+        from src.services.bot.utils import _start_efloud
+        # Explicit 5 — efloud-scale interpretation: very loose threshold.
+        await _start_efloud(min_confluence=5)
+
+        cfg = captured["cfg"]
+        assert cfg.min_confluence == 5  # explicit override is honored as-is
+
 
 @pytest.mark.asyncio
 class TestStartBotSignature:
