@@ -256,8 +256,11 @@ async def start_bot(
     """Start the trading bot under the chosen strategy.
 
     `strategy` selects the orchestrator: "ew_smc" (legacy) or "efloud"
-    (new SMC). Default is `DEFAULT_STRATEGY`. Returns the orchestrator
-    instance; callers that want a status dict can call `.get_status()`.
+    (new SMC). Default is `DEFAULT_STRATEGY`. Returns the orchestrator's
+    status dict (callable on every orchestrator) so legacy callers like
+    `setups.py:/bot/start` and `telegram_bot.py` keep working unchanged.
+    The orchestrator instance is still accessible via `_bot_instance` /
+    `get_bot()` for code paths that need it.
     """
     global _bot_instance
 
@@ -293,7 +296,7 @@ async def start_bot(
         **extra,
     )
     _bot_instance = bot
-    return bot
+    return bot.get_status()
 
 
 async def stop_bot() -> dict:
