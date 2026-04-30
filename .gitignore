@@ -89,3 +89,4 @@ bots/**/.env
 # Games + School services (Railway standalone deploy)
 # /school/
 # /games/
+.vercel
