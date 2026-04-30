@@ -807,15 +807,29 @@ def _config_to_response(strategy: str, cfg) -> dict:
 
 @router.get("/bot/strategy")
 async def get_bot_strategy():
-    """Return the active strategy + EfloudConfig knobs from bot_runtime_config."""
+    """Return the active strategy + EfloudConfig knobs from bot_runtime_config.
+
+    Defensive against missing tables / DB connection issues — returns the
+    EfloudConfig defaults with `db_error` populated when the underlying
+    query fails (e.g. migration 065 hasn't applied yet). This keeps the
+    frontend admin panel rendering rather than 500-ing.
+    """
+    from src.services.bot.efloud import EfloudConfig
     from src.services.bot.efloud.db_repository import (
-        load_active_strategy, load_bot_config,
+        DEFAULT_STRATEGY, load_active_strategy, load_bot_config,
     )
     from src.services.db import db_pool
 
-    strategy = await load_active_strategy(db_pool)
-    cfg = await load_bot_config(db_pool)
-    return _config_to_response(strategy, cfg)
+    try:
+        strategy = await load_active_strategy(db_pool)
+        cfg = await load_bot_config(db_pool)
+        return _config_to_response(strategy, cfg)
+    except Exception as exc:
+        logger.warning("get_bot_strategy: DB read failed: %s", exc)
+        return {
+            **_config_to_response(DEFAULT_STRATEGY, EfloudConfig()),
+            "db_error": f"{type(exc).__name__}: {exc}"[:200],
+        }
 
 
 @router.patch("/bot/strategy")
@@ -835,9 +849,19 @@ async def patch_bot_strategy(request: EfloudStrategyConfig):
 
     updates = {k: v for k, v in request.model_dump().items() if v is not None}
     if not updates:
-        cfg = await load_bot_config(db_pool)
-        strategy = await load_active_strategy(db_pool)
-        return {"updated": False, **_config_to_response(strategy, cfg)}
+        try:
+            cfg = await load_bot_config(db_pool)
+            strategy = await load_active_strategy(db_pool)
+            return {"updated": False, **_config_to_response(strategy, cfg)}
+        except Exception as exc:
+            logger.warning("patch_bot_strategy(no-op): DB read failed: %s", exc)
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "bot_runtime_config table unavailable — apply migration "
+                    "065_efloud_state.sql, then retry."
+                ),
+            )
 
     if updates.get("testnet") is False:
         if not getattr(settings, "efloud_allow_mainnet", False):
@@ -849,16 +873,25 @@ async def patch_bot_strategy(request: EfloudStrategyConfig):
                 ),
             )
 
-    current_cfg = await load_bot_config(db_pool)
-    current_strategy = await load_active_strategy(db_pool)
+    try:
+        current_cfg = await load_bot_config(db_pool)
+        current_strategy = await load_active_strategy(db_pool)
 
-    next_strategy = updates.pop("strategy", current_strategy)
-    merged = current_cfg.model_dump()
-    merged.update(updates)
-    next_cfg = EfloudConfig(**merged)
+        next_strategy = updates.pop("strategy", current_strategy)
+        merged = current_cfg.model_dump()
+        merged.update(updates)
+        next_cfg = EfloudConfig(**merged)
 
-    await save_bot_config(db_pool, strategy=next_strategy, config=next_cfg)
-    return {"updated": True, **_config_to_response(next_strategy, next_cfg)}
+        await save_bot_config(db_pool, strategy=next_strategy, config=next_cfg)
+        return {"updated": True, **_config_to_response(next_strategy, next_cfg)}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("patch_bot_strategy: persistence failed")
+        raise HTTPException(
+            status_code=503,
+            detail=f"strategy persistence unavailable: {type(exc).__name__}",
+        )
 
 
 @router.get("/bot/balance")
