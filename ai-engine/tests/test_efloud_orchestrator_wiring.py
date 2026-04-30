@@ -197,3 +197,118 @@ class TestRunCycleScans:
         await orch.run_cycle()  # must not raise
         # All three attempted despite the middle one failing
         assert scanned == ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
+
+
+@pytest.mark.asyncio
+class TestRunCycleSafetyGate:
+    async def test_breaker_tripped_skips_all_scans(self, monkeypatch):
+        """When breaker is tripped, scan loop must NOT call _scan_symbol."""
+        scanned = []
+        async def fake_scan(self, symbol):
+            scanned.append(symbol)
+            return None
+        monkeypatch.setattr(
+            "src.services.bot.efloud.orchestrator.EfloudOrchestrator._scan_symbol",
+            fake_scan,
+        )
+
+        from src.services.bot.efloud.safety import BreakerState
+        async def fake_load_breaker(self):
+            return BreakerState(tripped=True, reason="manual",
+                                detail="operator pressed stop")
+        monkeypatch.setattr(
+            "src.services.bot.efloud.orchestrator.EfloudOrchestrator._load_breaker_state",
+            fake_load_breaker,
+        )
+
+        orch = EfloudOrchestrator(config=EfloudConfig(
+            symbols=["BTCUSDT", "ETHUSDT"]
+        ))
+        await orch.run_cycle()
+
+        assert scanned == []
+        assert orch._cycle_count == 1  # cycle still observed
+        # last_breaker recorded for /status reporting
+        assert orch._last_breaker is not None
+        assert orch._last_breaker.tripped is True
+        assert orch._last_breaker.reason == "manual"
+
+    async def test_breaker_clear_runs_all_scans(self, monkeypatch):
+        scanned = []
+        async def fake_scan(self, symbol):
+            scanned.append(symbol)
+            return None
+        monkeypatch.setattr(
+            "src.services.bot.efloud.orchestrator.EfloudOrchestrator._scan_symbol",
+            fake_scan,
+        )
+
+        from src.services.bot.efloud.safety import BreakerState
+        async def fake_load_breaker(self):
+            return BreakerState(tripped=False)
+        monkeypatch.setattr(
+            "src.services.bot.efloud.orchestrator.EfloudOrchestrator._load_breaker_state",
+            fake_load_breaker,
+        )
+
+        orch = EfloudOrchestrator(config=EfloudConfig(
+            symbols=["BTCUSDT", "ETHUSDT"]
+        ))
+        await orch.run_cycle()
+
+        assert scanned == ["BTCUSDT", "ETHUSDT"]
+        assert orch._cycle_count == 1
+        assert orch._last_breaker is not None
+        assert orch._last_breaker.tripped is False
+
+    async def test_breaker_load_failure_falls_back_to_clear(self, monkeypatch):
+        """If DB load raises, default to NOT tripped — don't strand the bot.
+
+        Rationale: a transient DB hiccup shouldn't halt trading. The bot's
+        in-memory breaker state from prior cycles is the authoritative cache;
+        DB is the durable backup. Chunk 4 adds proper save/load paired with
+        in-memory caching.
+        """
+        scanned = []
+        async def fake_scan(self, symbol):
+            scanned.append(symbol)
+            return None
+        monkeypatch.setattr(
+            "src.services.bot.efloud.orchestrator.EfloudOrchestrator._scan_symbol",
+            fake_scan,
+        )
+
+        async def fake_load_breaker(self):
+            raise RuntimeError("db connection lost")
+        monkeypatch.setattr(
+            "src.services.bot.efloud.orchestrator.EfloudOrchestrator._load_breaker_state",
+            fake_load_breaker,
+        )
+
+        orch = EfloudOrchestrator(config=EfloudConfig(symbols=["BTCUSDT"]))
+        # Must not raise; should treat as not-tripped + scan as usual
+        await orch.run_cycle()
+
+        # Implementation choice: when load_breaker raises, _last_breaker
+        # should be a default BreakerState() (not None, not the prior tripped state).
+        from src.services.bot.efloud.safety import BreakerState
+        assert isinstance(orch._last_breaker, BreakerState)
+        assert orch._last_breaker.tripped is False
+        # Scans still ran
+        assert scanned == ["BTCUSDT"]
+
+
+@pytest.mark.asyncio
+class TestLoadBreakerStateDefault:
+    """The default _load_breaker_state implementation (DB path)."""
+
+    async def test_no_platform_user_id_returns_default_state(self, monkeypatch):
+        """No PLATFORM_USER_ID env → default BreakerState() (not tripped)."""
+        monkeypatch.delenv("PLATFORM_USER_ID", raising=False)
+
+        orch = EfloudOrchestrator(config=EfloudConfig())
+        state = await orch._load_breaker_state()
+
+        from src.services.bot.efloud.safety import BreakerState
+        assert isinstance(state, BreakerState)
+        assert state.tripped is False

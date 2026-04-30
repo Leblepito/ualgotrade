@@ -11,6 +11,7 @@ execution wiring lands in Chunk 3 (Task 2.x).
 
 import asyncio
 import logging
+import os
 from typing import Any
 
 from .config import EfloudConfig
@@ -30,6 +31,7 @@ class EfloudOrchestrator:
         self._cycle_count = 0
         self._signal_count = 0
         self._last_signals: dict[str, SignalResult] = {}
+        self._last_breaker = None  # populated each cycle by _load_breaker_state
 
     @property
     def is_running(self) -> bool:
@@ -55,18 +57,64 @@ class EfloudOrchestrator:
         self._task = None
 
     async def run_cycle(self) -> None:
-        """One scan pass over all configured symbols.
+        """One scan pass. Always increments cycle_count.
 
-        Counts the cycle even when individual symbol scans fail (they're
-        logged but not propagated). One symbol's transient fetch error
-        must not kill the rest of the loop.
+        Order:
+          1. Increment cycle counter
+          2. Load breaker state (DB-persisted; defaults to not-tripped on errors)
+          3. If tripped: log + skip scans
+          4. Else: scan each symbol with per-symbol try/except
         """
+        self._cycle_count += 1
+        try:
+            breaker = await self._load_breaker_state()
+        except Exception:
+            log.exception("efloud breaker load raised — defaulting to clear")
+            from .safety import BreakerState
+            breaker = BreakerState()
+        self._last_breaker = breaker
+        if breaker.tripped:
+            log.warning(
+                "efloud cycle %d: breaker tripped (reason=%s detail=%r) — "
+                "skipping all scans this cycle",
+                self._cycle_count, breaker.reason, breaker.detail,
+            )
+            return
         for symbol in self.config.symbols:
             try:
                 await self._scan_symbol(symbol)
             except Exception:
                 log.exception("efloud _scan_symbol(%s) raised", symbol)
-        self._cycle_count += 1
+
+    async def _load_breaker_state(self):
+        """Load BreakerState from efloud_state for the platform user.
+
+        Resolution:
+          1. Read PLATFORM_USER_ID env var
+          2. If unset: return default BreakerState() (NOT tripped) + log warning
+          3. If set: query efloud_state via load_efloud_state(db_pool, user_id=...)
+             - Empty row → default state
+             - Found row → snapshot.breaker_state
+          4. Any exception (DB unreachable, schema missing, etc.) → default state
+             + log. Bot keeps scanning rather than getting stranded.
+        """
+        from .safety import BreakerState
+        user_id = os.getenv("PLATFORM_USER_ID")
+        if not user_id:
+            log.warning(
+                "PLATFORM_USER_ID env unset; efloud breaker check using default "
+                "(not-tripped) state. Set PLATFORM_USER_ID to enable persistent "
+                "breaker behavior."
+            )
+            return BreakerState()
+        try:
+            from .db_repository import load_efloud_state
+            from src.services.db import db_pool
+            snap = await load_efloud_state(db_pool, user_id=user_id)
+            return snap.breaker_state
+        except Exception as exc:
+            log.warning("efloud breaker load failed: %s — defaulting to not tripped", exc)
+            return BreakerState()
 
     async def _scan_symbol(self, symbol: str) -> SignalResult | None:
         """Fetch 4-TF OHLCV, compute the best signal, record it.
