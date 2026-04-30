@@ -315,4 +315,3 @@ AGENT_WEIGHTS = {
 | Frontend charts | `frontend/components/FinancialChart.tsx` | lightweight-charts integration |
 | Frontend bot | `frontend/app/bot/` | Bot dashboard, config, status |
 | Backend controllers | `backend/src/FinancePlatform.API/Controllers/` | Analysis, Alert, Backtest, Indicators |
-| Standalone bots | `bots/` | arbitrage-bot, ew-smc-trader, hedge-bot |

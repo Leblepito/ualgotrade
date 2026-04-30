@@ -157,7 +157,7 @@ def _mock_response() -> dict:
 async def generate_strategy(
     prompt: str,
     conversation_history: list[dict],
-    model: str = "claude-sonnet-4-20250514",
+    model: str = "claude-opus-4-6",
 ) -> dict[str, Any]:
     """Generate a trading strategy from a natural-language prompt.
 
@@ -304,7 +304,7 @@ def extract_indicators_used(python_code: str) -> list[str]:
 async def analyze_backtest_results(
     metrics: dict,
     strategy_name: str = "Unknown Strategy",
-    model: str = "claude-sonnet-4-20250514",
+    model: str = "claude-opus-4-6",
 ) -> dict:
     """Analyse backtest performance metrics and return a structured verdict.
 

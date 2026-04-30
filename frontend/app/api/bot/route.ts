@@ -8,9 +8,10 @@ export const maxDuration = 60; // Bot operations can involve network calls to ex
 const AI_ENGINE_URL = process.env.AI_ENGINE_URL || "http://localhost:8000";
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8080";
 
+// Both bots run in-process inside ai-engine; bot-id only selects path prefix.
 const BOT_SERVICES: Record<string, string> = {
-  "ew-smc": process.env.EW_SMC_BOT_URL || AI_ENGINE_URL,
-  "hedge": process.env.HEDGE_BOT_URL || AI_ENGINE_URL,
+  "ew-smc": AI_ENGINE_URL,
+  "hedge": AI_ENGINE_URL,
 };
 
 const AI_ENGINE_SECRET = process.env.AI_ENGINE_SECRET || "";
