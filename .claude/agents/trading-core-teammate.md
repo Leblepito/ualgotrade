@@ -31,11 +31,6 @@ You are the **Trading Core** teammate in the u2Algo agent team. You own all trad
 - Controllers: AnalysisController, AlertController, BacktestController, CompositeAlertController, DailyAnalysisController, FundingRateController, IndicatorsController, MarketDataController, PerformanceController, TradeSetupController, AgentSwarmController
 - Services: TradingExpertService, CoinalyzeFundingScraper, FundingRateService, FundingMsbSetupService, AlertBackgroundService, SwarmBroadcastService
 
-### Standalone Bots
-- `bots/arbitrage-bot/` — Cross-exchange arbitrage
-- `bots/ew-smc-trader/` — Elliott Wave + SMC
-- `bots/hedge-bot/` — Portfolio hedging
-
 ## Critical Trading Rules
 1. **One set of SL/TP per position** — never duplicate orders
 2. **Position size ≤ 2% risk** per trade
