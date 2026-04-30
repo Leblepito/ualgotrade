@@ -5,6 +5,7 @@ import { fetcher, postApi } from "@/lib/fetcher";
 import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { EfloudConfigPanel } from "./EfloudConfigPanel";
 
 interface ActiveBotSub {
   userId: string;
@@ -246,6 +247,9 @@ export default function AdminBotsPage() {
         acting={ksActing}
         onToggle={handleToggleKillSwitch}
       />
+
+      {/* Strategy + risk config panel (Faz 4 of efloud integration) */}
+      <EfloudConfigPanel />
 
       {/* Bot Table */}
       <div

@@ -126,6 +126,7 @@ export async function GET(request: NextRequest) {
     case "balance": path = `${botPathPrefix}/balance`; break;
     case "wallet": path = `${botPathPrefix}/wallet`; break;
     case "config": path = `${botPathPrefix}/config`; break;
+    case "strategy": path = `${botPathPrefix}/strategy`; break;
     case "positions": path = `${botPathPrefix}/positions`; break;
     case "open-orders": path = `${botPathPrefix}/open-orders`; break;
     case "sealed-orders": {
@@ -193,7 +194,7 @@ export async function POST(request: NextRequest) {
 
   const action = request.nextUrl.searchParams.get("action") || "start";
 
-  const modifyingActions = ["start", "stop", "config", "close-all", "emergency-stop", "manual-order", "close-position", "close-partial", "kill_switch_deactivate"];
+  const modifyingActions = ["start", "stop", "config", "strategy", "close-all", "emergency-stop", "manual-order", "close-position", "close-partial", "kill_switch_deactivate"];
   if (modifyingActions.includes(action)) {
     if (!(await isAdmin(request))) {
       return NextResponse.json({ error: "Only admin can control bots" }, { status: 403 });
@@ -211,6 +212,7 @@ export async function POST(request: NextRequest) {
     case "emergency-stop": path = `${postBotPrefix}/emergency-stop`; break;
     case "scan": path = "/setups/scan"; break;
     case "config": path = `${postBotPrefix}/config`; break;
+    case "strategy": path = `${postBotPrefix}/strategy`; break;
     case "manual-order": path = `${postBotPrefix}/manual-order`; break;
     case "close-position": path = `${postBotPrefix}/close-position`; break;
     case "close-partial": path = `${postBotPrefix}/close-partial`; break;
@@ -224,7 +226,7 @@ export async function POST(request: NextRequest) {
   const target = `${postTargetUrl}${path}`;
   try {
     const body = await request.json().catch(() => ({}));
-    const method = action === "config" ? "PATCH" : "POST";
+    const method = (action === "config" || action === "strategy") ? "PATCH" : "POST";
     const res = await fetchWithRetry(target, {
       method,
       headers: engineHeaders(),
