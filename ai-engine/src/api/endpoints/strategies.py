@@ -51,13 +51,13 @@ class GenerateStrategyRequest(BaseModel):
     user_id: str
     prompt: str = Field(..., min_length=10, max_length=4000)
     conversation_history: list[dict] = Field(default_factory=list)
-    model: str = "claude-sonnet-4-20250514"
+    model: str = "claude-sonnet-4-5-20250929"
 
 
 class UpdateStrategyRequest(BaseModel):
     prompt: str = Field(..., min_length=10, max_length=4000)
     conversation_history: list[dict] = Field(default_factory=list)
-    model: str = "claude-sonnet-4-20250514"
+    model: str = "claude-sonnet-4-5-20250929"
 
 
 class BacktestRequest(BaseModel):
@@ -487,15 +487,19 @@ async def get_backtest_task_status(request: Request, task_id: str):
     Security: validates that the requesting user owns the task via stored user_id
     in job kwargs. Returns 404 (not 403) for non-owned tasks to avoid ID enumeration.
     """
-    from arq.jobs import Job
+    from arq.jobs import Job, JobStatus
 
     arq_pool = getattr(request.app.state, "arq_pool", None)
     if not arq_pool:
         raise HTTPException(status_code=503, detail="Task queue unavailable")
 
     job = Job(task_id, redis=arq_pool)
-    info = await job.info()
+    job_status = await job.status()
 
+    if job_status == JobStatus.not_found:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    info = await job.info()
     if info is None:
         raise HTTPException(status_code=404, detail="Task not found")
 
@@ -506,27 +510,30 @@ async def get_backtest_task_status(request: Request, task_id: str):
         raise HTTPException(status_code=404, detail="Task not found")
 
     status_map = {
-        "deferred": "queued",
-        "queued": "queued",
-        "in_progress": "running",
-        "complete": "complete",
-        "not_found": "not_found",
+        JobStatus.deferred: "queued",
+        JobStatus.queued: "queued",
+        JobStatus.in_progress: "running",
+        JobStatus.complete: "complete",
     }
-    status = status_map.get(info.status, info.status)
+    status = status_map.get(job_status, job_status.value)
 
     response: dict = {
         "task_id": task_id,
         "status": status,
     }
 
-    if status == "complete":
-        response["result"] = info.result
-    elif status == "running":
+    if job_status == JobStatus.complete:
+        result_info = await job.result_info()
+        if result_info is not None:
+            if result_info.success:
+                response["result"] = result_info.result
+            else:
+                response["status"] = "failed"
+                response["error"] = (
+                    str(result_info.result) if result_info.result else "Unknown error"
+                )
+    elif job_status == JobStatus.in_progress:
         response["started_at"] = info.enqueue_time.isoformat() if info.enqueue_time else None
-
-    if info.success is False:
-        response["status"] = "failed"
-        response["error"] = str(info.result) if info.result else "Unknown error"
 
     return response
 

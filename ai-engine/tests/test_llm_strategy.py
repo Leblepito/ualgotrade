@@ -123,12 +123,12 @@ class TestAnthropicClientMocked:
             result = await llm_strategy.generate_strategy(
                 prompt="Create an RSI strategy",
                 conversation_history=[],
-                model="claude-sonnet-4-20250514",
+                model="claude-sonnet-4-5-20250929",
             )
 
         assert result["strategy_name"] == "RSI Oversold Bounce"
         assert result["validation_passed"] is True
-        assert result["model_used"] == "claude-sonnet-4-20250514"
+        assert result["model_used"] == "claude-sonnet-4-5-20250929"
 
     @pytest.mark.asyncio
     async def test_prompt_is_passed_as_last_user_message(self, monkeypatch):
@@ -148,7 +148,7 @@ class TestAnthropicClientMocked:
             result = await llm_strategy.generate_strategy(
                 prompt="My specific prompt",
                 conversation_history=[],
-                model="claude-sonnet-4-20250514",
+                model="claude-sonnet-4-5-20250929",
             )
 
         assert any(m.get("content") == "My specific prompt" for m in captured_messages)
@@ -176,7 +176,7 @@ class TestAnthropicClientMocked:
             await llm_strategy.generate_strategy(
                 prompt="Second turn",
                 conversation_history=history,
-                model="claude-sonnet-4-20250514",
+                model="claude-sonnet-4-5-20250929",
             )
 
         roles = [m.get("role") for m in captured_messages]
