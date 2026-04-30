@@ -119,6 +119,12 @@ async def lifespan(app: FastAPI):
             from src.core.decision_engine import decision_engine
             await decision_engine.load_weights_from_db()
             await decision_engine.load_performance_weights()
+            # Self-heal efloud tables — backend's MigrationRunner can record
+            # a SQL file as "applied" even when it crashed, leaving tables
+            # missing. Re-run idempotent CREATEs at ai-engine startup so the
+            # /bot/strategy + /bot/state endpoints don't 503 forever.
+            from src.services.bot.efloud.bootstrap import ensure_efloud_tables
+            await ensure_efloud_tables(db_pool)
         except Exception as e:
             logger.warning("Database connection failed (non-fatal): %s", e)
     # Register feedback loop handlers (works even without DB — events just queue)
