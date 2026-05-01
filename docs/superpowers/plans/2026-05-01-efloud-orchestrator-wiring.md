@@ -2439,12 +2439,303 @@ After all 6 tasks land + verification clean:
 
 ## Chunk 5 — Real testnet soak + mainnet readiness handoff (Faz 9-10)
 
-> **Outline (detailed after Chunk 4):**
->
-> - Task 4.1: Operator flips strategy=efloud via panel (depends on Faz 8 hotfix being live)
-> - Task 4.2: Run `soak_monitor_efloud.sh` for 60 minutes; document signals/positions observed
-> - Task 4.3: If clean: write `2026-05-XX-efloud-mainnet-cutover.md` follow-up plan with USER APPROVAL gate
-> - Task 4.4: If issues: file an issue per anomaly + pause; do NOT proceed to mainnet
+> **Goal:** Validate Chunks 1-4 in production with a 60-minute autonomous testnet soak. Result is the gate for whether a mainnet cutover plan can even be written.
+
+> **Pre-condition:** PRs #66 → #67 → #68 → #69 merged to main; #65 (AI_ENGINE_SECRET fail-closed) merged after env set; Railway redeploy succeeded; `PLATFORM_USER_ID` set on the ai-engine service.
+
+> **Branch:** `chore/efloud-soak-2026-05-XX` (dated, log-only branch — no code changes expected unless an issue is found).
+
+### Task 4.1: Pre-flight verification
+
+**Why:** Soak is meaningless if production isn't actually running the new code. Cheap to verify, expensive to skip.
+
+**Files:**
+- Create: `docs/efloud/soak-runs/2026-05-XX-preflight.md` (date YYYY-MM-DD when run)
+
+- [ ] **Step 1: Verify chunk PRs all merged**
+
+```bash
+gh pr list --state merged --base main --search "efloud" --limit 10 \
+  --json number,title,mergedAt | jq '.[] | select(.number | IN(64,66,67,68,69))'
+```
+Expect: 5 entries with `mergedAt` non-null. Missing any → STOP, merge them first.
+
+- [ ] **Step 2: Verify AI_ENGINE_SECRET fail-closed is live**
+
+```bash
+curl -X POST -H "Content-Type: application/json" \
+  https://ai-engine-production-3071.up.railway.app/setups/bot/start \
+  -d '{"strategy":"efloud"}' -w "\nHTTP %{http_code}\n"
+```
+Expect: HTTP 401 (no header). HTTP 200 → secret middleware not deployed → STOP.
+
+- [ ] **Step 3: Verify TUZAK 8 fix is live (status payload non-null)**
+
+```bash
+curl -s https://u2algo.com/api/bot?action=status | jq \
+  '.kill_switch_triggered, .signals_generated, .active_trades,
+   .closed_trades, .total_pnl, .current_drawdown_pct'
+```
+Expect: integers + booleans. If ANY field is `null` → TUZAK 8 regression → STOP and open an issue.
+
+- [ ] **Step 4: Verify strategy + testnet flags**
+
+```bash
+curl -s https://u2algo.com/api/bot?action=strategy | jq
+```
+Expect: `"strategy":"efloud"`, `"testnet":true`. If strategy is `ew_smc` → flip via admin panel; if testnet is false → STOP, refuse to soak with mainnet config.
+
+- [ ] **Step 5: Save preflight log**
+
+```bash
+mkdir -p docs/efloud/soak-runs
+DATE=$(date -u +%F)
+cat > docs/efloud/soak-runs/${DATE}-preflight.md <<'MARKDOWN'
+# efloud testnet soak preflight — YYYY-MM-DD
+
+| Check | Result |
+|-------|--------|
+| PRs #64,66,67,68,69 merged | ✅ / ❌ |
+| AI_ENGINE_SECRET 401 | ✅ / ❌ |
+| Status payload non-null | ✅ / ❌ |
+| strategy=efloud, testnet=true | ✅ / ❌ |
+
+Operator: <name>
+Started at: <ISO8601>
+MARKDOWN
+git add docs/efloud/soak-runs/${DATE}-preflight.md
+git commit -m "docs(efloud): preflight log ${DATE}"
+```
+
+---
+
+### Task 4.2: 60-minute soak run
+
+**Why:** Real-world validation. The orchestrator runs in production for an hour; soak monitor watches for kill switch, HTTP failures, and signal flow. If the bot scans 60 cycles cleanly and emits at least one signal, the strategy is wired correctly end-to-end.
+
+**Files:**
+- Create: `docs/efloud/soak-runs/YYYY-MM-DD-soak.log` (script output capture)
+
+- [ ] **Step 1: Run the autonomous soak monitor**
+
+```bash
+cd ai-engine
+DATE=$(date -u +%F)
+set -o pipefail
+./scripts/soak_monitor_efloud.sh 2>&1 | tee ../docs/efloud/soak-runs/${DATE}-soak.log
+SOAK_EXIT=${PIPESTATUS[0]:-$?}
+echo "soak_exit=${SOAK_EXIT}" | tee -a ../docs/efloud/soak-runs/${DATE}-soak.log
+```
+Run from any machine that can reach `u2algo.com` — Mac mini, WSL, or Git Bash. **Native PowerShell will not parse these recipes; use bash.** Default duration is 60 min, poll interval 60 s. The script aborts (exit 2) if `is_running` flips, kill switch trips, or 3 consecutive HTTP failures occur. `pipefail` ensures `tee` does not mask the abort exit code; the `soak_exit=` line is appended to the log so post-run analysis can read it without remembering shell history.
+
+- [ ] **Step 2: While soak runs — verify Railway logs are healthy**
+
+In a second terminal, periodically check (requires `railway login` + project link; verify with `railway whoami` first):
+```bash
+railway logs --service ai-engine --lines 50 | grep -E "efloud|ERROR|kill_switch"
+```
+Expect: regular `efloud signal:` or `efloud cycle N:` lines, no `kill_switch_triggered` activations, no Python tracebacks.
+
+- [ ] **Step 3: Soak completes — capture final state**
+
+```bash
+DATE=$(date -u +%F)
+curl -s https://u2algo.com/api/bot?action=status | jq > docs/efloud/soak-runs/${DATE}-final-status.json
+```
+
+- [ ] **Step 4: Check Binance testnet for any positions opened during soak**
+
+If `_start_efloud` had API keys (live deps wired), positions might have been placed:
+```bash
+# From the operator's testnet UI: https://testnet.binancefuture.com/
+# Confirm any open / closed positions match what soak log shows.
+```
+Mismatch (log says position opened, UI shows nothing — or vice-versa) → reconciliation is broken → file issue + STOP.
+
+- [ ] **Step 5: Commit soak artifacts**
+
+```bash
+git add docs/efloud/soak-runs/${DATE}-soak.log docs/efloud/soak-runs/${DATE}-final-status.json
+git commit -m "docs(efloud): testnet soak run ${DATE} (60-min)"
+git push
+```
+
+---
+
+### Task 4.3: Soak result analysis + decision branch
+
+**Why:** Soak passes != ready for mainnet. Analyze what actually happened: did signals fire? Did paper-mode positions get logged? Did any unexpected error appear in Railway? Decision feeds into Task 4.4.
+
+**Files:**
+- Create: `docs/efloud/soak-runs/YYYY-MM-DD-analysis.md`
+
+- [ ] **Step 1: Derive metrics from the soak log**
+
+```bash
+DATE=$(date -u +%F)
+LOG=docs/efloud/soak-runs/${DATE}-soak.log
+
+POLLS=$(grep -c '^\[poll' "$LOG" || echo 0)
+LAST_SIGNALS=$(grep -oE '"signals_generated":[0-9]+' "$LOG" | tail -1 | cut -d: -f2)
+LAST_ACTIVE=$(grep -oE '"active_trades":[0-9]+' "$LOG" | tail -1 | cut -d: -f2)
+LAST_CLOSED=$(grep -oE '"closed_trades":[0-9]+' "$LOG" | tail -1 | cut -d: -f2)
+KILL_TRIPPED=$(grep -c 'KILL SWITCH TRIPPED' "$LOG" || echo 0)
+# Match only HTTP <non-200> lines actually emitted by soak_monitor_efloud.sh.
+# That script prints `HTTP <code>` followed by ` (consecutive fails: …)` for non-200.
+HTTP_FAILS=$(grep -cE 'HTTP [0-9]{3} \(consecutive fails:' "$LOG" || echo 0)
+ABORT=$(grep -c '^\[ABORT' "$LOG" || echo 0)
+SOAK_EXIT=$(grep -oE 'soak_exit=[0-9]+' "$LOG" | tail -1 | cut -d= -f2)
+
+echo "polls=$POLLS signals=$LAST_SIGNALS active=$LAST_ACTIVE closed=$LAST_CLOSED \
+kill=$KILL_TRIPPED http_fail=$HTTP_FAILS abort=$ABORT soak_exit=${SOAK_EXIT:-?}"
+```
+
+- [ ] **Step 2: Write the analysis doc**
+
+```markdown
+# efloud testnet soak — analysis YYYY-MM-DD
+
+## Metrics
+| Metric | Value | Expectation |
+|--------|-------|-------------|
+| Polls completed | N | ≥ 55 (out of 60) |
+| signals_generated | N | ≥ 1 |
+| active_trades (final) | N | depends on signal direction + market |
+| closed_trades (final) | N | ≥ 0 |
+| kill_switch trips | N | 0 |
+| HTTP non-200 polls | N | < 3 consecutive |
+| Soak script exit | clean / abort | clean |
+
+## Railway log scan
+- Tracebacks: <count>
+- "ERROR" lines: <count>
+- "WARNING" lines: <count, breakdown of distinct messages>
+
+## Anomalies observed
+- <free-form: anything unexpected — partial fills, rate limit hits, breaker reasons, missing TP/SL placements>
+
+## Verdict
+- [ ] CLEAN — proceed to Task 4.4 (write mainnet plan)
+- [ ] ISSUES FOUND — proceed to Task 4.4 alternate (file issues + pause)
+```
+
+- [ ] **Step 3: Commit the analysis**
+
+```bash
+git add docs/efloud/soak-runs/${DATE}-analysis.md
+git commit -m "docs(efloud): soak analysis ${DATE} (verdict: <clean|issues>)"
+git push
+```
+
+---
+
+### Task 4.4: Decision branch — mainnet plan OR issue triage
+
+**Why:** Soak's only purpose is to gate the next decision. CLEAN means we're allowed to *write* (not execute) the mainnet plan. ISSUES means we explicitly stop the cutover thread and triage.
+
+**Files:**
+- If clean: create `docs/superpowers/plans/YYYY-MM-DD-efloud-mainnet-cutover.md`
+- If issues: open one GitHub issue per anomaly + create `docs/efloud/soak-runs/YYYY-MM-DD-pause.md`
+
+#### 4.4-clean: Write the mainnet cutover plan (USER APPROVAL GATE)
+
+- [ ] **Step 1: Stop. Surface the verdict to the user.**
+
+Do NOT auto-write the mainnet plan. The user decides whether mainnet is on the table this week. Reply summary template:
+```
+Soak clean (60/60 polls, kill switch silent, signals=N, active=A, closed=C).
+Mainnet cutover plan can be written — but execution requires:
+  - your explicit approval per CLAUDE.md inv #1
+  - manual first-position approval gate (no auto-fire)
+  - EFLOUD_ALLOW_MAINNET=1 env var (kill switch for the kill switch)
+  - reduced position sizing for first 24h
+
+Write the plan now? (y/N)
+```
+
+- [ ] **Step 2 (only after user says yes): scaffold the mainnet plan**
+
+The mainnet plan is OUT OF SCOPE for this Chunk. It is a separate document with its own brainstorm + review loop. Use the writing-plans skill in a fresh worktree:
+```bash
+git worktree add ../u2Algo-mainnet feat/efloud-mainnet-plan
+cd ../u2Algo-mainnet
+# Then invoke superpowers:brainstorming → writing-plans skill chain
+```
+Stop the current session here — handoff is intentional.
+
+#### 4.4-issues: File issues + pause
+
+- [ ] **Step 1: One GitHub issue per anomaly**
+
+For each anomaly listed in 4.3 Step 2:
+```bash
+gh issue create \
+  --title "efloud soak ${DATE}: <one-line description>" \
+  --label "bug,efloud,soak-${DATE}" \
+  --body "$(cat <<'EOF'
+## Observed
+<what was wrong>
+
+## Expected
+<what should have happened>
+
+## Soak log evidence
+<paste relevant lines from docs/efloud/soak-runs/${DATE}-soak.log>
+
+## Hypothesis (optional)
+<root cause guess>
+
+## Reproducibility
+- [ ] Can reproduce on testnet
+- [ ] Can reproduce locally
+- [ ] One-shot (cannot reproduce)
+EOF
+)"
+```
+
+- [ ] **Step 2: Write the pause doc**
+
+```markdown
+# efloud cutover paused — YYYY-MM-DD
+
+Soak revealed N anomalies. Issues: #X, #Y, #Z.
+
+Mainnet path is BLOCKED until all listed issues close. Resume by:
+1. Fix each issue in a dedicated branch + PR
+2. Re-run a 60-min soak (Tasks 4.1-4.3)
+3. If second soak clean → return to Task 4.4-clean
+```
+
+- [ ] **Step 3: Commit + open follow-up tracker**
+
+```bash
+git add docs/efloud/soak-runs/${DATE}-pause.md
+git commit -m "docs(efloud): soak paused ${DATE} — N issues filed"
+git push
+gh issue create --title "Track: efloud mainnet cutover blocked on soak issues from ${DATE}" \
+  --label "tracking,efloud" --body "Blocking issues: #X #Y #Z"
+```
+
+---
+
+## Chunk 5 verification
+
+There is no unit-test verification for Chunk 5 — the entire chunk is a production exercise plus documentation. Success criteria:
+
+| Criterion | Method |
+|-----------|--------|
+| Preflight all green | docs/efloud/soak-runs/${DATE}-preflight.md committed with all ✅ |
+| Soak ran 60 min cleanly | `soak_exit=0` line in soak.log AND no `[ABORT` line |
+| Status payload non-null end-to-end | confirmed in preflight Step 3 + final-status.json |
+| Decision documented | analysis.md verdict line + plan/issue follow-up |
+
+Failure modes (any → Chunk 5 incomplete, do NOT proceed to mainnet plan):
+
+- Soak aborted mid-run (`soak_exit != 0` or `[ABORT` line present)
+- Any required field returned null in production
+- Railway logs show unhandled exception in `EfloudOrchestrator` or `EfloudExecutor`
+- Position count in Binance testnet UI disagrees with `closed_trades` counter
+- Operator's host lacks bash + jq + curl + gh (Windows native PowerShell **will not run** these recipes — use Mac mini, WSL, or Git Bash)
 
 ---
 
