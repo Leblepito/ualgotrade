@@ -86,7 +86,9 @@ class TestGetStatus:
         assert status["strategy"] == "efloud"
         assert status["is_running"] is False
         assert status["cycle_count"] == 0
-        assert status["testnet"] is True
+        # Schema aligned to BotOrchestrator (Task 3.4 / TUZAK 8 fix):
+        # `testnet` → `is_testnet` for parity with EW+SMC.
+        assert status["is_testnet"] is True
         assert "min_confluence" in status
         assert "min_rr" in status
         assert "risk_per_trade_pct" in status

@@ -203,11 +203,17 @@ async def _start_ew_smc(**kwargs):
 
 
 async def _start_efloud(**kwargs):
-    """Construct and start the efloud SMC orchestrator.
+    """Construct and start the efloud SMC orchestrator with live deps when
+    API keys are configured.
 
     Risk kwargs (min_confluence, min_rr, risk_per_trade_pct, etc.) flow
     into EfloudConfig — anything unknown is ignored so callers reusing
     EW+SMC-shaped kwargs (e.g. /api/bot?action=start) don't break.
+
+    Live deps (client / gateway / seal_service) are constructed only
+    when `binance_trade_api_key` is set. Any construction failure falls
+    back to paper mode + warning log; we don't refuse to start the bot
+    when the network is briefly unreachable.
     """
     from src.services.bot.efloud import EfloudConfig
     from src.services.bot.efloud.orchestrator import EfloudOrchestrator
@@ -217,7 +223,39 @@ async def _start_efloud(**kwargs):
     cfg_kwargs = {
         k: v for k, v in kwargs.items() if k in cfg_fields and v is not None
     }
-    bot = EfloudOrchestrator(config=EfloudConfig(**cfg_kwargs))
+    config = EfloudConfig(**cfg_kwargs)
+
+    client = gateway = seal_service = None
+    try:
+        from src.config import settings
+        if settings.binance_trade_api_key and settings.binance_trade_api_secret:
+            from src.services.binance_trading import BinanceTradingClient
+            from src.services.order_gateway import OrderGateway
+            from src.services.order_seal import OrderSealService
+            from src.services.db import db_pool
+            from src.core.message_bus import message_bus
+            client = BinanceTradingClient(
+                api_key=settings.binance_trade_api_key,
+                api_secret=settings.binance_trade_api_secret,
+                testnet=settings.binance_testnet,
+                market_type="futures",
+            )
+            gateway = OrderGateway(client)  # positional; param name is trading_client
+            seal_service = OrderSealService(db_pool, message_bus)
+            logger.info(
+                "efloud live deps wired (testnet=%s)", settings.binance_testnet,
+            )
+        else:
+            logger.info("efloud: no API keys configured — running in PAPER mode")
+    except Exception as exc:
+        logger.warning(
+            "efloud live deps unavailable (%s) — falling back to PAPER mode", exc,
+        )
+        client = gateway = seal_service = None
+
+    bot = EfloudOrchestrator(
+        config=config, client=client, gateway=gateway, seal_service=seal_service,
+    )
     await bot.start()
     return bot
 

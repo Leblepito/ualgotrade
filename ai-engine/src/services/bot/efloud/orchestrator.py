@@ -23,6 +23,10 @@ from .config import EfloudConfig
 from .signals import SignalResult, compute_signal
 from ._runtime import fetch_ohlcv_for_symbol
 from ._executor import EfloudExecutor
+from .db_repository import (
+    load_efloud_state, save_efloud_state, EfloudStateSnapshot,
+)
+from ._status import build_status_dict
 
 log = logging.getLogger(__name__)
 
@@ -59,12 +63,48 @@ class EfloudOrchestrator:
         return self._task is not None and not self._task.done()
 
     async def start(self) -> None:
-        """Idempotent: calling start twice is a no-op."""
+        """Idempotent: calling start twice is a no-op.
+
+        On first start: hydrate breaker + positions from efloud_state when
+        PLATFORM_USER_ID is configured. Load failures are logged and the
+        orchestrator continues with empty state — better to scan than to
+        refuse to boot when the DB is briefly unreachable (CLAUDE.md inv #1).
+        """
         if self.is_running:
             log.info("EfloudOrchestrator.start: already running, skipping")
             return
+        await self._hydrate_from_snapshot()
         self._stop_event.clear()
         self._task = asyncio.create_task(self._run_forever())
+
+    async def _hydrate_from_snapshot(self) -> None:
+        """Best-effort load of breaker + positions from efloud_state.
+
+        Uses the top-level `load_efloud_state` alias so unit tests can
+        patch it via `src.services.bot.efloud.orchestrator.load_efloud_state`.
+        """
+        user_id = os.getenv("PLATFORM_USER_ID")
+        if not user_id:
+            log.warning(
+                "PLATFORM_USER_ID env unset — efloud cannot hydrate persisted "
+                "state on start. Open positions from prior runs will not be "
+                "restored.",
+            )
+            return
+        try:
+            from src.services.db import db_pool
+            snap = await load_efloud_state(db_pool, user_id=user_id)
+        except Exception as exc:
+            log.warning(
+                "efloud state load failed: %s — starting with empty state", exc,
+            )
+            return
+        self._last_breaker = snap.breaker_state
+        self.executor.lifecycle.positions = list(snap.positions)
+        log.info(
+            "efloud hydrated: %d positions, breaker_tripped=%s",
+            len(snap.positions), snap.breaker_state.tripped,
+        )
 
     async def stop(self) -> None:
         """Graceful shutdown — wait for the current cycle to finish."""
@@ -85,6 +125,7 @@ class EfloudOrchestrator:
           2. Load breaker state (DB-persisted; defaults to not-tripped on errors)
           3. If tripped: log + skip scans
           4. Else: scan each symbol with per-symbol try/except
+          5. Persist state snapshot (best-effort; failures logged not raised)
         """
         self._cycle_count += 1
         try:
@@ -100,15 +141,19 @@ class EfloudOrchestrator:
                 "skipping all scans this cycle",
                 self._cycle_count, breaker.reason, breaker.detail,
             )
-            return
-        for symbol in self.config.symbols:
-            try:
-                await self._scan_symbol(symbol)
-            except Exception:
-                log.exception("efloud _scan_symbol(%s) raised", symbol)
+        else:
+            for symbol in self.config.symbols:
+                try:
+                    await self._scan_symbol(symbol)
+                except Exception:
+                    log.exception("efloud _scan_symbol(%s) raised", symbol)
+        await self._persist_state()
 
     async def _load_breaker_state(self):
         """Load BreakerState from efloud_state for the platform user.
+
+        Uses the top-level `load_efloud_state` alias so unit tests can
+        patch it via `src.services.bot.efloud.orchestrator.load_efloud_state`.
 
         Resolution:
           1. Read PLATFORM_USER_ID env var
@@ -129,13 +174,41 @@ class EfloudOrchestrator:
             )
             return BreakerState()
         try:
-            from .db_repository import load_efloud_state
             from src.services.db import db_pool
             snap = await load_efloud_state(db_pool, user_id=user_id)
             return snap.breaker_state
         except Exception as exc:
             log.warning("efloud breaker load failed: %s — defaulting to not tripped", exc)
             return BreakerState()
+
+    async def _persist_state(self) -> None:
+        """Snapshot runtime state to efloud_state. Best-effort: errors are
+        logged but never raised so the cycle loop keeps running.
+
+        `save_efloud_state` and `EfloudStateSnapshot` are imported at the
+        TOP of this module so unit tests can patch them via
+        `src.services.bot.efloud.orchestrator.save_efloud_state`. Do NOT
+        re-import locally here — that would re-bind to db_repository's
+        namespace and silently bypass the test's patch.
+        """
+        user_id = os.getenv("PLATFORM_USER_ID")
+        if not user_id:
+            return  # Already warned in _load_breaker_state on first cycle
+        try:
+            from src.services.db import db_pool
+            from .safety import BreakerState
+            snapshot = EfloudStateSnapshot(
+                breaker_state=self._last_breaker or BreakerState(),
+                positions=list(self.executor.lifecycle.positions),
+                telemetry={
+                    "cycle_count": self._cycle_count,
+                    "signal_count": self._signal_count,
+                    "position_count": self._position_count,
+                },
+            )
+            await save_efloud_state(db_pool, user_id=user_id, snapshot=snapshot)
+        except Exception as exc:
+            log.warning("efloud state persist failed: %s", exc)
 
     async def _scan_symbol(self, symbol: str) -> SignalResult | None:
         """Per-symbol scan + execution. Returns the signal (or None).
@@ -205,12 +278,20 @@ class EfloudOrchestrator:
                 continue
 
     def get_status(self) -> dict[str, Any]:
-        return {
-            "strategy": "efloud",
-            "is_running": self.is_running,
-            "cycle_count": self._cycle_count,
-            "testnet": self.config.testnet,
-            "min_confluence": self.config.min_confluence,
-            "min_rr": self.config.min_rr,
-            "risk_per_trade_pct": self.config.risk_per_trade_pct,
-        }
+        """Return a BotOrchestrator-compatible status dict.
+
+        Uses the pure `build_status_dict` mapper so the schema stays in
+        sync with what soak monitors + the frontend expect from EW+SMC.
+        TUZAK 8 fix: every field that consumers regex over is populated
+        as a real value (int / bool / float) — never null.
+        """
+        from .safety import BreakerState
+        return build_status_dict(
+            config=self.config,
+            is_running=self.is_running,
+            cycle_count=self._cycle_count,
+            signal_count=self._signal_count,
+            position_count=self._position_count,
+            breaker=self._last_breaker or BreakerState(),
+            positions=list(self.executor.lifecycle.positions),
+        )
