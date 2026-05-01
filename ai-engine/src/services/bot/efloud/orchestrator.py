@@ -26,6 +26,7 @@ from ._executor import EfloudExecutor
 from .db_repository import (
     load_efloud_state, save_efloud_state, EfloudStateSnapshot,
 )
+from ._status import build_status_dict
 
 log = logging.getLogger(__name__)
 
@@ -277,12 +278,20 @@ class EfloudOrchestrator:
                 continue
 
     def get_status(self) -> dict[str, Any]:
-        return {
-            "strategy": "efloud",
-            "is_running": self.is_running,
-            "cycle_count": self._cycle_count,
-            "testnet": self.config.testnet,
-            "min_confluence": self.config.min_confluence,
-            "min_rr": self.config.min_rr,
-            "risk_per_trade_pct": self.config.risk_per_trade_pct,
-        }
+        """Return a BotOrchestrator-compatible status dict.
+
+        Uses the pure `build_status_dict` mapper so the schema stays in
+        sync with what soak monitors + the frontend expect from EW+SMC.
+        TUZAK 8 fix: every field that consumers regex over is populated
+        as a real value (int / bool / float) — never null.
+        """
+        from .safety import BreakerState
+        return build_status_dict(
+            config=self.config,
+            is_running=self.is_running,
+            cycle_count=self._cycle_count,
+            signal_count=self._signal_count,
+            position_count=self._position_count,
+            breaker=self._last_breaker or BreakerState(),
+            positions=list(self.executor.lifecycle.positions),
+        )
