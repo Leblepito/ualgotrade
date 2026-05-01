@@ -1446,15 +1446,994 @@ python -m pytest tests/test_efloud_*.py -v
 
 ---
 
-## Chunk 4 — State persistence + status enrichment (Faz 6-7)
+## Chunk 4 — State persistence + status enrichment + live deps (Faz 6-7)
 
-> **Outline (detailed after Chunk 3):**
->
-> - Task 3.1: `save_efloud_state` after each cycle (breaker, positions, telemetry counters)
-> - Task 3.2: Load state on `EfloudOrchestrator.start()` (resume positions across restarts — CLAUDE.md invariant #1)
-> - Task 3.3: `_status.py` mapper: `EfloudOrchestrator → BotOrchestrator-compatible dict` (kill_switch_triggered, signals_generated, active_trades, closed_trades, total_pnl, current_drawdown_pct, etc.)
-> - Task 3.4: Update `EfloudOrchestrator.get_status()` to return the mapped dict (TUZAK 8 fix)
-> - Task 3.5: Update `setups.py:/bot/status` smoke test to assert all keys populate when strategy=efloud
+> **Goal:** Make efloud production-ready: positions survive restarts (CLAUDE.md inv #1), `/bot/status` payload matches the EW+SMC schema (TUZAK 8 fix), and `_start_efloud` actually injects exchange deps when called from production.
+
+> **Branch:** `feat/efloud-chunk4-state-persistence` (base=`feat/efloud-chunk3-execution` until #68 merges, then auto-rebase to `main`).
+
+> **Pinned Chunk 3 design decisions (do NOT touch):** paper-by-default in `EfloudExecutor`, fail-not-abort SL/TP placement, per-symbol `asyncio.Lock`, executor.lifecycle.open_positions() short-circuit. Chunk 4 only wires DB persistence + status + production deps; it does **not** modify `_executor.py` flow or `_scan_symbol` execution semantics.
+
+### Task 3.1: `save_efloud_state` is called after every cycle
+
+**Why:** When the orchestrator restarts (Railway redeploy, OOM kill), the breaker state and open paper positions disappear. CLAUDE.md invariant #1 requires DB-persisted kill switch state.
+
+**Files:**
+- Modify: `ai-engine/src/services/bot/efloud/orchestrator.py:80-108` (run_cycle tail)
+- Test: `ai-engine/tests/test_efloud_orchestrator_persist.py` (new)
+
+- [ ] **Step 1: Write the failing test — save called once per cycle**
+
+```python
+# ai-engine/tests/test_efloud_orchestrator_persist.py
+import asyncio
+import pytest
+from unittest.mock import AsyncMock, patch
+from src.services.bot.efloud.orchestrator import EfloudOrchestrator
+from src.services.bot.efloud.config import EfloudConfig
+from src.services.bot.efloud.db_repository import EfloudStateSnapshot
+
+
+@pytest.mark.asyncio
+async def test_run_cycle_persists_state_when_user_id_set(monkeypatch):
+    monkeypatch.setenv("PLATFORM_USER_ID", "user-1")
+    cfg = EfloudConfig(symbols=["BTCUSDT"])
+    orch = EfloudOrchestrator(config=cfg)
+
+    fake_save = AsyncMock()
+    fake_load_snap = EfloudStateSnapshot()
+    fake_load = AsyncMock(return_value=fake_load_snap)
+
+    with patch("src.services.bot.efloud.orchestrator.load_efloud_state", fake_load), \
+         patch("src.services.bot.efloud.orchestrator.save_efloud_state", fake_save), \
+         patch("src.services.bot.efloud.orchestrator.fetch_ohlcv_for_symbol",
+               AsyncMock(return_value={"1d": [], "4h": [], "1h": [], "15m": []})):
+        await orch.run_cycle()
+
+    assert fake_save.await_count == 1
+    args, kwargs = fake_save.await_args
+    assert kwargs["user_id"] == "user-1"
+    snap = kwargs["snapshot"]
+    assert snap.breaker_state.tripped is False
+    assert snap.positions == []  # no signal → no position
+    assert snap.telemetry["cycle_count"] == 1
+    assert snap.telemetry["signal_count"] == 0
+    assert snap.telemetry["position_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_run_cycle_skips_persist_when_user_id_unset(monkeypatch):
+    monkeypatch.delenv("PLATFORM_USER_ID", raising=False)
+    orch = EfloudOrchestrator(config=EfloudConfig(symbols=["BTCUSDT"]))
+    fake_save = AsyncMock()
+    with patch("src.services.bot.efloud.orchestrator.save_efloud_state", fake_save), \
+         patch("src.services.bot.efloud.orchestrator.fetch_ohlcv_for_symbol",
+               AsyncMock(return_value={"1d": [], "4h": [], "1h": [], "15m": []})):
+        await orch.run_cycle()
+    assert fake_save.await_count == 0
+
+
+@pytest.mark.asyncio
+async def test_run_cycle_persist_failure_does_not_propagate(monkeypatch, caplog):
+    monkeypatch.setenv("PLATFORM_USER_ID", "user-1")
+    orch = EfloudOrchestrator(config=EfloudConfig(symbols=["BTCUSDT"]))
+    fake_save = AsyncMock(side_effect=RuntimeError("DB down"))
+    fake_load = AsyncMock(return_value=EfloudStateSnapshot())
+    with patch("src.services.bot.efloud.orchestrator.load_efloud_state", fake_load), \
+         patch("src.services.bot.efloud.orchestrator.save_efloud_state", fake_save), \
+         patch("src.services.bot.efloud.orchestrator.fetch_ohlcv_for_symbol",
+               AsyncMock(return_value={"1d": [], "4h": [], "1h": [], "15m": []})):
+        await orch.run_cycle()  # must not raise
+    assert "efloud state persist failed" in caplog.text
+```
+
+- [ ] **Step 2: Run test to verify it fails**
+
+```bash
+cd ai-engine
+python -m pytest tests/test_efloud_orchestrator_persist.py -v
+```
+Expected: FAIL — `save_efloud_state` never called (currently no persist hook).
+
+- [ ] **Step 3: Wire persist into `run_cycle`**
+
+Edit `ai-engine/src/services/bot/efloud/orchestrator.py`:
+
+Add module imports near the top (lazy import inside method to avoid hard DB dep at module load):
+
+```python
+# (no top-level changes — keep existing imports)
+```
+
+Replace `run_cycle` body to add the persist call at the tail:
+
+```python
+async def run_cycle(self) -> None:
+    """One scan pass. Always increments cycle_count.
+
+    Order:
+      1. Increment cycle counter
+      2. Load breaker state (DB-persisted; defaults to not-tripped on errors)
+      3. If tripped: log + skip scans
+      4. Else: scan each symbol with per-symbol try/except
+      5. Persist state snapshot (best-effort; failures logged not raised)
+    """
+    self._cycle_count += 1
+    try:
+        breaker = await self._load_breaker_state()
+    except Exception:
+        log.exception("efloud breaker load raised — defaulting to clear")
+        from .safety import BreakerState
+        breaker = BreakerState()
+    self._last_breaker = breaker
+    if breaker.tripped:
+        log.warning(
+            "efloud cycle %d: breaker tripped (reason=%s detail=%r) — "
+            "skipping all scans this cycle",
+            self._cycle_count, breaker.reason, breaker.detail,
+        )
+    else:
+        for symbol in self.config.symbols:
+            try:
+                await self._scan_symbol(symbol)
+            except Exception:
+                log.exception("efloud _scan_symbol(%s) raised", symbol)
+    # Persist whatever we've got (best-effort; doesn't break the loop)
+    await self._persist_state()
+```
+
+Add `_persist_state` method on `EfloudOrchestrator`:
+
+```python
+async def _persist_state(self) -> None:
+    """Snapshot runtime state to efloud_state. Best-effort: errors are
+    logged but never raised so the cycle loop keeps running.
+
+    `save_efloud_state` and `EfloudStateSnapshot` are imported at the
+    TOP of this module (see Step 3 import block) so unit tests can
+    patch them via `src.services.bot.efloud.orchestrator.save_efloud_state`.
+    DO NOT re-import locally here — that would re-bind to db_repository's
+    namespace and bypass the test's patch silently.
+    """
+    user_id = os.getenv("PLATFORM_USER_ID")
+    if not user_id:
+        return  # Already warned in _load_breaker_state
+    try:
+        from src.services.db import db_pool
+        from .safety import BreakerState
+        snapshot = EfloudStateSnapshot(
+            breaker_state=self._last_breaker or BreakerState(),
+            positions=list(self.executor.lifecycle.positions),
+            telemetry={
+                "cycle_count": self._cycle_count,
+                "signal_count": self._signal_count,
+                "position_count": self._position_count,
+            },
+        )
+        await save_efloud_state(db_pool, user_id=user_id, snapshot=snapshot)
+    except Exception as exc:
+        log.warning("efloud state persist failed: %s", exc)
+```
+
+Top of file: replace `from .signals import SignalResult, compute_signal` block to include the persist symbols so tests can patch on the orchestrator module:
+
+```python
+from .config import EfloudConfig
+from .signals import SignalResult, compute_signal
+from ._runtime import fetch_ohlcv_for_symbol
+from ._executor import EfloudExecutor
+from .db_repository import load_efloud_state, save_efloud_state, EfloudStateSnapshot
+```
+
+(`_load_breaker_state` already does a lazy import of `load_efloud_state`; switch it to use the top-level alias so the test's patch on `orchestrator.load_efloud_state` actually intercepts. Replace the inner `from .db_repository import load_efloud_state` line with just using the now-top-level name.)
+
+- [ ] **Step 4: Run test to verify it passes**
+
+```bash
+cd ai-engine
+python -m pytest tests/test_efloud_orchestrator_persist.py -v
+python -m pytest tests/test_efloud_orchestrator.py tests/test_efloud_orchestrator_wiring.py tests/test_efloud_orchestrator_execution.py -v
+```
+Expected: ALL PASS (3 new + existing orchestrator regression).
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add ai-engine/src/services/bot/efloud/orchestrator.py \
+        ai-engine/tests/test_efloud_orchestrator_persist.py
+git commit -m "feat(efloud): persist state after each cycle (CLAUDE.md inv #1)"
+```
+
+---
+
+### Task 3.2: Load state on `EfloudOrchestrator.start()`
+
+**Why:** A persisted snapshot is useless if restart doesn't read it. Open paper positions get duplicated and breaker state resets to "not tripped" on every restart. This task wires the load.
+
+**Files:**
+- Modify: `ai-engine/src/services/bot/efloud/orchestrator.py:61-78` (start method)
+- Modify: `ai-engine/tests/test_efloud_orchestrator_persist.py` (extend)
+
+- [ ] **Step 1: Write the failing test — start() loads positions + breaker**
+
+Append to `tests/test_efloud_orchestrator_persist.py`:
+
+```python
+@pytest.mark.asyncio
+async def test_start_loads_positions_from_snapshot(monkeypatch):
+    monkeypatch.setenv("PLATFORM_USER_ID", "user-1")
+    from src.services.bot.efloud.lifecycle import LivePosition, Entry
+    from src.services.bot.efloud.safety import BreakerState
+
+    persisted_position = LivePosition(
+        id="pos-abc", symbol="BTCUSDT", direction="LONG",
+        entries=[Entry("e1", 50000.0, 0.001, "2026-05-01T00:00:00+00:00", "initial")],
+        sl=49000.0, tp1=51000.0, tp2=52000.0,
+        opened_at="2026-05-01T00:00:00+00:00",
+    )
+    persisted_breaker = BreakerState(
+        tripped=True, reason="daily_loss", consecutive_losses=3,
+    )
+    snap = EfloudStateSnapshot(breaker_state=persisted_breaker, positions=[persisted_position])
+
+    fake_load = AsyncMock(return_value=snap)
+    orch = EfloudOrchestrator(config=EfloudConfig(symbols=["BTCUSDT"]))
+    with patch("src.services.bot.efloud.orchestrator.load_efloud_state", fake_load):
+        await orch.start()
+        try:
+            await asyncio.sleep(0)  # let task spin up
+        finally:
+            await orch.stop()
+
+    assert len(orch.executor.lifecycle.positions) == 1
+    assert orch.executor.lifecycle.positions[0].id == "pos-abc"
+    assert orch._last_breaker is not None
+    assert orch._last_breaker.tripped is True
+
+
+@pytest.mark.asyncio
+async def test_start_handles_load_failure_without_raising(monkeypatch, caplog):
+    monkeypatch.setenv("PLATFORM_USER_ID", "user-1")
+    fake_load = AsyncMock(side_effect=RuntimeError("DB unreachable"))
+    orch = EfloudOrchestrator(config=EfloudConfig(symbols=["BTCUSDT"]))
+    with patch("src.services.bot.efloud.orchestrator.load_efloud_state", fake_load):
+        await orch.start()
+        try:
+            await asyncio.sleep(0)
+        finally:
+            await orch.stop()
+    assert "efloud state load failed" in caplog.text
+    assert orch.executor.lifecycle.positions == []
+```
+
+- [ ] **Step 2: Run test to verify it fails**
+
+```bash
+cd ai-engine
+python -m pytest tests/test_efloud_orchestrator_persist.py::test_start_loads_positions_from_snapshot -v
+```
+Expected: FAIL — start() never calls load_efloud_state.
+
+- [ ] **Step 3: Wire load into `start`**
+
+Replace `start` body in `orchestrator.py`:
+
+```python
+async def start(self) -> None:
+    """Idempotent: calling start twice is a no-op.
+
+    On first start: hydrate breaker + positions from efloud_state if a
+    PLATFORM_USER_ID is configured. Load failures are logged and the
+    orchestrator continues with empty state — better to scan than to
+    refuse to boot when DB is briefly unreachable.
+    """
+    if self.is_running:
+        log.info("EfloudOrchestrator.start: already running, skipping")
+        return
+    await self._hydrate_from_snapshot()
+    self._stop_event.clear()
+    self._task = asyncio.create_task(self._run_forever())
+```
+
+Add `_hydrate_from_snapshot`:
+
+```python
+async def _hydrate_from_snapshot(self) -> None:
+    """Best-effort load of breaker + positions from efloud_state."""
+    user_id = os.getenv("PLATFORM_USER_ID")
+    if not user_id:
+        log.warning(
+            "PLATFORM_USER_ID env unset — efloud cannot hydrate persisted "
+            "state on start. Open positions from prior runs will not be "
+            "restored.",
+        )
+        return
+    try:
+        from src.services.db import db_pool
+        snap = await load_efloud_state(db_pool, user_id=user_id)
+    except Exception as exc:
+        log.warning("efloud state load failed: %s — starting with empty state", exc)
+        return
+    self._last_breaker = snap.breaker_state
+    # Restore positions onto the executor's lifecycle
+    self.executor.lifecycle.positions = list(snap.positions)
+    log.info(
+        "efloud hydrated: %d positions, breaker_tripped=%s",
+        len(snap.positions), snap.breaker_state.tripped,
+    )
+```
+
+- [ ] **Step 4: Run test to verify it passes**
+
+```bash
+cd ai-engine
+python -m pytest tests/test_efloud_orchestrator_persist.py -v
+python -m pytest tests/test_efloud_*.py -v
+```
+Expected: ALL PASS (5 persist tests + full efloud regression green).
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add ai-engine/src/services/bot/efloud/orchestrator.py \
+        ai-engine/tests/test_efloud_orchestrator_persist.py
+git commit -m "feat(efloud): hydrate positions+breaker on start (resume across restarts)"
+```
+
+---
+
+### Task 3.3: `_status.py` — pure mapper to BotOrchestrator-compatible dict
+
+**Why:** `EfloudOrchestrator.get_status()` returns 8 fields. Soak monitor + frontend expect 18+ (`kill_switch_triggered`, `signals_generated`, `active_trades`, `closed_trades`, `total_pnl`, `current_drawdown_pct`, etc.). This is TUZAK 8. Build the mapper as a pure helper first so it's trivially testable, then call it from `get_status` in Task 3.4.
+
+**Files:**
+- Create: `ai-engine/src/services/bot/efloud/_status.py`
+- Test: `ai-engine/tests/test_efloud_status.py` (new)
+
+- [ ] **Step 1: Write the failing test — pure mapper**
+
+```python
+# ai-engine/tests/test_efloud_status.py
+from src.services.bot.efloud._status import build_status_dict
+from src.services.bot.efloud.config import EfloudConfig
+from src.services.bot.efloud.safety import BreakerState
+from src.services.bot.efloud.lifecycle import LivePosition, Entry, Exit
+
+
+def test_build_status_dict_empty_runtime():
+    cfg = EfloudConfig()
+    out = build_status_dict(
+        config=cfg, is_running=False,
+        cycle_count=0, signal_count=0, position_count=0,
+        breaker=BreakerState(),
+        positions=[],
+    )
+
+    # All BotOrchestrator-compatible keys MUST be present (no nulls)
+    for key in (
+        "is_running", "strategy", "mode", "kill_switch_triggered",
+        "signals_generated", "active_trades", "closed_trades",
+        "total_pnl", "current_drawdown_pct", "win_count", "loss_count",
+        "win_rate", "is_testnet", "symbols", "min_confluence", "min_rr",
+    ):
+        assert key in out, f"missing key: {key}"
+
+    assert out["strategy"] == "efloud"
+    assert out["mode"] == "live"
+    assert out["is_running"] is False
+    assert out["kill_switch_triggered"] is False
+    assert out["signals_generated"] == 0
+    assert out["active_trades"] == 0
+    assert out["closed_trades"] == 0
+    assert out["total_pnl"] == 0.0
+    assert out["current_drawdown_pct"] == 0.0
+    assert out["win_count"] == 0
+    assert out["loss_count"] == 0
+
+
+def test_build_status_dict_breaker_tripped():
+    out = build_status_dict(
+        config=EfloudConfig(), is_running=True,
+        cycle_count=10, signal_count=3, position_count=1,
+        breaker=BreakerState(
+            tripped=True, reason="daily_loss",
+            consecutive_losses=2, daily_loss_pct=4.5,
+            peak_balance=10000.0, current_balance=9500.0,
+        ),
+        positions=[],
+    )
+    assert out["kill_switch_triggered"] is True
+    assert out["kill_switch_reason"] == "daily_loss"
+    assert out["signals_generated"] == 3
+    assert out["current_drawdown_pct"] == pytest.approx(5.0)
+
+
+def test_build_status_dict_pnl_from_positions():
+    p_open = LivePosition(
+        id="p1", symbol="BTCUSDT", direction="LONG",
+        entries=[Entry("e1", 50000.0, 0.001, "t", "initial")],
+        opened_at="t",
+    )
+    p_closed_win = LivePosition(
+        id="p2", symbol="ETHUSDT", direction="LONG",
+        entries=[Entry("e1", 3000.0, 0.01, "t", "initial")],
+        exits=[Exit("x1", 3100.0, 0.01, "t", "TP2", pnl=1.0)],
+        opened_at="t", closed_at="t", tp2_hit=True,
+    )
+    p_closed_loss = LivePosition(
+        id="p3", symbol="SOLUSDT", direction="SHORT",
+        entries=[Entry("e1", 200.0, 1.0, "t", "initial")],
+        exits=[Exit("x1", 210.0, 1.0, "t", "SL", pnl=-10.0)],
+        opened_at="t", closed_at="t",
+    )
+    out = build_status_dict(
+        config=EfloudConfig(), is_running=True,
+        cycle_count=5, signal_count=2, position_count=3,
+        breaker=BreakerState(),
+        positions=[p_open, p_closed_win, p_closed_loss],
+    )
+    assert out["active_trades"] == 1
+    assert out["closed_trades"] == 2
+    assert out["total_pnl"] == pytest.approx(-9.0)
+    assert out["win_count"] == 1
+    assert out["loss_count"] == 1
+    assert out["win_rate"] == pytest.approx(50.0, rel=1e-3)
+
+
+def test_build_status_dict_includes_config_knobs():
+    cfg = EfloudConfig(min_confluence=60, min_rr=2.0, risk_per_trade_pct=0.5,
+                      symbols=["BTCUSDT", "ETHUSDT"], testnet=True)
+    out = build_status_dict(
+        config=cfg, is_running=True,
+        cycle_count=0, signal_count=0, position_count=0,
+        breaker=BreakerState(),
+        positions=[],
+    )
+    assert out["min_confluence"] == 60
+    assert out["min_rr"] == 2.0
+    assert out["risk_per_trade_pct"] == 0.5
+    assert out["symbols"] == ["BTCUSDT", "ETHUSDT"]
+    assert out["is_testnet"] is True
+```
+
+(`pytest` import added at top of file: `import pytest`.)
+
+- [ ] **Step 2: Run test to verify it fails**
+
+```bash
+cd ai-engine
+python -m pytest tests/test_efloud_status.py -v
+```
+Expected: FAIL — `_status` module doesn't exist.
+
+- [ ] **Step 3: Implement the pure mapper**
+
+```python
+# ai-engine/src/services/bot/efloud/_status.py
+"""Pure mapper: efloud runtime state → BotOrchestrator-compatible status dict.
+
+The dict shape MUST match the keys produced by
+`src.services.bot.orchestrator_core.BotOrchestrator.get_status()` so the
+existing /bot/status route, soak monitors, and frontend can consume both
+strategies without conditional branches.
+
+This is intentionally a pure function — no I/O, no globals — so it is
+trivially testable and reused by `EfloudOrchestrator.get_status()`.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from .config import EfloudConfig
+from .lifecycle import LivePosition
+from .safety import BreakerState
+
+
+def _drawdown_pct(breaker: BreakerState) -> float:
+    """current_drawdown_pct as a positive percentage (matches EW+SMC)."""
+    if breaker.peak_balance <= 0 or breaker.current_balance <= 0:
+        return 0.0
+    delta = breaker.peak_balance - breaker.current_balance
+    if delta <= 0:
+        return 0.0
+    return round(delta / breaker.peak_balance * 100.0, 4)
+
+
+def build_status_dict(
+    *,
+    config: EfloudConfig,
+    is_running: bool,
+    cycle_count: int,
+    signal_count: int,
+    position_count: int,
+    breaker: BreakerState,
+    positions: list[LivePosition],
+) -> dict[str, Any]:
+    """Map efloud runtime state to a BotOrchestrator-compatible dict.
+
+    Every key the soak monitor + frontend depend on MUST be populated as
+    a non-null value. None where the underlying field is unset (e.g.
+    `kill_switch_activated_at` when breaker.tripped=False).
+    """
+    open_positions = [p for p in positions if p.is_open]
+    closed_positions = [p for p in positions if not p.is_open]
+    realized = sum(p.realized_pnl for p in positions)
+    win_count = sum(1 for p in closed_positions if p.realized_pnl > 0)
+    loss_count = sum(1 for p in closed_positions if p.realized_pnl <= 0)
+    total = win_count + loss_count
+
+    return {
+        # Identity
+        "strategy": "efloud",
+        "mode": "live",  # efloud is futures-live by design (testnet flag below)
+        "is_running": is_running,
+
+        # Lifecycle counters
+        "cycle_count": cycle_count,
+        "signals_generated": signal_count,
+        "active_trades": len(open_positions),
+        "closed_trades": len(closed_positions),
+
+        # PnL + scoring
+        "total_pnl": round(realized, 4),
+        "win_count": win_count,
+        "loss_count": loss_count,
+        "win_rate": round(win_count / max(1, total) * 100.0, 1),
+
+        # Kill switch / breaker
+        "kill_switch_triggered": bool(breaker.tripped),
+        "kill_switch_reason": breaker.reason if breaker.tripped else None,
+        "kill_switch_activated_at": None,  # BreakerState has no timestamp; null parity
+        "current_drawdown_pct": _drawdown_pct(breaker),
+        "consecutive_losses": int(breaker.consecutive_losses),
+        "daily_loss_pct": round(breaker.daily_loss_pct, 4),
+        "weekly_drawdown_pct": round(breaker.weekly_drawdown_pct, 4),
+
+        # Config snapshot (panel + soak monitor read these)
+        "is_testnet": bool(config.testnet),
+        "symbols": list(config.symbols),
+        "min_confluence": config.min_confluence,
+        "min_rr": config.min_rr,
+        "risk_per_trade_pct": config.risk_per_trade_pct,
+        "daily_loss_limit_pct": config.daily_loss_limit_pct,
+        "weekly_drawdown_limit_pct": config.weekly_drawdown_limit_pct,
+        "max_position_notional_pct": config.max_position_notional_pct,
+    }
+```
+
+- [ ] **Step 4: Run test to verify it passes**
+
+```bash
+cd ai-engine
+python -m pytest tests/test_efloud_status.py -v
+```
+Expected: ALL 4 PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add ai-engine/src/services/bot/efloud/_status.py \
+        ai-engine/tests/test_efloud_status.py
+git commit -m "feat(efloud): pure status mapper (BotOrchestrator-compatible dict, TUZAK 8 fix prep)"
+```
+
+---
+
+### Task 3.4: `EfloudOrchestrator.get_status()` returns the mapped dict
+
+**Why:** Wire the pure mapper from Task 3.3 into the orchestrator surface so callers see the enriched payload. This is the actual TUZAK 8 fix.
+
+**Files:**
+- Modify: `ai-engine/src/services/bot/efloud/orchestrator.py:207-216` (get_status)
+- Test: `ai-engine/tests/test_efloud_orchestrator_status.py` (new)
+
+- [ ] **Step 1: Write the failing test — get_status enriched**
+
+```python
+# ai-engine/tests/test_efloud_orchestrator_status.py
+import pytest
+from src.services.bot.efloud.orchestrator import EfloudOrchestrator
+from src.services.bot.efloud.config import EfloudConfig
+from src.services.bot.efloud.safety import BreakerState
+
+
+def test_get_status_returns_compatible_dict_when_idle():
+    orch = EfloudOrchestrator(config=EfloudConfig())
+    out = orch.get_status()
+    # Must contain every field the soak monitor regex looks for
+    for key in (
+        "is_running", "strategy", "kill_switch_triggered",
+        "signals_generated", "active_trades", "closed_trades",
+        "total_pnl", "current_drawdown_pct",
+    ):
+        assert key in out
+    assert out["strategy"] == "efloud"
+    assert out["is_running"] is False
+    assert out["kill_switch_triggered"] is False
+    assert out["signals_generated"] == 0
+    assert out["active_trades"] == 0
+    assert out["closed_trades"] == 0
+
+
+def test_get_status_after_breaker_tripped():
+    orch = EfloudOrchestrator(config=EfloudConfig())
+    orch._last_breaker = BreakerState(tripped=True, reason="daily_loss")
+    orch._signal_count = 5
+    orch._cycle_count = 12
+    out = orch.get_status()
+    assert out["kill_switch_triggered"] is True
+    assert out["kill_switch_reason"] == "daily_loss"
+    assert out["signals_generated"] == 5
+    assert out["cycle_count"] == 12
+
+
+def test_get_status_no_null_for_required_keys():
+    """Soak monitor regex asserts these are integers/booleans, not nulls."""
+    orch = EfloudOrchestrator(config=EfloudConfig())
+    out = orch.get_status()
+    REQUIRED_NON_NULL = (
+        "is_running", "kill_switch_triggered",
+        "signals_generated", "active_trades", "closed_trades",
+        "total_pnl", "current_drawdown_pct",
+    )
+    for k in REQUIRED_NON_NULL:
+        assert out[k] is not None, f"{k} is null — TUZAK 8 regression"
+```
+
+- [ ] **Step 2: Run test to verify it fails**
+
+```bash
+cd ai-engine
+python -m pytest tests/test_efloud_orchestrator_status.py -v
+```
+Expected: FAIL — current `get_status()` returns 8-key minimal dict, missing `kill_switch_triggered` etc.
+
+- [ ] **Step 3: Wire `get_status` to use `build_status_dict`**
+
+Edit `orchestrator.py`:
+
+Add to top imports:
+```python
+from ._status import build_status_dict
+```
+
+Replace the existing `get_status` method:
+```python
+def get_status(self) -> dict[str, Any]:
+    """Return a BotOrchestrator-compatible status dict.
+
+    Uses the pure `build_status_dict` mapper so the schema stays in sync
+    with what soak monitors + the frontend expect from EW+SMC. TUZAK 8
+    fix: every field that consumers regex over is populated as a real
+    value (int / bool / float) — never null.
+    """
+    from .safety import BreakerState
+    out = build_status_dict(
+        config=self.config,
+        is_running=self.is_running,
+        cycle_count=self._cycle_count,
+        signal_count=self._signal_count,
+        position_count=self._position_count,
+        breaker=self._last_breaker or BreakerState(),
+        positions=list(self.executor.lifecycle.positions),
+    )
+    return out
+```
+
+- [ ] **Step 4: Run test to verify it passes**
+
+```bash
+cd ai-engine
+python -m pytest tests/test_efloud_orchestrator_status.py tests/test_efloud_orchestrator.py tests/test_efloud_orchestrator_wiring.py tests/test_efloud_orchestrator_execution.py -v
+```
+Expected: ALL PASS (3 new + 4 existing orchestrator suites).
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add ai-engine/src/services/bot/efloud/orchestrator.py \
+        ai-engine/tests/test_efloud_orchestrator_status.py
+git commit -m "fix(efloud): get_status returns BotOrchestrator-compatible dict (TUZAK 8)"
+```
+
+---
+
+### Task 3.5: Smoke test — `/bot/status` returns enriched payload when strategy=efloud
+
+**Why:** End-to-end verification that the route handler actually serves the enriched dict. Catches regressions where someone changes `bot_status()` re-export path or `get_bot()` returns the wrong instance.
+
+**Files:**
+- Test: `ai-engine/tests/test_setups_bot_status_efloud.py` (new)
+
+- [ ] **Step 1: Write the failing test — route returns enriched dict**
+
+```python
+# ai-engine/tests/test_setups_bot_status_efloud.py
+import pytest
+from fastapi.testclient import TestClient
+
+
+@pytest.mark.asyncio
+async def test_bot_status_returns_efloud_compatible_keys(monkeypatch):
+    """When efloud is the active strategy, /bot/status must return all
+    fields the soak monitor regex + frontend expect — never null."""
+    from src.services.bot.efloud import EfloudConfig
+    from src.services.bot.efloud.orchestrator import EfloudOrchestrator
+    from src.services.bot import utils as bot_utils
+
+    fake_orch = EfloudOrchestrator(config=EfloudConfig(symbols=["BTCUSDT"]))
+    monkeypatch.setattr(bot_utils, "_bot_instance", fake_orch)
+
+    from src.main import app
+    client = TestClient(app)
+    resp = client.get("/setups/bot/status")
+    assert resp.status_code == 200
+    body = resp.json()
+
+    REQUIRED = (
+        "is_running", "strategy", "kill_switch_triggered",
+        "signals_generated", "active_trades", "closed_trades",
+        "total_pnl", "current_drawdown_pct",
+    )
+    for k in REQUIRED:
+        assert k in body, f"missing key: {k}"
+        assert body[k] is not None, f"{k} is null — TUZAK 8 regression"
+    assert body["strategy"] == "efloud"
+```
+
+- [ ] **Step 2: Run test to verify it fails (or passes early if Task 3.4 was sufficient)**
+
+```bash
+cd ai-engine
+python -m pytest tests/test_setups_bot_status_efloud.py -v
+```
+Expected: PASS after Task 3.4 — this is a smoke test guarding the integration path. If it FAILS, the bridge between `_bot_instance` singleton + `bot_status()` re-export is broken; investigate before patching.
+
+- [ ] **Step 3: Implementation (only if test failed)**
+
+If the test fails because `bot_status()` doesn't reach `_bot_instance.get_status()` for an efloud instance, the fix is in `bot/utils.py:bot_status` — but Chunk 3 already exercised this path via paper-mode integration. No code change expected.
+
+- [ ] **Step 4: Run test to verify**
+
+```bash
+cd ai-engine
+python -m pytest tests/test_setups_bot_status_efloud.py -v
+```
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add ai-engine/tests/test_setups_bot_status_efloud.py
+git commit -m "test(efloud): smoke /bot/status returns BotOrchestrator-compatible payload"
+```
+
+---
+
+### Task 3.6: `_start_efloud` injects live deps from settings
+
+**Why:** Currently `_start_efloud` constructs `EfloudOrchestrator(config=...)` with no client/gateway/seal_service — every production start lands in PAPER mode regardless of API keys. Live trading on testnet (and later mainnet) requires the same dep construction the EW+SMC path uses. This task is the deferred Task 2.4 from Chunk 3 outline.
+
+**Files:**
+- Modify: `ai-engine/src/services/bot/utils.py:205-222` (_start_efloud)
+- Test: `ai-engine/tests/test_bot_utils_start_efloud.py` (new)
+
+**Live deps source (mirror EW+SMC pattern at `bot/orchestrator_core.py:122-135`):**
+- `src.config.settings.binance_trade_api_key` + `binance_trade_api_secret` + `binance_testnet` → `BinanceTradingClient(api_key=, api_secret=, testnet=, market_type="futures")`
+- `src.services.order_gateway.OrderGateway(trading_client)` — positional; the parameter is named `trading_client`, NOT `client`
+- `src.services.order_seal.OrderSealService(db, message_bus)` — db comes from `src.services.db.db_pool`, message_bus from `src.core.message_bus.message_bus` (both module-level singletons, same as EW+SMC line 135)
+
+If `binance_trade_api_key` is empty, fall back to paper mode (don't crash, don't fake keys).
+
+- [ ] **Step 1: Write the failing test — live deps injected when keys present**
+
+```python
+# ai-engine/tests/test_bot_utils_start_efloud.py
+import pytest
+from unittest.mock import patch, AsyncMock, MagicMock
+
+
+@pytest.mark.asyncio
+async def test_start_efloud_paper_when_no_api_keys(monkeypatch):
+    """No API keys → paper mode (current default). Sanity check."""
+    from src.services.bot.utils import _start_efloud
+    monkeypatch.setattr("src.config.settings.binance_trade_api_key", "")
+    monkeypatch.setattr("src.config.settings.binance_trade_api_secret", "")
+
+    bot = await _start_efloud(symbols=["BTCUSDT"])
+    try:
+        assert bot.executor._is_paper is True
+        assert bot.executor.client is None
+        assert bot.executor.gateway is None
+        assert bot.executor.seal_service is None
+    finally:
+        await bot.stop()
+
+
+@pytest.mark.asyncio
+async def test_start_efloud_live_when_api_keys_present(monkeypatch):
+    """API keys present → live deps wired into the executor."""
+    monkeypatch.setattr("src.config.settings.binance_trade_api_key", "fake-key")
+    monkeypatch.setattr("src.config.settings.binance_trade_api_secret", "fake-secret")
+    monkeypatch.setattr("src.config.settings.binance_testnet", True)
+
+    fake_client = MagicMock()
+    fake_gateway = MagicMock()
+    fake_seal = MagicMock()
+
+    with patch("src.services.binance_trading.BinanceTradingClient",
+               return_value=fake_client) as mock_client_cls, \
+         patch("src.services.order_gateway.OrderGateway",
+               return_value=fake_gateway) as mock_gw_cls, \
+         patch("src.services.order_seal.OrderSealService",
+               return_value=fake_seal) as mock_seal_cls:
+        from src.services.bot.utils import _start_efloud
+        bot = await _start_efloud(symbols=["BTCUSDT"])
+        try:
+            mock_client_cls.assert_called_once()
+            mock_gw_cls.assert_called_once()
+            mock_seal_cls.assert_called_once()
+            assert bot.executor.client is fake_client
+            assert bot.executor.gateway is fake_gateway
+            assert bot.executor.seal_service is fake_seal
+            assert bot.executor._is_paper is False
+        finally:
+            await bot.stop()
+
+
+@pytest.mark.asyncio
+async def test_start_efloud_falls_back_to_paper_on_dep_construction_failure(
+    monkeypatch, caplog
+):
+    """If a dep constructor raises, fall back to paper rather than crash."""
+    monkeypatch.setattr("src.config.settings.binance_trade_api_key", "fake-key")
+    monkeypatch.setattr("src.config.settings.binance_trade_api_secret", "fake-secret")
+
+    with patch("src.services.binance_trading.BinanceTradingClient",
+               side_effect=RuntimeError("network down")):
+        from src.services.bot.utils import _start_efloud
+        bot = await _start_efloud(symbols=["BTCUSDT"])
+        try:
+            assert bot.executor._is_paper is True
+            assert "efloud live deps unavailable" in caplog.text
+        finally:
+            await bot.stop()
+```
+
+- [ ] **Step 2: Run test to verify it fails**
+
+```bash
+cd ai-engine
+python -m pytest tests/test_bot_utils_start_efloud.py -v
+```
+Expected: FAIL on `test_start_efloud_live_when_api_keys_present` — current `_start_efloud` always passes `client=None`.
+
+- [ ] **Step 3: Wire live deps in `_start_efloud`**
+
+Replace `_start_efloud` body in `bot/utils.py`:
+
+```python
+async def _start_efloud(**kwargs):
+    """Construct and start the efloud SMC orchestrator with live deps when
+    API keys are configured.
+
+    Risk kwargs (min_confluence, min_rr, risk_per_trade_pct, etc.) flow
+    into EfloudConfig — anything unknown is ignored so callers reusing
+    EW+SMC-shaped kwargs (e.g. /api/bot?action=start) don't break.
+
+    Live deps (client / gateway / seal_service) are constructed only when
+    `binance_trade_api_key` is set. Any construction failure falls back
+    to paper mode + warning log; we don't refuse to start the bot when
+    the network is briefly unreachable.
+    """
+    from src.services.bot.efloud import EfloudConfig
+    from src.services.bot.efloud.orchestrator import EfloudOrchestrator
+
+    cfg_fields = set(EfloudConfig.model_fields.keys())
+    cfg_kwargs = {
+        k: v for k, v in kwargs.items() if k in cfg_fields and v is not None
+    }
+    config = EfloudConfig(**cfg_kwargs)
+
+    client = gateway = seal_service = None
+    try:
+        from src.config import settings
+        if settings.binance_trade_api_key and settings.binance_trade_api_secret:
+            from src.services.binance_trading import BinanceTradingClient
+            from src.services.order_gateway import OrderGateway
+            from src.services.order_seal import OrderSealService
+            client = BinanceTradingClient(
+                api_key=settings.binance_trade_api_key,
+                api_secret=settings.binance_trade_api_secret,
+                testnet=settings.binance_testnet,
+                market_type="futures",
+            )
+            from src.services.db import db_pool
+            from src.core.message_bus import message_bus
+            gateway = OrderGateway(client)  # positional; param is `trading_client`
+            seal_service = OrderSealService(db_pool, message_bus)
+            logger.info("efloud live deps wired (testnet=%s)", settings.binance_testnet)
+        else:
+            logger.info("efloud: no API keys configured — running in PAPER mode")
+    except Exception as exc:
+        logger.warning(
+            "efloud live deps unavailable (%s) — falling back to PAPER mode",
+            exc,
+        )
+        client = gateway = seal_service = None
+
+    bot = EfloudOrchestrator(
+        config=config, client=client, gateway=gateway, seal_service=seal_service,
+    )
+    await bot.start()
+    return bot
+```
+
+(`logger` is already imported at the top of `bot/utils.py`.)
+
+- [ ] **Step 4: Run test to verify it passes**
+
+```bash
+cd ai-engine
+python -m pytest tests/test_bot_utils_start_efloud.py tests/test_bot_utils.py -v
+python -m pytest tests/test_efloud_*.py -v
+```
+Expected: ALL PASS (3 new + bot_utils regression + full efloud suite).
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add ai-engine/src/services/bot/utils.py \
+        ai-engine/tests/test_bot_utils_start_efloud.py
+git commit -m "feat(efloud): _start_efloud wires live deps from settings (paper fallback on err)"
+```
+
+---
+
+## Chunk 4 verification (after all six tasks)
+
+```bash
+cd ai-engine
+
+# 1. New + impacted unit suites
+python -m pytest tests/test_efloud_orchestrator_persist.py \
+                 tests/test_efloud_status.py \
+                 tests/test_efloud_orchestrator_status.py \
+                 tests/test_setups_bot_status_efloud.py \
+                 tests/test_bot_utils_start_efloud.py -v
+
+# 2. Full efloud regression — must all stay green
+python -m pytest tests/test_efloud_*.py -v
+# Expect: 144+ existing + ~10 new = ~155+ tests, ALL PASS
+
+# 3. Local smoke (manual; requires Postgres reachable)
+PLATFORM_USER_ID=00000000-0000-0000-0000-000000000001 \
+  uvicorn src.main:app --port 8000 &
+curl -X POST -H "X-Internal-Secret: $AI_ENGINE_SECRET" \
+     -H "Content-Type: application/json" \
+     http://localhost:8000/setups/bot/start -d '{"strategy":"efloud"}'
+curl http://localhost:8000/setups/bot/status | jq '
+  .is_running, .signals_generated, .kill_switch_triggered,
+  .active_trades, .closed_trades, .total_pnl, .current_drawdown_pct'
+# Expect: integers + booleans, NEVER null
+```
+
+If any field returns `null`, that's a TUZAK 8 regression — open an issue and stop.
+
+---
+
+## Chunk 4 → production handoff
+
+After all 6 tasks land + verification clean:
+
+1. Open PR `feat(efloud): chunk 4 — state persistence + status enrichment + live deps`.
+2. **Hard gate:** Confirm `AI_ENGINE_SECRET` is set on Railway (PR #65 fail-closed). Also confirm `PLATFORM_USER_ID` env is set on the ai-engine service — without it persistence silently no-ops and CLAUDE.md inv #1 isn't honored.
+3. After merge + Railway redeploy, smoke against production:
+   ```bash
+   curl https://u2algo.com/api/bot?action=status | jq '.kill_switch_triggered'
+   # Expect: false (or true if breaker actually tripped) — never null
+   ```
+4. Hand off to Chunk 5 (60-min testnet soak).
 
 ---
 
